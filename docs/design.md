@@ -1,0 +1,272 @@
+# A Delightful Beest — Design
+
+Working title. Browser game, touch first, built with JavaScript and WebGL.
+
+**Status:** first prototype. This file is the source of truth for the game's rules. Numbers in the
+Tuning section are starting values, and `src/tuning.js` must mirror them. Items marked
+**(proposal)** are Claude's suggestions that haven't been confirmed yet; change them freely.
+
+---
+
+## 1. Premise
+
+A virtual pet game that borrows from idle games, simulation, merge games, roguelikes and
+deckbuilders. The player is raising a creature modelled on those in Hieronymus Bosch's paintings.
+The rules are deliberately opaque. Players work them out by experimenting, and each session varies
+a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an opposing force.
+
+## 2. Pillars
+
+1. **Learn by touching.** The game doesn't explain itself. Every hidden rule has something the
+   player can sense: a sound, a shake, a glow or a change in how something moves.
+2. **Everything is physical.** Objects react with physics. Nothing is a button.
+3. **Every action leaves a trace.** How you treat the egg and the creature permanently shapes what
+   it becomes, usually somewhere between "fine" and "dead".
+4. **Lo-fi Bosch.** Public-domain Bosch and Bruegel imagery seen through a PS1-era renderer.
+
+## 3. Look, sound and platform
+
+- **Art:** textures and cut-outs taken from public-domain scans of *The Garden of Earthly Delights*
+  (Bosch) and *The Triumph of Death* (Bruegel). Record every source in `ASSETS.md`.
+- **Renderer:** draw at a low internal resolution (about 240 × 426 in portrait) and scale up with
+  nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
+  and a limited colour palette.
+- **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
+  and the skeletons are painted sprites that always face the camera **(proposal)**.
+- **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
+  with the words in a framed text box. Text is in Middle English, kept exactly as written. The
+  title uses a blackletter font and the text box an old printed serif.
+- **Orientation:** portrait, so the phone can be held in one hand **(proposal)**.
+- **Input:** touch. On PC the mouse behaves exactly like one finger.
+- **Audio:** browsers block audio until the first tap, so the game opens with "tap to begin".
+- **Haptics:** use `navigator.vibrate` only as an extra. It works on Android but not on iPhones.
+
+## 4. Gestures
+
+One finger at a time. The game tells gestures apart by how the finger moves:
+
+| Gesture | How the game recognises it | Used on |
+|---|---|---|
+| **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
+| **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest |
+| **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
+| **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
+
+- In the straw nest, the egg doesn't slide: each roll stroke turns it on its long axis with a
+  little drift. Each stroke gives a little resistance, with a straw rustle and the egg settling
+  at the end, which tells the player that slow, careful strokes are the intended way.
+- A rub doesn't move the egg. The egg stays held in place while it is being rubbed.
+
+## 5. Session flow
+
+| # | Stage | Ends when |
+|---|---|---|
+| 0 | Tap to begin (starts audio) | First tap |
+| 1 | Bosch cutscene: the gift | Lines finish or the player skips |
+| 2 | The box | Lid is open |
+| 3 | The egg (incubation) | It hatches, breaks or burns |
+| 4 | Hatchling | Death, or evolution at ~5 min |
+| 5 | Evolution | Next prototype |
+| — | Death | Bosch's death lines, then tap to restart |
+
+On a restart the cutscene can be skipped with a tap.
+
+### 5.1 Cutscene: the gift
+
+A mysterious stranger, modelled on Bosch, gives the player a box:
+
+> Be nat aferd.
+> This boxe conteyneth a thyng of greet merveille.
+> ‘Tis a litel beest for thee to kepe.
+> Cherisse it with love, and it wol love thee ayeyn.
+> Wel mote thou be a bettre maister than I.
+
+### 5.2 The box
+
+- A closed wooden box with a rusty metal lock floats in an empty void.
+- Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
+  where it lies as a loose physics object.
+- Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
+- Inside the box is a straw lining, with an egg nestled in the straw.
+
+### 5.3 The egg: hidden meters
+
+The egg has four hidden meters. Nothing on screen shows the numbers (except the debug overlay).
+
+| Meter | What raises it | What the player senses |
+|---|---|---|
+| **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
+| **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
+| **Turns** | Rolling, counted in half-turns of the egg | Straw rustle, the egg settling |
+| **Care** | Each separate period of good warmth | The egg stirs, then shakes |
+
+#### Warmth and rubbing
+
+- Each change of direction while rubbing adds `warmth.perReversal`, so one typical rub adds about
+  0.3. Warmth fades by `warmth.decayPerSec`.
+- **Care:** a rub counts as a warm period if warmth ends up in the good range
+  (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
+  counted warm period.
+  - Care 1: the egg starts to stir.
+  - Care 2: the egg shakes as the creature inside moves.
+- **Cooking:** from `warmth.cookStart` there's a frying crackle, and the time spent cooking adds to
+  Mania. From `warmth.cookHard` the crackle gets much louder.
+- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire and the egg and straw
+  burn up.
+
+In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
+three or four times in a row starts cooking, and rubbing on past that starts the fire.
+
+#### Taps and the tap streak
+
+Taps on the egg are grouped into streaks:
+
+- Each tap resets a **10-second cooldown**. A streak ends when the cooldown runs out with no new
+  tap, and the result depends on how many taps the streak had:
+
+| Taps in streak | Result |
+|---|---|
+| 1 | Good for development: Wit +`tap.goodWit` **(proposal for what "good" means)** |
+| 2–3 | Same as 1; the extra taps do no harm |
+| 4–6 | Harmful: Scramble +1 (splurting sound) |
+| 7–9 | Very harmful: Scramble +2 (louder splurt, the egg sloshes) |
+| 10 | Fatal at the 10th tap: the egg breaks |
+
+- Every tap makes a tapping sound and jostles the egg.
+- **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
+  `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
+
+#### Hatching
+
+- Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
+  The timer starts when the lid opens. This gives a range of about 60–90 seconds.
+- Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+
+### 5.4 Traits at hatching
+
+Traits are numbers from 0 to 1. They decide how the creature looks and moves, and they stay with it
+for the rest of the session, through evolution as well.
+
+| Trait | Comes from | 0 → 1 |
+|---|---|---|
+| **Vigour** | Care | Care 0: too weak to walk, dies soon after hatching (fail). Care 1: sickly, with a little cough. Care 2 or more: healthy. |
+| **Mania** | Time spent cooking, rubs beyond the good range | Calm → self-destructively manic |
+| **Wit** | Good tap streaks raise it; Scramble lowers it | No sense of self-preservation → clever |
+| **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
+| **Balance** | Too many Turns lowers it | Always stumbling → steady |
+
+- If the egg is never rolled (Turns = 0), the creature comes out lopsided.
+- If it is rolled too much (Turns over `turns.tooMany`), Balance drops in proportion to the excess.
+
+### 5.5 The hatchling
+
+- It hops, walks, limps or stumbles about like a newborn bird, depending on its traits.
+- **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
+  Bond meter, for later.)
+- **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
+  streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
+- **Hunger:** `hunger.firstAfterSec` after hatching, it gets hungry and whimpers. If it isn't fed
+  within `hunger.starveSec`, it dies of starvation. Each meal resets the hunger timer.
+
+#### Food
+
+| Food | How to get it | Supply |
+|---|---|---|
+| **Straw** | Drag a tuft out of the box to the creature | Runs out: the box holds `straw.tufts` tufts and the lining visibly thins with each one |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
+| **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
+
+The game records what the creature has eaten (straw, blood, bone) for its evolution.
+
+### 5.6 Skeletons
+
+- The first skeleton arrives `skeleton.firstAfterSec` after hatching. It walks in from off screen
+  and heads for the creature.
+- **Grab:** if it reaches the creature, it grabs and yanks it, adding Injury. One skeleton alone
+  can't kill the creature.
+- **Poke or flick:** stuns it for `skeleton.stunSec`.
+- **Repeated taps or a fling:** break it into `skeleton.bones` loose bones.
+- **Bones:** tap one to turn it to dust. A bone can also be dragged to the creature as food. Bones
+  left lying around for `skeleton.reformSec` re-form into a new skeleton.
+- **More of them over time:** later skeletons walk in from the edges or rise out of the ground, one
+  every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once.
+- **Ignore them** and they drag the creature away off screen, killing it (fail).
+
+### 5.7 Evolution
+
+- About `evolve.afterSec` after hatching, the creature grows into a larger form.
+- The form depends on what it ate most: straw, blood, bone or a mix.
+- All its traits carry over.
+- For the prototype, show the differences in code (size, colour tint, asymmetry, how it moves)
+  rather than drawing separate art for every combination.
+
+### 5.8 Death
+
+On any fail state, Bosch returns and says:
+
+> The beest is deed by thyn hond.
+> Bettre mote it fare in that other world.
+> God yeve thee good day.
+
+Then the player taps to restart.
+
+Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
+hatchling, starved, dragged away by skeletons.
+
+## 6. Debug tools
+
+Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
+
+- An overlay showing every hidden meter, trait, timer and the tap streak, updating live.
+- A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
+  stay at normal speed, so objects still behave properly.
+- Reset: back to the start of the box.
+- Jump to a stage: `?start=title|cutscene|box|egg|death` so far; `hatch`, `skeletons` and
+  `evolve` come with their milestones. `?speed=5` starts at that speed.
+- Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
+
+## 7. Tuning (starting values)
+
+All times are in seconds of game time, so they speed up with the debug time-speed control.
+
+| Key | Value | Note |
+|---|---|---|
+| `lock.tapsToBreak` | 5 | |
+| `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
+| `lid.openAngle` | 100° | |
+| `warmth.perReversal` | 0.08 | |
+| `warmth.decayPerSec` | 0.012 | |
+| `warmth.goodMin` | 0.2 | |
+| `warmth.cookStart` | 0.75 | |
+| `warmth.cookHard` | 0.9 | |
+| `warmth.fire` | 1.0 | |
+| `care.minGapSec` | 15 | |
+| `tap.cooldownSec` | 10 | |
+| `tap.goodWit` | 0.05 | |
+| `tap.harmfulMin` | 4 | |
+| `tap.veryHarmfulMin` | 7 | |
+| `tap.fatal` | 10 | |
+| `scramble.stillborn` | 4 | |
+| `hatch.baseSec` | 90 | |
+| `hatch.secPerCare` | 15 | |
+| `hatch.minSec` | 60 | |
+| `turns.tooMany` | 6 | Counted in half-turns |
+| `hunger.firstAfterSec` | 60 | |
+| `hunger.starveSec` | 60 | |
+| `straw.tufts` | 8 | |
+| `blood.cooldownSec` | 5 | |
+| `skeleton.firstAfterSec` | 120 | |
+| `skeleton.stunSec` | 3 | |
+| `skeleton.bones` | 6 | |
+| `skeleton.reformSec` | 30 | |
+| `skeleton.spawnEverySec` | 45 | |
+| `skeleton.maxAlive` | 4 | |
+| `evolve.afterSec` | 300 | |
+
+## 8. Open questions
+
+- What exactly does a "good" single tap do to development? This draft gives a small Wit boost.
+- How do injuries from skeletons show on the creature, and do they heal?
+- What does each diet's evolved form look like, and what does it do differently?
+- Does Bond (affection from rubbing) affect anything in this prototype?
