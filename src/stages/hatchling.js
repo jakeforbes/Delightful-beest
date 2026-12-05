@@ -37,6 +37,9 @@ export const hatchling = {
       walls: Object.entries(s.walls)
         .map(([k, w]) => `${k[0]}${w.fallen ? '_' : w.taps}`)
         .join(' '),
+      ...(b ? b.belly.meters() : {}),
+      ...(b?.eating ? { eating: b.eating.kind } : {}),
+      ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
       ...describeTraits(s.traits),
     };
   },

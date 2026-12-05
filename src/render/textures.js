@@ -176,21 +176,21 @@ export const robeTexture = () =>
     }),
   );
 
-/** Weathered face for the stranger. */
+/**
+ * The stranger's face: a crop of the Recueil d'Arras portrait of Bosch (c. 1550,
+ * attributed to Jacques Le Boucq; public domain; see ASSETS.md), with his grey
+ * hair carried round the back of the head. The face sits at the middle of the
+ * texture, which faces the viewer.
+ */
 export const faceTexture = () =>
-  cached('face', () =>
-    canvasTexture(32, (g, n) => {
-      const r = rng(17);
-      g.fillStyle = '#b58f6e';
-      g.fillRect(0, 0, n, n);
-      speckle(g, n, r, 60, ['#9c765a', '#c8a080', '#8a6248'], 1, 2);
-      // eyes and a long mouth, roughly where the front of the sphere maps
-      g.fillStyle = '#1a0d08';
-      g.fillRect(12, 13, 2, 2);
-      g.fillRect(18, 13, 2, 2);
-      g.fillRect(13, 20, 6, 1);
-    }),
-  );
+  cached('face', () => {
+    const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/stranger-face.png`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    return tex;
+  });
 
 /** The egg with hairline cracks, for a streak that has gone very far. */
 export const crackedEggTexture = () =>

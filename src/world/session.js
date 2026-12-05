@@ -27,6 +27,10 @@ import {
   shapeBeest,
   makeShadowHand,
   rollTint,
+  makePoop,
+  makeBloodDrop,
+  makeBloodSplat,
+  makeLockSpike,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -35,6 +39,7 @@ import {
 import { Particles } from './effects.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
+import { Belly } from '../sim/belly.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -43,6 +48,7 @@ const FIXED_DT = 1 / 60;
 const G_WORLD = 0x0001;
 const G_LID = 0x0002;
 const G_LOOSE = 0x0004;
+const G_GROUND = 0x0008; // the ground only (the lid lands on it, but passes the box walls)
 const groups = (member, filter) => (member << 16) | filter;
 
 /** The stranger with a faint lantern glow, so he shows in the dark. */
@@ -77,6 +83,8 @@ export class Session {
     this.animations = []; // functions (dt) => keepGoing
     this.timers = []; // { at, fn } in real time
     this.nudgeables = new Set(); // loose bodies moved by strokes (see nudge)
+    this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
+    this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
     resetMaterials();
 
     // --- scene
@@ -125,7 +133,7 @@ export class Session {
     this.scene.add(ground);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const c = RAPIER.ColliderDesc.cuboid(15, 0.5, 15).setTranslation(0, -0.5, 0).setFriction(0.9);
-    this.world.createCollider(c.setCollisionGroups(groups(G_WORLD, 0xffff)), body);
+    this.world.createCollider(c.setCollisionGroups(groups(G_WORLD | G_GROUND, 0xffff)), body);
     // Invisible walls keep loose things within the view.
     const walls = [
       [1.0, 1, 0, 0.05, 2, 3], // right
@@ -173,12 +181,13 @@ export class Session {
       );
       const inward = centre.clone().sub(mesh.position).setY(0).normalize();
       const wallEntity = {
+        pull: null, // { angle } while the front is being pulled down
+        springBack: 0,
         name: `${name} wall`,
         side: name,
         body,
         mesh,
         inward,
-        canFall: name !== 'back',
         taps: 0,
         shake: 0,
         fall: null, // { t, axis, pivot, offset, angle } while falling
@@ -186,18 +195,51 @@ export class Session {
         home: mesh.position.clone(),
         onTap: (e) => this.tapWall(wallEntity, e),
       };
+      if (name === 'front') {
+        // Once the sides are down, the front is pulled flat: drag it toward you.
+        Object.assign(wallEntity, {
+          onDragStart: () => {
+            if (!this.sidesDown || wallEntity.fallen || wallEntity.fall) return sfx.knock(0.6);
+            wallEntity.pull = { angle: 0 };
+            sfx.creak(0.6);
+          },
+          onDragMove: (e) => {
+            if (!wallEntity.pull) return;
+            const deg = Math.max(0, (e.totalDy / e.cssHeight) * tuning.box.frontPullDegPerScreen);
+            wallEntity.pull.angle = Math.min(Math.PI / 2, (deg * Math.PI) / 180);
+            if (Math.abs(e.dy) > 2) sfx.creak(0.4);
+          },
+          onDragEnd: () => {
+            const pull = wallEntity.pull;
+            if (!pull) return;
+            wallEntity.pull = null;
+            if (pull.angle >= (tuning.box.frontFallsPastDeg * Math.PI) / 180) this.dropWall(wallEntity, pull.angle, 1);
+            else wallEntity.springBack = pull.angle; // not far enough: it swings back up
+          },
+        });
+      }
       mesh.traverse((o) => (o.userData.entity = wallEntity));
       this.pickables.push(mesh);
       this.walls[name] = wallEntity;
     }
   }
 
-  /** A tap on a wall. From the inside, enough of them knock it flat. */
+  /** Both side walls are down, so the front and back can come down too. */
+  get sidesDown() {
+    return this.walls.left.fallen && this.walls.right.fallen;
+  }
+
+  /**
+   * A tap on a wall. The side walls fall to enough taps from the inside (on the inside
+   * face or the top edge). Once both are down, the back wall, and the lid hinged to it,
+   * falls the same way; the front is pulled down instead (see the front wall's drag).
+   */
   tapWall(wall, e) {
-    // Its inside face, or its top edge (knocking down on the rim from inside the box).
     const fromInside = e.normal && (e.normal.dot(wall.inward) > 0.5 || e.normal.y > 0.7);
-    if (!fromInside || !wall.canFall || wall.fallen || wall.fall) {
+    const canFallNow = wall.side === 'left' || wall.side === 'right' || (wall.side === 'back' && this.sidesDown);
+    if (!fromInside || !canFallNow || wall.fallen || wall.fall) {
       sfx.knock(0.8);
+      if (wall.side === 'front' && this.sidesDown && !wall.fallen) wall.shake = 0.6; // loose now: pull it
       return;
     }
     wall.taps++;
@@ -209,13 +251,21 @@ export class Session {
   }
 
   /** The wall tips outward about its bottom outer edge and lands flat. */
-  dropWall(wall) {
+  dropWall(wall, angle = 0, vel = 0) {
     const { w, d, wall: t } = BOX;
     const out = wall.inward.clone().negate();
     // pivot: bottom outer edge; axis: along the wall, turning the top outward
     const pivot = new THREE.Vector3(wall.home.x + out.x * (t / 2), 0, wall.home.z + out.z * (t / 2));
     const axis = new THREE.Vector3(0, 1, 0).cross(out).normalize();
-    wall.fall = { t: 0, axis, pivot, offset: wall.home.clone().sub(pivot), angle: 0, vel: 0 };
+    wall.fall = { t: 0, axis, pivot, offset: wall.home.clone().sub(pivot), angle, vel };
+    wall.pull = null;
+    if (wall.side === 'back') {
+      // the lid goes with it, flopping loose on its hinge
+      this.lid.joint.setLimits(-Math.PI, Math.PI);
+      this.lid.joint.configureMotorPosition(0, 0, 0.2);
+      this.lid.loose = true;
+      this.lid.body.wakeUp();
+    }
     sfx.creak(1);
     this.events.dispatchEvent({ type: 'wallFalling', wall: wall.side });
   }
@@ -245,12 +295,34 @@ export class Session {
         wall.body.setNextKinematicRotation(q);
         wall.mesh.position.copy(p);
         wall.mesh.quaternion.copy(q);
+      } else if (wall.pull || wall.springBack > 0) {
+        let a;
+        if (wall.pull) a = wall.pull.angle;
+        else {
+          wall.springBack = Math.max(0, wall.springBack - dt * 3);
+          a = wall.springBack;
+          if (a === 0) sfx.knock(0.6);
+        }
+        this.poseWall(wall, a);
       } else if (wall.shake > 0 && !wall.fallen) {
         wall.shake = Math.max(0, wall.shake - dt * 4);
         const j = wall.shake * 0.006 * Math.sin(this.time * 80);
         wall.mesh.position.copy(wall.home).addScaledVector(wall.inward, j);
       }
     }
+  }
+
+  /** Tip a wall outward by `angle` about its bottom outer edge (while being pulled). */
+  poseWall(wall, angle) {
+    const out = wall.inward.clone().negate();
+    const pivot = new THREE.Vector3(wall.home.x + out.x * (BOX.wall / 2), 0, wall.home.z + out.z * (BOX.wall / 2));
+    const axis = new THREE.Vector3(0, 1, 0).cross(out).normalize();
+    const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+    const p = wall.home.clone().sub(pivot).applyQuaternion(q).add(pivot);
+    wall.body.setNextKinematicTranslation(p);
+    wall.body.setNextKinematicRotation(q);
+    wall.mesh.position.copy(p);
+    wall.mesh.quaternion.copy(q);
   }
 
   /** Which sides are open (their wall has fallen). */
@@ -270,12 +342,13 @@ export class Session {
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(BOX.w / 2, t / 2, d / 2)
         .setDensity(400)
-        .setCollisionGroups(groups(G_LID, G_LOOSE)),
+        .setCollisionGroups(groups(G_LID, G_LOOSE | G_GROUND)),
       body,
     );
+    // Hinged to the back wall, so if that wall comes down the lid goes with it.
     const joint = this.world.createImpulseJoint(
-      RAPIER.JointData.revolute({ x: 0, y: h, z: -d / 2 }, { x: 0, y: -t / 2, z: -d / 2 }, { x: -1, y: 0, z: 0 }),
-      this.boxBody,
+      RAPIER.JointData.revolute({ x: 0, y: h / 2, z: -BOX.wall / 2 }, { x: 0, y: -t / 2, z: -d / 2 }, { x: -1, y: 0, z: 0 }),
+      this.walls.back.body,
       body,
       true,
     );
@@ -299,20 +372,24 @@ export class Session {
       },
       onTap: () => sfx.knock(0.7),
       onDragStart: () => {
+        if (lid.loose) return;
         lid.dragging = true;
         lid.startAngle = lid.angle();
       },
       onDragMove: (e) => {
+        if (lid.loose) return;
         const deg = (-e.totalDy / e.cssHeight) * tuning.lid.dragDegPerScreen;
         const target = Math.max(0, Math.min(tuning.lid.maxAngle * DEG, lid.startAngle + deg * DEG));
         joint.configureMotorPosition(target, 600, 50);
         if (lid.locked && target > tuning.lid.lockedPlay * DEG) this.lock.strain();
       },
       onDragEnd: () => {
+        if (lid.loose) return;
         lid.dragging = false;
         joint.configureMotorPosition(0, 0, 0.6);
       },
       update: (dt) => {
+        if (lid.loose) return; // down with the back wall: just a piece of wood now
         const a = lid.angle();
         const w = (a - lid.prevAngle) / Math.max(dt, 1e-4);
         if (Math.abs(w) > 0.8 && !lid.locked) sfx.creak(Math.abs(w) / 4);
@@ -372,14 +449,44 @@ export class Session {
           sfx.rattle(1);
           sfx.buzz(12);
           if (lock.taps >= tuning.lock.tapsToBreak) lock.breakOff();
+        } else if (lock.sharp) {
+          lock.prick();
         } else {
-          // Taps on the fallen lock (sharpening comes in a later milestone).
+          // Taps on the fallen lock break it into a sharp edge.
           lock.looseTaps++;
           sfx.tink(1);
           body.applyImpulse({ x: (Math.random() - 0.5) * 0.05, y: 0.12, z: 0 }, true);
           body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.004, y: 0, z: (Math.random() - 0.5) * 0.004 }, true);
+          if (lock.looseTaps >= tuning.lock.tapsToSharpen) lock.sharpen();
         }
       },
+      /** The shackle snaps off, leaving a jagged spike of iron. */
+      sharpen: () => {
+        lock.sharp = true;
+        sfx.lockClick();
+        sfx.tink(1);
+        mesh.userData.shackle.visible = false;
+        const spike = makeLockSpike();
+        spike.position.set(0.02, 0.05, 0);
+        spike.rotation.z = -0.35;
+        mesh.add(spike);
+        lock.spike = spike;
+      },
+      /** Tapping the spike pricks the finger: a drop of blood is left on the iron. */
+      prick: () => {
+        sfx.prick();
+        sfx.buzz(25);
+        lock.shake = 0.5;
+        if (lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
+        lock.lastPrick = this.time;
+        lock.drop = this.spawnBloodDrop(lock);
+      },
+      sharp: false,
+      spike: null,
+      drop: null,
+      lastPrick: -Infinity,
+      holdToPick: () => !lock.attached, // once loose it's picked up like anything else
+      onRollMove: (e) => !lock.attached && this.nudge(lock, e, 0.9, 1.4),
       breakOff: () => {
         lock.attached = false;
         sfx.lockClick();
@@ -427,6 +534,7 @@ export class Session {
     };
     mesh.traverse((o) => (o.userData.entity = lock));
     this.pickables.push(mesh);
+    this.nudgeables.add(lock);
     this.lock = lock;
   }
 
@@ -460,6 +568,7 @@ export class Session {
     if (flat('front', Math.abs(x) <= w / 2 && z > d / 2 && z < d / 2 + h)) return wall;
     if (flat('left', x < -w / 2 && x > -w / 2 - h && Math.abs(z) < d / 2)) return wall;
     if (flat('right', x > w / 2 && x < w / 2 + h && Math.abs(z) < d / 2)) return wall;
+    if (flat('back', Math.abs(x) <= w / 2 && z < -d / 2 && z > -d / 2 - h)) return wall;
     return 0;
   }
 
@@ -508,26 +617,20 @@ export class Session {
           body.applyImpulse({ x: (Math.random() - 0.5) * 0.004, y: 0.012, z: (Math.random() - 0.5) * 0.004 }, true);
           body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.0002, y: (Math.random() - 0.5) * 0.0002, z: 0 }, true);
         },
-        onDragStart: (e) => {
-          tuft.held = { target: new THREE.Vector3(), height: body.translation().y + 0.18 };
-          this.dragTarget(e.ndc, tuft.held);
-          sfx.rustle(1);
-        },
-        onDragMove: (e) => {
-          this.dragTarget(e.ndc, tuft.held);
-          if (Math.abs(e.dx) + Math.abs(e.dy) > 3) sfx.rustle(0.5);
-        },
-        onDragEnd: () => {
-          tuft.held = null;
-          sfx.rustle(0.8);
-        },
+        food: { kind: 'straw', amount: 1 },
+        onPick: () => sfx.rustle(1),
+        onCarry: (e) => Math.abs(e.dx) + Math.abs(e.dy) > 3 && sfx.rustle(0.5),
+        onDrop: () => sfx.rustle(0.8),
+        onRollMove: (e) => this.nudge(tuft, e, 0.9, 1.4),
         update: () => {
-          if (tuft.held) this.holdBody(body, tuft.held);
           this.impactSound(tuft, (s) => sfx.rustle(0.4 + s));
         },
       };
+      this.holdable(tuft, 0.18);
       mesh.userData.entity = tuft;
       this.pickables.push(mesh);
+      this.nudgeables.add(tuft);
+      this.foods.add(tuft);
       this.tufts.push(tuft);
     }
   }
@@ -789,6 +892,7 @@ export class Session {
         this.dustPuff(body.translation(), charred, 4);
         if (shard.scale < cfg.dustBelow) return shard.crumble();
         mesh.scale.setScalar(shard.scale);
+        shard.food.amount = shard.scale;
         this.world.removeCollider(shard.collider, true);
         shard.collider = makeCollider(shard.scale);
         // a chip flies off as it breaks
@@ -796,19 +900,19 @@ export class Session {
         body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 2e-5, y: 0, z: (Math.random() - 0.5) * 2e-5 }, true);
       },
       onRollMove: (e) => this.nudge(shard, e, 0.9, 1.4),
+      food: { kind: 'shell', amount: 1 },
+      onPick: () => sfx.tink(0.3),
       crumble: () => {
         this.dustPuff(body.translation(), charred, 10);
         sfx.rustle(0.6);
-        this.scene.remove(mesh);
-        this.synced = this.synced.filter((x) => x !== sync);
-        this.pickables = this.pickables.filter((x) => x !== mesh);
-        this.nudgeables.delete(shard);
-        this.world.removeRigidBody(body);
+        this.removeLoose(shard);
       },
     };
+    this.holdable(shard, 0.15);
     mesh.userData.entity = shard;
     this.pickables.push(mesh);
     this.nudgeables.add(shard);
+    this.foods.add(shard);
   }
 
   /** A little cloud of shell dust (or ash). */
@@ -838,6 +942,150 @@ export class Session {
     if (v.length() > maxSpeed) v.setLength(maxSpeed);
     entity.push = { v, at: this.time };
     if (Math.abs(e.dx) + Math.abs(e.dy) > 3) sfx.rustle(0.2);
+  }
+
+  /**
+   * Make a loose entity (with .body) something you press and hold to pick up, carry,
+   * and drop or flick. Hooks: onPick, onCarry(e), onDrop.
+   */
+  holdable(ent, lift = 0.15) {
+    ent.holdToPick = true;
+    ent.onDragStart = (e) => {
+      if (ent.gone) return;
+      ent.held = { target: new THREE.Vector3(), height: ent.body.translation().y + lift, lift };
+      this.dragTarget(e.ndc, ent.held, ent.body.translation());
+      ent.body.wakeUp();
+      ent.onPick?.();
+    };
+    ent.onDragMove = (e) => {
+      if (!ent.held) return;
+      this.dragTarget(e.ndc, ent.held, ent.body.translation());
+      ent.onCarry?.(e);
+    };
+    ent.onDragEnd = () => {
+      if (!ent.held) return;
+      ent.held = null;
+      ent.onDrop?.();
+    };
+    this.holdables.add(ent);
+  }
+
+  /** Take a loose entity out of the world (eaten, crumbled, splashed). */
+  removeLoose(ent) {
+    ent.gone = true;
+    ent.held = null;
+    this.scene.remove(ent.mesh);
+    this.synced = this.synced.filter((x) => x.body !== ent.body);
+    this.pickables = this.pickables.filter((x) => x !== ent.mesh);
+    this.nudgeables.delete(ent);
+    this.holdables.delete(ent);
+    this.foods.delete(ent);
+    this.world.removeRigidBody(ent.body);
+  }
+
+  updateHeld() {
+    for (const ent of this.holdables) if (ent.held) this.holdBody(ent.body, ent.held);
+  }
+
+  /** A drop of blood on the lock's spike: it stays on the iron until picked up. */
+  spawnBloodDrop(lock) {
+    const mesh = makeBloodDrop();
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.011).setDensity(1000).setCollisionGroups(groups(G_LOOSE, G_WORLD)),
+      body,
+    );
+    const tip = () => lock.spike.localToWorld(lock.spike.userData.tip.clone());
+    const drop = {
+      name: 'blood',
+      body,
+      mesh,
+      onMetal: true,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'blood', amount: 1 },
+      onTap: () => sfx.squelch(0.15),
+      onPick: () => {
+        if (drop.onMetal) {
+          drop.onMetal = false;
+          lock.drop = null;
+          body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+        }
+      },
+      update: () => {
+        if (drop.onMetal) {
+          const p = tip();
+          body.setNextKinematicTranslation(p);
+          mesh.position.copy(p);
+          return;
+        }
+        // dropped where nothing eats it: it splashes on the ground and is gone
+        if (!drop.held) {
+          this.impactSound(drop, () => {
+            const p = body.translation();
+            const splat = makeBloodSplat();
+            splat.position.set(p.x, this.groundHeight(p.x, p.z) + 0.004, p.z);
+            this.scene.add(splat);
+            sfx.drip();
+            this.removeLoose(drop);
+          });
+        }
+      },
+    };
+    this.holdable(drop, 0.12);
+    mesh.userData.entity = drop;
+    this.pickables.push(mesh);
+    this.synced.push({ body, object: mesh, skip: () => drop.onMetal });
+    this.foods.add(drop);
+    this.blood = this.blood ?? new Set();
+    this.blood.add(drop);
+    return drop;
+  }
+
+  /** The beest's dropping: a loose, pick-up-able, nudgeable lump. Eating it does no good. */
+  spawnPoop(at, quality) {
+    const mesh = makePoop(quality, Math.floor(Math.random() * 1e6));
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y + 0.03, at.z).setLinearDamping(2).setAngularDamping(3),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.capsule(0.025, 0.018)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)))
+        .setDensity(400)
+        .setFriction(1.5)
+        .setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
+      body,
+    );
+    const poop = {
+      name: 'poop',
+      body,
+      mesh,
+      quality,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'poop', amount: 1 },
+      squash: 0,
+      onTap: () => {
+        sfx.squelch(0.5 + 0.4 * (1 - quality));
+        poop.squash = 1;
+      },
+      onRollMove: (e) => this.nudge(poop, e, 0.9, 1.2),
+      onPick: () => sfx.squelch(0.3),
+      onDrop: () => sfx.squelch(0.2),
+      update: (dt) => {
+        poop.squash = Math.max(0, poop.squash - dt * 4);
+        mesh.scale.set(1 + 0.25 * poop.squash, 1 - 0.35 * poop.squash, 1 + 0.25 * poop.squash);
+      },
+    };
+    this.holdable(poop, 0.12);
+    mesh.traverse((o) => (o.userData.entity = poop));
+    this.pickables.push(mesh);
+    this.synced.push({ body, object: mesh });
+    this.nudgeables.add(poop);
+    this.foods.add(poop);
+    this.poops = this.poops ?? new Set();
+    this.poops.add(poop);
+    sfx.plop(1 - quality);
   }
 
   /** Apply recent nudges to loose bodies (called each frame). */
@@ -962,7 +1210,10 @@ export class Session {
    */
   spawnBeest(at, traits) {
     const cfg = tuning.beest;
-    const t = traits;
+    const t = { ...traits }; // its own copy: bad food changes it
+    this.traits = t;
+    const belly = new Belly(t);
+    const food = tuning.food;
     const mesh = makeBeest();
     mesh.rotation.order = 'YXZ'; // turn first, then roll onto its side about its own length
     const look = shapeBeest(mesh, t, Math.floor(Math.random() * 1e6));
@@ -985,7 +1236,7 @@ export class Session {
       return {
         xMin: open.left ? -far : -lim.x,
         xMax: open.right ? far : lim.x,
-        zMin: -lim.z,
+        zMin: open.back ? -far : -lim.z,
         zMax: open.front ? far : lim.z,
       };
     };
@@ -1026,6 +1277,67 @@ export class Session {
       darkness: 0, // seconds spent in the dark, eased back down in the light
       hands: null,
       taken: null,
+      belly,
+      eating: null, // { t, kind, chews } while chewing
+      whimperIn: 2,
+      whimper: 0, // beak open in a whimper
+      refuse: 0, // head turned away from food it doesn't want
+      lastRefuse: -Infinity,
+      gurgleIn: 3,
+      gurgle: 0,
+      poopsDue: [], // qualities of digested meals waiting to come out
+      squat: 0,
+      /** The tip of its beak, in the world. */
+      mouth: () => parts.beak.getWorldPosition(new THREE.Vector3()),
+      /** Food close to the beak: eat it if hungry, turn away if not. */
+      checkFood: () => {
+        if (beest.eating || beest.hop || !['idle', 'wobble', 'fallen'].includes(beest.state)) return;
+        const m = beest.mouth();
+        for (const f of this.foods) {
+          if (f.gone) continue;
+          const p = f.body.translation();
+          if (m.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) > food.reach) continue;
+          if (belly.wantsFood) return beest.eat(f);
+          if (f.held && this.time - beest.lastRefuse > 1.5) {
+            beest.lastRefuse = this.time;
+            beest.refuse = 1;
+            sfx.huff();
+          }
+          return;
+        }
+      },
+      eat: (f) => {
+        const kind = f.food.kind;
+        const amount = f.food.amount;
+        this.removeLoose(f);
+        belly.eat(kind, amount);
+        beest.eating = { t: 0, kind, chews: 0 };
+        beest.peck = 1;
+        if (kind === 'poop') beest.jerk = 0.6;
+        sfx.chew(kind);
+      },
+      /** The nearest food lying about, if it's close enough to go after. */
+      nearestFood: () => {
+        let best = null;
+        let bestD = food.seekRange;
+        for (const f of this.foods) {
+          if (f.gone || f.held || f.onMetal) continue;
+          const p = f.body.translation();
+          const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+          if (d < bestD) {
+            best = f;
+            bestD = d;
+          }
+        }
+        return best;
+      },
+      die: (how) => {
+        if (beest.state === 'dead') return;
+        beest.state = 'dead';
+        beest.eating = null;
+        sfx.peep(0.4);
+        this.afterDelay(2.5, () => this.events.dispatchEvent({ type: 'beestDead', how }));
+      },
       onTap: () => {
         if (beest.state === 'dead') return sfx.squelch(0.3);
         sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
@@ -1154,6 +1466,7 @@ export class Session {
           sfx.squawk(1.2);
           sfx.darkStir(1);
           this.afterDelay(0.35, () => sfx.deathCry());
+          this.afterDelay(1.5, () => sfx.crunch()); // and then it's over
           this.afterDelay(dark.snatchSec + 1.5, () => this.events.dispatchEvent({ type: 'beestDead', how: 'taken by the dark' }));
           return true;
         }
@@ -1181,10 +1494,65 @@ export class Session {
           }
         }
       },
-      update: (dt) => {
+      update: (dt, gameDt = dt) => {
         beest.t += dt;
         if (beest.state === 'taken') return beest.updateDark(dt);
         const st = beest.state;
+        const alive = !['dead', 'weak', 'taken'].includes(st);
+        if (alive) {
+          belly.update(gameDt);
+          beest.checkFood();
+        }
+        // chewing
+        if (beest.eating) {
+          const e = beest.eating;
+          e.t += dt;
+          const chews = Math.floor(e.t / 0.26);
+          if (chews > e.chews) {
+            e.chews = chews;
+            sfx.chew(e.kind);
+          }
+          if (e.t >= food.chewSec) {
+            beest.eating = null;
+            sfx.smack();
+            beest.gurgleIn = 1.5;
+          }
+        }
+        if (alive && !beest.eating) {
+          // a hungry whimper now and then
+          if (belly.hungry) {
+            beest.whimperIn -= dt;
+            if (beest.whimperIn <= 0) {
+              const r = tuning.hunger.whimperEverySec;
+              beest.whimperIn = r[0] + Math.random() * (r[1] - r[0]);
+              beest.whimper = 1;
+              beest.lookAt = 1;
+              sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / tuning.hunger.starveSec));
+            }
+          }
+          // gurgles while something's going through
+          if (belly.digesting.length) {
+            beest.gurgleIn -= dt;
+            if (beest.gurgleIn <= 0) {
+              const r = tuning.gut.gurgleEverySec;
+              beest.gurgleIn = r[0] + Math.random() * (r[1] - r[0]);
+              beest.gurgle = 1;
+              sfx.gurgle(0.7 + 0.5 * (1 - belly.gut));
+            }
+          }
+          // squat and poop
+          if (beest.poopsDue.length && st === 'idle' && !beest.hop && beest.squat <= 0) beest.squat = 1;
+        }
+        if (beest.squat > 0) {
+          const before = beest.squat;
+          beest.squat = Math.max(0, beest.squat - dt / 0.9);
+          if (before > 0.35 && beest.squat <= 0.35 && beest.poopsDue.length) {
+            const q = beest.poopsDue.shift();
+            const back = new THREE.Vector3(-Math.cos(beest.heading), 0, Math.sin(beest.heading)).multiplyScalar(0.1);
+            this.spawnPoop(pos.clone().add(back).setY(pos.y), q);
+            beest.jerk = 0.5;
+          }
+        }
 
         // --- what it does
         if (st === 'wobble' && beest.t >= cfg.wobbleSec) beest.state = 'idle';
@@ -1203,7 +1571,7 @@ export class Session {
             this.afterDelay(3, () => this.events.dispatchEvent({ type: 'beestDead', how: 'too weak' }));
           }
         }
-        if (beest.state === 'idle' && !beest.hop) {
+        if (beest.state === 'idle' && !beest.hop && !beest.eating && beest.squat <= 0) {
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -1213,7 +1581,17 @@ export class Session {
           if (beest.hopIn <= 0 && beest.pecks <= 0) {
             beest.hopIn = rand(cfg.hopEverySec) / pace;
             const roll = Math.random();
-            if (roll < 0.25) {
+            const snack = belly.hungry && beest.nearestFood();
+            if (snack) {
+              // go after it: land with its beak over the food
+              const p = snack.body.translation();
+              const to = new THREE.Vector3(p.x, 0, p.z);
+              const dir = to.clone().sub(pos).setY(0);
+              const d = dir.length();
+              if (d > 0.09) beest.startHop(pos.clone().add(dir.setLength(Math.min(d - 0.08, 0.18))));
+              else beest.heading = Math.atan2(-dir.z, dir.x);
+              beest.hopIn = 0.4;
+            } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
               sfx.rustle(0.3);
             } else if (roll < 0.25 + 0.3 * t.wit) {
@@ -1258,6 +1636,13 @@ export class Session {
         beest.startle = Math.max(0, beest.startle - dt * 2);
         beest.jerk = Math.max(0, beest.jerk - dt * 4);
         beest.lookAt = Math.max(0, beest.lookAt - dt);
+        beest.whimper = Math.max(0, beest.whimper - dt * 1.8);
+        beest.refuse = Math.max(0, beest.refuse - dt * 1.2);
+        beest.gurgle = Math.max(0, beest.gurgle - dt * 2);
+        const chewing = beest.eating ? Math.abs(Math.sin(beest.eating.t * 12)) : 0;
+        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper);
+        parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
+        parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const sz = cfg.size;
         mesh.scale.set(sz * (1 + 0.15 * beest.squash), sz * (1 - 0.18 * beest.squash), sz * (1 + 0.15 * beest.squash));
 
@@ -1273,7 +1658,9 @@ export class Session {
         const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
         parts.head.rotation.z =
           -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) - droop + 0.5 * Math.min(1, beest.lookAt);
-        parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003;
+        parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
+        parts.body.position.y = 0.1 - 0.03 * Math.sin(Math.PI * beest.squat);
+        parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         parts.legs.forEach((leg, i) => {
           const kick = beest.state === 'fallen' ? Math.sin(beest.t * 18 + i * 2) * 0.6 : 0;
           leg.rotation.z = beest.hop ? -0.5 : Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
@@ -1295,6 +1682,8 @@ export class Session {
         });
       },
     };
+    belly.on('starved', () => beest.die('starved'));
+    belly.on('poop', ({ quality }) => beest.poopsDue.push(quality));
     mesh.traverse((o) => (o.userData.entity = beest));
     this.pickables.push(mesh);
     this.beest = beest;
@@ -1459,6 +1848,7 @@ export class Session {
     this.egg.burn = { t: 0, origin: new THREE.Vector3(p.x, p.y, p.z) };
     this.egg.mesh.userData.entity = null;
     for (const tuft of this.tufts) tuft.held = null;
+    for (const tuft of this.tufts) this.foods.delete(tuft); // burnt straw is no food
     sfx.fireStart(tuning.fail.burnSpreadSec);
     sfx.buzz(80);
   }
@@ -1524,6 +1914,7 @@ export class Session {
       this.crackCharred();
     }
     for (const tuft of this.tufts) {
+      if (tuft.gone) continue;
       const p = tuft.body.translation();
       const dist = Math.hypot(p.x - burn.origin.x, p.z - burn.origin.z);
       if (dist < reach) tuft.burned = Math.min(1, tuft.burned + dt / 1.5);
@@ -1614,7 +2005,7 @@ export class Session {
   // ---------------------------------------------------------------- helpers
 
   /** Point under the finger on a level plane at the held object's height. */
-  dragTarget(ndc, held) {
+  dragTarget(ndc, held, from = null) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -held.height);
@@ -1623,7 +2014,25 @@ export class Session {
       hit.x = Math.max(-0.9, Math.min(0.9, hit.x));
       hit.z = Math.max(-1.0, Math.min(1.25, hit.z));
       held.target.copy(hit);
+      // Carried just above whatever is below it, lifted over a standing wall when
+      // crossing into or out of the box.
+      if (held.lift !== undefined) {
+        let h = this.groundHeight(hit.x, hit.z) + held.lift;
+        if (from && this.crossesWall(from, hit)) h = BOX.h + 0.12;
+        held.height = h;
+        held.target.y = h;
+      }
     }
+  }
+
+  /** Would moving from a to b pass through a wall that's still standing? */
+  crossesWall(a, b) {
+    const { w, d } = BOX;
+    const inside = (p) => Math.abs(p.x) < w / 2 && Math.abs(p.z) < d / 2;
+    if (inside(a) === inside(b)) return false;
+    const out = inside(a) ? b : a;
+    const side = Math.abs(out.z) / (d / 2) > Math.abs(out.x) / (w / 2) ? (out.z > 0 ? 'front' : 'back') : out.x > 0 ? 'right' : 'left';
+    return !this.walls[side].fallen;
   }
 
   /** Pull a held body toward its drag target. */
@@ -1701,7 +2110,8 @@ export class Session {
     }
     if (steps === 4) this.accum = 0;
 
-    for (const { body, object } of this.synced) {
+    for (const { body, object, skip } of this.synced) {
+      if (skip?.()) continue;
       const p = body.translation();
       const q = body.rotation();
       object.position.set(p.x, p.y, p.z);
@@ -1711,12 +2121,15 @@ export class Session {
     this.lid.update(realDt);
     this.updateWalls(realDt);
     this.updateNudged(realDt);
+    this.updateHeld();
+    for (const drop of this.blood ?? []) if (!drop.gone) drop.update();
+    for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt);
     this.lock.update(realDt);
-    for (const tuft of this.tufts) tuft.update(realDt);
+    for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
     this.fetus?.update(realDt);
     this.egg.update(realDt, dt);
     if (this.egg.burn) this.updateBurn(realDt);
-    this.beest?.update(realDt);
+    this.beest?.update(realDt, dt);
     this.smoke.update(realDt);
     this.flames.update(realDt);
 

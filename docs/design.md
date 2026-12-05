@@ -33,6 +33,8 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   and a limited colour palette.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
+- **The stranger:** his face is the Recueil d'Arras portrait of Bosch (c. 1550), with the pale
+  soft cap from that drawing and grey hair to his shoulders, over a dark robe.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
@@ -50,7 +52,8 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
 | **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
-| **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
+| **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
+| **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger; let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
 - A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
@@ -91,10 +94,14 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
 - Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
   tufts of straw on it and an egg nestled in the middle.
-- **The walls can come down.** Tapping a wall's inside face, or its top edge, `box.wallTapsToFall`
-  times makes it tip outward and land flat with a thud (it creaks on the last taps). The back
-  wall holds the lid's hinge and never falls. Once a wall is down, the egg, the straw and the
-  beest can leave the box on that side.
+- **The walls can come down,** in order:
+  1. The side walls: tapping one's inside face, or its top edge, `box.wallTapsToFall` times makes
+     it tip outward and land flat with a thud (it creaks on the last taps).
+  2. Once both sides are down, the front is loose: drag it toward you to pull it down. Let go
+     past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
+  3. Also once both sides are down, the back wall falls to taps like the sides did, taking the
+     lid (hinged to it) down with it.
+  Once a wall is down, the egg, the straw and the beest can leave the box on that side.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
 
@@ -241,22 +248,38 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
   back to the light (on its own, or nudged there with strokes) they sink away again.
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
-  is heard off screen, echoing (fail: taken by the dark).
+  is heard off screen, echoing, then a crunch (fail: taken by the dark).
 - Once a wall is down the camera pulls back to show the dark around the box.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
   Bond meter, for later.)
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
   streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
-- **Hunger:** `hunger.firstAfterSec` after hatching, it gets hungry and whimpers. If it isn't fed
-  within `hunger.starveSec`, it dies of starvation. Each meal resets the hunger timer.
+- **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
+  A hungry beest gives a small whimper every `hunger.whimperEverySec` (beak open, looking up at
+  you) and goes after food lying within `food.seekRange`. If it isn't fed within
+  `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
+  hunger down by that food's `hunger` value.
+- **Eating:** bring food to its beak (carry it there, or drop it nearby for it to find). If it's
+  hungry enough (hunger at least `hunger.fullBelow`) it snatches it and chews for
+  `food.chewSec`, with crunching, rustling or wet chewing sounds depending on the food, and a
+  lip-smack at the end. Otherwise it turns its head away with a huff.
+- **Digestion:** each meal takes `gut.digestSec` to pass through. Meanwhile its belly gurgles
+  and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, and leaves a dropping behind
+  it: a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
+  health falls below `gut.sicklyBelow`.
+- **Gut health and diet** are tracked from the first meal: gut health starts from vigour, each
+  real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
+  (plant, animal, iron, calcium, and how much poop) will decide its evolution.
 
 #### Food
 
-| Food | How to get it | Supply |
-|---|---|---|
-| **Straw** | Drag one of the loose tufts from the box to the creature | Runs out: the box holds `straw.tufts` tufts |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
-| **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
+| Food | How to get it | Gives | Supply |
+|---|---|---|---|
+| **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a jagged iron spike. Tap the spike to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone | Animal, iron | One drop at a time, one per `blood.cooldownSec` |
+| **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
+| **Poop** | Its own droppings | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
+| **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
 The game records what the creature has eaten (straw, blood, bone) for its evolution.
 
@@ -361,6 +384,19 @@ in `src/tuning.js`.
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |
+| `input.holdMs` | 350 | Press-and-hold to pick up |
+| `box.frontFallsPastDeg` | 40 | |
+| `hunger.fullBelow` | 0.15 | |
+| `hunger.whimperEverySec` | 3–6 | Real time |
+| `food.straw.hunger` | 0.4 | |
+| `food.blood.hunger` | 0.3 | |
+| `food.shell.hunger` | 0.2 | Per whole piece |
+| `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
+| `food.reach` | 0.12 | |
+| `food.seekRange` | 0.45 | |
+| `gut.digestSec` | 25 | |
+| `gut.gurgleEverySec` | 3–7 | Real time |
+| `gut.sicklyBelow` | 0.5 | |
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |

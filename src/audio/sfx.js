@@ -403,3 +403,103 @@ export function darkStir(strength = 1) {
   const t = ctx.currentTime;
   noise(t, 0.5, { type: 'lowpass', freq: 220, gain: 0.35 * strength, attack: 0.15 });
 }
+
+/** A small hungry whimper: a thin, wavering, falling whine. */
+export function whimper(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(1250, t);
+  o.frequency.linearRampToValueAtTime(1350, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.55);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 11;
+  const vibGain = ctx.createGain();
+  vibGain.gain.value = 30;
+  vib.connect(vibGain).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.12 * strength, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(master);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + 0.65);
+  vib.stop(t + 0.65);
+}
+
+/** One chew. kind changes the texture: crunchy shell, rustly straw, wet blood or poop. */
+export function chew(kind = 'straw') {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (kind === 'shell') {
+    noise(t, 0.04, { type: 'highpass', freq: 2200, gain: 0.25 });
+    noise(t + 0.02, 0.03, { freq: 1500, q: 3, gain: 0.2 });
+  } else if (kind === 'straw') {
+    noise(t, 0.07, { type: 'highpass', freq: 3000, gain: 0.14, attack: 0.01 });
+  } else {
+    squelch(kind === 'poop' ? 0.35 : 0.25);
+  }
+}
+
+/** A lip-smack when it's done eating. */
+export function smack() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.015, { freq: 1800, q: 4, gain: 0.35 });
+  noise(t + 0.09, 0.015, { freq: 2100, q: 4, gain: 0.3 });
+}
+
+/** A digestive gurgle: low, bubbling, wobbling in pitch. */
+export function gurgle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 3 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) {
+    const at = t + i * (0.05 + Math.random() * 0.06);
+    const f = 90 + Math.random() * 140;
+    tone(at, 0.09, { freq: f, endFreq: f * (1.3 + Math.random() * 0.6), type: 'sine', gain: 0.18 * strength });
+  }
+}
+
+/** Something soft landing: a plop. */
+export function plop(wet = 0) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.12, { freq: 220, endFreq: 90, gain: 0.35 });
+  if (wet > 0.3) squelch(0.4 * wet);
+}
+
+/** The finger pricked on the sharp iron. */
+export function prick() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.05, { freq: 3200, endFreq: 2800, type: 'square', gain: 0.05 });
+  noise(t, 0.03, { type: 'highpass', freq: 5000, gain: 0.25 });
+}
+
+/** A drop of something wet hitting the ground. */
+export function drip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.06, { freq: 1400, endFreq: 600, gain: 0.12 });
+}
+
+/** A short refusal: a huffy little grunt. */
+export function huff() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.1, { type: 'lowpass', freq: 900, gain: 0.25, attack: 0.01 });
+}
+
+/** Bones giving way, out in the dark. */
+export function crunch() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const at = t + i * (0.03 + Math.random() * 0.05);
+    noise(at, 0.05 + Math.random() * 0.04, { type: 'bandpass', freq: 600 + Math.random() * 1600, q: 2, gain: 0.45 });
+  }
+  tone(t, 0.25, { freq: 120, endFreq: 50, gain: 0.35 });
+}

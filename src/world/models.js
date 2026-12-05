@@ -39,7 +39,10 @@ function materials() {
   mat.strand = ps1Lambert({ color: 0xffffff });
   mat.robe = ps1Lambert({ map: robeTexture() });
   mat.face = ps1Lambert({ map: faceTexture(), flatShading: false });
-  mat.hat = ps1Lambert({ color: 0x3a1410 });
+  mat.hat = ps1Lambert({ color: 0x1c1614 });
+  mat.cap = ps1Lambert({ color: 0xd2cabe }); // pale, like the cap in the portrait
+  mat.hand = ps1Lambert({ color: 0xc49a80 });
+  mat.hair = ps1Lambert({ color: 0x8e8880, side: THREE.DoubleSide });
   mat.shadow = ps1Basic({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
   return mat;
 }
@@ -197,24 +200,42 @@ export function makeStranger() {
   shoulders.scale.set(1.3, 0.7, 0.9);
   shoulders.position.y = 1.42;
   g.add(shoulders);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), m.face);
+  // a long head wearing the face from the Recueil d'Arras portrait of Bosch
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), m.face);
   head.position.y = 1.63;
-  head.rotation.y = -Math.PI / 2; // put the painted face toward the viewer
+  head.scale.set(0.9, 1.12, 0.95);
+  head.rotation.y = -Math.PI / 2; // put the face toward the viewer
   g.add(head);
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 7), m.hat);
-  hat.position.y = 1.86;
-  hat.rotation.z = 0.12;
-  g.add(hat);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 7), m.hat);
-  brim.position.y = 1.72;
+  // grey hair falling to the shoulders behind
+  const hair = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.24, 9, 1, true, Math.PI * 0.55, Math.PI * 0.9), m.hair);
+  hair.position.set(0, 1.55, -0.01);
+  g.add(hair);
+  // his pale, soft cap: a little nub on top, the brim rolled up into tabs at the sides
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.cap);
+  cap.scale.set(1.08, 0.82, 1.06);
+  cap.position.y = 1.71;
+  cap.rotation.z = 0.06;
+  g.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.178, 0.03, 12), m.cap);
+  brim.position.y = 1.712;
+  brim.rotation.z = 0.06;
   g.add(brim);
+  const nub = new THREE.Mesh(new THREE.SphereGeometry(0.012, 4, 3), m.cap);
+  nub.position.set(0.01, 1.85, 0);
+  g.add(nub);
+  for (const sx of [-1, 1]) {
+    const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 5), m.cap);
+    tab.rotation.z = Math.PI / 2;
+    tab.position.set(sx * 0.2, 1.715 + (sx > 0 ? -0.01 : 0.012), 0.03);
+    g.add(tab);
+  }
   for (const sx of [-1, 1]) {
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.6, 5), m.robe);
     arm.position.set(sx * 0.22, 1.18, 0.16);
     arm.rotation.x = -0.9;
     arm.rotation.z = sx * 0.2;
     g.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), m.face);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), m.hand);
     hand.position.set(sx * 0.16, 1.0, 0.38);
     g.add(hand);
   }
@@ -448,6 +469,14 @@ export function makeBeest() {
   beak.rotation.z = -Math.PI / 2 - 0.25;
   beak.position.set(0.07, -0.012, 0);
   head.add(beak);
+  // the lower half of the beak, hinged so it can open (whimpering, chewing)
+  const jaw = new THREE.Group();
+  jaw.position.set(0.028, -0.02, 0);
+  const lower = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.07, 4), horn);
+  lower.rotation.z = -Math.PI / 2 - 0.3;
+  lower.position.set(0.034, -0.008, 0);
+  jaw.add(lower);
+  head.add(jaw);
   const eyes = [];
   const pupils = [];
   for (const s of [-1, 1]) {
@@ -483,7 +512,7 @@ export function makeBeest() {
     legs.push(hip);
   }
 
-  g.userData = { body, torso, tail, wings, head, skull, beak, eyes, pupils, legs, skin, shin };
+  g.userData = { body, torso, tail, wings, head, skull, beak, jaw, eyes, pupils, legs, skin, shin };
   return g;
 }
 
@@ -532,6 +561,7 @@ export function shapeBeest(mesh, t, seed = 1) {
   const m = 1 - t.symmetry;
   p.torso.scale.set(1.15 * (1 + 0.15 * m * r()), 0.95 * (1 - 0.1 * m), 0.9 * (1 + 0.35 * m));
   p.torso.position.z = side * 0.012 * m;
+  p.torso.userData.baseY = p.torso.scale.y;
   p.head.rotation.x = side * 0.45 * m;
   p.beak.rotation.y = side * 0.5 * m;
   p.beak.scale.set(1, 1 - 0.3 * m * r(), 1);
@@ -608,5 +638,65 @@ export function makeShadowHand(seed = 1) {
     fingers.push(segs);
   }
   g.userData.fingers = fingers;
+  return g;
+}
+
+/**
+ * A dropping. quality 1 is a firm brown log; toward 0 it's a runny, greenish-brown mess.
+ * Origin at its centre, lying along x.
+ */
+export function makePoop(quality, seed = 1) {
+  const r = rng(seed);
+  const healthy = new THREE.Color(0x5a3a1e);
+  const sickly = new THREE.Color(0x6e6a2a);
+  const colour = sickly.clone().lerp(healthy, quality);
+  const mat = ps1Lambert({ color: colour, flatShading: false, emissive: new THREE.Color(0x0a0804) });
+  const g = new THREE.Group();
+  // a log of a few lumps, curving; sicklier ones slump flat and spread
+  const lumps = 3 + Math.floor(r() * 2);
+  const slump = 1 - quality;
+  for (let i = 0; i < lumps; i++) {
+    const f = i / (lumps - 1) - 0.5;
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(0.025 + 0.005 * r(), 6, 4), mat);
+    lump.position.set(f * 0.095 * (1 + slump * 0.6), 0, Math.sin(f * 3) * 0.016);
+    lump.scale.set(1.3 + slump * 0.8, 1 - slump * 0.6, 1 + slump * 0.9);
+    g.add(lump);
+  }
+  if (slump > 0.4) {
+    // a wet sheen of runny edge
+    const edge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), ps1Lambert({ color: colour.clone().multiplyScalar(1.2), transparent: true, opacity: 0.8, depthWrite: false }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.y = -0.012;
+    edge.scale.set(1.3, 1, 1);
+    g.add(edge);
+  }
+  return g;
+}
+
+/** A bead of blood. */
+export function makeBloodDrop() {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), ps1Lambert({ color: 0x9a0a0e, emissive: new THREE.Color(0x2a0002), flatShading: false }));
+  mesh.scale.set(1, 0.8, 1);
+  return mesh;
+}
+
+/** A small splash of blood on the ground. */
+export function makeBloodSplat() {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(0.02, 6), ps1Lambert({ color: 0x6a0608, transparent: true, opacity: 0.9, depthWrite: false }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/** The jagged, sharp edge left when the fallen lock is broken. Point along +y. */
+export function makeLockSpike() {
+  const m = materials();
+  const g = new THREE.Group();
+  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.07, 3), m.rust);
+  spike.position.y = 0.035;
+  g.add(spike);
+  const edge = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 3), ps1Basic({ color: 0xb8b0a8 })); // bright torn metal at the tip
+  edge.position.y = 0.065;
+  g.add(edge);
+  g.userData.tip = new THREE.Vector3(0, 0.07, 0);
   return g;
 }

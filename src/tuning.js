@@ -10,6 +10,7 @@ export const tuning = {
     reversalDot: -0.3, // a new segment pointing this far against the last one is a change of direction
     rubReversals: 2, // changes of direction before a stroke counts as a rub
     flickPxPerSec: 900, // release speed that turns a drag into a flick
+    holdMs: 350, // press and hold still this long to pick something up (a quicker tap is a poke)
   },
 
   render: {
@@ -30,7 +31,11 @@ export const tuning = {
   },
 
   box: {
-    wallTapsToFall: 6, // taps on a wall's inside face before it falls flat (not the back wall)
+    wallTapsToFall: 6, // taps on a wall's inside face or top edge before it falls flat
+    // The sides come down first. Then the back falls to taps too (taking the lid), and
+    // the front is pulled down by dragging it toward you:
+    frontPullDegPerScreen: 300, // wall tilt per screen height of drag
+    frontFallsPastDeg: 40, // let go past this and it falls flat; short of it, it swings back
   },
 
   dark: {
@@ -153,7 +158,30 @@ export const tuning = {
     fallSec: [0.8, 1.6], // time lying on its side before getting up
   },
 
-  hunger: { firstAfterSec: 60, starveSec: 60 },
+  hunger: {
+    firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
+    starveSec: 60, // hungry this long without food and it dies
+    fullBelow: 0.15, // it refuses food while hunger is below this
+    whimperEverySec: [3, 6], // real time, while hungry
+  },
+
+  food: {
+    // What each food does. hunger: how much it fills; nutrients go into the diet tally.
+    straw: { hunger: 0.4, plant: 1 },
+    blood: { hunger: 0.3, animal: 1, iron: 1 },
+    shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
+    poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
+    gutPerMeal: 0.02, // a real meal settles the gut a little
+    reach: 0.12, // how close food must come to its beak to be eaten
+    seekRange: 0.45, // a hungry beest goes after food on the ground this close
+    chewSec: 1.6, // real time
+  },
+
+  gut: {
+    digestSec: 25, // game time from a meal to the poop it becomes
+    gurgleEverySec: [3, 7], // real time, while digesting
+    sicklyBelow: 0.5, // gut health under this gives runny, greenish poop
+  },
 
   straw: {
     tufts: 8, // loose tufts in the box; each is one meal later

@@ -2,8 +2,10 @@
 // See "Gestures" in docs/design.md.
 //
 // Objects under the finger say which gestures they accept by having handlers:
-//   onTap(e)
+//   onTap(e)                                         a quick tap: a poke
 //   onDragStart(e) / onDragMove(e) / onDragEnd(e)    e.flick, e.velocity on end
+//   holdToPick (true, or a function returning it)    drag only after press-and-hold: picking up.
+//                                                    Moving sooner strokes it instead (onRollMove).
 //   onRollMove(e) / onRollEnd(e)                     one-way strokes, finger lifted between
 //   onRubReversal(e)                                 each change of direction once a stroke is a rub
 // The mouse behaves exactly like one finger.
@@ -68,7 +70,7 @@ export class Gestures {
     ev.preventDefault();
     this.el.setPointerCapture?.(ev.pointerId);
     const hit = this.pick(this.ndc(ev));
-    this.active = {
+    const a = (this.active = {
       id: ev.pointerId,
       hit,
       entity: hit?.entity ?? null,
@@ -84,7 +86,22 @@ export class Gestures {
       seg: { x: 0, y: 0 },
       lastSegDir: null,
       reversals: 0,
-    };
+    });
+    // Holding still long enough on something that can be picked up picks it up.
+    a.holdTimer = setTimeout(() => this.hold(a), tuning.input.holdMs);
+  }
+
+  holdToPick(e) {
+    return typeof e?.holdToPick === 'function' ? e.holdToPick() : !!e?.holdToPick;
+  }
+
+  hold(a) {
+    if (this.active !== a || a.mode) return;
+    const e = a.entity;
+    if (!e?.onDragStart || !this.holdToPick(e)) return;
+    a.mode = 'drag';
+    e.onDragStart(this.event({ clientX: a.lastX, clientY: a.lastY }));
+    this.emit('pick up', e.name);
   }
 
   move(ev) {
@@ -97,7 +114,7 @@ export class Gestures {
     const dist = Math.hypot(ev.clientX - a.startX, ev.clientY - a.startY);
     if (!a.mode && dist > tuning.input.slopPx) {
       const e = a.entity;
-      if (e?.onDragStart) {
+      if (e?.onDragStart && !this.holdToPick(e)) {
         a.mode = 'drag';
         e.onDragStart(this.event(ev));
         this.emit('drag', e.name);
@@ -150,6 +167,7 @@ export class Gestures {
   up(ev) {
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
+    clearTimeout(a.holdTimer);
     const dur = performance.now() - a.startT;
 
     if (!a.mode && dur <= tuning.input.tapMaxMs) {
@@ -180,6 +198,7 @@ export class Gestures {
   cancel(ev) {
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
+    clearTimeout(a.holdTimer);
     if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(ev, { velocity: { x: 0, y: 0 }, flick: false }));
     this.active = null;
   }
