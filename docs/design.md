@@ -28,13 +28,16 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
 
 - **Art:** textures and cut-outs taken from public-domain scans of *The Garden of Earthly Delights*
   (Bosch) and *The Triumph of Death* (Bruegel). Record every source in `ASSETS.md`.
-- **Renderer:** draw at a low internal resolution (about 240 × 426 in portrait) and scale up with
+- **Renderer:** draw at a low internal resolution (480 pixels tall, about 220–300 wide in portrait) and scale up with
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
   and a limited colour palette.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
-- **The stranger:** his face is the Recueil d'Arras portrait of Bosch (c. 1550), with the pale
-  soft cap from that drawing and grey hair to his shoulders, over a dark robe.
+- **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
+  narrow jaw) wearing the face from the Recueil d'Arras portrait of Bosch (c. 1550), projected
+  flat onto the front so the drawing stays legible; the pale soft cap from that drawing, grey
+  hair to his collar, a dark robe. In the gift scene he stands just behind the box, as if across
+  a table, framed close (head and shoulders) and lit by a warm lantern glow from the front.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.

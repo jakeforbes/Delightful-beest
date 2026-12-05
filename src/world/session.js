@@ -54,14 +54,16 @@ const groups = (member, filter) => (member << 16) | filter;
 /** The stranger with a faint lantern glow, so he shows in the dark. */
 function makeStrangerLit() {
   const s = makeStranger();
-  const glow = new THREE.PointLight(0xffb070, 1.6, 2.6, 1);
-  glow.position.set(0, 1.1, 0.5);
+  // a warm lantern glow from in front, so his face reads
+  const glow = new THREE.PointLight(0xffb070, 2.2, 2.6, 1);
+  glow.position.set(0.25, 1.55, 0.7);
   s.add(glow);
   return s;
 }
 
 export const CAMERA_POSES = {
-  stranger: { pos: [0, 1.45, 2.6], look: [0, 1.15, -1.6] },
+  // close on the stranger behind the box, his head and shoulders filling the frame
+  stranger: { pos: [0, 1.5, 1.2], look: [0, 1.36, -0.95], fov: 34 },
   box: { pos: [0, 2.2, 2.5], look: [0, 0.2, 0.15] },
   egg: { pos: [0, 1.85, 1.05], look: [0, 0.12, 0.0] },
   hatchling: { pos: [0, 2.05, 1.5], look: [0, 0.08, -0.02] },
@@ -1977,7 +1979,7 @@ export class Session {
 
   buildStranger() {
     const s = makeStrangerLit();
-    s.position.set(0, 0, -1.6);
+    s.position.set(0, 0, -0.95); // just behind the box, as if across a table
     this.scene.add(s);
     this.stranger = { mesh: s, leaving: false };
   }
@@ -2083,10 +2085,17 @@ export class Session {
 
   setCamera(name, seconds = 1.5) {
     const p = CAMERA_POSES[name];
-    const goal = { pos: new THREE.Vector3(...p.pos), look: new THREE.Vector3(...p.look), rate: seconds > 0 ? 3 / seconds : 0 };
+    const goal = {
+      pos: new THREE.Vector3(...p.pos),
+      look: new THREE.Vector3(...p.look),
+      fov: p.fov ?? 58,
+      rate: seconds > 0 ? 3 / seconds : 0,
+    };
     if (seconds <= 0) {
       this.camera.position.copy(goal.pos);
       this.camLook.copy(goal.look);
+      this.camera.fov = goal.fov;
+      this.camera.updateProjectionMatrix();
       this.camera.lookAt(this.camLook);
       this.camGoal = null;
     } else {
@@ -2156,6 +2165,8 @@ export class Session {
       const k = 1 - Math.exp(-this.camGoal.rate * realDt);
       this.camera.position.lerp(this.camGoal.pos, k);
       this.camLook.lerp(this.camGoal.look, k);
+      this.camera.fov += (this.camGoal.fov - this.camera.fov) * k;
+      this.camera.updateProjectionMatrix();
       if (this.camera.position.distanceTo(this.camGoal.pos) < 0.002) this.camGoal = null;
     }
     this.camera.lookAt(this.camLook);

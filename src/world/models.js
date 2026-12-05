@@ -39,10 +39,11 @@ function materials() {
   mat.strand = ps1Lambert({ color: 0xffffff });
   mat.robe = ps1Lambert({ map: robeTexture() });
   mat.face = ps1Lambert({ map: faceTexture(), flatShading: false });
+  // (the face texture is projected flat onto the front of the head: see makeBoschHeadGeometry)
   mat.hat = ps1Lambert({ color: 0x1c1614 });
   mat.cap = ps1Lambert({ color: 0xd2cabe }); // pale, like the cap in the portrait
   mat.hand = ps1Lambert({ color: 0xc49a80 });
-  mat.hair = ps1Lambert({ color: 0x8e8880, side: THREE.DoubleSide });
+  mat.hair = ps1Lambert({ color: 0x6e6862 });
   mat.shadow = ps1Basic({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
   return mat;
 }
@@ -196,37 +197,55 @@ export function makeStranger() {
   const robe = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.45, 7, 1, true), m.robe);
   robe.position.y = 0.72;
   g.add(robe);
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 4), m.robe);
-  shoulders.scale.set(1.3, 0.7, 0.9);
-  shoulders.position.y = 1.42;
+  // sloping shoulders running down from the collar
+  const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.27, 0.16, 9), m.robe);
+  shoulders.scale.set(1, 1, 0.72);
+  shoulders.position.y = 1.38;
   g.add(shoulders);
-  // a long head wearing the face from the Recueil d'Arras portrait of Bosch
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), m.face);
+  // a sculpted head wearing the face from the Recueil d'Arras portrait of Bosch
+  const head = new THREE.Mesh(makeBoschHeadGeometry(), m.face);
   head.position.y = 1.63;
-  head.scale.set(0.9, 1.12, 0.95);
-  head.rotation.y = -Math.PI / 2; // put the face toward the viewer
   g.add(head);
-  // grey hair falling to the shoulders behind
-  const hair = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.24, 9, 1, true, Math.PI * 0.55, Math.PI * 0.9), m.hair);
-  hair.position.set(0, 1.55, -0.01);
-  g.add(hair);
-  // his pale, soft cap: a little nub on top, the brim rolled up into tabs at the sides
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.cap);
-  cap.scale.set(1.08, 0.82, 1.06);
-  cap.position.y = 1.71;
+  // grey hair to the collar, in soft waves at the sides and back
+  for (const [x, y, z, sc] of [
+    [-0.115, 1.58, -0.01, 0.06],
+    [0.115, 1.58, -0.01, 0.06],
+    [-0.1, 1.51, -0.03, 0.055],
+    [0.1, 1.51, -0.03, 0.055],
+    [-0.06, 1.55, -0.1, 0.07],
+    [0.06, 1.55, -0.1, 0.07],
+    [0, 1.6, -0.11, 0.08],
+  ]) {
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), m.hair);
+    lock.position.set(x, y, z);
+    lock.scale.set(sc * 0.8, sc * 1.3, sc);
+    g.add(lock);
+  }
+  // a neck and a high, stand-up collar like the portrait's coat
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 6), m.hand);
+  neck.position.y = 1.47;
+  g.add(neck);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.07, 8, 1, true), m.robe);
+  collar.position.y = 1.45;
+  g.add(collar);
+  // his soft cap: fitted to the head, a little nub on top, the brim rolled up at the sides
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.cap);
+  cap.scale.set(0.95, 0.85, 0.98);
+  cap.position.y = 1.755;
   cap.rotation.z = 0.06;
   g.add(cap);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.178, 0.03, 12), m.cap);
-  brim.position.y = 1.712;
-  brim.rotation.z = 0.06;
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 4, 12), m.cap);
+  brim.rotation.x = Math.PI / 2;
+  brim.scale.set(1, 1.05, 1);
+  brim.position.y = 1.757;
   g.add(brim);
-  const nub = new THREE.Mesh(new THREE.SphereGeometry(0.012, 4, 3), m.cap);
-  nub.position.set(0.01, 1.85, 0);
+  const nub = new THREE.Mesh(new THREE.SphereGeometry(0.011, 4, 3), m.cap);
+  nub.position.set(0.008, 1.88, 0);
   g.add(nub);
   for (const sx of [-1, 1]) {
-    const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 5), m.cap);
-    tab.rotation.z = Math.PI / 2;
-    tab.position.set(sx * 0.2, 1.715 + (sx > 0 ? -0.01 : 0.012), 0.03);
+    const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.06, 5), m.cap);
+    tab.rotation.z = Math.PI / 2 + sx * 0.25;
+    tab.position.set(sx * 0.15, 1.77 + (sx > 0 ? -0.008 : 0.01), 0.04);
     g.add(tab);
   }
   for (const sx of [-1, 1]) {
@@ -699,4 +718,55 @@ export function makeLockSpike() {
   g.add(edge);
   g.userData.tip = new THREE.Vector3(0, 0.07, 0);
   return g;
+}
+
+/**
+ * A low-poly head shaped to the Recueil d'Arras portrait: long and gaunt, with a
+ * long nose, a heavy brow, deep-set eyes, hollow cheeks and a narrow jaw. The face
+ * texture is projected flat from the front so the drawing sits undistorted on the
+ * features; the sides and back take the grey hair at the texture's edge.
+ * Centred on the middle of the head; the face looks along +z.
+ */
+export function makeBoschHeadGeometry() {
+  const geo = new THREE.SphereGeometry(1, 28, 22);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const R = { x: 0.125, y: 0.19, z: 0.13 };
+  // where the features are in the face texture, turned into head space
+  const HW = 0.13; // half-width the texture covers
+  const TOP = 0.16; // y at the texture's top edge
+  const SPAN = 0.36; // height the texture covers
+  const bump = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i) * R.x;
+    const y = pos.getY(i) * R.y;
+    let z = pos.getZ(i) * R.z;
+    // a narrower jaw and chin
+    if (y < -0.04) x *= 1 - 0.32 * Math.min(1, (-0.04 - y) / 0.15);
+    const front = Math.max(0, z / R.z);
+    if (front > 0) {
+      let d = 0;
+      d += 0.05 * bump(x, y, -0.006, -0.01, 0.014, 0.03); // the long nose
+      d += 0.015 * bump(x, y, -0.006, -0.035, 0.02, 0.012); // its fleshy tip
+      d += 0.01 * bump(x, y, 0, 0.088, 0.07, 0.012); // heavy brow
+      d -= 0.016 * bump(x, y, -0.055, 0.055, 0.02, 0.016); // deep-set eyes
+      d -= 0.016 * bump(x, y, 0.052, 0.055, 0.02, 0.016);
+      d -= 0.012 * bump(x, y, -0.072, -0.035, 0.02, 0.03); // hollow cheeks
+      d -= 0.012 * bump(x, y, 0.072, -0.035, 0.02, 0.03);
+      d += 0.006 * bump(x, y, 0, -0.066, 0.03, 0.01); // lips
+      d += 0.012 * bump(x, y, 0, -0.13, 0.035, 0.02); // chin
+      z += d * front;
+    }
+    pos.setXYZ(i, x, y, z);
+    // flat projection from the front; the back of the head takes the hair colour
+    if (front > 0.15) {
+      const u = 0.5 + x / (2 * HW);
+      const v = (TOP - y) / SPAN;
+      uv.setXY(i, Math.min(1, Math.max(0, u)), 1 - Math.min(1, Math.max(0, v)));
+    } else {
+      uv.setXY(i, 0.02, 0.5);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
 }

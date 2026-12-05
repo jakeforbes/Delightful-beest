@@ -14,7 +14,7 @@ export const tuning = {
   },
 
   render: {
-    internalHeight: 400, // low internal resolution, scaled up with nearest-neighbour
+    internalHeight: 480, // low internal resolution, scaled up with nearest-neighbour
     minAspect: 0.45, // portrait game: wider screens get black bars
     maxAspect: 0.62,
     colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
