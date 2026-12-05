@@ -28,7 +28,7 @@ export class Particles {
 
   /**
    * @param {{ pos: THREE.Vector3, vel: THREE.Vector3, life: number, size: number, grow?: number,
-   *           colors: THREE.Color[], opacity?: number }} p
+   *           colors: THREE.Color[], opacity?: number, gravity?: number, floor?: number }} p
    */
   spawn(p) {
     const s = this.pool.pop();
@@ -52,7 +52,12 @@ export class Particles {
         this.pool.push(s);
         continue;
       }
+      if (d.gravity) d.vel.y -= d.gravity * dt;
       s.position.addScaledVector(d.vel, dt);
+      if (d.floor !== undefined && s.position.y < d.floor) {
+        s.position.y = d.floor;
+        d.vel.set(0, 0, 0);
+      }
       s.scale.setScalar(d.size * (1 + (d.grow ?? 0) * t));
       // colour runs through the list over the particle's life
       const c = d.colors;

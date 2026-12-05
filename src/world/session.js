@@ -20,6 +20,11 @@ import {
   makeShellShard,
   makeFetus,
   makeYolkPuddle,
+  makeEggHole,
+  makeCharredBones,
+  makeGooPuddle,
+  makeBeest,
+  charredShellMaterial,
   crackedEggMaterial,
   charStraw,
   resetMaterials,
@@ -40,6 +45,7 @@ export const CAMERA_POSES = {
   stranger: { pos: [0, 1.45, 2.6], look: [0, 1.15, -1.6] },
   box: { pos: [0, 2.2, 2.5], look: [0, 0.2, 0.15] },
   egg: { pos: [0, 1.85, 1.05], look: [0, 0.12, 0.0] },
+  hatchling: { pos: [0, 1.4, 0.85], look: [0, 0.12, -0.06] },
   mourn: { pos: [0.15, 1.8, 2.5], look: [-0.4, 0.75, 0.05] },
 };
 
@@ -441,6 +447,7 @@ export class Session {
       burn: null,
       gone: false,
       onTap: () => {
+        if (sim.phase === 'hatching') return this.hatchTap();
         sim.tap();
         if (sim.dead) return;
         sfx.knock(0.45);
@@ -464,7 +471,7 @@ export class Session {
       },
       onRollEnd: () => sfx.rustle(1),
       onRubReversal: () => {
-        if (sim.dead) return;
+        if (!sim.developing) return;
         egg.lastRubAt = this.time;
         sim.rubReversal();
         sfx.purr(0.6 + sim.heat * 0.5);
@@ -503,7 +510,7 @@ export class Session {
           egg.stir(gameDt);
         }
         egg.feedback(dt);
-        if (egg.burn) this.updateBurn(dt);
+        if (egg.hatch) this.updateHatch(dt);
       },
       /** The creature inside stirs (care 1) or shakes (care 2+). */
       stir: (gameDt) => {
@@ -559,6 +566,7 @@ export class Session {
     });
     sim.on('break', () => this.breakEgg());
     sim.on('ignite', () => this.ignite());
+    sim.on('hatchStart', () => this.startHatch());
 
     mesh.userData.entity = egg;
     this.pickables.push(mesh);
@@ -569,14 +577,7 @@ export class Session {
 
   /** The 10th tap: the shell gives way, showing what was inside. */
   breakEgg() {
-    const egg = this.egg;
-    const p = egg.body.translation();
-    const at = new THREE.Vector3(p.x, p.y, p.z);
-    egg.gone = true;
-    egg.mesh.userData.entity = null;
-    this.scene.remove(egg.mesh);
-    this.synced = this.synced.filter((s) => s.body !== egg.body);
-    this.world.removeRigidBody(egg.body);
+    const at = this.removeEgg();
     sfx.crack(1.2);
     sfx.splurt(1.3);
     sfx.buzz(60);
@@ -586,18 +587,36 @@ export class Session {
     puddle.position.set(at.x, floor + 0.012, at.z);
     puddle.scale.setScalar(0.2);
     this.scene.add(puddle);
+    this.growDecal(puddle, 1.4);
 
     this.buildFetus(new THREE.Vector3(at.x, floor + 0.06, at.z));
+    this.spawnShards(at, 6);
+    this.afterDelay(tuning.fail.breakToDeathSec, () => this.events.dispatchEvent({ type: 'eggDead', how: 'broken' }));
+  }
 
-    // Shell pieces fly a little way and settle in the straw.
+  /** Take the egg out of the world; returns where it was. */
+  removeEgg() {
+    const egg = this.egg;
+    const p = egg.body.translation();
+    egg.gone = true;
+    egg.mesh.userData.entity = null;
+    this.scene.remove(egg.mesh);
+    this.synced = this.synced.filter((s) => s.body !== egg.body);
+    this.world.removeRigidBody(egg.body);
+    return new THREE.Vector3(p.x, p.y, p.z);
+  }
+
+  /** Pieces of shell that fall away into the straw. */
+  spawnShards(at, count, material = null, push = 1) {
     const r = rng(Math.floor(Math.random() * 1e6));
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < count; i++) {
       const shard = makeShellShard(r);
+      if (material) shard.material = material;
       this.scene.add(shard);
-      const a = (i / 6) * Math.PI * 2;
+      const a = (i / count) * Math.PI * 2 + r();
       const body = this.world.createRigidBody(
         RAPIER.RigidBodyDesc.dynamic()
-          .setTranslation(at.x + Math.cos(a) * 0.09, at.y + 0.03, at.z + Math.sin(a) * 0.07)
+          .setTranslation(at.x + Math.cos(a) * 0.09, at.y + 0.03 + r() * 0.04, at.z + Math.sin(a) * 0.07)
           .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)))
           .setLinearDamping(1.5)
           .setAngularDamping(1),
@@ -606,14 +625,232 @@ export class Session {
         RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.03).setDensity(80).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
         body,
       );
-      body.applyImpulse({ x: Math.cos(a) * 0.002, y: 0.003, z: Math.sin(a) * 0.002 }, true);
+      body.applyImpulse({ x: Math.cos(a) * 0.002 * push, y: 0.003 * push, z: Math.sin(a) * 0.002 * push }, true);
       this.synced.push({ body, object: shard });
     }
+  }
+
+  /** Grow a flat decal from small to full size. */
+  growDecal(mesh, perSec) {
     this.animations.push((dt) => {
-      puddle.scale.setScalar(Math.min(1, puddle.scale.x + dt * 1.4));
-      return puddle.scale.x < 1;
+      mesh.scale.setScalar(Math.min(1, mesh.scale.x + dt * perSec));
+      return mesh.scale.x < 1;
     });
-    this.afterDelay(tuning.fail.breakToDeathSec, () => this.events.dispatchEvent({ type: 'eggDead', how: 'broken' }));
+  }
+
+  // ---------------------------------------------------------------- hatching
+
+  /** Hatching begins: a little crack and a shake. */
+  startHatch() {
+    const egg = this.egg;
+    egg.hatch = { step: 'crack', t: 0, taps: 0 };
+    egg.lastRubAt = -Infinity;
+    sfx.crack(0.45);
+    egg.sloshUntil = this.time + 0.6;
+    const cracked = crackedEggMaterial();
+    cracked.color.copy(egg.mesh.material.color);
+    cracked.emissive.setRGB(0, 0, 0);
+    egg.mesh.material = cracked;
+  }
+
+  updateHatch(dt) {
+    const h = tuning.hatch;
+    const egg = this.egg;
+    const hatch = egg.hatch;
+    hatch.t += dt;
+    if (hatch.step === 'crack' && hatch.t >= h.pauseSec) {
+      hatch.step = 'holed';
+      hatch.t = 0;
+      this.breakHole();
+    } else if (hatch.step === 'holed') {
+      // something inside, glinting and twitching
+      const glint = hatch.hole?.userData.glint;
+      if (glint) glint.visible = Math.sin(this.time * 3.1) > -0.6;
+      if (Math.random() < dt * 0.8) {
+        egg.sloshUntil = this.time + 0.25;
+        sfx.knock(0.12);
+      }
+      if (hatch.t >= h.selfOpenSec) this.openEgg();
+    }
+  }
+
+  /** A second crack, and a piece of shell falls off the top, leaving a hole. */
+  breakHole() {
+    const egg = this.egg;
+    sfx.crack(1);
+    egg.sloshUntil = this.time + 0.7;
+    // Find the top of the egg in its own frame, and put the hole there.
+    const q = new THREE.Quaternion().copy(egg.mesh.quaternion);
+    const d = new THREE.Vector3(0, 1, 0).applyQuaternion(q.invert());
+    const k = 1 / Math.sqrt((d.x / 0.17) ** 2 + (d.y / 0.12) ** 2 + (d.z / 0.12) ** 2);
+    const hole = makeEggHole();
+    hole.position.copy(d).multiplyScalar(k * 1.02);
+    hole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+    egg.mesh.add(hole);
+    egg.hatch.hole = hole;
+    const p = egg.body.translation();
+    this.spawnShards(new THREE.Vector3(p.x, p.y + 0.08, p.z), 1, null, 2);
+  }
+
+  /** A tap on the hatching egg. */
+  hatchTap() {
+    const egg = this.egg;
+    const hatch = egg.hatch;
+    egg.sloshUntil = this.time + 0.3;
+    if (hatch.step !== 'holed') {
+      sfx.knock(0.3);
+      return;
+    }
+    hatch.taps++;
+    sfx.crack(0.6 + 0.2 * hatch.taps);
+    sfx.buzz(15);
+    if (hatch.taps >= tuning.hatch.tapsToOpen) this.openEgg();
+  }
+
+  /** The shell falls away and the beest is free. */
+  openEgg() {
+    const egg = this.egg;
+    if (egg.gone) return;
+    egg.hatch = null;
+    egg.sim.phase = 'hatched';
+    const at = this.removeEgg();
+    sfx.crack(1.3);
+    this.spawnShards(at, 7);
+    this.spawnBeest(at);
+    this.events.dispatchEvent({ type: 'hatched' });
+  }
+
+  /** Straight to a hatched beest (debug jump). */
+  hatchAtOnce() {
+    const egg = this.egg;
+    egg.sim.phase = 'hatched';
+    const at = this.removeEgg();
+    this.spawnBeest(at);
+    this.beest.state = 'idle';
+  }
+
+  /**
+   * The beest, newly hatched. For now it trembles, then hops and pecks about the
+   * nest; a tap startles it, a rub makes it lean in. (Hunger, feeding and traits
+   * come with the hatchling milestone.)
+   */
+  spawnBeest(at) {
+    const cfg = tuning.beest;
+    const mesh = makeBeest();
+    mesh.userData.size = cfg.size;
+    this.scene.add(mesh);
+    const parts = mesh.userData;
+    const pos = new THREE.Vector3(at.x, this.nestHeight(at.x, at.z), at.z);
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z));
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.06 * cfg.size).setTranslation(0, 0.09 * cfg.size, 0).setCollisionGroups(groups(G_LOOSE, G_LOOSE)),
+      body,
+    );
+    const rand = (range) => range[0] + Math.random() * (range[1] - range[0]);
+    const beest = {
+      name: 'beest',
+      body,
+      mesh,
+      state: 'wobble',
+      t: 0,
+      heading: (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.8, // side-on, beak showing
+      pos,
+      hop: null,
+      hopIn: cfg.wobbleSec + rand(cfg.hopEverySec),
+      blinkIn: 1.5,
+      blinking: 0,
+      peck: 0,
+      lean: 0,
+      startle: 0,
+      squash: 0,
+      onTap: () => {
+        sfx.squawk(1);
+        sfx.buzz(10);
+        beest.startle = 1;
+        // hop back, away from the finger
+        const away = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+        beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
+      },
+      onRubReversal: (e) => {
+        beest.lean = Math.min(1, beest.lean + 0.35);
+        if (e.reversals % 2 === 0) sfx.chirp(0.6);
+      },
+      startHop: (to, height = 1) => {
+        const lim = { x: BOX.w / 2 - BOX.wall - 0.09, z: BOX.d / 2 - BOX.wall - 0.08 };
+        to.x = Math.max(-lim.x, Math.min(lim.x, to.x));
+        to.z = Math.max(-lim.z, Math.min(lim.z, to.z));
+        beest.hop = { from: pos.clone(), to, t: 0, height };
+        beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
+      },
+      update: (dt) => {
+        beest.t += dt;
+        // decide what to do next
+        if (beest.state === 'wobble' && beest.t >= cfg.wobbleSec) beest.state = 'idle';
+        if (beest.state === 'idle' && !beest.hop) {
+          beest.hopIn -= dt;
+          if (beest.hopIn <= 0) {
+            beest.hopIn = rand(cfg.hopEverySec);
+            if (Math.random() < 0.3) {
+              beest.peck = 1; // peck at the straw instead
+              sfx.rustle(0.3);
+            } else {
+              const a = beest.heading + (Math.random() - 0.5) * 2.2;
+              const d = rand(cfg.hopDistance);
+              beest.startHop(pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d)));
+            }
+          }
+        }
+        // hopping
+        let lift = 0;
+        if (beest.hop) {
+          const hop = beest.hop;
+          hop.t += dt / cfg.hopSec;
+          const k = Math.min(1, hop.t);
+          pos.lerpVectors(hop.from, hop.to, k);
+          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height;
+          if (k >= 1) {
+            beest.hop = null;
+            beest.squash = 1;
+            sfx.rustle(0.35);
+            if (Math.random() < 0.3) sfx.chirp(0.5);
+          }
+        }
+        pos.y = this.nestHeight(pos.x, pos.z);
+        body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
+        mesh.position.set(pos.x, pos.y + lift, pos.z);
+        let turn = beest.heading - mesh.rotation.y;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
+        mesh.rotation.y += turn * Math.min(1, dt * 10);
+
+        // body language
+        const trembling = beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : 0;
+        beest.squash = Math.max(0, beest.squash - dt * 5);
+        beest.peck = Math.max(0, beest.peck - dt * 2.5);
+        beest.lean = Math.max(0, beest.lean - dt * 0.8);
+        beest.startle = Math.max(0, beest.startle - dt * 2);
+        const sz = cfg.size;
+        mesh.scale.set(sz * (1 + 0.15 * beest.squash), sz * (1 - 0.18 * beest.squash), sz * (1 + 0.15 * beest.squash));
+        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle;
+        parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling;
+        parts.head.rotation.z = -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * 2.3) * 0.08;
+        parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003;
+        for (const [i, leg] of parts.legs.entries()) {
+          leg.rotation.z = beest.hop ? -0.5 : Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling;
+        }
+        // blink; eyes half shut while being rubbed, wide when startled
+        beest.blinkIn -= dt;
+        if (beest.blinkIn <= 0) {
+          beest.blinking = 0.12;
+          beest.blinkIn = 1.5 + Math.random() * 3.5;
+        }
+        beest.blinking = Math.max(0, beest.blinking - dt);
+        const open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle);
+        for (const eye of parts.eyes) eye.scale.set(1 + 0.3 * beest.startle, open, 1 + 0.3 * beest.startle);
+      },
+    };
+    mesh.traverse((o) => (o.userData.entity = beest));
+    this.pickables.push(mesh);
+    this.beest = beest;
   }
 
   /**
@@ -652,11 +889,47 @@ export class Session {
       squashVel: 0,
       push: null,
       prevVel: new THREE.Vector3(),
+      pokes: 0,
+      popped: false,
       prod: (amount) => {
         fetus.squashVel += cfg.squishPerPoke * amount;
       },
+      /** Burst: red and white goo, and a deflated skin left behind. */
+      pop: () => {
+        fetus.popped = true;
+        sfx.pop();
+        sfx.buzz(50);
+        const p = body.translation();
+        const floor = this.nestHeight(p.x, p.z) + 0.01;
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 0.2 + Math.random() * 0.6;
+          const white = Math.random() < 0.4;
+          this.smoke.spawn({
+            pos: new THREE.Vector3(p.x, p.y + 0.02, p.z),
+            vel: new THREE.Vector3(Math.cos(a) * sp, 0.4 + Math.random() * 0.9, Math.sin(a) * sp),
+            life: 1.2 + Math.random() * 0.8,
+            size: 0.02 + Math.random() * 0.025,
+            colors: white
+              ? [new THREE.Color(0xf0e8dc), new THREE.Color(0xd8ccc0)]
+              : [new THREE.Color(0xc0141a), new THREE.Color(0x6a080a)],
+            opacity: 1,
+            gravity: 4,
+            floor,
+          });
+        }
+        const goo = makeGooPuddle();
+        goo.position.set(p.x, floor + 0.004, p.z);
+        goo.scale.setScalar(0.15);
+        this.scene.add(goo);
+        this.growDecal(goo, 2.2);
+        const mats = new Set();
+        model.traverse((o) => o.material && mats.add(o.material));
+        for (const m of mats) m.color.multiplyScalar(0.6);
+      },
       onTap: (e) => {
         fetus.prod(1);
+        if (!fetus.popped && ++fetus.pokes >= cfg.pokesToPop) return fetus.pop();
         sfx.squelch(0.8);
         sfx.buzz(10);
         const m = body.mass();
@@ -692,9 +965,10 @@ export class Session {
           body.setLinvel({ x: lv.x + (v.x - lv.x) * k, y: lv.y, z: lv.z + (v.z - lv.z) * k }, true);
         }
         // Soft body: a springy squash that wobbles back.
-        fetus.squashVel += (-cfg.squishSpring * fetus.squash - cfg.squishDamping * fetus.squashVel) * dt;
+        const rest = fetus.popped ? 0.72 : 0; // a deflated skin once it has burst
+        fetus.squashVel += (-cfg.squishSpring * (fetus.squash - rest) - cfg.squishDamping * fetus.squashVel) * dt;
         fetus.squash += fetus.squashVel * dt;
-        fetus.squash = Math.max(-0.35, Math.min(0.55, fetus.squash));
+        fetus.squash = Math.max(-0.35, Math.min(fetus.popped ? 0.85 : 0.55, fetus.squash));
         const q = fetus.squash;
         squish.scale.set(1 + 0.5 * q, 1 - q, 1 + 0.5 * q);
         this.impactSound(fetus, (s) => {
@@ -768,9 +1042,16 @@ export class Session {
     // Straw and egg char; tufts shrivel to nothing.
     const char = Math.min(1, burn.t / (f.burnSpreadSec + 1.5));
     charStraw(char);
-    const egg = this.egg.mesh.material;
-    egg.emissive.setRGB(0.6 * strength * (1 - char), 0.15 * strength * (1 - char), 0);
-    egg.color.setRGB(0.55 * (1 - char) + 0.06, 0.35 * (1 - char) + 0.05, 0.2 * (1 - char) + 0.04);
+    if (!this.egg.gone) {
+      const egg = this.egg.mesh.material;
+      egg.emissive.setRGB(0.6 * strength * (1 - char), 0.15 * strength * (1 - char), 0);
+      egg.color.setRGB(0.55 * (1 - char) + 0.06, 0.35 * (1 - char) + 0.05, 0.2 * (1 - char) + 0.04);
+      this.egg.mesh.scale.setScalar(1 - 0.12 * char);
+    }
+    if (!burn.cracked && burn.t >= f.burnCrackSec) {
+      burn.cracked = true;
+      this.crackCharred();
+    }
     for (const tuft of this.tufts) {
       const p = tuft.body.translation();
       const dist = Math.hypot(p.x - burn.origin.x, p.z - burn.origin.z);
@@ -778,7 +1059,6 @@ export class Session {
       tuft.mesh.scale.setScalar(Math.max(0.05, 1 - tuft.burned * 0.85));
       if (tuft.burned >= 1 && tuft.mesh.userData.entity) tuft.mesh.userData.entity = null;
     }
-    this.egg.mesh.scale.setScalar(1 - 0.12 * char);
 
     if (!burn.ended && burn.t >= f.burnToDeathSec - 2) {
       burn.ended = true;
@@ -787,6 +1067,34 @@ export class Session {
     if (!burn.dead && burn.t >= f.burnToDeathSec) {
       burn.dead = true;
       this.events.dispatchEvent({ type: 'eggDead', how: 'burned' });
+    }
+  }
+
+  /** The charred egg splits open on a few blackened little bones. */
+  crackCharred() {
+    const at = this.removeEgg();
+    sfx.crack(0.9);
+    this.spawnShards(at, 6, charredShellMaterial(), 0.6);
+    const floor = this.nestHeight(at.x, at.z);
+    const bones = makeCharredBones(Math.floor(Math.random() * 1000));
+    bones.forEach((b, i) => {
+      const a = (i / bones.length) * Math.PI * 2 + Math.random();
+      const d = i === 0 ? 0 : 0.03 + Math.random() * 0.07;
+      b.position.set(at.x + Math.cos(a) * d, floor + 0.012, at.z + Math.sin(a) * d * 0.7);
+      b.rotation.y = Math.random() * Math.PI * 2;
+      if (i === 0) b.rotation.z = 0.3;
+      this.scene.add(b);
+    });
+    for (let i = 0; i < 10; i++) {
+      this.smoke.spawn({
+        pos: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.1, at.y, at.z + (Math.random() - 0.5) * 0.08),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.2 + Math.random() * 0.2, (Math.random() - 0.5) * 0.1),
+        life: 1.5,
+        size: 0.05,
+        grow: 2,
+        colors: [new THREE.Color(0x6a625a), new THREE.Color(0x2a2622)],
+        opacity: 0.6,
+      });
     }
   }
 
@@ -931,6 +1239,8 @@ export class Session {
     for (const tuft of this.tufts) tuft.update(realDt);
     this.fetus?.update(realDt);
     this.egg.update(realDt, dt);
+    if (this.egg.burn) this.updateBurn(realDt);
+    this.beest?.update(realDt);
     this.smoke.update(realDt);
     this.flames.update(realDt);
 

@@ -26,5 +26,5 @@ Each pull request then gets its own preview link to play on a phone.
 ## Debug tools
 
 - `?debug=1` opens the debug panel (or tap **dbg** in the top-right corner).
-- `?start=box` (or `title`, `cutscene`, `egg`, `death`) jumps to a stage.
+- `?start=box` (or `title`, `cutscene`, `egg`, `hatchling`, `death`) jumps to a stage.
 - `?speed=5` starts at 5× game time.

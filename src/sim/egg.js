@@ -7,6 +7,7 @@
 //   'break'     the 10th tap of a streak broke the egg
 //   'cookStart' / 'cookStop'   warmth entered / left the cooking range
 //   'ignite'    warmth reached the fire threshold
+//   'hatchStart' the hatching time arrived (see hatchAt)
 
 import { tuning } from '../tuning.js';
 
@@ -24,6 +25,7 @@ export class EggSim {
     this.cooldown = 0; // seconds left before the streak ends
     this.time = 0; // game time since the egg was revealed
     this.dead = null; // 'broken' | 'burned'
+    this.phase = 'egg'; // 'egg' | 'hatching' | 'hatched'
     this.listeners = {};
   }
 
@@ -37,8 +39,19 @@ export class EggSim {
 
   // ------------------------------------------------------------- inputs
 
+  /** Game time at which the egg starts to hatch; more care brings it sooner. */
+  get hatchAt() {
+    const h = tuning.hatch;
+    return Math.max(h.minSec, h.baseSec - h.secPerCare * this.care);
+  }
+
+  /** True while taps, rubs and time still shape the egg. */
+  get developing() {
+    return !this.dead && this.phase === 'egg';
+  }
+
   tap() {
-    if (this.dead) return;
+    if (!this.developing) return;
     const t = tuning.tap;
     this.streak++;
     this.cooldown = t.cooldownSec;
@@ -53,13 +66,13 @@ export class EggSim {
   }
 
   rubReversal() {
-    if (this.dead) return;
+    if (!this.developing) return;
     this.warmth = Math.min(tuning.warmth.fire, this.warmth + tuning.warmth.perReversal);
     this.checkHeat();
   }
 
   rubEnd() {
-    if (this.dead) return;
+    if (!this.developing) return;
     const w = tuning.warmth;
     const inGoodRange = this.warmth >= w.goodMin && this.warmth < w.cookStart;
     if (inGoodRange && this.time - this.lastCareAt >= tuning.care.minGapSec) {
@@ -78,8 +91,16 @@ export class EggSim {
 
   /** dt in game time (follows the debug speed). */
   update(dt) {
-    if (this.dead) return;
+    if (!this.developing) return;
     this.time += dt;
+    if (this.time >= this.hatchAt) {
+      // A streak still running when it hatches counts as finished.
+      if (this.streak > 0) this.endStreak();
+      this.phase = 'hatching';
+      this.cooking = false;
+      this.emit('hatchStart');
+      return;
+    }
     const w = tuning.warmth;
     this.warmth = Math.max(0, this.warmth - w.decayPerSec * dt);
     if (this.cooking) this.cookSec += dt;
@@ -147,6 +168,8 @@ export class EggSim {
       'half-turns': this.halfTurns.toFixed(2),
       'cook sec': this.cookSec.toFixed(1),
       'egg time': this.time.toFixed(1),
+      'hatch at': this.hatchAt.toFixed(0),
+      phase: this.phase,
     };
   }
 }

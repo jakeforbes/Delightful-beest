@@ -11,6 +11,7 @@ import {
   strawTexture,
   crackedEggTexture,
   yolkTexture,
+  gooTexture,
   robeTexture,
   faceTexture,
   rng,
@@ -316,4 +317,157 @@ export function makeTuft(seed) {
   // Instanced meshes need a bounding sphere that covers every strand for picking.
   tuft.computeBoundingSphere();
   return tuft;
+}
+
+/** A jagged hole in the shell, with something pale glinting inside. Faces +z. */
+export function makeEggHole() {
+  const r = rng(71);
+  const shape = new THREE.Shape();
+  const n = 9;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = 0.03 + r() * 0.022;
+    const x = Math.cos(a) * rad;
+    const y = Math.sin(a) * rad * 0.85;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0x0c0605 })));
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.008, 5), ps1Basic({ color: 0xd8c8a8 }));
+  glint.position.set(0.008, 0.004, 0.002);
+  g.add(glint);
+  g.userData.glint = glint;
+  return g;
+}
+
+/** Charred egg shell, for the burned egg cracking open. */
+export function charredShellMaterial() {
+  const m = materials();
+  if (!m.charShell) m.charShell = ps1Lambert({ color: 0x1c1714, side: THREE.DoubleSide });
+  return m.charShell;
+}
+
+/** Blackened little bones: a beaked skull and a few long bones. Returns an array of meshes. */
+export function makeCharredBones(seed = 81) {
+  const r = rng(seed);
+  const bone = ps1Lambert({ color: 0x5a5048, emissive: new THREE.Color(0x1a0602) });
+  const ash = ps1Lambert({ color: 0xb0a898 });
+  const parts = [];
+  const skull = new THREE.Group();
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 4), bone);
+  skull.add(cranium);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.06, 4), bone);
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.x = 0.045;
+  skull.add(beak);
+  const socket = new THREE.Mesh(new THREE.SphereGeometry(0.009, 4, 3), ps1Basic({ color: 0x050302 }));
+  socket.position.set(0.016, 0.01, 0.018);
+  skull.add(socket);
+  parts.push(skull);
+  for (let i = 0; i < 6; i++) {
+    const len = 0.035 + r() * 0.04;
+    const b = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, len, 4), r() > 0.7 ? ash : bone);
+    shaft.rotation.z = Math.PI / 2;
+    b.add(shaft);
+    for (const s of [-1, 1]) {
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 4, 3), bone);
+      knob.position.x = (s * len) / 2;
+      b.add(knob);
+    }
+    b.userData.length = len;
+    parts.push(b);
+  }
+  return parts;
+}
+
+/** A puddle of red and white goo. */
+export function makeGooPuddle() {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.13, 10),
+    ps1Lambert({ map: gooTexture(), transparent: true, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * The first beest: a small, naked, bird-headed imp after the hybrids in Bosch's
+ * Garden of Earthly Delights. Long dark beak, round staring eyes, pale bare body,
+ * thin legs with bird feet, stubby wings. Faces +x, feet at y = 0. Its parts are in
+ * userData for animation.
+ */
+export function makeBeest() {
+  const skin = ps1Lambert({ color: 0xd8b4a0, flatShading: false });
+  const shin = ps1Lambert({ color: 0xc08c78 });
+  const horn = ps1Lambert({ color: 0x3e2f22 });
+  const white = ps1Basic({ color: 0xece4d4 });
+  const black = ps1Basic({ color: 0x0a0605 });
+  const g = new THREE.Group();
+
+  const body = new THREE.Group();
+  body.position.y = 0.1;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), skin);
+  torso.scale.set(1.15, 0.95, 0.9);
+  body.add(torso);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 4), skin);
+  tail.rotation.z = Math.PI / 2 + 0.5;
+  tail.position.set(-0.07, 0.015, 0);
+  body.add(tail);
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.006, 0.025), skin);
+    wing.position.set(-0.01, 0.01, s * 0.05);
+    wing.rotation.set(s * 0.6, 0, -0.35);
+    body.add(wing);
+  }
+
+  const head = new THREE.Group();
+  head.position.set(0.05, 0.065, 0);
+  body.add(head);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.04, 5), skin);
+  neck.position.set(-0.012, -0.02, 0);
+  neck.rotation.z = -0.5;
+  head.add(neck);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), skin);
+  head.add(skull);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 5), horn);
+  beak.rotation.z = -Math.PI / 2 - 0.25;
+  beak.position.set(0.07, -0.012, 0);
+  head.add(beak);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(0.016, 0.012, s * 0.026);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), white);
+    eye.add(ball);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 5, 3), black);
+    pupil.position.set(0.004, 0.001, s * 0.008);
+    eye.add(pupil);
+    head.add(eye);
+    eyes.push(eye);
+  }
+
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(0.005, 0.07, s * 0.022);
+    g.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.066, 4), shin);
+    leg.position.y = -0.033;
+    hip.add(leg);
+    for (const a of [-0.5, 0, 0.5]) {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.005), shin);
+      toe.position.set(0.01, -0.066, 0);
+      toe.rotation.y = a;
+      toe.position.x += Math.cos(a) * 0.006;
+      toe.position.z += -Math.sin(a) * 0.006;
+      hip.add(toe);
+    }
+    legs.push(hip);
+  }
+
+  g.userData = { body, head, eyes, legs, skin };
+  return g;
 }

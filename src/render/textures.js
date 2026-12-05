@@ -274,3 +274,23 @@ export const puffTexture = () =>
       g.fillRect(0, 0, n, n);
     }),
   );
+
+/** Red and white goo, smeared, with a soft edge. */
+export const gooTexture = () =>
+  cached('goo', () =>
+    canvasTexture(64, (g, n) => {
+      const r = rng(61);
+      const c = n / 2;
+      for (let i = 0; i < 26; i++) {
+        const a = r() * Math.PI * 2;
+        const d = r() * c * 0.7;
+        const rad = 3 + r() * 8;
+        const grad = g.createRadialGradient(c + Math.cos(a) * d, c + Math.sin(a) * d, 0, c + Math.cos(a) * d, c + Math.sin(a) * d, rad);
+        const white = r() > 0.6;
+        grad.addColorStop(0, white ? 'rgba(236, 228, 214, 0.95)' : 'rgba(170, 16, 18, 0.95)');
+        grad.addColorStop(1, white ? 'rgba(236, 228, 214, 0)' : 'rgba(120, 8, 10, 0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, n, n);
+      }
+    }),
+  );

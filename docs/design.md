@@ -121,7 +121,8 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
   that the creature will be more manic.
 - **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
   from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
-  char black, and the fire dies down. Then Bosch returns (5.8).
+  char black, the charred egg splits open on a few blackened little bones (a beaked skull and
+  some long bones), and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
 three or four times in a row starts cooking, and rubbing on past that starts the fire.
@@ -147,7 +148,8 @@ Taps on the egg are grouped into streaks:
 - **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
   creature lying in a spreading puddle of bloody yolk. The creature is a soft physics body: a
   poke squishes it and makes it jolt with a squelch, and strokes nudge it through the straw. After
-  `fail.breakToDeathSec`, Bosch returns (5.8).
+  `fetus.pokesToPop` pokes it bursts, spraying red and white goo and leaving a deflated skin.
+  After `fail.breakToDeathSec`, Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
@@ -156,6 +158,16 @@ Taps on the egg are grouped into streaks:
 - Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
   The timer starts when the lid opens. This gives a range of about 60–90 seconds.
 - Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+- From the moment hatching starts, taps and rubs no longer shape the egg (a tap streak still
+  running is counted as finished).
+- **How it hatches:**
+  1. A little crack, and the egg shakes. Hairline cracks appear.
+  2. A pause of `hatch.pauseSec`.
+  3. A louder crack, and a piece of shell falls off the top, leaving a jagged hole with something
+     pale glinting inside. The egg twitches now and then.
+  4. The player taps the egg `hatch.tapsToOpen` times to break it open: each tap cracks it
+     further. If nobody taps, the creature breaks out by itself after `hatch.selfOpenSec`.
+  5. The shell falls away in pieces and the beest stands in the straw.
 
 ### 5.4 Traits at hatching
 
@@ -175,7 +187,20 @@ for the rest of the session, through evolution as well.
 
 ### 5.5 The hatchling
 
-- It hops, walks, limps or stumbles about like a newborn bird, depending on its traits.
+**The first beest:** a small, naked, bird-headed imp, after the bird-headed hybrids in Bosch's
+*Garden of Earthly Delights*. A long dark beak, round staring eyes, a plump bare pinkish body,
+thin legs with bird feet, stubby featherless wings and a little pointed tail. It can grow into
+something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
+direction for its evolutions.
+
+Its look and movement will vary with its traits (5.4). That comes next; for now every hatchling
+is the same.
+
+- Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
+  a newborn bird, shoving straw aside. Later it hops, walks, limps or stumbles depending on its
+  traits.
+- So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
+  with its eyes half closed, chirping.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
   Bond meter, for later.)
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
@@ -237,7 +262,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box.
-- Jump to a stage: `?start=title|cutscene|box|egg|death` so far; `hatch`, `skeletons` and
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
 
@@ -268,6 +293,10 @@ in `src/tuning.js`.
 | `hatch.baseSec` | 90 | |
 | `hatch.secPerCare` | 15 | |
 | `hatch.minSec` | 60 | |
+| `hatch.pauseSec` | 4 | Real time; between the first crack and the hole |
+| `hatch.tapsToOpen` | 3 | |
+| `hatch.selfOpenSec` | 20 | Real time |
+| `fetus.pokesToPop` | 4 | |
 | `turns.tooMany` | 6 | Counted in half-turns |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
@@ -276,7 +305,8 @@ in `src/tuning.js`.
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
 | `fail.burnSpreadSec` | 2.5 | Real time |
-| `fail.burnToDeathSec` | 6 | Real time |
+| `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
+| `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
 | `skeleton.stunSec` | 3 | |

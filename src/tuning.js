@@ -67,13 +67,15 @@ export const tuning = {
     squishPerPoke: 6, // how hard a poke flattens it
     squishSpring: 180,
     squishDamping: 9,
+    pokesToPop: 4, // pokes before it bursts
   },
 
   fail: {
     // Presentation, in real time.
     breakToDeathSec: 8, // from the egg breaking to Bosch's return (time to poke what was inside)
     burnSpreadSec: 2.5, // flames spread across the straw
-    burnToDeathSec: 6, // from ignition to Bosch's return
+    burnCrackSec: 4.5, // the charred egg cracks open on its bones
+    burnToDeathSec: 8.5, // from ignition to Bosch's return
   },
 
   warmth: {
@@ -97,9 +99,27 @@ export const tuning = {
 
   scramble: { stillborn: 4 },
 
-  hatch: { baseSec: 90, secPerCare: 15, minSec: 60 },
+  hatch: {
+    baseSec: 90,
+    secPerCare: 15,
+    minSec: 60,
+    // The hatching itself (real time, presentation):
+    pauseSec: 4, // between the first little crack and the piece falling off
+    tapsToOpen: 3, // taps on the holed egg to break the creature free
+    selfOpenSec: 20, // if nobody taps, it breaks out by itself after this long
+  },
 
   turns: { tooMany: 6 }, // half-turns
+
+  beest: {
+    // The hatchling's idle behaviour (real time).
+    size: 1.3, // scale of the model
+    hopEverySec: [1.2, 3.5],
+    hopDistance: [0.05, 0.16],
+    hopHeight: 0.06,
+    hopSec: 0.32,
+    wobbleSec: 2.5, // newborn trembling after it breaks free
+  },
 
   hunger: { firstAfterSec: 60, starveSec: 60 },
 

@@ -296,3 +296,45 @@ export function fireStop(seconds = 2) {
   fire.src.stop(t + seconds + 0.1);
   fire = null;
 }
+
+/** A thin newborn chirp. */
+export function chirp(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = 1800 + Math.random() * 500;
+  const pips = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < pips; i++) {
+    tone(t + i * 0.09, 0.07, { freq: base, endFreq: base * 1.5, type: 'sine', gain: 0.12 * strength });
+  }
+}
+
+/** A startled squawk. */
+export function squawk(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(900 + Math.random() * 200, t);
+  o.frequency.exponentialRampToValueAtTime(1500, t + 0.05);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.18);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 1700;
+  f.Q.value = 3;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.22 * strength, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.25);
+}
+
+/** Something soft bursting. */
+export function pop() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.08, { freq: 320, endFreq: 90, gain: 0.5 });
+  noise(t, 0.05, { type: 'lowpass', freq: 1800, gain: 0.5 });
+  splurt(1.2);
+}
