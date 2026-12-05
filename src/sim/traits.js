@@ -26,6 +26,8 @@ export function traitsFromEgg(sim) {
     // Rolling up lightens it, down darkens it; right turns it blue, left red.
     lightness: Math.max(-1, Math.min(1, sim.rolledUp / t.colourPerScreen)),
     hue: Math.max(-1, Math.min(1, sim.rolledRight / t.colourPerScreen)),
+    // Blood dabbed on the shell comes out as spots on its skin.
+    spots: clamp(sim.bloodDabs / t.dabsForFullSpots),
     stillborn: sim.scramble >= tuning.scramble.stillborn,
     weak: care === 0,
     sickly: care === 1,
@@ -42,6 +44,7 @@ const healthy = {
   cooked: 0,
   lightness: 0,
   hue: 0,
+  spots: 0,
   stillborn: false,
   weak: false,
   sickly: false,
@@ -59,6 +62,7 @@ export const TRAIT_PRESETS = {
   stumbling: { ...healthy, balance: 0.1 },
   wretched: { ...healthy, care: 1, vigour: 0.5, sickly: true, mania: 0.8, wit: 0.1, symmetry: 0.2, balance: 0.2, cooked: 0.5 },
   'pale blue': { ...healthy, lightness: 1, hue: 1 },
+  spotted: { ...healthy, spots: 1 },
   'dark red': { ...healthy, lightness: -1, hue: -1 },
   stillborn: { ...healthy, symmetry: 0, stillborn: true },
 };
@@ -74,6 +78,7 @@ export function describeTraits(t) {
     balance: f(t.balance),
     cooked: f(t.cooked),
     lightness: f(t.lightness ?? 0),
+    ...(t.spots ? { spots: f(t.spots) } : {}),
     'hue (red−, blue+)': f(t.hue ?? 0),
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
   };

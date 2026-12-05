@@ -24,6 +24,7 @@ import {
   makeCharredBones,
   makeGooPuddle,
   makeBeest,
+  evolveBeestModel,
   shapeBeest,
   shapeBeestSkin,
   makeShadowHand,
@@ -44,9 +45,11 @@ import {
   resetMaterials,
 } from './models.js';
 import { Particles } from './effects.js';
+import { SkeletonHorde } from './skeletons.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
+import { evolutionFrom } from '../sim/evolution.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -1211,6 +1214,8 @@ export class Session {
   /** Every press with a bleeding finger leaves a little smear of blood on what it touches. */
   onPress(hit) {
     if (!this.bleeding || !hit?.object || !hit.normal) return;
+    // blood on the shell marks the beest inside
+    if (hit.entity === this.egg && this.egg.sim.developing) this.egg.sim.bloodDabs++;
     const smear = makeBloodSmear(Math.floor(Math.random() * 1e6));
     const obj = hit.object;
     obj.updateWorldMatrix(true, false);
@@ -1237,6 +1242,53 @@ export class Session {
     if (!p || p.distanceTo(mouth) > tuning.blood.slurpReach) return false;
     b.slurp();
     return true;
+  }
+
+  /**
+   * Debug: give the beest a diet and health, five meals, and let it evolve at once.
+   * kind: straw | blood | calcium | sickly | flower
+   */
+  debugEvolve(kind) {
+    const b = this.beest;
+    if (!b || b.evolved || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    const belly = b.belly;
+    const diets = {
+      straw: { plant: 5 },
+      blood: { animal: 4, iron: 4, plant: 1 },
+      calcium: { calcium: 4, plant: 1 },
+      sickly: { plant: 2, animal: 1, calcium: 1, poop: 3 },
+      flower: { plant: 4, animal: 1 },
+    };
+    Object.assign(belly.diet, { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 }, diets[kind]);
+    belly.meals = Math.max(belly.meals, tuning.evolve.afterMeals);
+    if (kind === 'sickly') {
+      this.traits.vigour = 0.2;
+      belly.gut = 0.15;
+    }
+    if (kind === 'flower') this.traits.bloom = true;
+    b.state = b.state === 'wobble' || b.state === 'fallen' ? 'idle' : b.state;
+    b.evolutionDue = true;
+  }
+
+  /** Its beak, fallen off as it evolved: a loose thing lying in the straw. */
+  dropBeak(beest) {
+    const beak = beest.mesh.userData.beak ?? beest.mesh.children[0];
+    const at = beest.mouth();
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.12, 5), beak.material);
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1));
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cone(0.06, 0.016).setDensity(300).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
+      body,
+    );
+    body.applyImpulse({ x: 0, y: 0.002, z: 0.001 }, true);
+    sfx.thud(0.4);
+    const ent = { name: 'fallen beak', body, mesh, onTap: () => sfx.knock(0.3), onRollMove: (e) => this.nudge(ent, e, 0.9, 1.2) };
+    this.holdable(ent, 0.12);
+    mesh.userData.entity = ent;
+    this.pickables.push(mesh);
+    this.synced.push({ body, object: mesh });
+    this.nudgeables.add(ent);
   }
 
   /** A drop of blood on the lock's spike: it stays on the iron until picked up. */
@@ -1794,6 +1846,29 @@ export class Session {
         this.bleedUntil -= tuning.blood.slurpStanchSec;
       },
       lick: 0,
+      grabbedBy: new Set(), // skeletons holding it
+      injury: 0,
+      scratches: 0,
+      /** A skeleton yanks at it: injury, a scratch, a little sicklier. */
+      yanked: () => {
+        const c = tuning.skeleton;
+        beest.injury = Math.min(0.9, beest.injury + c.yankInjury); // one skeleton alone can't kill it
+        t.vigour = Math.max(0.1, t.vigour - c.yankInjury * 0.15);
+        beest.jerk = 1;
+        sfx.squawk(1.1);
+        if (beest.scratches < 12) {
+          beest.scratches++;
+          const scratch = makeWelt();
+          scratch.material = scratch.material.clone();
+          scratch.material.color.setHex(0x7a1010);
+          scratch.scale.set(1.8, 0.4, 0.5);
+          const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).normalize();
+          scratch.position.copy(d.multiplyScalar(0.055));
+          scratch.lookAt(d.multiplyScalar(2));
+          parts.torso.add(scratch);
+        }
+        beest.refreshSkin();
+      },
       welts: 0,
       dirt: 0,
       /** A fly bite: a welt rises, and it gets a little sicklier. */
@@ -1838,6 +1913,39 @@ export class Session {
       /** Skin colour follows vigour (sicklier is greener) as it changes after hatching. */
       refreshSkin: () => {
         shapeBeestSkin(mesh, t);
+      },
+      evolved: null, // its evolution, once it has happened
+      changing: 0,
+      /** Five meals in: it curls up, trembles, glows, and changes. */
+      beginEvolution: () => {
+        beest.state = 'evolving';
+        beest.changing = 0;
+        beest.hop = null;
+        sfx.evolveDrone(tuning.evolve.changeSec);
+        sfx.buzz(40);
+      },
+      finishEvolution: () => {
+        const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
+        const notes = evolveBeestModel(mesh, evo, Math.floor(Math.random() * 1e6));
+        beest.evolved = { ...evo, ...notes };
+        t.form = evo.name;
+        beest.state = 'idle';
+        parts.skin.emissive?.setRGB(0, 0, 0);
+        sfx.bellow();
+        sfx.chime(0.5);
+        const at = mesh.position.clone().add(new THREE.Vector3(0, 0.12, 0));
+        for (let i = 0; i < 24; i++) {
+          this.flames.spawn({
+            pos: at.clone(),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.7, (Math.random() - 0.5) * 0.8),
+            life: 0.8,
+            size: 0.04,
+            grow: -0.5,
+            colors: evo.bloom ? [new THREE.Color(0xffd0e0), new THREE.Color(0xc06080)] : [new THREE.Color(0xfff0d0), new THREE.Color(0x806040)],
+          });
+        }
+        if (notes.beakFell) this.dropBeak(beest);
+        this.events.dispatchEvent({ type: 'evolved', form: evo.name });
       },
       die: (how) => {
         if (beest.state === 'dead') return;
@@ -1961,7 +2069,8 @@ export class Session {
           return true;
         }
         if (beest.state === 'dead') return false;
-        const inDark = Math.hypot(pos.x, pos.z) > dark.lightRadius;
+        // held by skeletons, it's theirs, not the dark's
+        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > dark.lightRadius;
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -2015,10 +2124,23 @@ export class Session {
         beest.t += dt;
         if (beest.state === 'taken') return beest.updateDark(dt);
         const st = beest.state;
+        if (st === 'evolving') {
+          beest.changing += dt;
+          const k = beest.changing / tuning.evolve.changeSec;
+          const pulse = 0.5 + 0.5 * Math.sin(beest.changing * (6 + 18 * k));
+          parts.skin.emissive?.setRGB(0.5 * pulse * k, 0.35 * pulse * k, 0.2 * pulse * k);
+          const sz = cfg.size * (1 + (tuning.evolve.scale - 1) * k);
+          mesh.scale.set(sz * (1 + 0.1 * pulse), sz * (1 - 0.25 * Math.sin(Math.PI * Math.min(1, k * 1.2))), sz * (1 + 0.1 * pulse));
+          parts.body.rotation.z = Math.sin(beest.t * 50) * 0.12 * k;
+          parts.head.rotation.z = -0.8 * Math.sin(Math.PI * Math.min(1, k * 1.5)); // curled up
+          if (k >= 1) beest.finishEvolution();
+          return;
+        }
         const alive = !['dead', 'weak', 'taken'].includes(st);
         if (alive) {
           belly.update(gameDt);
-          beest.checkFood();
+          if (!beest.grabbedBy.size) beest.checkFood();
+          beest.injury = Math.max(0, beest.injury - tuning.skeleton.healPerSec * gameDt);
         }
         // chewing
         if (beest.eating) {
@@ -2033,6 +2155,7 @@ export class Session {
             beest.eating = null;
             sfx.smack();
             beest.gurgleIn = 1.5;
+            if (!beest.evolved && belly.meals >= tuning.evolve.afterMeals && !beest.grabbedBy.size) beest.evolutionDue = true;
           }
         }
         if (alive && !beest.eating) {
@@ -2059,6 +2182,12 @@ export class Session {
           }
           // squat and poop
           if (beest.poopsDue.length && st === 'idle' && !beest.hop && beest.squat <= 0) beest.squat = 1;
+          // five meals in, it changes
+          if (beest.evolutionDue && st === 'idle' && !beest.hop && beest.squat <= 0 && !beest.grabbedBy.size) {
+            beest.evolutionDue = false;
+            beest.beginEvolution();
+            return;
+          }
         }
         if (beest.squat > 0) {
           const before = beest.squat;
@@ -2088,7 +2217,7 @@ export class Session {
             this.afterDelay(3, () => this.events.dispatchEvent({ type: 'beestDead', how: 'too weak' }));
           }
         }
-        if (beest.state === 'idle' && !beest.hop && !beest.eating && beest.squat <= 0) {
+        if (beest.state === 'idle' && !beest.hop && !beest.eating && beest.squat <= 0 && !beest.grabbedBy.size) {
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -2132,7 +2261,7 @@ export class Session {
           hop.t += (dt / cfg.hopSec) * (0.8 + 0.4 * pace);
           const k = Math.min(1, hop.t);
           pos.lerpVectors(hop.from, hop.to, k);
-          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour);
+          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour) * (beest.evolved?.rigid ? 1 - 0.5 * beest.evolved.rigid : 1);
           if (k >= 1) beest.land();
         }
         pos.y = this.groundHeight(pos.x, pos.z);
@@ -2146,7 +2275,8 @@ export class Session {
         // --- body language
         const down = beest.state === 'weak' || beest.state === 'dead';
         const trembling = beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : beest.state === 'weak' ? 0.5 : 0;
-        const sway = (1 - t.balance) * 0.25 * Math.sin(beest.t * 2.7) + (1 - t.balance) * 0.08 * Math.sin(beest.t * 7.1);
+        const stiff = beest.evolved?.rigid ? 1 - 0.7 * beest.evolved.rigid : 1;
+        const sway = stiff * ((1 - t.balance) * 0.25 * Math.sin(beest.t * 2.7) + (1 - t.balance) * 0.08 * Math.sin(beest.t * 7.1));
         beest.squash = Math.max(0, beest.squash - dt * 5);
         beest.peck = Math.max(0, beest.peck - dt * 2.5 * (1 + t.mania));
         beest.lean = Math.max(0, beest.lean - dt * 0.8);
@@ -2162,15 +2292,18 @@ export class Session {
         parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper + 0.5 * licking);
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
-        const sz = cfg.size;
-        mesh.scale.set(sz * (1 + 0.15 * beest.squash), sz * (1 - 0.18 * beest.squash), sz * (1 + 0.15 * beest.squash));
+        const ev = beest.evolved;
+        const sz = cfg.size * (ev ? tuning.evolve.scale : 1);
+        const give = ev?.rigid ? 1 - 0.7 * ev.rigid : 1; // a bony beest hardly squashes or sways
+        mesh.scale.set(sz * (1 + 0.15 * beest.squash * give), sz * (1 - 0.18 * beest.squash * give), sz * (1 + 0.15 * beest.squash * give));
 
         // lying on its side when fallen, weak or dead; leaning to its short leg when limping
         const limp = (1 - look.legScale) * 0.6 * look.side;
         const lying = beest.state === 'fallen' ? beest.fallSide * 1.35 : down ? look.side * 1.4 : 0;
         mesh.rotation.x += ((lying || limp + sway) - mesh.rotation.x) * Math.min(1, dt * 8);
 
-        const mad = t.mania * (0.02 * Math.sin(beest.t * 47)); // manic jitter
+        const struggle = beest.grabbedBy.size ? Math.sin(beest.t * 23) * 0.25 : 0;
+        const mad = t.mania * (0.02 * Math.sin(beest.t * 47)) + struggle; // manic jitter, or struggling
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling;
         // sickly and weak beests let their heads hang; clever ones look up at you
@@ -2178,6 +2311,23 @@ export class Session {
         parts.head.rotation.z =
           -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) - droop + 0.5 * Math.min(1, beest.lookAt);
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
+        if (ev?.longNeck) {
+          // a long neck too weak to hold the head up: it hangs, nearly to the ground
+          parts.head.position.set(0.085, -0.03 + 0.01 * Math.sin(beest.t * 1.3), 0);
+          parts.head.rotation.z = -1.1 + 0.08 * Math.sin(beest.t * 0.9) - 0.3 * Math.sin(Math.PI * beest.peck);
+        }
+        if (ev?.bloom && Math.random() < dt * 1.5) {
+          // pollen drifting from the flower on its back
+          const at = ev.pod.getWorldPosition(new THREE.Vector3());
+          this.smoke.spawn({
+            pos: at.add(new THREE.Vector3(0, 0.04, 0)),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.08, (Math.random() - 0.5) * 0.1),
+            life: 1.6,
+            size: 0.012,
+            colors: [new THREE.Color(0xfff0a0), new THREE.Color(0xe0a0c0)],
+            opacity: 0.9,
+          });
+        }
         parts.body.position.y = 0.1 - 0.03 * Math.sin(Math.PI * beest.squat);
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         parts.legs.forEach((leg, i) => {
@@ -2201,6 +2351,7 @@ export class Session {
         });
       },
     };
+    this.horde = new SkeletonHorde(this, { loose: groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE) });
     belly.on('starved', () => beest.die('starved'));
     belly.on('poop', ({ quality }) => beest.poopsDue.push(quality));
     mesh.traverse((o) => (o.userData.entity = beest));
@@ -2589,7 +2740,14 @@ export class Session {
   pick(ndc) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hits = ray.intersectObjects(this.pickables, true);
+    const hits = ray.intersectObjects(this.pickables, true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
+    // Something with pickPriority (a skeleton clinging to the beest) wins over whatever is
+    // just in front of it.
+    if (hits.length) {
+      const near = hits[0].distance;
+      const pri = hits.find((h) => h.object.userData.entity.pickPriority && h.distance - near < 0.2);
+      if (pri) hits.unshift(pri);
+    }
     for (const h of hits) {
       const entity = h.object.userData.entity;
       if (entity && entity.pickable !== false) {
@@ -2652,6 +2810,7 @@ export class Session {
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
     if (this.seed && !this.seed.gone) this.seed.update();
     this.updateFlies(realDt, dt);
+    this.horde?.update(realDt, dt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
     this.fetus?.update(realDt);

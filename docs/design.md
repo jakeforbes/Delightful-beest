@@ -226,6 +226,7 @@ for the rest of the session, through evolution as well.
 | **Symmetry** low (lopsided, malformed) | One bulging eye and one small one, a shrivelled wing stub, a crooked drooping beak, a skewed body, a twisted tail, one short leg | Leans to its short side and limps |
 | **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
 | **Cooked** | Browned skin | |
+| **Spots** (blood dabbed on the egg) | Dark red-brown spots over its body and head, more for more dabs (full at `traits.dabsForFullSpots`) | |
 | **Lightness** (rolled up/down) | Paler or darker skin | |
 | **Hue** (rolled right/left) | Bluer or redder skin | |
 
@@ -339,26 +340,54 @@ The game records what the creature has eaten (straw, blood, bone) for its evolut
 
 ### 5.6 Skeletons
 
-- The first skeleton arrives `skeleton.firstAfterSec` after hatching. It walks in from off screen
-  and heads for the creature.
-- **Grab:** if it reaches the creature, it grabs and yanks it, adding Injury. One skeleton alone
-  can't kill the creature.
-- **Poke or flick:** stuns it for `skeleton.stunSec`.
-- **Repeated taps or a fling:** break it into `skeleton.bones` loose bones.
-- **Bones:** tap one to turn it to dust. A bone can also be dragged to the creature as food. Bones
-  left lying around for `skeleton.reformSec` re-form into a new skeleton.
-- **More of them over time:** later skeletons walk in from the edges or rise out of the ground, one
-  every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once.
-- **Ignore them** and they drag the creature away off screen, killing it (fail).
+Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
+grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony arms reaching out.
+
+- **Arrival:** the first comes `skeleton.firstAfterSec` after hatching, walking in out of the
+  dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
+  some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
+- **Hunting:** they walk at `skeleton.walkSpeed` straight for the beest, clattering, and climb
+  over any wall still standing.
+- **Grab:** within `skeleton.grabReach` one seizes the beest and clings to its side, yanking at
+  it every `skeleton.yankEverySec`: each yank adds `skeleton.yankInjury` injury (shown as dark
+  red scratches) and makes it a little sicklier. One skeleton alone can't kill it (injury stops
+  at 0.9), and injury heals slowly (`skeleton.healPerSec`). While held it can't hop, eat, or be
+  taken by the dark.
+- **Dragged away (fail):** with two or more holding it, they drag it toward the dark at
+  `skeleton.dragSpeed`. Past `skeleton.dragAwayAt` from the box it's gone: a cry off in the
+  dark, then a crunch.
+- **Fighting back:**
+  - Poke one (tap) or flick it (a quick stroke) and it's stunned for `skeleton.stunSec`,
+    knocked back from the beest, swaying.
+  - Tap a stunned one until it has had `skeleton.tapsToBreak` taps, or press and hold to pick
+    one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
+    flick, it's just dazed.
+- **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
+  heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
+  itself together and stands up again.
 
 ### 5.7 Evolution
 
-- About `evolve.afterSec` after hatching, the creature grows into a larger form.
-- The form depends on what it ate most: straw, blood, bone or a mix.
-- If it has eaten a flower, it gains a new trait as it evolves (to be designed).
-- All its traits carry over.
-- For the prototype, show the differences in code (size, colour tint, asymmetry, how it moves)
-  rather than drawing separate art for every combination.
+- When it has eaten `evolve.afterMeals` times, the beest evolves (once, for now): it stops,
+  curls up, trembles and glows for `evolve.changeSec` while a low drone rises, then comes out
+  `evolve.scale` times bigger with a deeper cry.
+- Everything it was born with (5.4) carries over. What changes comes from its **diet** (shares
+  of plant, animal and calcium; iron counts half as animal) and its **health**:
+  - **Straw (plant ≥ 0.35):** it stays a bird, and more so: a crest of quills, feathered wings,
+    a fanned tail, a longer beak.
+  - **Blood (animal ≥ `evolve.dietThreshold`):** less of a bird: the beak shrinks back to a
+    toothy snout, ears grow, the wings wither, the tail grows long and bare, the skin reddens.
+  - **Calcium (≥ `evolve.dietThreshold`):** rigid: bony spines down its back, knobbly joints, a
+    hard angular hide; it hardly sways or squashes and hops lower.
+  - **Poor health** (vigour and gut, less welts, dirt, injury and poop eaten, below
+    `evolve.poorHealthBelow`): growth goes uneven, one to three of these: a distended limb (one
+    swollen, overlong leg, or one huge useless wing); a long neck too weak to lift its head,
+    which hangs nearly to the ground; or its beak falls off (and lies in the straw).
+  - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
+    frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
+- The form gets a name for the debug panel, such as "bony, half-beastly, misgrown beest".
+- Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
+  be designed.
 
 ### 5.8 Death
 
@@ -384,6 +413,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - Reset: back to the start of the box.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
+- **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly or
+  flower), five meals, and let it evolve at once.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
   `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
   `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
@@ -486,12 +517,27 @@ in `src/tuning.js`.
 | `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
+| `skeleton.walkSpeed` | 0.16 | m/s |
+| `skeleton.grabReach` | 0.12 | |
+| `skeleton.yankEverySec` | 2.5 | Real time |
+| `skeleton.yankInjury` | 0.12 | |
+| `skeleton.tapsToBreak` | 3 | |
+| `skeleton.dragSpeed` | 0.12 | m/s |
+| `skeleton.dragAwayAt` | 1.6 | |
+| `skeleton.riseChance` | 0.5 | |
+| `skeleton.healPerSec` | 0.01 | |
 | `skeleton.stunSec` | 3 | |
 | `skeleton.bones` | 6 | |
 | `skeleton.reformSec` | 30 | |
 | `skeleton.spawnEverySec` | 45 | |
 | `skeleton.maxAlive` | 4 | |
-| `evolve.afterSec` | 300 | |
+| `evolve.afterMeals` | 5 | Meals before it evolves |
+| `evolve.scale` | 1.35 | |
+| `evolve.changeSec` | 3.5 | Real time |
+| `evolve.poorHealthBelow` | 0.55 | |
+| `evolve.dietThreshold` | 0.25 | |
+| `traits.dabsForFullSpots` | 6 | |
+| `food.bone.hunger` | 0.25 | Calcium |
 
 ## 8. Open questions
 

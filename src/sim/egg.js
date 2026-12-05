@@ -22,6 +22,7 @@ export class EggSim {
     this.overWarmRubs = 0; // rubs that ended too hot (in the cooking range), feeds Mania
     this.cooking = false;
     this.halfTurns = 0;
+    this.bloodDabs = 0; // touches on the egg with a bleeding finger: the beest is born spotted
     // Net direction the egg has been rolled, in screen heights of stroke:
     this.rolledUp = 0; // up minus down: lighter / darker
     this.rolledRight = 0; // right minus left: bluer / redder
@@ -178,6 +179,7 @@ export class EggSim {
       scramble: this.scramble,
       wit: this.wit.toFixed(2),
       'half-turns': this.halfTurns.toFixed(2),
+      ...(this.bloodDabs ? { 'blood dabs': this.bloodDabs } : {}),
       'rolled up': this.rolledUp.toFixed(2),
       'rolled right': this.rolledRight.toFixed(2),
       'cook sec': this.cookSec.toFixed(1),

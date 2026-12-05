@@ -37,6 +37,12 @@ export class Debug {
           </select>
           <button data-hatch>hatch as</button>
         </div>
+        <div class="dbg-row">
+          <select data-evolve>
+            ${['straw', 'blood', 'calcium', 'sickly', 'flower'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-evolve-now>evolve on</button>
+        </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
         <h4>gestures</h4>
@@ -56,6 +62,8 @@ export class Debug {
     root.querySelector('[data-jump]').addEventListener('click', () => game.goto(this.stageSel.value));
     this.stageSel.addEventListener('change', () => game.goto(this.stageSel.value));
     const traitSel = root.querySelector('[data-traits]');
+    const evoSel = root.querySelector('[data-evolve]');
+    root.querySelector('[data-evolve-now]').addEventListener('click', () => game.session?.debugEvolve(evoSel.value));
     root.querySelector('[data-hatch]').addEventListener('click', () =>
       game.goto('hatchling', { traits: TRAIT_PRESETS[traitSel.value] }),
     );

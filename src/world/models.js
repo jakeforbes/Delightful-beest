@@ -741,6 +741,19 @@ export function shapeBeest(mesh, t, seed = 1) {
   // A crooked, drooping beak on a malformed one.
   p.beak.rotation.z += 0.35 * m;
 
+  // Spots, from blood dabbed on the egg: dark red-brown blotches over body and head.
+  const spotCount = Math.round((t.spots ?? 0) * 16);
+  const spotMat = ps1Lambert({ color: 0x5a1410, flatShading: false });
+  for (let i = 0; i < spotCount; i++) {
+    const onHead = i % 4 === 3;
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.006 + r() * 0.006, 5, 3), spotMat);
+    const d = new THREE.Vector3(r() - 0.5, onHead ? r() * 0.8 : r() - 0.3, r() - 0.5).normalize();
+    spot.position.copy(d.clone().multiplyScalar(onHead ? 0.034 : 0.055));
+    spot.scale.set(1, 0.35, 1);
+    spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    (onHead ? p.skull : p.torso).add(spot);
+  }
+
   return {
     side,
     malformed: m,
@@ -1053,4 +1066,244 @@ export function makePlant() {
   flower.visible = false;
   group.add(flower);
   return { group, seedling, flower, head };
+}
+
+// ------------------------------------------------------------------ skeletons
+
+const boneMats = {};
+function boneMat() {
+  if (!boneMats.bone) {
+    boneMats.bone = ps1Lambert({ color: 0xd2c4a4 });
+    boneMats.dark = ps1Basic({ color: 0x0c0806 });
+  }
+  return boneMats;
+}
+
+/** A bone from a to b: a shaft with knobbly ends. */
+function boneBetween(a, b, r, mat) {
+  const g = new THREE.Group();
+  const len = a.distanceTo(b);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.7, len, 5), mat);
+  g.add(shaft);
+  for (const s of [-1, 1]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 5, 3), mat);
+    knob.position.y = (s * len) / 2;
+    g.add(knob);
+  }
+  g.position.copy(a).add(b).multiplyScalar(0.5);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return g;
+}
+
+/**
+ * A small skeleton pest, after the hordes in Bruegel's Triumph of Death: a grinning
+ * skull with a hanging jaw, a bent spine, a cage of ribs, a pelvis, and long bony arms
+ * and legs. About 0.42 tall, feet at y = 0, facing +x. Limbs are pivot groups in
+ * userData for the walk: hips[2], knees[2], shoulders[2], elbows[2], plus skull and jaw.
+ */
+export function makeSkeleton() {
+  const { bone, dark } = boneMat();
+  const g = new THREE.Group();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const body = new THREE.Group(); // everything above the hips; leans and bobs
+  body.position.y = 0.2;
+  g.add(body);
+  const pelvis = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.009, 4, 8, Math.PI), bone);
+  pelvis.rotation.x = Math.PI / 2;
+  pelvis.rotation.z = Math.PI / 2;
+  body.add(pelvis);
+  // spine: a stack of vertebrae, curved forward
+  for (let i = 0; i < 7; i++) {
+    const v = new THREE.Mesh(new THREE.SphereGeometry(0.011, 4, 3), bone);
+    v.position.set(-0.004 + i * 0.002, 0.014 + i * 0.022, 0);
+    v.scale.set(1, 0.7, 1);
+    body.add(v);
+  }
+  // ribs: arcs round the chest
+  for (let i = 0; i < 4; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.032 - i * 0.002, 0.004, 3, 8, Math.PI * 1.2), bone);
+    rib.position.set(0.008, 0.08 + i * 0.022, 0);
+    rib.rotation.set(Math.PI / 2, 0, -Math.PI * 0.1 - Math.PI / 2);
+    body.add(rib);
+  }
+  // collarbones
+  body.add(boneBetween(V(0.01, 0.165, -0.045), V(0.01, 0.165, 0.045), 0.005, bone));
+  // skull and grinning jaw
+  const skull = new THREE.Group();
+  skull.position.set(0.02, 0.2, 0);
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.034, 7, 5), bone);
+  cranium.scale.set(1.05, 1, 0.9);
+  skull.add(cranium);
+  for (const s of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 3), dark);
+    socket.position.set(0.028, 0.004, s * 0.013);
+    skull.add(socket);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.01, 3), dark);
+  nose.position.set(0.033, -0.01, 0);
+  nose.rotation.z = Math.PI;
+  skull.add(nose);
+  const jaw = new THREE.Group();
+  jaw.position.set(0.0, -0.02, 0);
+  const jawBone = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.038), bone);
+  jawBone.position.set(0.016, -0.006, 0);
+  jaw.add(jawBone);
+  for (let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.007, 0.004), bone);
+    tooth.position.set(0.03, 0.002, -0.012 + i * 0.006);
+    jaw.add(tooth);
+  }
+  skull.add(jaw);
+  body.add(skull);
+
+  const limb = (len1, len2, r) => {
+    const root = new THREE.Group();
+    const upper = boneBetween(V(0, 0, 0), V(0, -len1, 0), r, bone);
+    root.add(upper);
+    const joint = new THREE.Group();
+    joint.position.y = -len1;
+    joint.add(boneBetween(V(0, 0, 0), V(0, -len2, 0), r * 0.85, bone));
+    root.add(joint);
+    return { root, joint };
+  };
+  const hips = [];
+  const knees = [];
+  const shoulders = [];
+  const elbows = [];
+  for (const s of [-1, 1]) {
+    const leg = limb(0.1, 0.1, 0.007);
+    leg.root.position.set(0, 0.2, s * 0.022);
+    g.add(leg.root);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.007, 0.014), bone);
+    foot.position.set(0.012, -0.1, 0);
+    leg.joint.add(foot);
+    hips.push(leg.root);
+    knees.push(leg.joint);
+    const arm = limb(0.085, 0.085, 0.006);
+    arm.root.position.set(0.01, 0.165, s * 0.05);
+    body.add(arm.root);
+    // long bony fingers
+    for (let f = 0; f < 3; f++) {
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.003, 0.03, 3), bone);
+      finger.position.set(0.004 * (f - 1), -0.1, 0.004 * (f - 1));
+      arm.joint.add(finger);
+    }
+    shoulders.push(arm.root);
+    elbows.push(arm.joint);
+  }
+  g.userData = { body, skull, jaw, hips, knees, shoulders, elbows };
+  return g;
+}
+
+/** One loose bone from a broken skeleton. Origin at its middle, lying along x. */
+export function makeLooseBone(seed = 1) {
+  const r = rng(seed);
+  const { bone } = boneMat();
+  const len = 0.05 + r() * 0.05;
+  const g = boneBetween(new THREE.Vector3(-len / 2, 0, 0), new THREE.Vector3(len / 2, 0, 0), 0.007, bone);
+  g.userData.length = len;
+  return g;
+}
+
+/**
+ * Change a beest's model into its evolved form (see src/sim/evolution.js). Works on
+ * the existing parts, so everything it was born with stays. Returns notes for the
+ * animation (e.g. a long weak neck to droop) and anything that fell off.
+ */
+export function evolveBeestModel(mesh, evo, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = { longNeck: false, beakFell: false };
+  const boneMat = ps1Lambert({ color: 0xd8cdb0 });
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+
+  // Straw keeps it a bird: a crest of quills, feathered wings, a fanned tail, a longer beak.
+  if (evo.bird) {
+    const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x6a3a1a), 0.55) });
+    for (let i = 0; i < 3; i++) add(p.skull, new THREE.ConeGeometry(0.006, 0.05 + 0.02 * evo.bird, 4), feather, [-0.01 - i * 0.012, 0.035, (i - 1) * 0.006], [0, 0, 0.5 + i * 0.25]);
+    for (const wing of p.wings) {
+      wing.scale.multiplyScalar(1 + 0.6 * evo.bird);
+      for (let i = 0; i < 3; i++) add(wing, new THREE.ConeGeometry(0.005, 0.04, 3), feather, [-0.02 + i * 0.012, 0, 0], [0, 0, Math.PI / 2 + 0.3]);
+    }
+    for (let i = 0; i < 3; i++) add(p.body, new THREE.ConeGeometry(0.006, 0.06, 3), feather, [-0.085, 0.02, (i - 1) * 0.014], [(i - 1) * 0.3, 0, Math.PI / 2 + 0.6]);
+    p.beak.scale.y *= 1 + 0.35 * evo.bird;
+  }
+
+  // Blood makes it less of a bird: the beak shrinks to a toothy snout, ears grow, the
+  // wings wither, the tail grows long and bare, the skin reddens.
+  if (evo.bestial) {
+    const a = evo.bestial;
+    p.beak.scale.y *= 1 - 0.6 * a;
+    p.beak.position.x -= 0.025 * a;
+    p.jaw.scale.multiplyScalar(1 - 0.4 * a);
+    const tooth = ps1Basic({ color: 0xf0e8d8 });
+    for (let i = 0; i < 6; i++) add(p.head, new THREE.ConeGeometry(0.0035, 0.012, 3), tooth, [0.045 - a * 0.02, -0.022, (i - 2.5) * 0.007], [Math.PI, 0, 0]);
+    for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.01, 0.035 * (0.6 + a), 4), p.skin, [-0.01, 0.03, s * 0.022], [s * 0.4, 0, 0.35]);
+    for (const wing of p.wings) wing.scale.multiplyScalar(1 - 0.75 * a);
+    p.tail.scale.set(0.7, 1 + 1.8 * a, 0.7);
+    p.skin.color.lerp(new THREE.Color(0xb85a48), 0.4 * a);
+  }
+
+  // Calcium stiffens it: bony spines down its back, knobbly joints, a hard, angular hide.
+  if (evo.rigid) {
+    const spines = 2 + Math.round(evo.rigid * 6);
+    for (let i = 0; i < spines; i++) {
+      const f = i / (spines - 1) - 0.5;
+      add(p.torso, new THREE.ConeGeometry(0.008, 0.03 + 0.015 * evo.rigid, 4), boneMat, [f * 0.08, 0.052 - Math.abs(f) * 0.03, 0], [0, 0, -f * 0.6]);
+    }
+    for (const leg of p.legs) add(leg, new THREE.SphereGeometry(0.012, 5, 3), boneMat, [0, -0.03, 0]);
+    p.skin.flatShading = true;
+    p.skin.needsUpdate = true;
+  }
+
+  // Poor health: some parts grow and others don't.
+  for (const wrong of evo.uneven) {
+    if (wrong === 'distended limb') {
+      if (r() < 0.6) {
+        const leg = p.legs[Math.floor(r() * 2)];
+        leg.scale.set(2, 1.5, 2); // a swollen, overlong leg
+      } else {
+        p.wings[Math.floor(r() * 2)].scale.multiplyScalar(2.8); // one huge, useless wing
+      }
+    } else if (wrong === 'weak long neck') {
+      const neck = p.head.children[0];
+      neck.scale.y *= 3.2;
+      neck.position.y -= 0.04;
+      notes.longNeck = true;
+    } else if (wrong === 'beak falls off') {
+      p.beak.visible = false;
+      p.jaw.visible = false;
+      notes.beakFell = true;
+    }
+  }
+
+  // A flower eaten: it blooms. A great pink pod bursts from its back, a frill of petals
+  // rings its neck, and its skin takes a lilac sheen.
+  if (evo.bloom) {
+    const pink = ps1Lambert({ color: 0xe08a9a, flatShading: false });
+    const deep = ps1Lambert({ color: 0x6a0a1a, emissive: new THREE.Color(0x300008), flatShading: false });
+    const pod = new THREE.Group();
+    pod.position.set(-0.01, 0.06, 0);
+    p.torso.add(pod);
+    add(pod, new THREE.SphereGeometry(0.03, 8, 6), pink, [0, 0.02, 0], [0, 0, 0], [1, 1.3, 1]);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      add(pod, new THREE.ConeGeometry(0.01, 0.055, 4), pink, [Math.cos(a) * 0.026, 0.05, Math.sin(a) * 0.026], [Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8]);
+    }
+    add(pod, new THREE.SphereGeometry(0.016, 6, 4), deep, [0, 0.05, 0]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      add(p.head, new THREE.ConeGeometry(0.006, 0.03, 3), pink, [-0.02 + Math.cos(a) * 0.022, -0.02, Math.sin(a) * 0.022], [Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2]);
+    }
+    p.skin.color.lerp(new THREE.Color(0xc8a0d8), 0.35);
+    notes.pod = pod;
+  }
+  return notes;
 }

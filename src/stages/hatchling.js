@@ -34,6 +34,7 @@ export const hatchling = {
     const b = s.beest;
     return {
       beest: b ? (b.hop ? 'hopping' : b.state) : s.traits?.stillborn ? 'stillborn' : '-',
+      ...(b?.evolved ? { form: b.evolved.name, 'evo health': b.evolved.health.toFixed(2), ...(b.evolved.uneven.length ? { misgrowth: b.evolved.uneven.join(', ') } : {}) } : b ? { 'meals to evolve': Math.max(0, tuning.evolve.afterMeals - b.belly.meals) } : {}),
       'in the dark': b ? `${b.darkness.toFixed(1)}s` : '-',
       walls: Object.entries(s.walls)
         .map(([k, w]) => `${k[0]}${w.fallen ? '_' : w.taps}`)
@@ -42,6 +43,8 @@ export const hatchling = {
       ...(b?.eating ? { eating: b.eating.kind } : {}),
       ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
       flies: s.flies?.length ?? 0,
+      ...(s.horde ? s.horde.meters() : {}),
+      ...(b?.injury ? { injury: b.injury.toFixed(2) } : {}),
       seed: s.secret.found ? (s.seed?.gone ? 'planted' : 'found') : s.flattened ? `hidden (${s.secret.rubs}/${tuning.seed.rubsToFind})` : 'hidden',
       ...([...(s.poops ?? [])].some((p) => p.planted) ? { plant: [...s.poops].filter((p) => p.planted).map((p) => p.planted.stage).join(', ') } : {}),
       ...(b?.welts ? { welts: b.welts } : {}),

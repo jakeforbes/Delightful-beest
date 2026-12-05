@@ -142,6 +142,7 @@ export const tuning = {
     balanceLossPerHalfTurn: 0.12, // balance lost per half-turn beyond turns.tooMany
     cookedPerCookSec: 0.07, // how brown the beest comes out
     colourPerScreen: 1, // screen heights of net rolling for the full colour shift (up/down, left/right)
+    dabsForFullSpots: 6, // blood dabbed on the egg this many times gives the most spots
   },
 
   beest: {
@@ -170,6 +171,7 @@ export const tuning = {
     straw: { hunger: 0.4, plant: 1 },
     fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
     flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
+    bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -241,13 +243,28 @@ export const tuning = {
   },
 
   skeleton: {
-    firstAfterSec: 120,
-    stunSec: 3,
+    firstAfterSec: 120, // game time after hatching
+    stunSec: 3, // real time
     bones: 6,
-    reformSec: 30,
-    spawnEverySec: 45,
+    reformSec: 30, // game time a heap of 3+ bones lies before it stands up again
+    spawnEverySec: 45, // game time
     maxAlive: 4,
+    walkSpeed: 0.16, // m/s
+    grabReach: 0.12,
+    yankEverySec: 2.5, // real time
+    yankInjury: 0.12,
+    tapsToBreak: 3, // taps on a stunned skeleton (the first tap stuns it)
+    dragSpeed: 0.12, // two or more holding the beest drag it off this fast
+    dragAwayAt: 1.6, // dragged this far from the box, it's gone
+    riseChance: 0.5, // after the first, a skeleton may climb out of the ground instead of walking in
+    healPerSec: 0.01, // injury heals slowly (game time)
   },
 
-  evolve: { afterSec: 300 },
+  evolve: {
+    afterMeals: 5, // it evolves once it has eaten this many times
+    scale: 1.35, // how much bigger the evolved form is
+    changeSec: 3.5, // real time the transformation takes
+    poorHealthBelow: 0.55, // below this its growth goes uneven
+    dietThreshold: 0.25, // share of the diet that starts to shape it (blood, calcium; straw at 0.35)
+  },
 };

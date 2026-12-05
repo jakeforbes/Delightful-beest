@@ -592,3 +592,71 @@ export function glint() {
   const t = ctx.currentTime;
   tone(t, 0.25, { freq: 2900 + Math.random() * 400, gain: 0.025 });
 }
+
+/** Bones clattering: dry, hollow knocks. */
+export function clatter(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const at = t + i * (0.03 + Math.random() * 0.05);
+    const f = 700 + Math.random() * 900;
+    tone(at, 0.05, { freq: f, endFreq: f * 0.8, type: 'triangle', gain: 0.12 * strength });
+    noise(at, 0.02, { freq: f * 2, q: 4, gain: 0.1 * strength });
+  }
+}
+
+/** A skeleton's dry chattering. */
+export function chatter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) noise(t + i * 0.045, 0.015, { freq: 2400, q: 5, gain: 0.12 });
+}
+
+/** The change: a low, rising, wavering drone. */
+export function evolveDrone(seconds = 3) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [f, g] of [
+    [55, 0.25],
+    [82.5, 0.12],
+    [110, 0.08],
+  ]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 2.2, t + seconds);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(200, t);
+    lp.frequency.exponentialRampToValueAtTime(1800, t + seconds);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(g, t + seconds * 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.2);
+    o.connect(lp).connect(gain).connect(master);
+    o.start(t);
+    o.stop(t + seconds + 0.3);
+  }
+}
+
+/** The new form announcing itself: a deeper, rougher cry. */
+export function bellow() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(420, t);
+  o.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 900;
+  f.Q.value = 2;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.3, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.65);
+}
