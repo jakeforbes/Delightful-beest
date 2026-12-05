@@ -22,6 +22,9 @@ export class EggSim {
     this.overWarmRubs = 0; // rubs that ended too hot (in the cooking range), feeds Mania
     this.cooking = false;
     this.halfTurns = 0;
+    // Net direction the egg has been rolled, in screen heights of stroke:
+    this.rolledUp = 0; // up minus down: lighter / darker
+    this.rolledRight = 0; // right minus left: bluer / redder
     this.streak = 0; // taps in the current streak
     this.cooldown = 0; // seconds left before the streak ends
     this.time = 0; // game time since the egg was revealed
@@ -82,6 +85,13 @@ export class EggSim {
       this.lastCareAt = this.time;
       this.emit('care', { care: this.care });
     }
+  }
+
+  /** A roll stroke on screen, as fractions of the screen height (dy down is positive). */
+  rollStroke(dx, dy) {
+    if (!this.developing) return;
+    this.rolledUp -= dy;
+    this.rolledRight += dx;
   }
 
   /** Radians the egg has turned, from physics. */
@@ -168,6 +178,8 @@ export class EggSim {
       scramble: this.scramble,
       wit: this.wit.toFixed(2),
       'half-turns': this.halfTurns.toFixed(2),
+      'rolled up': this.rolledUp.toFixed(2),
+      'rolled right': this.rolledRight.toFixed(2),
       'cook sec': this.cookSec.toFixed(1),
       'hot rubs': this.overWarmRubs,
       'egg time': this.time.toFixed(1),

@@ -26,6 +26,7 @@ import {
   makeBeest,
   shapeBeest,
   makeShadowHand,
+  rollTint,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -75,6 +76,7 @@ export class Session {
     this.time = 0;
     this.animations = []; // functions (dt) => keepGoing
     this.timers = []; // { at, fn } in real time
+    this.nudgeables = new Set(); // loose bodies moved by strokes (see nudge)
     resetMaterials();
 
     // --- scene
@@ -589,6 +591,7 @@ export class Session {
         v.y = 0;
         if (v.length() > cfg.maxSpeed) v.setLength(cfg.maxSpeed);
         egg.push = { v, at: this.time };
+        sim.rollStroke(e.dx / e.cssHeight, e.dy / e.cssHeight);
         if (Math.abs(e.dx) + Math.abs(e.dy) > 2) sfx.rustle(0.6);
       },
       onRollEnd: () => sfx.rustle(1),
@@ -655,6 +658,10 @@ export class Session {
           mat.emissive.setRGB(0.55 * h, 0.2 * h, 0.05 * h);
           const brown = Math.min(0.75, sim.cookSec / 15);
           mat.color.setRGB(1 - 0.45 * brown, 1 - 0.6 * brown, 1 - 0.75 * brown);
+          // a faint hint, in the shell, of the colour the rolling is giving it
+          const c = tuning.traits.colourPerScreen;
+          const clampC = (v) => Math.max(-1, Math.min(1, v / c));
+          rollTint(mat.color, clampC(sim.rolledRight), clampC(sim.rolledUp), 0.35);
         }
         sfx.crackle(sim.cooking ? sim.cookLevel * 0.8 + 0.2 : 0, dt);
         if (sim.cooking && Math.random() < dt * (4 + 14 * sim.cookLevel)) {
@@ -732,23 +739,115 @@ export class Session {
   spawnShards(at, count, material = null, push = 1) {
     const r = rng(Math.floor(Math.random() * 1e6));
     for (let i = 0; i < count; i++) {
-      const shard = makeShellShard(r);
-      if (material) shard.material = material;
-      this.scene.add(shard);
       const a = (i / count) * Math.PI * 2 + r();
-      const body = this.world.createRigidBody(
-        RAPIER.RigidBodyDesc.dynamic()
-          .setTranslation(at.x + Math.cos(a) * 0.09, at.y + 0.03 + r() * 0.04, at.z + Math.sin(a) * 0.07)
-          .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)))
-          .setLinearDamping(1.5)
-          .setAngularDamping(1),
+      this.spawnShard(
+        new THREE.Vector3(at.x + Math.cos(a) * 0.09, at.y + 0.03 + r() * 0.04, at.z + Math.sin(a) * 0.07),
+        new THREE.Vector3(Math.cos(a) * 0.002 * push, 0.003 * push, Math.sin(a) * 0.002 * push),
+        material,
+        r,
       );
+    }
+  }
+
+  /**
+   * One piece of shell: a physics object. Strokes nudge it; each tap chips it
+   * smaller, until it crumbles to dust.
+   */
+  spawnShard(pos, impulse, material, r) {
+    const cfg = tuning.shell;
+    const mesh = makeShellShard(r);
+    if (material) mesh.material = material;
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(pos.x, pos.y, pos.z)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)))
+        .setLinearDamping(1.5)
+        .setAngularDamping(1),
+    );
+    const makeCollider = (scale) =>
       this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.03).setDensity(80).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
+        RAPIER.ColliderDesc.cuboid(0.035 * scale, 0.008 * scale, 0.03 * scale)
+          .setDensity(80)
+          .setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
         body,
       );
-      body.applyImpulse({ x: Math.cos(a) * 0.002 * push, y: 0.003 * push, z: Math.sin(a) * 0.002 * push }, true);
-      this.synced.push({ body, object: shard });
+    const sync = { body, object: mesh };
+    this.synced.push(sync);
+    body.applyImpulse(impulse, true);
+    const charred = material === charredShellMaterial();
+    const shard = {
+      name: 'shell',
+      body,
+      mesh,
+      scale: 1,
+      collider: makeCollider(1),
+      push: null,
+      onTap: () => {
+        shard.scale *= cfg.shrinkPerTap;
+        sfx.crack(0.25 + 0.3 * shard.scale);
+        this.dustPuff(body.translation(), charred, 4);
+        if (shard.scale < cfg.dustBelow) return shard.crumble();
+        mesh.scale.setScalar(shard.scale);
+        this.world.removeCollider(shard.collider, true);
+        shard.collider = makeCollider(shard.scale);
+        // a chip flies off as it breaks
+        body.applyImpulse({ x: (Math.random() - 0.5) * 0.001, y: 0.0015 * shard.scale, z: (Math.random() - 0.5) * 0.001 }, true);
+        body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 2e-5, y: 0, z: (Math.random() - 0.5) * 2e-5 }, true);
+      },
+      onRollMove: (e) => this.nudge(shard, e, 0.9, 1.4),
+      crumble: () => {
+        this.dustPuff(body.translation(), charred, 10);
+        sfx.rustle(0.6);
+        this.scene.remove(mesh);
+        this.synced = this.synced.filter((x) => x !== sync);
+        this.pickables = this.pickables.filter((x) => x !== mesh);
+        this.nudgeables.delete(shard);
+        this.world.removeRigidBody(body);
+      },
+    };
+    mesh.userData.entity = shard;
+    this.pickables.push(mesh);
+    this.nudgeables.add(shard);
+  }
+
+  /** A little cloud of shell dust (or ash). */
+  dustPuff(p, charred, n) {
+    for (let i = 0; i < n; i++) {
+      this.smoke.spawn({
+        pos: new THREE.Vector3(p.x + (Math.random() - 0.5) * 0.04, p.y + 0.01, p.z + (Math.random() - 0.5) * 0.04),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.08 + Math.random() * 0.12, (Math.random() - 0.5) * 0.15),
+        life: 0.8 + Math.random() * 0.6,
+        size: 0.025,
+        grow: 1.5,
+        colors: charred ? [new THREE.Color(0x4a4440), new THREE.Color(0x1a1816)] : [new THREE.Color(0xe8dcc8), new THREE.Color(0xa89c8a)],
+        opacity: 0.7,
+      });
+    }
+  }
+
+  /** A stroke drags a loose body along with the finger, as with the egg. */
+  nudge(entity, e, follow, maxSpeed) {
+    if (!e.prevNdc) return;
+    const y = entity.body.translation().y + 0.02;
+    const a = this.groundPoint(e.prevNdc, y);
+    const b = this.groundPoint(e.ndc, y);
+    if (!a || !b) return;
+    const v = b.sub(a).multiplyScalar((follow * 1000) / e.dtMs);
+    v.y = 0;
+    if (v.length() > maxSpeed) v.setLength(maxSpeed);
+    entity.push = { v, at: this.time };
+    if (Math.abs(e.dx) + Math.abs(e.dy) > 3) sfx.rustle(0.2);
+  }
+
+  /** Apply recent nudges to loose bodies (called each frame). */
+  updateNudged(dt) {
+    const k = 1 - Math.pow(1 - 0.5, dt * 60);
+    for (const ent of this.nudgeables) {
+      if (!ent.push || this.time - ent.push.at > 0.1) continue;
+      const lv = ent.body.linvel();
+      const v = ent.push.v;
+      ent.body.setLinvel({ x: lv.x + (v.x - lv.x) * k, y: lv.y, z: lv.z + (v.z - lv.z) * k }, true);
     }
   }
 
@@ -1611,6 +1710,7 @@ export class Session {
 
     this.lid.update(realDt);
     this.updateWalls(realDt);
+    this.updateNudged(realDt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) tuft.update(realDt);
     this.fetus?.update(realDt);

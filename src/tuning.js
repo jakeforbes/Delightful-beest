@@ -63,6 +63,12 @@ export const tuning = {
     shakeEverySec: [1.5, 3], // care 2: it shakes this often
   },
 
+  shell: {
+    // Loose pieces of eggshell.
+    shrinkPerTap: 0.7, // each tap chips a piece this much smaller
+    dustBelow: 0.3, // below this size it crumbles to dust (4 taps)
+  },
+
   fetus: {
     // The dead creature from a broken egg (real time).
     density: 300,
@@ -130,6 +136,7 @@ export const tuning = {
     lopsidedSymmetry: 0.35, // symmetry if the egg was never turned
     balanceLossPerHalfTurn: 0.12, // balance lost per half-turn beyond turns.tooMany
     cookedPerCookSec: 0.07, // how brown the beest comes out
+    colourPerScreen: 1, // screen heights of net rolling for the full colour shift (up/down, left/right)
   },
 
   beest: {

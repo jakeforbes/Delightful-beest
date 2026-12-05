@@ -107,6 +107,7 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 | **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
 | **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
+| **Rolled up / right** | The net direction of roll strokes on screen, in screen heights: up minus down, right minus left | A faint tint creeping into the shell |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -147,6 +148,8 @@ Taps on the egg are grouped into streaks:
 | 10 | Fatal at the 10th tap: the egg breaks |
 
 - Every tap makes a tapping sound and jostles the egg.
+- **Pieces of shell** (from breaking, hatching or burning) are loose physics objects: strokes nudge
+  them, and each tap chips one smaller (by `shell.shrinkPerTap`) until it crumbles to dust.
 - At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
   is louder, the shell cracks audibly and hairline cracks stay on it.
 - **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
@@ -191,6 +194,10 @@ for the rest of the session, through evolution as well.
 - Mania comes from `traits.maniaPerCookSec` per second spent cooking, plus
   `traits.maniaPerHotRub` for each rub that ended in the cooking range.
 - A cooked egg also gives a browner beest (`traits.cookedPerCookSec`).
+- **Colour from rolling:** rolling the egg up makes the beest lighter, down darker; right makes
+  it bluer, left redder. The full shift takes `traits.colourPerScreen` screen heights of net
+  rolling in that direction. Rolling also counts toward Turns, so a strongly coloured beest
+  risks poor balance.
 - **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
   unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
 - **Too weak (fail):** Care 0. The beest can't stand: it lies on its side, trembling and peeping
@@ -207,6 +214,8 @@ for the rest of the session, through evolution as well.
 | **Symmetry** low (lopsided, malformed) | One bulging eye and one small one, a shrivelled wing stub, a crooked drooping beak, a skewed body, a twisted tail, one short leg | Leans to its short side and limps |
 | **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
 | **Cooked** | Browned skin | |
+| **Lightness** (rolled up/down) | Paler or darker skin | |
+| **Hue** (rolled right/left) | Bluer or redder skin | |
 
 ### 5.5 The hatchling
 
@@ -343,6 +352,9 @@ in `src/tuning.js`.
 | `traits.lopsidedSymmetry` | 0.35 | Symmetry if the egg was never turned |
 | `traits.balanceLossPerHalfTurn` | 0.12 | Beyond `turns.tooMany` |
 | `traits.cookedPerCookSec` | 0.07 | |
+| `traits.colourPerScreen` | 1 | Screen heights of net rolling for the full colour shift |
+| `shell.shrinkPerTap` | 0.7 | |
+| `shell.dustBelow` | 0.3 | Size at which a piece crumbles (4 taps) |
 | `beest.weakDieSec` | 12 | Real time |
 | `beest.coughEverySec` | 4–9 | Real time |
 | `beest.fallChance` | 0.7 | At balance 0 |

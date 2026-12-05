@@ -28,5 +28,5 @@ Each pull request then gets its own preview link to play on a phone.
 - `?debug=1` opens the debug panel (or tap **dbg** in the top-right corner).
 - `?start=box` (or `title`, `cutscene`, `egg`, `hatchling`, `death`) jumps to a stage.
 - `?start=hatchling&traits=manic` hatches a beest with a preset (also `sickly`, `weak`, `derpy`,
-  `clever`, `lopsided`, `stumbling`, `wretched`, `stillborn`, `healthy`).
+  `clever`, `lopsided`, `stumbling`, `wretched`, `stillborn`, `healthy`, `pale%20blue`, `dark%20red`).
 - `?speed=5` starts at 5× game time.

@@ -249,6 +249,7 @@ export function crackedEggMaterial() {
 export function makeShellShard(r) {
   const m = materials();
   const geo = new THREE.SphereGeometry(0.12, 4, 3, 0, 0.9 + r() * 0.8, 0, 0.8 + r() * 0.7);
+  geo.center(); // the piece sits on its own centre, where its physics body is
   const mat = m.shellInside ?? (m.shellInside = ps1Lambert({ map: eggTexture(), side: THREE.DoubleSide }));
   return new THREE.Mesh(geo, mat);
 }
@@ -490,6 +491,23 @@ const BASE_SKIN = new THREE.Color(0xd8b4a0);
 const SICKLY_SKIN = new THREE.Color(0xb4b894);
 const FLUSHED_SKIN = new THREE.Color(0xe0806c);
 const COOKED_SKIN = new THREE.Color(0x8a5a3a);
+const BLUE_SKIN = new THREE.Color(0x4f72d8);
+const RED_SKIN = new THREE.Color(0xc8321e);
+const LIGHT_SKIN = new THREE.Color(0xf6efe4);
+const DARK_SKIN = new THREE.Color(0x261a16);
+
+/** The colour shifts from how the egg was rolled: hue −1 red … +1 blue, lightness −1 dark … +1 light. */
+export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
+  if (lightness) color.lerp(lightness > 0 ? LIGHT_SKIN : DARK_SKIN, Math.abs(lightness) * 0.55 * amount);
+  if (hue) {
+    // the hue itself is lightened or darkened too, so a dark red stays dark and a pale blue pale
+    const target = (hue > 0 ? BLUE_SKIN : RED_SKIN).clone();
+    if (lightness > 0) target.lerp(LIGHT_SKIN, 0.25 * lightness * amount);
+    else target.multiplyScalar(1 - 0.6 * -lightness * amount);
+    color.lerp(target, Math.abs(hue) * 0.65 * amount);
+  }
+  return color;
+}
 
 /**
  * Give a beest the look its traits call for (5.4): sickly, flushed or cooked skin,
@@ -506,6 +524,7 @@ export function shapeBeest(mesh, t, seed = 1) {
     .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
     .lerp(FLUSHED_SKIN, t.mania * 0.45)
     .lerp(COOKED_SKIN, t.cooked * 0.65);
+  rollTint(skin, t.hue, t.lightness);
   p.skin.color.copy(skin);
   p.shin.color.copy(skin).multiplyScalar(0.88);
 
