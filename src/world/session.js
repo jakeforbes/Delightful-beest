@@ -62,8 +62,8 @@ function makeStrangerLit() {
 }
 
 export const CAMERA_POSES = {
-  // close on the stranger behind the box, his head and shoulders filling the frame
-  stranger: { pos: [0, 1.5, 1.2], look: [0, 1.36, -0.95], fov: 34 },
+  // the stranger behind the box, head and torso in frame, his head high above the text box
+  stranger: { pos: [0, 1.45, 1.95], look: [0, 1.2, -0.95], fov: 40 },
   box: { pos: [0, 2.2, 2.5], look: [0, 0.2, 0.15] },
   egg: { pos: [0, 1.85, 1.05], look: [0, 0.12, 0.0] },
   hatchling: { pos: [0, 2.05, 1.5], look: [0, 0.08, -0.02] },

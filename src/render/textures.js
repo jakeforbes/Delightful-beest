@@ -162,17 +162,56 @@ export const groundTexture = () =>
     ),
   );
 
-/** Coarse dark cloth for the stranger's robe. */
+/**
+ * The stranger's coat: heavy dark wool in a deep brownish wine, hanging in vertical
+ * folds (light ridges and dark hollows), with a woven speckle. Tiles round the coat.
+ */
 export const robeTexture = () =>
   cached('robe', () =>
-    canvasTexture(32, (g, n) => {
+    canvasTexture(128, (g, n) => {
       const r = rng(13);
-      g.fillStyle = '#2a1f2a';
-      g.fillRect(0, 0, n, n);
-      for (let x = 0; x < n; x += 3) {
-        g.fillStyle = r() > 0.5 ? '#1a121a' : '#3a2b36';
+      // folds: a few uneven bands of light and shadow running down the cloth
+      for (let x = 0; x < n; x++) {
+        const f = Math.sin((x / n) * Math.PI * 2 * 5 + Math.sin((x / n) * Math.PI * 2 * 2) * 1.3);
+        const v = 0.5 + 0.5 * f;
+        const c = [42 + 34 * v, 24 + 16 * v, 30 + 18 * v].map(Math.round);
+        g.fillStyle = `rgb(${c.join(',')})`;
         g.fillRect(x, 0, 1, n);
       }
+      // the folds gather and wander a little as they hang
+      for (let i = 0; i < 18; i++) {
+        const x = r() * n;
+        g.strokeStyle = r() > 0.5 ? 'rgba(10, 4, 8, 0.45)' : 'rgba(120, 80, 84, 0.25)';
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.bezierCurveTo(x + (r() - 0.5) * 10, n * 0.33, x + (r() - 0.5) * 10, n * 0.66, x + (r() - 0.5) * 8, n);
+        g.stroke();
+      }
+      // woven speckle
+      speckle(g, n, r, 700, ['rgba(0,0,0,0.25)', 'rgba(140,100,100,0.18)', 'rgba(60,30,40,0.3)'], 1, 1);
+    }),
+  );
+
+/** Old skin for the stranger's hands: warm, with darker creases and faint veins. */
+export const handTexture = () =>
+  cached('hand', () =>
+    canvasTexture(32, (g, n) => {
+      const r = rng(19);
+      g.fillStyle = '#c99c80';
+      g.fillRect(0, 0, n, n);
+      speckle(g, n, r, 120, ['#b8866a', '#d6ae94', '#a87a60'], 1, 2);
+      g.strokeStyle = 'rgba(100, 50, 40, 0.45)';
+      for (let i = 0; i < 6; i++) {
+        g.beginPath();
+        g.moveTo(0, r() * n);
+        g.lineTo(n, r() * n);
+        g.stroke();
+      }
+      g.strokeStyle = 'rgba(80, 90, 130, 0.25)'; // veins
+      g.beginPath();
+      g.moveTo(r() * n, 0);
+      g.lineTo(r() * n, n);
+      g.stroke();
     }),
   );
 

@@ -36,8 +36,10 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
 - **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
   narrow jaw) wearing the face from the Recueil d'Arras portrait of Bosch (c. 1550), projected
   flat onto the front so the drawing stays legible; the pale soft cap from that drawing, grey
-  hair to his collar, a dark robe. In the gift scene he stands just behind the box, as if across
-  a table, framed close (head and shoulders) and lit by a warm lantern glow from the front.
+  hair to his collar. A long dark wine-coloured coat buttoned down the front like the portrait's,
+  with a high collar, full skirts, rounded shoulders, bent sleeves and turned-back cuffs; old,
+  bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
+  a table, framed on his head and torso and lit by a warm lantern glow from the front.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.

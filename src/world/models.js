@@ -13,6 +13,7 @@ import {
   yolkTexture,
   gooTexture,
   robeTexture,
+  handTexture,
   faceTexture,
   rng,
 } from '../render/textures.js';
@@ -42,7 +43,10 @@ function materials() {
   // (the face texture is projected flat onto the front of the head: see makeBoschHeadGeometry)
   mat.hat = ps1Lambert({ color: 0x1c1614 });
   mat.cap = ps1Lambert({ color: 0xd2cabe }); // pale, like the cap in the portrait
-  mat.hand = ps1Lambert({ color: 0xc49a80 });
+  mat.hand = ps1Lambert({ map: handTexture(), color: 0xffffff, flatShading: false });
+  mat.button = ps1Lambert({ color: 0xc8beac });
+  mat.seam = ps1Basic({ color: 0x120a0c });
+  mat.cuff = ps1Lambert({ map: robeTexture(), color: 0x8a7a78, side: THREE.DoubleSide });
   mat.hair = ps1Lambert({ color: 0x6e6862 });
   mat.shadow = ps1Basic({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
   return mat;
@@ -194,14 +198,53 @@ export function makeStraw() {
 export function makeStranger() {
   const m = materials();
   const g = new THREE.Group();
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.45, 7, 1, true), m.robe);
-  robe.position.y = 0.72;
-  g.add(robe);
-  // sloping shoulders running down from the collar
-  const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.27, 0.16, 9), m.robe);
-  shoulders.scale.set(1, 1, 0.72);
-  shoulders.position.y = 1.38;
-  g.add(shoulders);
+  // a long coat, turned on a lathe from hem to collar: wide skirts, a narrow waist,
+  // a full chest and sloping shoulders, flattened front to back
+  const profile = [
+    [0.42, 0.0],
+    [0.4, 0.15],
+    [0.34, 0.45],
+    [0.27, 0.8],
+    [0.215, 1.0],
+    [0.225, 1.12],
+    [0.245, 1.24],
+    [0.24, 1.32],
+    [0.19, 1.39],
+    [0.11, 1.43],
+    [0.075, 1.45],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const coat = new THREE.Mesh(new THREE.LatheGeometry(profile, 16), m.robe);
+  coat.scale.set(1.05, 1, 0.74);
+  g.add(coat);
+  // rounded shoulders
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), m.robe);
+    shoulder.position.set(sx * 0.225, 1.31, 0);
+    shoulder.scale.set(1, 0.8, 0.95);
+    g.add(shoulder);
+  }
+  // the coat buttons down the front, like the portrait's, with a dark seam
+  const radiusAt = (y) => {
+    for (let i = 1; i < profile.length; i++) {
+      if (y <= profile[i].y) {
+        const a = profile[i - 1];
+        const b = profile[i];
+        return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+      }
+    }
+    return profile[profile.length - 1].x;
+  };
+  for (let i = 0; i < 7; i++) {
+    const y = 1.38 - i * 0.07;
+    const button = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), m.button);
+    button.position.set(0, y, radiusAt(y) * 0.74 + 0.006);
+    g.add(button);
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 1.0, 0.004), m.seam);
+  seam.position.set(0.018, 0.92, 0.0);
+  seam.rotation.x = 0; // placed on the surface below
+  g.add(seam);
+  seam.userData.follow = radiusAt;
   // a sculpted head wearing the face from the Recueil d'Arras portrait of Bosch
   const head = new THREE.Mesh(makeBoschHeadGeometry(), m.face);
   head.position.y = 1.63;
@@ -248,16 +291,97 @@ export function makeStranger() {
     tab.position.set(sx * 0.15, 1.77 + (sx > 0 ? -0.008 : 0.01), 0.04);
     g.add(tab);
   }
+  // arms held out in front, palms up, offering: sleeves bend at the elbow and widen
+  // into turned-back cuffs, and old, bony hands come out of them
   for (const sx of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.6, 5), m.robe);
-    arm.position.set(sx * 0.22, 1.18, 0.16);
-    arm.rotation.x = -0.9;
-    arm.rotation.z = sx * 0.2;
-    g.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), m.hand);
-    hand.position.set(sx * 0.16, 1.0, 0.38);
+    const shoulder = new THREE.Vector3(sx * 0.24, 1.3, 0.0);
+    const elbow = new THREE.Vector3(sx * 0.28, 1.04, 0.1);
+    const wrist = new THREE.Vector3(sx * 0.17, 0.99, 0.36);
+    g.add(limb(shoulder, elbow, 0.065, 0.06, m.robe));
+    g.add(limb(elbow, wrist, 0.06, 0.07, m.robe));
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), m.robe);
+    elbowJoint.position.copy(elbow);
+    g.add(elbowJoint);
+    const cuffEnd = wrist.clone().add(wrist.clone().sub(elbow).setLength(0.04));
+    g.add(limb(wrist, cuffEnd, 0.078, 0.08, m.cuff, true));
+    const hand = makeHand(sx);
+    hand.scale.setScalar(1.25);
+    hand.position.copy(cuffEnd);
+    hand.lookAt(cuffEnd.clone().add(wrist.clone().sub(elbow)));
+    hand.rotateZ(sx * -0.15);
     g.add(hand);
   }
+  // put the front seam on the coat's surface
+  seam.position.z = radiusAt(0.92) * 0.74 + 0.003;
+  return g;
+}
+
+/** A cylinder from a to b, radius ra at a and rb at b. */
+function limb(a, b, ra, rb, mat, open = false) {
+  const len = a.distanceTo(b);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, len, 8, 1, open), mat);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return mesh;
+}
+
+/**
+ * An old, bony hand, palm up and fingers loosely curled, as if offering something.
+ * Points along +z (the way the forearm points); `side` is -1 left, 1 right.
+ */
+export function makeHand(side) {
+  const m = materials();
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.075), m.hand);
+  palm.position.z = 0.04;
+  g.add(palm);
+  // knuckles: little bumps along the back of the hand
+  for (let i = 0; i < 4; i++) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), m.hand);
+    k.position.set(-0.026 + i * 0.0175, -0.008, 0.077);
+    g.add(k);
+  }
+  // four fingers of three joints each, long and thin, curling up
+  for (let i = 0; i < 4; i++) {
+    let parent = g;
+    const lengths = [0.032, 0.024, 0.018].map((l) => l * (i === 0 || i === 3 ? 0.85 : 1));
+    lengths.forEach((len, k) => {
+      const joint = new THREE.Group();
+      if (k === 0) joint.position.set(-0.026 + i * 0.0175, 0.002, 0.077);
+      else joint.position.z = lengths[k - 1];
+      joint.rotation.x = -(0.25 + 0.18 * k); // curl upward, the palm facing the sky
+      joint.rotation.y = (i - 1.5) * 0.06;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0065, len, 5), m.hand);
+      seg.rotation.x = Math.PI / 2;
+      seg.position.z = len / 2;
+      joint.add(seg);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 4, 3), m.hand);
+      joint.add(knuckle);
+      parent.add(joint);
+      parent = joint;
+    });
+  }
+  // the thumb, on the inner side, angled in across the palm
+  let parent = g;
+  [0.03, 0.022].forEach((len, k) => {
+    const joint = new THREE.Group();
+    if (k === 0) {
+      joint.position.set(-side * 0.036, 0.004, 0.025);
+      joint.rotation.y = -side * 0.7;
+    } else joint.position.z = 0.03;
+    joint.rotation.x = -0.3;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.0085, len, 5), m.hand);
+    seg.rotation.x = Math.PI / 2;
+    seg.position.z = len / 2;
+    joint.add(seg);
+    parent.add(joint);
+    parent = joint;
+  });
+  // the wrist, bony, going back into the cuff
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.04, 6), m.hand);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.z = -0.005;
+  g.add(wrist);
   return g;
 }
 

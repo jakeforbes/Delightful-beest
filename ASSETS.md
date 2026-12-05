@@ -7,7 +7,7 @@ Every art and audio file in the game, and where it came from. Only public-domain
 
 | What | Source | Licence |
 |---|---|---|
-| Wood, rust, egg, straw, ground and robe textures | Painted in code (`src/render/textures.js`) | Original |
+| Wood, rust, egg, straw, ground, coat and hand textures | Painted in code (`src/render/textures.js`) | Original |
 | `public/assets/stranger-face.png`: the stranger's face | Crop of the *Portrait of Hieronymus Bosch*, red and black chalk, Recueil d'Arras fol. 275 (Arras, Bibliothèque Municipale), c. 1550, attributed to Jacques Le Boucq. From Wikimedia Commons, "Jheronimus Bosch (cropped).jpg". Cropped square on the face, contrast stretched and sharpened, tinted from paper to skin tones (keeping a quarter of the red chalk), feathered into a grey hair colour and reduced to 128 × 128. Projected flat onto the head's front (`makeBoschHeadGeometry`). | Public domain |
 | All sound effects | Synthesised in code (`src/audio/sfx.js`) | Original |
 | UnifrakturMaguntia font (title) | Google Fonts via `@fontsource/unifrakturmaguntia` | SIL Open Font License |
