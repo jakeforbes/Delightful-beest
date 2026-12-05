@@ -9,10 +9,15 @@ import {
   rustTexture,
   eggTexture,
   strawTexture,
+  crackedEggTexture,
+  yolkTexture,
   robeTexture,
   faceTexture,
   rng,
 } from '../render/textures.js';
+
+/** The straw bed is a shallow bowl: this high in the middle, rising by `rise` at the walls. */
+export const NEST = { centre: 0.09, rise: 0.045 };
 
 export const BOX = {
   w: 1.2, // x
@@ -138,13 +143,14 @@ export function makeStraw() {
     const x = p.getX(i) / (iw / 2);
     const z = p.getZ(i) / (id / 2);
     const edge = Math.max(Math.abs(x), Math.abs(z));
-    p.setY(i, 0.09 + 0.09 * edge * edge);
+    p.setY(i, NEST.centre + NEST.rise * edge * edge);
   }
   bed.computeVertexNormals();
   g.add(new THREE.Mesh(bed, m.straw));
+  g.userData.bed = bed; // also the physics shape of the nest
 
   // loose strands as thin instanced sticks
-  const count = 220;
+  const count = 90; // the lining; most of the straw is loose tufts (makeTuft)
   const stick = new THREE.BoxGeometry(0.012, 0.006, 0.16);
   const strands = new THREE.InstancedMesh(stick, m.strand, count);
   const r = rng(31);
@@ -160,7 +166,7 @@ export function makeStraw() {
       z = (r() * 2 - 1) * (id / 2 - 0.04);
     } while (Math.hypot(x / 0.24, z / 0.18) < 1 && r() > 0.15);
     const edge = Math.max(Math.abs(x / (iw / 2)), Math.abs(z / (id / 2)));
-    dummy.position.set(x, 0.1 + 0.09 * edge * edge + r() * 0.04, z);
+    dummy.position.set(x, NEST.centre + 0.01 + NEST.rise * edge * edge + r() * 0.04, z);
     dummy.rotation.set((r() - 0.5) * 0.9, r() * Math.PI, (r() - 0.5) * 0.5);
     dummy.updateMatrix();
     strands.setMatrixAt(i, dummy.matrix);
@@ -207,4 +213,107 @@ export function makeStranger() {
 
 export function eggMaterial() {
   return materials().egg;
+}
+
+/** Undo charring and browning left on the shared materials by a previous run. */
+export function resetMaterials() {
+  const m = materials();
+  m.straw.color.setRGB(1, 1, 1);
+  m.strand.color.setRGB(1, 1, 1);
+  m.egg.color.setRGB(1, 1, 1);
+  m.egg.emissive.setRGB(0, 0, 0);
+  if (m.eggCracked) {
+    m.eggCracked.color.setRGB(1, 1, 1);
+    m.eggCracked.emissive.setRGB(0, 0, 0);
+  }
+}
+
+/** Material for the egg once its shell has hairline cracks. */
+export function crackedEggMaterial() {
+  const m = materials();
+  if (!m.eggCracked) m.eggCracked = ps1Lambert({ map: crackedEggTexture(), flatShading: false, emissive: new THREE.Color(0x000000) });
+  return m.eggCracked;
+}
+
+/** A curved piece of broken shell. */
+export function makeShellShard(r) {
+  const m = materials();
+  const geo = new THREE.SphereGeometry(0.12, 4, 3, 0, 0.9 + r() * 0.8, 0, 0.8 + r() * 0.7);
+  const mat = m.shellInside ?? (m.shellInside = ps1Lambert({ map: eggTexture(), side: THREE.DoubleSide }));
+  return new THREE.Mesh(geo, mat);
+}
+
+/** The dead, unborn creature: a curled, glistening lump with an outsized head. */
+export function makeFetus() {
+  const skin = ps1Lambert({ color: 0xb08a80, flatShading: false });
+  const dark = ps1Basic({ color: 0x1e0e10 });
+  const vein = ps1Lambert({ color: 0x8a3a40 });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), skin);
+  body.scale.set(1.4, 0.8, 1);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), skin);
+  head.position.set(0.065, 0.012, 0.005);
+  g.add(head);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 4), dark);
+  eye.position.set(0.082, 0.03, 0.03);
+  g.add(eye);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.035, 4), vein);
+  beak.position.set(0.11, 0.0, 0.01);
+  beak.rotation.z = -Math.PI / 2 - 0.4;
+  g.add(beak);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.07, 4), skin);
+  tail.position.set(-0.08, -0.005, -0.01);
+  tail.rotation.z = Math.PI / 2 + 0.5;
+  g.add(tail);
+  for (const [x, z] of [
+    [0.02, 0.04],
+    [-0.025, 0.04],
+  ]) {
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.04, 4), skin);
+    limb.position.set(x, -0.025, z);
+    limb.rotation.x = 1.1;
+    g.add(limb);
+  }
+  return g;
+}
+
+/** A puddle of bloody yolk, flat on the straw. */
+export function makeYolkPuddle() {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.16, 10),
+    ps1Lambert({ map: yolkTexture(), transparent: true, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/** Charred straw texture swap: darkens every straw material toward ash. */
+export function charStraw(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.08, 0.06, 0.05), amount);
+  m.straw.color.copy(c);
+  m.strand.color.copy(c);
+}
+
+/** A loose tuft of straw: a clump of strands. Origin at its centre. */
+export function makeTuft(seed) {
+  const m = materials();
+  const r = rng(seed);
+  const count = 34;
+  const stick = new THREE.BoxGeometry(0.012, 0.007, 0.17);
+  const tuft = new THREE.InstancedMesh(stick, m.strand, count);
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const shades = [0xe8c860, 0xd8b450, 0xf4d878, 0xc09a3a, 0xe0bc58]; // fresher than the lining
+  for (let i = 0; i < count; i++) {
+    dummy.position.set((r() - 0.5) * 0.11, (r() - 0.5) * 0.05, (r() - 0.5) * 0.09);
+    dummy.rotation.set((r() - 0.5) * 0.8, r() * Math.PI, (r() - 0.5) * 0.6);
+    dummy.updateMatrix();
+    tuft.setMatrixAt(i, dummy.matrix);
+    tuft.setColorAt(i, color.setHex(shades[Math.floor(r() * shades.length)]));
+  }
+  // Instanced meshes need a bounding sphere that covers every strand for picking.
+  tuft.computeBoundingSphere();
+  return tuft;
 }

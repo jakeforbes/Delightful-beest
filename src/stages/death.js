@@ -1,15 +1,18 @@
-// Death: Bosch's last words, then touch to begin again.
-// Nothing can die yet; the debug panel can jump here to check the screen.
+// Death: Bosch walks back out of the fog and says his last words.
+// Then touch to begin again.
 
 import { tuning } from '../tuning.js';
 import { TextBox } from '../ui/overlay.js';
 import { DEATH_LINES } from './text.js';
 
 export const death = {
-  enter(game) {
+  enter(game, opts = {}) {
     if (!game.session) game.newSession('opened');
     game.gestures.enabled = false;
-    game.ps1.fade = 0.45;
+    game.session.summonStranger();
+    game.session.setCamera('mourn', 3);
+    game.ps1.fade = 0.8;
+    this.how = opts.how ?? 'debug jump';
     this.box = new TextBox(game.overlay, DEATH_LINES, {
       hold: tuning.cutscene.lineHoldSec,
       onDone: () => game.restart(),
@@ -22,5 +25,8 @@ export const death = {
     game.ps1.fade = 1;
     this.box = null;
     game.overlay.clear();
+  },
+  meters() {
+    return { cause: this.how };
   },
 };

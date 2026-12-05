@@ -130,10 +130,10 @@ export const strawTexture = () =>
   cached('straw', () =>
     canvasTexture(64, (g, n) => {
       const r = rng(5);
-      g.fillStyle = '#6b5222';
+      g.fillStyle = '#4a3818';
       g.fillRect(0, 0, n, n);
       for (let i = 0; i < 140; i++) {
-        const shades = ['#c9a44a', '#a8842f', '#e0c06a', '#8a6a26', '#b89540'];
+        const shades = ['#a8842f', '#8a6a26', '#b89540', '#6e5420', '#9a7a34'];
         g.strokeStyle = shades[Math.floor(r() * shades.length)];
         g.beginPath();
         const x = r() * n;
@@ -189,5 +189,88 @@ export const faceTexture = () =>
       g.fillRect(12, 13, 2, 2);
       g.fillRect(18, 13, 2, 2);
       g.fillRect(13, 20, 6, 1);
+    }),
+  );
+
+/** The egg with hairline cracks, for a streak that has gone very far. */
+export const crackedEggTexture = () =>
+  cached('eggCracked', () => {
+    const base = eggTexture().image;
+    return canvasTexture(64, (g, n) => {
+      g.drawImage(base, 0, 0);
+      const r = rng(41);
+      g.strokeStyle = '#2a1a10';
+      for (let c = 0; c < 4; c++) {
+        g.beginPath();
+        let x = 16 + r() * 32;
+        let y = 16 + r() * 32;
+        g.moveTo(x, y);
+        for (let s = 0; s < 7; s++) {
+          x += (r() - 0.5) * 12;
+          y += (r() - 0.5) * 12;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    });
+  });
+
+/** Spilled yolk streaked with blood, with a soft edge. */
+export const yolkTexture = () =>
+  cached('yolk', () =>
+    canvasTexture(64, (g, n) => {
+      const r = rng(51);
+      const c = n / 2;
+      const grad = g.createRadialGradient(c, c, 2, c, c, c);
+      grad.addColorStop(0, 'rgba(214, 140, 30, 1)');
+      grad.addColorStop(0.45, 'rgba(190, 100, 24, 1)');
+      grad.addColorStop(0.75, 'rgba(150, 30, 20, 0.95)');
+      grad.addColorStop(1, 'rgba(90, 10, 10, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, n, n);
+      g.strokeStyle = 'rgba(120, 8, 8, 0.85)';
+      g.lineWidth = 2;
+      for (let s = 0; s < 7; s++) {
+        g.beginPath();
+        let x = c + (r() - 0.5) * 10;
+        let y = c + (r() - 0.5) * 10;
+        g.moveTo(x, y);
+        const a = r() * Math.PI * 2;
+        for (let k = 0; k < 5; k++) {
+          x += Math.cos(a + (r() - 0.5)) * 5;
+          y += Math.sin(a + (r() - 0.5)) * 5;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }),
+  );
+
+/** A soft flame blob for fire sprites (white core; tinted per sprite). */
+export const flameTexture = () =>
+  cached('flame', () =>
+    canvasTexture(32, (g, n) => {
+      const grad = g.createRadialGradient(n / 2, n * 0.62, 1, n / 2, n * 0.55, n / 2);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.4, 'rgba(255,255,255,0.7)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(n / 2, 0);
+      g.quadraticCurveTo(n, n * 0.6, n / 2, n);
+      g.quadraticCurveTo(0, n * 0.6, n / 2, 0);
+      g.fill();
+    }),
+  );
+
+/** A soft round puff for smoke. */
+export const puffTexture = () =>
+  cached('puff', () =>
+    canvasTexture(32, (g, n) => {
+      const grad = g.createRadialGradient(n / 2, n / 2, 1, n / 2, n / 2, n / 2);
+      grad.addColorStop(0, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, n, n);
     }),
   );

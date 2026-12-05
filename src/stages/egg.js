@@ -1,24 +1,27 @@
-// Stage 3: the egg in its nest of straw.
+// Stage 3: the egg in its nest of straw. See 5.3 in docs/design.md.
 //
-// So far this only gives the egg its feel: taps jostle it, one-way strokes roll
-// it, rubbing makes it purr and glow. The hidden meters, hatching and fail
-// states (5.3–5.4 in docs/design.md) come in the next milestone, in src/sim/.
+// The egg's hidden meters (src/sim/egg.js) start running when this stage
+// begins. Breaking it with taps or burning it by over-rubbing ends the run.
+// Hatching comes in the next milestone.
 
 export const egg = {
   enter(game, opts = {}) {
     if (!opts.keepSession) game.newSession('opened');
-    game.session.setCamera('egg', opts.keepSession ? 2.5 : 0);
+    const s = game.session;
+    s.setCamera('egg', opts.keepSession ? 2.5 : 0);
+    s.egg.active = true;
     game.gestures.enabled = true;
+    this.onDead = (ev) => game.goto('death', { how: ev.how });
+    s.events.addEventListener('eggDead', this.onDead);
+  },
+  exit(game) {
+    game.session.events.removeEventListener('eggDead', this.onDead);
   },
   meters(game) {
-    const e = game.session.egg;
     const s = game.session;
     return {
-      'egg taps': e.taps,
-      'rub reversals': e.reversals,
-      'half-turns': e.halfTurns().toFixed(2),
-      glow: e.glow.toFixed(2),
-      'fallen lock taps': s.lock.looseTaps,
+      ...s.egg.sim.meters(),
+      fate: s.egg.sim.dead ?? 'alive',
     };
   },
 };

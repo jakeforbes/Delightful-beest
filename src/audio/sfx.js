@@ -200,3 +200,80 @@ export function buzz(ms = 10) {
     /* not supported */
   }
 }
+
+/** A wet splurt, for the inside of the egg giving way. strength 0–1+. */
+export function splurt(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.25 + 0.15 * strength;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 9;
+  f.frequency.setValueAtTime(1400, t);
+  f.frequency.exponentialRampToValueAtTime(160, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5 * strength, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
+  tone(t, 0.12, { freq: 160, endFreq: 70, gain: 0.3 * strength });
+}
+
+/** A shell cracking. */
+export function crack(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) {
+    noise(t + i * 0.025, 0.03, { type: 'highpass', freq: 2500 + Math.random() * 2000, gain: 0.35 * strength });
+  }
+  tone(t, 0.05, { freq: 420, endFreq: 300, type: 'triangle', gain: 0.15 * strength });
+}
+
+/** Frying crackle; call every frame with intensity 0–1 and the frame time. */
+export function crackle(intensity, dt) {
+  if (!ready() || intensity <= 0) return;
+  const rate = 6 + 40 * intensity; // pops per second
+  const pops = Math.random() < rate * dt ? 1 + Math.floor(Math.random() * 2) : 0;
+  const t = ctx.currentTime;
+  for (let i = 0; i < pops; i++) {
+    noise(t + Math.random() * 0.02, 0.012 + Math.random() * 0.02, {
+      type: 'highpass',
+      freq: 3000 + Math.random() * 3000,
+      gain: 0.08 + 0.25 * intensity * Math.random(),
+    });
+  }
+}
+
+let fire = null;
+/** A fire's roar, rising over `seconds`. */
+export function fireStart(seconds = 2) {
+  if (!ready() || fire) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 700;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.45, t + seconds);
+  src.connect(f).connect(g).connect(master);
+  src.start();
+  fire = { src, g };
+}
+
+/** Let the fire die away over `seconds`. */
+export function fireStop(seconds = 2) {
+  if (!fire) return;
+  const t = ctx.currentTime;
+  fire.g.gain.cancelScheduledValues(t);
+  fire.g.gain.setValueAtTime(fire.g.gain.value, t);
+  fire.g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  fire.src.stop(t + seconds + 0.1);
+  fire = null;
+}

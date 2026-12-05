@@ -53,9 +53,10 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
-- In the straw nest, the egg doesn't slide: each roll stroke turns it on its long axis with a
-  little drift. Each stroke gives a little resistance, with a straw rustle and the egg settling
-  at the end, which tells the player that slow, careful strokes are the intended way.
+- A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
+  the box in the direction of the stroke, shoving loose straw out of its way. The straw slows it
+  down, with a rustle, so it comes to rest where it's left. Slow, careful strokes give the most
+  control.
 - A rub doesn't move the egg. The egg stays held in place while it is being rubbed.
 
 ## 5. Session flow
@@ -88,7 +89,10 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 - Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
   where it lies as a loose physics object.
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
-- Inside the box is a straw lining, with an egg nestled in the straw.
+- Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
+  tufts of straw on it and an egg nestled in the middle.
+- The tufts are physics objects: the egg pushes them about, and the player can tap them (they
+  rustle and hop), drag them and fling them. Later they're food (5.5).
 
 ### 5.3 The egg: hidden meters
 
@@ -98,7 +102,7 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 |---|---|---|
 | **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
-| **Turns** | Rolling, counted in half-turns of the egg | Straw rustle, the egg settling |
+| **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -108,12 +112,16 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 - **Care:** a rub counts as a warm period if warmth ends up in the good range
   (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
   counted warm period.
-  - Care 1: the egg starts to stir.
-  - Care 2: the egg shakes as the creature inside moves.
+  - Care 1: the egg starts to stir: a small jolt every `egg.stirEverySec`.
+  - Care 2: the egg shakes as the creature inside moves, every `egg.shakeEverySec`.
+- Care is checked when a rub ends, so one long rub that goes past `warmth.cookStart` doesn't count.
 - **Cooking:** from `warmth.cookStart` there's a frying crackle, and the time spent cooking adds to
   Mania. From `warmth.cookHard` the crackle gets much louder.
-- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire and the egg and straw
-  burn up.
+- **Cooking shows:** smoke rises from the egg, and it browns. The browning stays: it's the tell
+  that the creature will be more manic.
+- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
+  from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
+  char black, and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
 three or four times in a row starts cooking, and rubbing on past that starts the fire.
@@ -134,6 +142,10 @@ Taps on the egg are grouped into streaks:
 | 10 | Fatal at the 10th tap: the egg breaks |
 
 - Every tap makes a tapping sound and jostles the egg.
+- At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
+  is louder, the shell cracks audibly and hairline cracks stay on it.
+- **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
+  creature lying in a spreading puddle of bloody yolk. Then Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
@@ -173,7 +185,7 @@ for the rest of the session, through evolution as well.
 
 | Food | How to get it | Supply |
 |---|---|---|
-| **Straw** | Drag a tuft out of the box to the creature | Runs out: the box holds `straw.tufts` tufts and the lining visibly thins with each one |
+| **Straw** | Drag one of the loose tufts from the box to the creature | Runs out: the box holds `straw.tufts` tufts |
 | **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
 | **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
 
@@ -203,7 +215,8 @@ The game records what the creature has eaten (straw, blood, bone) for its evolut
 
 ### 5.8 Death
 
-On any fail state, Bosch returns and says:
+On any fail state, Bosch walks back out of the fog and stands beside the box, looking down into
+it, and says:
 
 > The beest is deed by thyn hond.
 > Bettre mote it fare in that other world.
@@ -228,7 +241,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 
 ## 7. Tuning (starting values)
 
-All times are in seconds of game time, so they speed up with the debug time-speed control.
+All times are in seconds of game time, so they speed up with the debug time-speed control, except
+those marked "real time" (presentation). Physics feel (how the egg and straw move) is also tuned
+in `src/tuning.js`.
 
 | Key | Value | Note |
 |---|---|---|
@@ -255,6 +270,11 @@ All times are in seconds of game time, so they speed up with the debug time-spee
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |
+| `egg.stirEverySec` | 4–7 | Care 1 |
+| `egg.shakeEverySec` | 1.5–3 | Care 2 |
+| `fail.breakToDeathSec` | 3.5 | Real time |
+| `fail.burnSpreadSec` | 2.5 | Real time |
+| `fail.burnToDeathSec` | 6 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
 | `skeleton.stunSec` | 3 | |

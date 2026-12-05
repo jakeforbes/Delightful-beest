@@ -44,8 +44,11 @@ export class Gestures {
 
   event(ev, extra = {}) {
     const a = this.active;
+    const now = performance.now();
     return {
       ndc: this.ndc(ev),
+      prevNdc: a.lastNdc,
+      dtMs: Math.max(1, now - a.lastT),
       x: ev.clientX,
       y: ev.clientY,
       dx: ev.clientX - a.lastX,
@@ -72,6 +75,8 @@ export class Gestures {
       startY: ev.clientY,
       lastX: ev.clientX,
       lastY: ev.clientY,
+      lastNdc: this.ndc(ev),
+      lastT: performance.now(),
       startT: performance.now(),
       mode: null, // 'drag' | 'stroke' | 'none'
       samples: [{ x: ev.clientX, y: ev.clientY, t: performance.now() }],
@@ -110,6 +115,8 @@ export class Gestures {
 
     a.lastX = ev.clientX;
     a.lastY = ev.clientY;
+    a.lastNdc = this.ndc(ev);
+    a.lastT = now;
   }
 
   stroke(ev, a) {

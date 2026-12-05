@@ -4,10 +4,28 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
-import { groundTexture } from '../render/textures.js';
+import { groundTexture, flameTexture, puffTexture, rng } from '../render/textures.js';
 import { ps1Lambert } from '../render/ps1.js';
 import * as sfx from '../audio/sfx.js';
-import { BOX, makeBoxBody, makeLid, makeLock, makeEgg, makeStraw, makeStranger, eggMaterial } from './models.js';
+import {
+  BOX,
+  NEST,
+  makeBoxBody,
+  makeLid,
+  makeLock,
+  makeEgg,
+  makeStraw,
+  makeTuft,
+  makeStranger,
+  makeShellShard,
+  makeFetus,
+  makeYolkPuddle,
+  crackedEggMaterial,
+  charStraw,
+  resetMaterials,
+} from './models.js';
+import { Particles } from './effects.js';
+import { EggSim } from '../sim/egg.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -22,6 +40,7 @@ export const CAMERA_POSES = {
   stranger: { pos: [0, 1.45, 2.6], look: [0, 1.15, -1.6] },
   box: { pos: [0, 2.2, 2.5], look: [0, 0.2, 0.15] },
   egg: { pos: [0, 1.85, 1.05], look: [0, 0.12, 0.0] },
+  mourn: { pos: [0.15, 1.8, 2.5], look: [-0.4, 0.75, 0.05] },
 };
 
 export class Session {
@@ -35,6 +54,9 @@ export class Session {
     this.game = game;
     this.events = new THREE.EventDispatcher();
     this.time = 0;
+    this.animations = []; // functions (dt) => keepGoing
+    this.timers = []; // { at, fn } in real time
+    resetMaterials();
 
     // --- scene
     const fogColor = 0x0b0806;
@@ -278,14 +300,7 @@ export class Session {
           body.setNextKinematicRotation(q);
           return;
         }
-        if (lock.held) {
-          const p = body.translation();
-          const v = lock.held.target.clone().sub(new THREE.Vector3(p.x, p.y, p.z)).multiplyScalar(14);
-          if (v.length() > 6) v.setLength(6);
-          body.setLinvel(v, true);
-          const av = body.angvel();
-          body.setAngvel({ x: av.x * 0.9, y: av.y * 0.9, z: av.z * 0.9 }, true);
-        }
+        if (lock.held) this.holdBody(body, lock.held);
         this.impactSound(lock, (s) => {
           sfx.tink(s);
           if (s > 0.5) sfx.thud(s * 0.5);
@@ -300,78 +315,406 @@ export class Session {
   buildNest() {
     const straw = makeStraw();
     this.scene.add(straw);
-    const pivot = new THREE.Group(); // drifts in the nest
-    pivot.position.set(0, 0.215, 0);
-    const roller = new THREE.Group(); // rolls about the long (x) axis
-    const wobbler = new THREE.Group(); // tap jostles
-    const eggMesh = makeEgg();
-    pivot.add(wobbler);
-    wobbler.add(roller);
-    roller.add(eggMesh);
-    this.scene.add(pivot);
+    this.strawGroup = straw;
+    // The bowl-shaped lining is also the floor the egg and tufts rest on.
+    const bed = straw.userData.bed;
+    this.world.createCollider(
+      RAPIER.ColliderDesc.trimesh(new Float32Array(bed.attributes.position.array), new Uint32Array(bed.index.array))
+        .setFriction(1.0)
+        .setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+      this.boxBody,
+    );
+    this.buildTufts();
+    this.buildEgg();
+    this.flames = new Particles(this.scene, flameTexture(), { max: 90, additive: true });
+    this.smoke = new Particles(this.scene, puffTexture(), { max: 50 });
+    this.fireLight = new THREE.PointLight(0xff7a20, 0, 2.5, 1.5);
+    this.fireLight.position.set(0, 0.35, 0);
+    this.scene.add(this.fireLight);
+  }
 
+  /** Height of the straw lining at (x, z). */
+  nestHeight(x, z) {
+    const iw = BOX.w / 2 - BOX.wall;
+    const id = BOX.d / 2 - BOX.wall;
+    const e = Math.min(1, Math.max(Math.abs(x / iw), Math.abs(z / id)));
+    return NEST.centre + NEST.rise * e * e;
+  }
+
+  buildTufts() {
+    this.tufts = [];
+    const n = tuning.straw.tufts;
+    for (let i = 0; i < n; i++) {
+      // a ring around the egg, hugging the walls
+      const a = (i / n) * Math.PI * 2 + 0.3;
+      const x = Math.cos(a) * 0.4;
+      const z = Math.sin(a) * 0.22;
+      const mesh = makeTuft(100 + i);
+      this.scene.add(mesh);
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(x, this.nestHeight(x, z) + 0.04, z)
+          .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)))
+          .setLinearDamping(2.5)
+          .setAngularDamping(3),
+      );
+      this.world.createCollider(
+        RAPIER.ColliderDesc.roundCuboid(0.055, 0.014, 0.045, 0.012)
+          .setDensity(tuning.straw.tuftDensity)
+          .setFriction(1.2)
+          .setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_LID)),
+        body,
+      );
+      this.synced.push({ body, object: mesh });
+      const tuft = {
+        name: 'straw',
+        body,
+        mesh,
+        held: null,
+        burned: 0,
+        prevVel: new THREE.Vector3(),
+        onTap: () => {
+          sfx.rustle(1);
+          body.applyImpulse({ x: (Math.random() - 0.5) * 0.004, y: 0.012, z: (Math.random() - 0.5) * 0.004 }, true);
+          body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.0002, y: (Math.random() - 0.5) * 0.0002, z: 0 }, true);
+        },
+        onDragStart: (e) => {
+          tuft.held = { target: new THREE.Vector3(), height: body.translation().y + 0.18 };
+          this.dragTarget(e.ndc, tuft.held);
+          sfx.rustle(1);
+        },
+        onDragMove: (e) => {
+          this.dragTarget(e.ndc, tuft.held);
+          if (Math.abs(e.dx) + Math.abs(e.dy) > 3) sfx.rustle(0.5);
+        },
+        onDragEnd: () => {
+          tuft.held = null;
+          sfx.rustle(0.8);
+        },
+        update: () => {
+          if (tuft.held) this.holdBody(body, tuft.held);
+          this.impactSound(tuft, (s) => sfx.rustle(0.4 + s));
+        },
+      };
+      mesh.userData.entity = tuft;
+      this.pickables.push(mesh);
+      this.tufts.push(tuft);
+    }
+  }
+
+  buildEgg() {
     const cfg = tuning.egg;
+    const mesh = makeEgg();
+    this.scene.add(mesh);
+    const r = mesh.userData.radius;
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(0, NEST.centre + r + 0.02, 0)
+        .setLinearDamping(cfg.linearDamping)
+        .setAngularDamping(cfg.angularDamping)
+        .setCcdEnabled(true),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.convexHull(new Float32Array(mesh.geometry.attributes.position.array))
+        .setDensity(cfg.density)
+        .setFriction(cfg.friction)
+        .setRestitution(0.05)
+        .setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_LID)),
+      body,
+    );
+    const sync = { body, object: mesh };
+    this.synced.push(sync);
+
+    const sim = new EggSim();
     const egg = {
       name: 'egg',
-      taps: 0,
-      reversals: 0,
-      roll: 0, // current rotation
-      rollGoal: 0, // where the finger wants it
-      rolledTotal: 0, // total absolute rotation, radians
-      drift: 0,
-      driftGoal: 0,
-      glow: 0,
-      wobble: 0,
-      wobbleVel: 0,
-      hop: 0,
-      halfTurns: () => egg.rolledTotal / Math.PI,
+      body,
+      mesh,
+      sim,
+      active: false, // hidden meters run once the egg stage begins
+      push: null, // { v, at } while a stroke is dragging it
+      lastRubAt: -Infinity,
+      prevQuat: new THREE.Quaternion(),
+      prevVel: new THREE.Vector3(),
+      stirIn: 0,
+      sloshUntil: 0,
+      burn: null,
+      gone: false,
       onTap: () => {
-        egg.taps++;
+        sim.tap();
+        if (sim.dead) return;
         sfx.knock(0.45);
-        egg.wobbleVel += (Math.random() > 0.5 ? 1 : -1) * 6;
-        egg.hop = 0.012;
+        sfx.buzz(8);
+        const m = body.mass();
+        body.applyImpulse({ x: 0, y: cfg.tapLift * m, z: 0 }, true);
+        const s = cfg.tapSpin;
+        body.applyTorqueImpulse({ x: (Math.random() - 0.5) * s, y: (Math.random() - 0.5) * s, z: (Math.random() - 0.5) * s }, true);
       },
       onRollMove: (e) => {
-        const frac = e.dy / e.cssHeight;
-        egg.rollGoal += frac * cfg.rollPerScreen;
-        egg.driftGoal = Math.max(-cfg.driftMax, Math.min(cfg.driftMax, egg.driftGoal + frac * cfg.rollDrift));
-        if (Math.abs(e.dy) > 1) sfx.rustle(0.6);
+        if (sim.dead || !e.prevNdc) return;
+        const top = body.translation().y + r * 0.8;
+        const a = this.groundPoint(e.prevNdc, top);
+        const b = this.groundPoint(e.ndc, top);
+        if (!a || !b) return;
+        const v = b.sub(a).multiplyScalar((cfg.follow * 1000) / e.dtMs);
+        v.y = 0;
+        if (v.length() > cfg.maxSpeed) v.setLength(cfg.maxSpeed);
+        egg.push = { v, at: this.time };
+        if (Math.abs(e.dx) + Math.abs(e.dy) > 2) sfx.rustle(0.6);
       },
-      onRollEnd: () => {
-        sfx.rustle(1);
-        egg.wobbleVel += 1.5;
-      },
+      onRollEnd: () => sfx.rustle(1),
       onRubReversal: () => {
-        egg.reversals++;
-        egg.glow = Math.min(1, egg.glow + cfg.glowPerReversal);
-        sfx.purr(0.6 + egg.glow * 0.4);
+        if (sim.dead) return;
+        egg.lastRubAt = this.time;
+        sim.rubReversal();
+        sfx.purr(0.6 + sim.heat * 0.5);
         sfx.buzz(8);
       },
+      onRubEnd: () => sim.rubEnd(),
       update: (dt, gameDt) => {
-        // The egg catches up with the finger, which gives the stroke its resistance.
-        const k = 1 - Math.exp(-cfg.rollFollow * dt);
-        const step = (egg.rollGoal - egg.roll) * k;
-        egg.roll += step;
-        egg.rolledTotal += Math.abs(step);
-        roller.rotation.x = egg.roll;
-        // The nest pulls the egg back toward the middle.
-        egg.driftGoal *= Math.exp(-0.6 * dt);
-        egg.drift += (egg.driftGoal - egg.drift) * k;
-        pivot.position.z = egg.drift;
-        // Jostle: a damped spring.
-        egg.wobbleVel += (-80 * egg.wobble - 6 * egg.wobbleVel) * dt;
-        egg.wobble += egg.wobbleVel * dt;
-        wobbler.rotation.z = egg.wobble * 0.08;
-        egg.hop = Math.max(0, egg.hop - dt * 0.08);
-        wobbler.position.y = egg.hop;
-        // Warm glow fades with game time.
-        egg.glow = Math.max(0, egg.glow - cfg.glowDecayPerSec * gameDt);
-        eggMaterial().emissive.setRGB(0.5 * egg.glow, 0.18 * egg.glow, 0.04 * egg.glow);
+        if (egg.gone) return;
+        // A stroke drags the top of the egg along with the finger: it slides and rolls.
+        if (egg.push && this.time - egg.push.at < 0.1) {
+          const k = 1 - Math.pow(1 - cfg.grip, dt * 60);
+          const lv = body.linvel();
+          const v = egg.push.v;
+          body.setLinvel({ x: lv.x + (v.x - lv.x) * k, y: lv.y, z: lv.z + (v.z - lv.z) * k }, true);
+          const av = body.angvel();
+          const want = { x: v.z / r, y: av.y, z: -v.x / r }; // rolling: up × v / r
+          body.setAngvel({ x: av.x + (want.x - av.x) * k, y: av.y, z: av.z + (want.z - av.z) * k }, true);
+        }
+        // Rubbing holds it still.
+        if (this.time - egg.lastRubAt < cfg.rubHoldSec) {
+          const f = Math.exp(-14 * dt);
+          const lv = body.linvel();
+          const av = body.angvel();
+          body.setLinvel({ x: lv.x * f, y: lv.y, z: lv.z * f }, true);
+          body.setAngvel({ x: av.x * f, y: av.y * f, z: av.z * f }, true);
+        }
+        // Count how far it has turned.
+        const q = body.rotation();
+        const now = new THREE.Quaternion(q.x, q.y, q.z, q.w);
+        if (egg.active) sim.rolled(egg.prevQuat.angleTo(now));
+        egg.prevQuat.copy(now);
+        this.impactSound(egg, (s) => sfx.rustle(0.3 + s));
+
+        if (egg.active) {
+          sim.update(gameDt);
+          egg.stir(gameDt);
+        }
+        egg.feedback(dt);
+        if (egg.burn) this.updateBurn(dt);
+      },
+      /** The creature inside stirs (care 1) or shakes (care 2+). */
+      stir: (gameDt) => {
+        if (sim.dead || sim.care < 1) return;
+        egg.stirIn -= gameDt;
+        if (egg.stirIn > 0) return;
+        const range = sim.care >= 2 ? cfg.shakeEverySec : cfg.stirEverySec;
+        egg.stirIn = range[0] + Math.random() * (range[1] - range[0]);
+        const s = sim.care >= 2 ? 1 : 0.45;
+        const m = body.mass();
+        body.applyImpulse({ x: 0, y: 0.15 * m * s, z: 0 }, true);
+        body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.006 * s, y: 0, z: (Math.random() - 0.5) * 0.006 * s }, true);
+        sfx.knock(0.15 * s);
+      },
+      /** Glow from warmth, browning from cooking, sloshing after a harmful streak. */
+      feedback: (dt) => {
+        const mat = mesh.material;
+        const h = sim.heat;
+        if (!egg.burn) {
+          mat.emissive.setRGB(0.55 * h, 0.2 * h, 0.05 * h);
+          const brown = Math.min(0.75, sim.cookSec / 15);
+          mat.color.setRGB(1 - 0.45 * brown, 1 - 0.6 * brown, 1 - 0.75 * brown);
+        }
+        sfx.crackle(sim.cooking ? sim.cookLevel * 0.8 + 0.2 : 0, dt);
+        if (sim.cooking && Math.random() < dt * (4 + 14 * sim.cookLevel)) {
+          const p = body.translation();
+          this.smoke.spawn({
+            pos: new THREE.Vector3(p.x + (Math.random() - 0.5) * 0.15, p.y + r * 0.7, p.z + (Math.random() - 0.5) * 0.1),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 0.05, 0.25, 0),
+            life: 1.6,
+            size: 0.08,
+            grow: 1.5,
+            colors: [new THREE.Color(0x9a9088), new THREE.Color(0x4a4440)],
+            opacity: 0.35 + 0.35 * sim.cookLevel,
+          });
+        }
+        if (this.time < egg.sloshUntil) {
+          const s = Math.sin(this.time * 40) * 0.02;
+          body.applyTorqueImpulse({ x: s * 0.05, y: 0, z: s * 0.08 }, true);
+        }
       },
     };
-    eggMesh.userData.entity = egg;
-    this.pickables.push(eggMesh);
+
+    sim.on('harm', ({ level }) => {
+      sfx.splurt(level === 2 ? 1 : 0.5);
+      egg.sloshUntil = this.time + (level === 2 ? 0.8 : 0.45);
+      if (level === 2) {
+        sfx.crack(0.6);
+        const cracked = crackedEggMaterial();
+        cracked.color.copy(mesh.material.color);
+        mesh.material = cracked;
+      }
+    });
+    sim.on('break', () => this.breakEgg());
+    sim.on('ignite', () => this.ignite());
+
+    mesh.userData.entity = egg;
+    this.pickables.push(mesh);
     this.egg = egg;
+  }
+
+  // ---------------------------------------------------------------- fail states
+
+  /** The 10th tap: the shell gives way, showing what was inside. */
+  breakEgg() {
+    const egg = this.egg;
+    const p = egg.body.translation();
+    const at = new THREE.Vector3(p.x, p.y, p.z);
+    egg.gone = true;
+    egg.mesh.userData.entity = null;
+    this.scene.remove(egg.mesh);
+    this.synced = this.synced.filter((s) => s.body !== egg.body);
+    this.world.removeRigidBody(egg.body);
+    sfx.crack(1.2);
+    sfx.splurt(1.3);
+    sfx.buzz(60);
+
+    const floor = this.nestHeight(at.x, at.z);
+    const puddle = makeYolkPuddle();
+    puddle.position.set(at.x, floor + 0.012, at.z);
+    puddle.scale.setScalar(0.2);
+    this.scene.add(puddle);
+
+    const fetus = makeFetus();
+    fetus.position.set(at.x, floor + 0.035, at.z);
+    fetus.rotation.y = Math.random() * Math.PI * 2;
+    fetus.rotation.z = 0.25;
+    this.scene.add(fetus);
+
+    // Shell pieces fly a little way and settle in the straw.
+    const r = rng(Math.floor(Math.random() * 1e6));
+    for (let i = 0; i < 6; i++) {
+      const shard = makeShellShard(r);
+      this.scene.add(shard);
+      const a = (i / 6) * Math.PI * 2;
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(at.x + Math.cos(a) * 0.09, at.y + 0.03, at.z + Math.sin(a) * 0.07)
+          .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)))
+          .setLinearDamping(1.5)
+          .setAngularDamping(1),
+      );
+      this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.03).setDensity(80).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
+        body,
+      );
+      body.applyImpulse({ x: Math.cos(a) * 0.002, y: 0.003, z: Math.sin(a) * 0.002 }, true);
+      this.synced.push({ body, object: shard });
+    }
+    this.animations.push((dt) => {
+      puddle.scale.setScalar(Math.min(1, puddle.scale.x + dt * 1.4));
+      return puddle.scale.x < 1;
+    });
+    this.afterDelay(tuning.fail.breakToDeathSec, () => this.events.dispatchEvent({ type: 'eggDead', how: 'broken' }));
+  }
+
+  /** Warmth reached fire: the straw catches and burns, taking the egg with it. */
+  ignite() {
+    const p = this.egg.body.translation();
+    this.egg.burn = { t: 0, origin: new THREE.Vector3(p.x, p.y, p.z) };
+    this.egg.mesh.userData.entity = null;
+    for (const tuft of this.tufts) tuft.held = null;
+    sfx.fireStart(tuning.fail.burnSpreadSec);
+    sfx.buzz(80);
+  }
+
+  updateBurn(dt) {
+    const f = tuning.fail;
+    const burn = this.egg.burn;
+    burn.t += dt;
+    const spread = Math.min(1, burn.t / f.burnSpreadSec);
+    const dying = Math.max(0, (burn.t - (f.burnToDeathSec - 2)) / 2); // last two seconds
+    const strength = Math.max(0, 1 - dying) * Math.min(1, burn.t / 0.6);
+
+    // Flames spread outward from the egg across the straw.
+    const rate = 70 * strength;
+    const iw = BOX.w / 2 - BOX.wall - 0.03;
+    const id = BOX.d / 2 - BOX.wall - 0.03;
+    const reach = 0.12 + spread * 0.7;
+    let n = rate * dt;
+    while (n > 0) {
+      if (Math.random() < n) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * reach;
+        const x = Math.max(-iw, Math.min(iw, burn.origin.x + Math.cos(a) * d));
+        const z = Math.max(-id, Math.min(id, burn.origin.z + Math.sin(a) * d * 0.7));
+        this.flames.spawn({
+          pos: new THREE.Vector3(x, this.nestHeight(x, z) + 0.03, z),
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.35 + Math.random() * 0.35, 0),
+          life: 0.45 + Math.random() * 0.5,
+          size: 0.07 + Math.random() * 0.09,
+          grow: -0.6,
+          colors: [new THREE.Color(0xfff2b0), new THREE.Color(0xff9a30), new THREE.Color(0xc02808), new THREE.Color(0x200000)],
+        });
+      }
+      n -= 1;
+    }
+    if (Math.random() < dt * 10 * strength) {
+      const x = burn.origin.x + (Math.random() - 0.5) * 0.6 * spread;
+      this.smoke.spawn({
+        pos: new THREE.Vector3(x, 0.45, burn.origin.z),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.06, 0.4, 0),
+        life: 2.2,
+        size: 0.14,
+        grow: 2,
+        colors: [new THREE.Color(0x3a3430), new THREE.Color(0x141210)],
+        opacity: 0.6,
+      });
+    }
+    this.fireLight.position.set(burn.origin.x, 0.4, burn.origin.z);
+    this.fireLight.intensity = (2.5 + Math.sin(this.time * 31) * 0.6 + Math.sin(this.time * 17) * 0.4) * strength;
+    sfx.crackle(0.6 * strength, dt);
+
+    // Straw and egg char; tufts shrivel to nothing.
+    const char = Math.min(1, burn.t / (f.burnSpreadSec + 1.5));
+    charStraw(char);
+    const egg = this.egg.mesh.material;
+    egg.emissive.setRGB(0.6 * strength * (1 - char), 0.15 * strength * (1 - char), 0);
+    egg.color.setRGB(0.55 * (1 - char) + 0.06, 0.35 * (1 - char) + 0.05, 0.2 * (1 - char) + 0.04);
+    for (const tuft of this.tufts) {
+      const p = tuft.body.translation();
+      const dist = Math.hypot(p.x - burn.origin.x, p.z - burn.origin.z);
+      if (dist < reach) tuft.burned = Math.min(1, tuft.burned + dt / 1.5);
+      tuft.mesh.scale.setScalar(Math.max(0.05, 1 - tuft.burned * 0.85));
+      if (tuft.burned >= 1 && tuft.mesh.userData.entity) tuft.mesh.userData.entity = null;
+    }
+    this.egg.mesh.scale.setScalar(1 - 0.12 * char);
+
+    if (!burn.ended && burn.t >= f.burnToDeathSec - 2) {
+      burn.ended = true;
+      sfx.fireStop(2);
+    }
+    if (!burn.dead && burn.t >= f.burnToDeathSec) {
+      burn.dead = true;
+      this.events.dispatchEvent({ type: 'eggDead', how: 'burned' });
+    }
+  }
+
+  /** Bosch walks back out of the fog. */
+  summonStranger() {
+    if (!this.stranger) {
+      const s = makeStranger();
+      s.position.set(-0.85, 0, -6);
+      this.scene.add(s);
+      this.stranger = { mesh: s, leaving: false };
+    }
+    this.stranger.leaving = false;
+    this.stranger.arriving = true;
+    this.stranger.stopZ = 0.1; // beside the box, looking down into it
+    this.stranger.mesh.position.x = -0.85;
+    this.stranger.mesh.rotation.y = 0.7;
   }
 
   buildStranger() {
@@ -414,6 +757,29 @@ export class Session {
       hit.z = Math.max(-1.0, Math.min(1.25, hit.z));
       held.target.copy(hit);
     }
+  }
+
+  /** Pull a held body toward its drag target. */
+  holdBody(body, held) {
+    const p = body.translation();
+    const v = held.target.clone().sub(new THREE.Vector3(p.x, p.y, p.z)).multiplyScalar(14);
+    if (v.length() > 6) v.setLength(6);
+    body.setLinvel(v, true);
+    const av = body.angvel();
+    body.setAngvel({ x: av.x * 0.9, y: av.y * 0.9, z: av.z * 0.9 }, true);
+  }
+
+  /** Where the finger's ray meets a level plane at height y. */
+  groundPoint(ndc, y) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), hit) ? hit : null;
+  }
+
+  /** Run fn after `seconds` of real time. */
+  afterDelay(seconds, fn) {
+    this.timers.push({ at: this.time + seconds, fn });
   }
 
   /** Play a sound when a loose body's velocity changes sharply (it hit something). */
@@ -474,7 +840,15 @@ export class Session {
 
     this.lid.update(realDt);
     this.lock.update(realDt);
+    for (const tuft of this.tufts) tuft.update(realDt);
     this.egg.update(realDt, dt);
+    this.smoke.update(realDt);
+    this.flames.update(realDt);
+
+    this.animations = this.animations.filter((fn) => fn(realDt));
+    const due = this.timers.filter((t) => t.at <= this.time);
+    this.timers = this.timers.filter((t) => t.at > this.time);
+    for (const t of due) t.fn();
 
     if (this.stranger?.leaving) {
       const m = this.stranger.mesh;
@@ -483,6 +857,11 @@ export class Session {
         this.scene.remove(m);
         this.stranger = null;
       }
+    } else if (this.stranger?.arriving) {
+      const m = this.stranger.mesh;
+      const stop = this.stranger.stopZ ?? -1.6;
+      m.position.z = Math.min(stop, m.position.z + realDt * 1.1);
+      if (m.position.z >= stop) this.stranger.arriving = false;
     }
 
     if (this.camGoal) {
@@ -500,6 +879,7 @@ export class Session {
   }
 
   dispose() {
+    sfx.fireStop(0.3);
     this.world.free();
     this.scene.traverse((o) => o.geometry?.dispose());
   }

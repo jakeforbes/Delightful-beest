@@ -37,12 +37,26 @@ export const tuning = {
   },
 
   egg: {
-    rollPerScreen: 12, // radians of roll per full screen height of finger travel
-    rollFollow: 8, // how quickly the egg catches up with the finger (lower = more resistance)
-    rollDrift: 0.12, // drift per screen height of stroke, world units
-    driftMax: 0.07, // how far the egg can drift from the middle of the nest
-    glowPerReversal: 0.25, // warm glow added per change of direction while rubbing (feedback only)
-    glowDecayPerSec: 0.25,
+    // Physics feel (real time). A stroke drags the top of the egg along with the finger.
+    follow: 0.9, // egg speed as a share of finger speed while stroking
+    grip: 0.45, // how firmly the stroke takes hold each frame (lower = more resistance)
+    maxSpeed: 1.6, // m/s
+    density: 60,
+    friction: 1.0,
+    linearDamping: 1.0, // straw drag
+    angularDamping: 1.5,
+    tapLift: 0.25, // upward impulse per tap
+    tapSpin: 0.005, // random spin per tap
+    rubHoldSec: 0.35, // the egg is held still this long after each change of direction while rubbing
+    stirEverySec: [4, 7], // care 1: the creature stirs this often (game time)
+    shakeEverySec: [1.5, 3], // care 2: it shakes this often
+  },
+
+  fail: {
+    // Presentation, in real time.
+    breakToDeathSec: 3.5, // from the egg breaking to Bosch's return
+    burnSpreadSec: 2.5, // flames spread across the straw
+    burnToDeathSec: 6, // from ignition to Bosch's return
   },
 
   warmth: {
@@ -72,7 +86,10 @@ export const tuning = {
 
   hunger: { firstAfterSec: 60, starveSec: 60 },
 
-  straw: { tufts: 8 },
+  straw: {
+    tufts: 8, // loose tufts in the box; each is one meal later
+    tuftDensity: 25, // light, so the egg can shove them about
+  },
 
   blood: { cooldownSec: 5 },
 
