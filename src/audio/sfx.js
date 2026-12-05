@@ -1,0 +1,202 @@
+// Procedural sound effects made with Web Audio, so there are no audio files yet.
+// Browsers keep audio silent until the first tap, so call unlock() from a
+// pointer event before playing anything.
+
+let ctx = null;
+let master = null;
+let noiseBuffer = null;
+
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.8;
+    master.connect(ctx.destination);
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+const ready = () => ctx && ctx.state === 'running';
+
+function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5, attack = 0.002 } = {}) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
+}
+
+function tone(t, dur, { freq = 200, endFreq = freq, type = 'sine', gain = 0.4, attack = 0.002 } = {}) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+/** A knuckle on wood or shell. */
+export function knock(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.06, { freq: 900, q: 2, gain: 0.35 * strength });
+  tone(t, 0.09, { freq: 190, endFreq: 120, gain: 0.5 * strength });
+}
+
+/** Loose iron rattling. */
+export function rattle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const dt = i * (0.02 + Math.random() * 0.03);
+    noise(t + dt, 0.04, { freq: 2600 + Math.random() * 1500, q: 6, gain: 0.25 * strength });
+    tone(t + dt, 0.06, { freq: 900 + Math.random() * 700, type: 'triangle', gain: 0.05 * strength });
+  }
+}
+
+/** A heavy metallic clank, for the lock breaking. */
+export function clank() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [f, g] of [
+    [523, 0.25],
+    [1312, 0.14],
+    [2177, 0.09],
+    [3011, 0.05],
+  ]) {
+    tone(t, 0.9, { freq: f, endFreq: f * 0.985, type: 'sine', gain: g });
+  }
+  noise(t, 0.15, { freq: 3000, q: 1, gain: 0.4 });
+}
+
+/** Something landing on the ground. */
+export function thud(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.18, { freq: 90, endFreq: 45, gain: 0.6 * strength });
+  noise(t, 0.12, { type: 'lowpass', freq: 500, gain: 0.3 * strength });
+}
+
+/** A small metallic tink, for iron landing. */
+export function tink(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 1700 + Math.random() * 400, gain: 0.12 * strength });
+  noise(t, 0.05, { freq: 4000, q: 4, gain: 0.15 * strength });
+}
+
+let lastCreak = 0;
+/** Hinge creak; amount 0–1 from how fast the lid moves. Rate-limited. */
+export function creak(amount = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (t - lastCreak < 0.18) return;
+  lastCreak = t;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  const base = 70 + Math.random() * 40;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.linearRampToValueAtTime(base * (1.3 + Math.random() * 0.4), t + 0.2);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 900 + Math.random() * 600;
+  f.Q.value = 8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.25 * Math.min(1, amount), t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.3);
+}
+
+let lastRustle = 0;
+/** Straw rustle. Rate-limited. */
+export function rustle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (t - lastRustle < 0.09) return;
+  lastRustle = t;
+  noise(t, 0.12 + Math.random() * 0.08, { type: 'highpass', freq: 2500, gain: 0.18 * strength, attack: 0.02 });
+}
+
+/** A short purr, one per change of direction while rubbing. */
+export function purr(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.45;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.value = 55 + Math.random() * 8;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 24;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lfoGain).connect(amp.gain);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 420;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35 * strength, t + 0.08);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(amp).connect(f).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + dur + 0.05);
+  lfo.stop(t + dur + 0.05);
+}
+
+let wind = null;
+/** A low, endless wind for the void. */
+export function startWind() {
+  if (!ready() || wind) return;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 300;
+  f.Q.value = 0.8;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.07;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 140;
+  lfo.connect(lfoGain).connect(f.frequency);
+  const g = ctx.createGain();
+  g.gain.value = 0.06;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+  lfo.start();
+  wind = { src, lfo };
+}
+
+/** Short vibration where supported (Android). Never essential. */
+export function buzz(ms = 10) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* not supported */
+  }
+}
