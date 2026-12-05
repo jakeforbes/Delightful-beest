@@ -25,6 +25,7 @@ import {
   makeGooPuddle,
   makeBeest,
   shapeBeest,
+  shapeBeestSkin,
   makeShadowHand,
   rollTint,
   makePoop,
@@ -32,6 +33,9 @@ import {
   makeBloodSplat,
   makeLockSpike,
   makeBloodSmear,
+  makeFly,
+  makeWelt,
+  makeDirtSpot,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -50,6 +54,7 @@ const G_WORLD = 0x0001;
 const G_LID = 0x0002;
 const G_LOOSE = 0x0004;
 const G_GROUND = 0x0008; // the ground only (the lid lands on it, but passes the box walls)
+const G_THROWN = 0x0010; // things that can be thrown out of view (the invisible walls let them pass)
 const groups = (member, filter) => (member << 16) | filter;
 
 /** The stranger with a faint lantern glow, so he shows in the dark. */
@@ -163,7 +168,7 @@ export class Session {
       RAPIER.ColliderDesc.cuboid(w / 2, wall / 2, d / 2)
         .setTranslation(0, wall / 2, 0)
         .setFriction(0.8)
-        .setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+        .setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
       this.boxBody,
     );
     this.box = { name: 'box', onTap: () => sfx.knock(0.8) };
@@ -181,7 +186,7 @@ export class Session {
         RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(mesh.position.x, mesh.position.y, mesh.position.z),
       );
       this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setFriction(0.8).setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+        RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setFriction(0.8).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
         body,
       );
       const inward = centre.clone().sub(mesh.position).setY(0).normalize();
@@ -472,8 +477,14 @@ export class Session {
         sfx.tink(1);
         mesh.userData.shackle.visible = false;
         const spike = makeLockSpike();
-        spike.position.set(0.02, 0.05, 0);
-        spike.rotation.z = -0.35;
+        spike.scale.setScalar(1.4);
+        // stand it up out of whichever face of the lock is on top, so it can be seen (and touched)
+        const inv = mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(inv);
+        const reach = 0.065 * Math.abs(up.x) + 0.06 * Math.abs(up.y) + 0.025 * Math.abs(up.z);
+        spike.position.copy(up).multiplyScalar(reach * 0.9).add(new THREE.Vector3(0.015, 0, 0));
+        spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+        spike.rotateZ(-0.25);
         mesh.add(spike);
         lock.spike = spike;
       },
@@ -554,7 +565,7 @@ export class Session {
     this.world.createCollider(
       RAPIER.ColliderDesc.trimesh(new Float32Array(bed.attributes.position.array), new Uint32Array(bed.index.array))
         .setFriction(1.0)
-        .setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+        .setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
       this.boxBody,
     );
     this.buildTufts();
@@ -983,7 +994,7 @@ export class Session {
     ent.held = null;
     this.scene.remove(ent.mesh);
     this.synced = this.synced.filter((x) => x.body !== ent.body);
-    this.pickables = this.pickables.filter((x) => x !== ent.mesh);
+    this.pickables = this.pickables.filter((x) => x !== ent.mesh && x.parent !== ent.mesh);
     this.nudgeables.delete(ent);
     this.holdables.delete(ent);
     this.foods.delete(ent);
@@ -1084,50 +1095,250 @@ export class Session {
     return drop;
   }
 
-  /** The beest's dropping: a loose, pick-up-able, nudgeable lump. Eating it does no good. */
+  /**
+   * The beest's dropping. A firm one (from a healthy gut) is a loose lump: it can be
+   * nudged, picked up and tossed away off screen, and a few taps squish it flat. A
+   * runny one is stuck where it fell: taps just splurt. Either kind, left lying,
+   * draws flies. Eating it does no good.
+   */
   spawnPoop(at, quality) {
+    const cfg = tuning.poop;
+    const runny = quality < tuning.gut.sicklyBelow;
     const mesh = makePoop(quality, Math.floor(Math.random() * 1e6));
     this.scene.add(mesh);
-    const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y + 0.03, at.z).setLinearDamping(2).setAngularDamping(3),
-    );
-    this.world.createCollider(
-      RAPIER.ColliderDesc.capsule(0.025, 0.018)
-        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)))
-        .setDensity(400)
-        .setFriction(1.5)
-        .setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
-      body,
-    );
+    const floor = this.groundHeight(at.x, at.z);
+    let body;
+    if (runny) {
+      body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(at.x, floor + 0.012, at.z));
+      mesh.position.set(at.x, floor + 0.012, at.z);
+      mesh.rotation.y = Math.random() * Math.PI * 2;
+    } else {
+      body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, floor + 0.04, at.z).setLinearDamping(1).setAngularDamping(2),
+      );
+      // Thrown things (G_THROWN) aren't stopped by the invisible walls round the view.
+      this.world.createCollider(
+        RAPIER.ColliderDesc.capsule(0.035, 0.024)
+          .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)))
+          .setDensity(400)
+          .setFriction(1.5)
+          .setCollisionGroups(groups(G_THROWN, G_WORLD | G_GROUND | G_LOOSE)),
+        body,
+      );
+      this.synced.push({ body, object: mesh });
+    }
     const poop = {
-      name: 'poop',
+      name: runny ? 'runny poop' : 'poop',
       body,
       mesh,
       quality,
+      runny,
+      squished: false,
+      taps: 0,
+      age: 0, // game time lying about, for flies
+      flyIn: cfg.fliesAfterSec,
+      flies: 0,
       prevVel: new THREE.Vector3(),
       food: { kind: 'poop', amount: 1 },
       squash: 0,
       onTap: () => {
-        sfx.squelch(0.5 + 0.4 * (1 - quality));
         poop.squash = 1;
+        if (poop.runny || poop.squished) return sfx.splurt(0.25);
+        poop.taps++;
+        sfx.squelch(0.5);
+        if (poop.taps >= cfg.tapsToSquish) poop.squish();
       },
-      onRollMove: (e) => this.nudge(poop, e, 0.9, 1.2),
-      onPick: () => sfx.squelch(0.3),
-      onDrop: () => sfx.squelch(0.2),
-      update: (dt) => {
+      /** Squished flat: now it's a mess stuck to the spot, like a runny one. */
+      squish: () => {
+        poop.squished = true;
+        sfx.splurt(0.8);
+        poop.held = null;
+        this.holdables.delete(poop);
+        this.nudgeables.delete(poop);
+        poop.holdToPick = false;
+        poop.onRollMove = undefined;
+        poop.onDragStart = poop.onDragMove = poop.onDragEnd = undefined;
+        body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+        const p = body.translation();
+        this.synced = this.synced.filter((x) => x.body !== body);
+        mesh.position.set(p.x, this.groundHeight(p.x, p.z) + 0.008, p.z);
+        mesh.rotation.set(0, mesh.rotation.y, 0);
+        mesh.userData.flat = true;
+        poop.name = 'squished poop';
+      },
+      update: (dt, gameDt) => {
         poop.squash = Math.max(0, poop.squash - dt * 4);
-        mesh.scale.set(1 + 0.25 * poop.squash, 1 - 0.35 * poop.squash, 1 + 0.25 * poop.squash);
+        const flat = mesh.userData.flat ? 1 : 0;
+        mesh.scale.set(
+          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat),
+          (1 - 0.35 * poop.squash) * (1 - 0.7 * flat),
+          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat),
+        );
+        // tossed away out of the light: gone (with a distant plop)
+        if (!poop.runny && !poop.squished && !poop.held) {
+          const p = body.translation();
+          if (Math.hypot(p.x, p.z) > cfg.goneBeyond || p.y < -1) {
+            sfx.plop(0);
+            this.flies?.forEach((f) => f.home === poop && (f.home = null));
+            this.removeLoose(poop);
+            return;
+          }
+        }
+        // left lying, it draws flies
+        poop.age += gameDt;
+        if (poop.age >= cfg.fliesAfterSec && poop.flies < cfg.maxFliesPerPoop) {
+          poop.flyIn -= gameDt;
+          if (poop.flyIn <= 0) {
+            poop.flyIn = cfg.fliesEverySec;
+            this.spawnFly(poop);
+          }
+        }
       },
     };
-    this.holdable(poop, 0.12);
+    if (!runny) {
+      poop.onRollMove = (e) => this.nudge(poop, e, 0.9, 1.2);
+      poop.onPick = () => sfx.squelch(0.3);
+      poop.onDrop = () => sfx.squelch(0.2);
+      this.holdable(poop, 0.12);
+      this.nudgeables.add(poop);
+    } else {
+      sfx.splurt(0.6);
+    }
     mesh.traverse((o) => (o.userData.entity = poop));
     this.pickables.push(mesh);
-    this.synced.push({ body, object: mesh });
-    this.nudgeables.add(poop);
     this.foods.add(poop);
     this.poops = this.poops ?? new Set();
     this.poops.add(poop);
     sfx.plop(1 - quality);
+  }
+
+  // ---------------------------------------------------------------- flies
+
+  /** A fly comes to a poop. */
+  spawnFly(home) {
+    const mesh = makeFly();
+    mesh.scale.setScalar(tuning.flies.size); // big enough to see on a phone
+    // a bigger, invisible target so a fingertip can hit it
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    this.scene.add(mesh);
+    const hp = home.body.translation();
+    const fly = {
+      name: 'fly',
+      mesh,
+      home,
+      state: 'buzz', // buzz | scared | biting | dead
+      taps: 0,
+      pos: new THREE.Vector3(hp.x + (Math.random() - 0.5) * 1.5, 0.6, hp.z - 1.2), // arrives out of the dark
+      vel: new THREE.Vector3(),
+      phase: Math.random() * 10,
+      timer: 0,
+      biteIn: 1 + Math.random() * 2,
+      onTap: () => {
+        fly.taps++;
+        if (fly.taps >= 2) return this.killFly(fly);
+        fly.state = 'scared';
+        fly.timer = tuning.flies.scaredSec;
+        const away = fly.pos.clone().sub(new THREE.Vector3(0, fly.pos.y, 0)).setY(0).normalize();
+        fly.vel.copy(away.multiplyScalar(1.6)).setY(0.6);
+        sfx.zip();
+      },
+    };
+    home.flies++;
+    target.userData.entity = fly;
+    this.pickables.push(target);
+    fly.target = target;
+    this.flies = this.flies ?? [];
+    this.flies.push(fly);
+  }
+
+  /** A second tap: the fly drops dead, and can be eaten. */
+  killFly(fly) {
+    sfx.swat();
+    sfx.buzz(10);
+    fly.state = 'dead';
+    if (fly.home) fly.home.flies--;
+    this.pickables = this.pickables.filter((x) => x !== fly.target);
+    this.flies = this.flies.filter((f) => f !== fly);
+    // a little dead body: food
+    const p = fly.pos;
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinearDamping(1));
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.01).setDensity(300).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND)),
+      body,
+    );
+    fly.mesh.userData.wings.forEach((w) => (w.rotation.z = 0.6));
+    fly.mesh.rotation.set(Math.PI, 0, 0); // legs up
+    const dead = {
+      name: 'dead fly',
+      body,
+      mesh: fly.mesh,
+      food: { kind: 'fly', amount: 1 },
+      onTap: () => sfx.swat(),
+      onPick: () => {},
+    };
+    this.holdable(dead, 0.12);
+    fly.target.userData.entity = dead;
+    this.pickables.push(fly.target);
+    this.synced.push({ body, object: fly.mesh });
+    this.foods.add(dead);
+  }
+
+  updateFlies(dt, gameDt) {
+    const flies = this.flies ?? [];
+    const cfg = tuning.flies;
+    const b = this.beest;
+    const beestOk = b && !['dead', 'taken'].includes(b.state);
+    const swarm = flies.length >= cfg.tooMany || (beestOk && b.dirt >= cfg.dirtyBeestDraws);
+    let biters = 0;
+    for (const fly of flies) {
+      fly.phase += dt;
+      // where it wants to be
+      let goal;
+      if (fly.state === 'scared') {
+        fly.timer -= dt;
+        if (fly.timer <= 0) fly.state = 'buzz';
+      }
+      if (fly.state !== 'scared') {
+        fly.state = swarm && beestOk && biters < cfg.maxBiters ? 'biting' : 'buzz';
+        if (fly.state === 'biting') biters++;
+        if (fly.state === 'biting') {
+          goal = b.mesh.position.clone().add(new THREE.Vector3(Math.sin(fly.phase * 3) * 0.08, 0.14 + Math.sin(fly.phase * 5) * 0.04, Math.cos(fly.phase * 3.4) * 0.07));
+        } else if (fly.home && !fly.home.gone) {
+          const hp = fly.home.mesh.position;
+          goal = new THREE.Vector3(hp.x + Math.sin(fly.phase * 2.3) * 0.09, hp.y + 0.07 + Math.sin(fly.phase * 3.1) * 0.04, hp.z + Math.cos(fly.phase * 1.9) * 0.08);
+        } else {
+          // nothing to sit on: drift off into the dark
+          goal = fly.pos.clone().add(new THREE.Vector3(0, 0.2, -1));
+          if (fly.pos.length() > 4) fly.gone = true;
+        }
+        const steer = goal.sub(fly.pos).multiplyScalar(6);
+        fly.vel.lerp(steer, Math.min(1, dt * 4));
+      }
+      // jittery flight
+      fly.vel.x += (Math.random() - 0.5) * 3 * dt * 10;
+      fly.vel.z += (Math.random() - 0.5) * 3 * dt * 10;
+      fly.vel.clampLength(0, 2.2);
+      fly.pos.addScaledVector(fly.vel, dt);
+      fly.pos.y = Math.max(this.groundHeight(fly.pos.x, fly.pos.z) + 0.02, fly.pos.y);
+      fly.mesh.position.copy(fly.pos);
+      fly.mesh.rotation.y = Math.atan2(-fly.vel.z, fly.vel.x);
+      for (const [i, w] of fly.mesh.userData.wings.entries()) w.rotation.y = Math.sin(fly.phase * 90 + i) * 0.8;
+      // biting
+      if (fly.state === 'biting' && fly.pos.distanceTo(b.mesh.position) < 0.25) {
+        fly.biteIn -= dt;
+        if (fly.biteIn <= 0) {
+          fly.biteIn = cfg.biteEverySec[0] + Math.random() * (cfg.biteEverySec[1] - cfg.biteEverySec[0]);
+          b.bitten();
+        }
+      }
+    }
+    for (const fly of flies.filter((f) => f.gone)) {
+      this.scene.remove(fly.mesh);
+      this.pickables = this.pickables.filter((x) => x !== fly.target);
+    }
+    this.flies = flies.filter((f) => !f.gone);
+    sfx.setFlyBuzz(this.flies.length);
   }
 
   /** Apply recent nudges to loose bodies (called each frame). */
@@ -1383,6 +1594,51 @@ export class Session {
         this.bleedUntil -= tuning.blood.slurpStanchSec;
       },
       lick: 0,
+      welts: 0,
+      dirt: 0,
+      /** A fly bite: a welt rises, and it gets a little sicklier. */
+      bitten: () => {
+        const f = tuning.flies;
+        sfx.yelp();
+        beest.jerk = 0.7;
+        t.vigour = Math.max(0.1, t.vigour - f.vigourPerBite);
+        belly.gut = Math.max(0, belly.gut - f.gutPerBite);
+        if (beest.welts < f.maxWelts) {
+          beest.welts++;
+          const welt = makeWelt();
+          const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5).normalize();
+          welt.position.copy(d.multiplyScalar(0.055));
+          parts.torso.add(welt);
+        }
+        beest.refreshSkin();
+      },
+      /** Toppled into runny poop: dirty, and less well. */
+      rollInMess: () => {
+        const c = tuning.dirt;
+        beest.dirt = Math.min(1, beest.dirt + c.perRoll);
+        t.vigour = Math.max(0.1, t.vigour - c.vigourPerRoll);
+        belly.gut = Math.max(0, belly.gut - c.gutPerRoll);
+        beest.state = 'fallen';
+        beest.fallen = 1.4;
+        beest.fallSide = Math.random() < 0.5 ? -1 : 1;
+        sfx.splurt(0.9);
+        sfx.squawk(0.6);
+        const spots = Math.round(beest.dirt * 10) - beest.dirtSpots;
+        for (let i = 0; i < spots; i++) {
+          const spot = makeDirtSpot(Math.floor(Math.random() * 1e6));
+          const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize();
+          spot.position.copy(d.multiplyScalar(0.054));
+          spot.lookAt(d.multiplyScalar(2));
+          parts.torso.add(spot);
+          beest.dirtSpots++;
+        }
+        beest.refreshSkin();
+      },
+      dirtSpots: 0,
+      /** Skin colour follows vigour (sicklier is greener) as it changes after hatching. */
+      refreshSkin: () => {
+        shapeBeestSkin(mesh, t);
+      },
       die: (how) => {
         if (beest.state === 'dead') return;
         beest.state = 'dead';
@@ -1458,6 +1714,15 @@ export class Session {
         beest.hop = null;
         beest.squash = 1;
         sfx.rustle(0.35);
+        // landed in a runny mess?
+        for (const p of this.poops ?? []) {
+          if (p.gone || !(p.runny || p.squished)) continue;
+          const q = p.mesh.position;
+          if (Math.hypot(q.x - pos.x, q.z - pos.z) < tuning.dirt.rollReach) {
+            beest.rollInMess();
+            return;
+          }
+        }
         if (hop.bonk) {
           sfx.bonk(1);
           beest.startle = 1;
@@ -2042,7 +2307,7 @@ export class Session {
     lock.attached = false;
     this.lid.locked = false;
     lock.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
-    lock.body.setTranslation({ x: 0.45, y: 0.06, z: 0.75 }, true);
+    lock.body.setTranslation({ x: 0.28, y: 0.06, z: 0.68 }, true);
     lock.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0.4)), true);
     this.lid.joint.setLimits(0, tuning.lid.maxAngle * DEG);
     const a = tuning.lid.maxAngle * DEG;
@@ -2184,7 +2449,8 @@ export class Session {
     this.updateNudged(realDt);
     this.updateHeld();
     for (const drop of this.blood ?? []) if (!drop.gone) drop.update();
-    for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt);
+    for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
+    this.updateFlies(realDt, dt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
     this.fetus?.update(realDt);

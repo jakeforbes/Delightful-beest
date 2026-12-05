@@ -40,6 +40,10 @@ export const hatchling = {
       ...(b ? b.belly.meters() : {}),
       ...(b?.eating ? { eating: b.eating.kind } : {}),
       ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
+      flies: s.flies?.length ?? 0,
+      ...(b?.welts ? { welts: b.welts } : {}),
+      ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
+      ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),
       ...describeTraits(s.traits),
     };
   },

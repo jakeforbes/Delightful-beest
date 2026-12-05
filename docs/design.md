@@ -244,6 +244,27 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
   with its eyes half closed, chirping; a stroke nudges it along the ground.
 
+#### The bleeding finger
+
+- Pricking a finger on the lock's blade makes it bleed for up to `blood.bleedSec`. While it
+  bleeds, everything you press on gets a little smear of blood where you touched it: straw, the
+  box, the egg, the beest.
+- Tapping near the beest's beak while bleeding makes it slurp the blood off your finger (a small
+  blood meal, if it's hungry), which also stops the bleeding sooner (`blood.slurpStanchSec`).
+
+#### Flies
+
+- A poop left lying for `poop.fliesAfterSec` draws flies out of the dark: one every
+  `poop.fliesEverySec`, up to `poop.maxFliesPerPoop` each. They buzz round it, and the drone gets
+  louder the more there are.
+- With `flies.tooMany` or more about, or once the beest is dirty (`flies.dirtyBeestDraws`), up to
+  `flies.maxBiters` of them go for the beest. Each bite (every `flies.biteEverySec`) makes it yelp
+  and raises a red welt on its skin; it gets sicklier (`flies.vigourPerBite`, `flies.gutPerBite`),
+  and its skin turns greener as its vigour drops.
+- Tap a fly and it zips off for `flies.scaredSec`, then comes back. Tap it again and it drops
+  dead, legs up: a dead fly can be picked up and fed to the beest.
+- Flies whose poop is gone or eaten drift off into the dark.
+
 #### The dark
 
 - Only a pool of warm light around the box (radius `dark.lightRadius`) is safe. Beyond it is
@@ -272,6 +293,13 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, and leaves a dropping behind
   it: a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
   health falls below `gut.sicklyBelow`.
+- **Poop:** a firm log can be nudged, picked up, and thrown away: thrown out past
+  `poop.goneBeyond` it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
+  it flat, and then it's stuck. A runny one is stuck from the start: taps only make a little
+  splurt.
+- **Rolling in it:** if the beest lands in a runny or squished poop it topples into the mess.
+  It gets dirty (`dirt.perRoll`, shown as smears of dung on its body), and its vigour and gut
+  health drop (`dirt.vigourPerRoll`, `dirt.gutPerRoll`).
 - **Gut health and diet** are tracked from the first meal: gut health starts from vigour, each
   real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
   (plant, animal, iron, calcium, and how much poop) will decide its evolution.
@@ -281,9 +309,10 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 | Food | How to get it | Gives | Supply |
 |---|---|---|---|
 | **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a jagged iron spike. Tap the spike to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone | Animal, iron | One drop at a time, one per `blood.cooldownSec` |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or tap near the beest's beak with the bleeding finger and it slurps the blood straight off it | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a slurp is `blood.slurpAmount` of a drop |
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
-| **Poop** | Its own droppings | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
+| **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
+| **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
 | **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
 The game records what the creature has eaten (straw, blood, bone) for its evolution.
@@ -401,7 +430,25 @@ in `src/tuning.js`.
 | `food.seekRange` | 0.45 | |
 | `gut.digestSec` | 25 | |
 | `gut.gurgleEverySec` | 3–7 | Real time |
-| `gut.sicklyBelow` | 0.5 | |
+| `gut.sicklyBelow` | 0.5 | Also: below this a dropping is runny |
+| `blood.bleedSec` | 25 | Real time |
+| `blood.slurpReach` | 0.1 | |
+| `blood.slurpAmount` | 0.3 | Of a blood meal |
+| `blood.slurpStanchSec` | 5 | |
+| `poop.tapsToSquish` | 3 | |
+| `poop.goneBeyond` | 1.7 | Metres from the box |
+| `poop.fliesAfterSec` | 20 | |
+| `poop.fliesEverySec` | 6 | |
+| `poop.maxFliesPerPoop` | 3 | |
+| `flies.tooMany` | 5 | |
+| `flies.dirtyBeestDraws` | 0.3 | |
+| `flies.maxBiters` | 4 | |
+| `flies.biteEverySec` | 3–6 | Real time |
+| `flies.vigourPerBite` / `.gutPerBite` | 0.015 / 0.01 | |
+| `flies.scaredSec` | 2.5 | Real time |
+| `food.fly.hunger` | 0.05 | |
+| `dirt.perRoll` | 0.35 | |
+| `dirt.vigourPerRoll` / `.gutPerRoll` | 0.05 / 0.05 | |
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |

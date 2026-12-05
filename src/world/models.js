@@ -681,6 +681,18 @@ export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
   return color;
 }
 
+/** Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked, tinted by rolling. */
+export function shapeBeestSkin(mesh, t) {
+  const p = mesh.userData;
+  const skin = BASE_SKIN.clone()
+    .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
+    .lerp(FLUSHED_SKIN, t.mania * 0.45)
+    .lerp(COOKED_SKIN, t.cooked * 0.65);
+  rollTint(skin, t.hue, t.lightness);
+  p.skin.color.copy(skin);
+  p.shin.color.copy(skin).multiplyScalar(0.88);
+}
+
 /**
  * Give a beest the look its traits call for (5.4): sickly, flushed or cooked skin,
  * malformation, and eyes that show its wits and mania. Pass `dead` for a stillbirth.
@@ -691,14 +703,7 @@ export function shapeBeest(mesh, t, seed = 1) {
   const r = rng(seed);
   const side = r() < 0.5 ? -1 : 1; // which side the malformation favours
 
-  // Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked.
-  const skin = BASE_SKIN.clone()
-    .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
-    .lerp(FLUSHED_SKIN, t.mania * 0.45)
-    .lerp(COOKED_SKIN, t.cooked * 0.65);
-  rollTint(skin, t.hue, t.lightness);
-  p.skin.color.copy(skin);
-  p.shin.color.copy(skin).multiplyScalar(0.88);
+  shapeBeestSkin(mesh, t);
 
   // Malformation: everything a little wrong, and on one side more than the other.
   const m = 1 - t.symmetry;
@@ -937,5 +942,40 @@ export function makeBloodSmear(seed = 1) {
   const mat = ps1Basic({ color: 0x7a0a0c, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
   mesh.rotation.z = r() * Math.PI;
+  return mesh;
+}
+
+/** A fly: a fat black body, a red-brown head and two glassy wings (in userData.wings). */
+export function makeFly() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x14141a }));
+  body.scale.set(1.5, 0.9, 1);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), ps1Lambert({ color: 0x5a1a12 }));
+  head.position.x = 0.01;
+  g.add(head);
+  const wingMat = ps1Basic({ color: 0xb8c0c8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.006), wingMat);
+    wing.position.set(-0.002, 0.006, s * 0.006);
+    wing.rotation.x = Math.PI / 2;
+    g.add(wing);
+    wings.push(wing);
+  }
+  g.userData.wings = wings;
+  return g;
+}
+
+/** A small welt raised by a fly bite. */
+export function makeWelt() {
+  return new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), ps1Lambert({ color: 0xc84a4a, flatShading: false }));
+}
+
+/** A smear of runny dung stuck to the beest. */
+export function makeDirtSpot(seed = 1) {
+  const r = rng(seed);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.012 + r() * 0.008, 5, 3), ps1Lambert({ color: 0x5a5222 }));
+  mesh.scale.set(1.4, 0.5, 1.1);
   return mesh;
 }

@@ -525,3 +525,56 @@ export function slurp() {
   src.stop(t + 0.45);
   smack();
 }
+
+let flyBuzz = null;
+/** The drone of flies: louder and busier the more there are. */
+export function setFlyBuzz(count) {
+  if (!ready()) return;
+  if (!flyBuzz && count > 0) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 190;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 7;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 25;
+    lfo.connect(lfoGain).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 900;
+    f.Q.value = 2;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    o.connect(f).connect(g).connect(master);
+    o.start();
+    lfo.start();
+    flyBuzz = { o, lfo, g };
+  }
+  if (flyBuzz) {
+    const target = count > 0 ? Math.min(0.09, 0.022 * Math.sqrt(count)) : 0;
+    flyBuzz.g.gain.setTargetAtTime(target, ctx.currentTime, 0.3);
+    flyBuzz.o.frequency.setTargetAtTime(180 + 8 * Math.min(count, 10), ctx.currentTime, 0.5);
+  }
+}
+
+/** A fly swatted dead: a tiny crisp squish. */
+export function swat() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.025, { freq: 3500, q: 3, gain: 0.3 });
+  tone(t, 0.04, { freq: 900, endFreq: 400, type: 'triangle', gain: 0.06 });
+}
+
+/** A fly zipping off. */
+export function zip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 300, endFreq: 520, type: 'sawtooth', gain: 0.04 });
+}
+
+/** The beest yelping at a bite. */
+export function yelp() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.09, { freq: 1900, endFreq: 2600, type: 'triangle', gain: 0.08 });
+}

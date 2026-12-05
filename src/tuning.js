@@ -168,6 +168,7 @@ export const tuning = {
   food: {
     // What each food does. hunger: how much it fills; nutrients go into the diet tally.
     straw: { hunger: 0.4, plant: 1 },
+    fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -175,6 +176,33 @@ export const tuning = {
     reach: 0.12, // how close food must come to its beak to be eaten
     seekRange: 0.45, // a hungry beest goes after food on the ground this close
     chewSec: 1.6, // real time
+  },
+
+  poop: {
+    tapsToSquish: 3, // taps that squish a firm poop flat
+    goneBeyond: 1.7, // a poop thrown further than this from the box is gone
+    fliesAfterSec: 20, // game time a poop lies before flies come
+    fliesEverySec: 6, // then another fly this often
+    maxFliesPerPoop: 3,
+  },
+
+  flies: {
+    tooMany: 5, // with this many flies about, they start biting the beest
+    dirtyBeestDraws: 0.3, // a beest this dirty draws flies to bite it even when there are few
+    biteEverySec: [3, 6], // real time, per biting fly
+    maxBiters: 4, // at most this many go for the beest at once; the rest stay on the poop
+    vigourPerBite: 0.015,
+    gutPerBite: 0.01,
+    maxWelts: 20,
+    scaredSec: 2.5, // a fly tapped once flies off this long, then comes back
+    size: 1.6, // scale of the fly model
+  },
+
+  dirt: {
+    perRoll: 0.35, // dirt from toppling into runny poop
+    vigourPerRoll: 0.05,
+    gutPerRoll: 0.05,
+    rollReach: 0.08, // landing this close to runny poop rolls it in the mess
   },
 
   gut: {
