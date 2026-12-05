@@ -2,6 +2,7 @@
 // Open with ?debug=1, or the small "dbg" button in the corner.
 
 import { STAGES } from '../game.js';
+import { TRAIT_PRESETS } from '../sim/traits.js';
 
 const SPEEDS = [1, 5, 20];
 
@@ -28,6 +29,14 @@ export class Debug {
           </select>
           <button data-jump>jump</button>
         </div>
+        <div class="dbg-row">
+          <select data-traits>
+            ${Object.keys(TRAIT_PRESETS)
+              .map((s) => `<option value="${s}">${s}</option>`)
+              .join('')}
+          </select>
+          <button data-hatch>hatch as</button>
+        </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
         <h4>gestures</h4>
@@ -46,6 +55,10 @@ export class Debug {
     root.querySelector('[data-reset]').addEventListener('click', () => game.reset());
     root.querySelector('[data-jump]').addEventListener('click', () => game.goto(this.stageSel.value));
     this.stageSel.addEventListener('change', () => game.goto(this.stageSel.value));
+    const traitSel = root.querySelector('[data-traits]');
+    root.querySelector('[data-hatch]').addEventListener('click', () =>
+      game.goto('hatchling', { traits: TRAIT_PRESETS[traitSel.value] }),
+    );
     this.shownStage = '';
     // Touches on the debug panel must not reach the game.
     root.addEventListener('pointerdown', (ev) => ev.stopPropagation());

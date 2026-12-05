@@ -416,11 +416,13 @@ export function makeBeest() {
   tail.rotation.z = Math.PI / 2 + 0.5;
   tail.position.set(-0.07, 0.015, 0);
   body.add(tail);
+  const wings = [];
   for (const s of [-1, 1]) {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.006, 0.025), skin);
     wing.position.set(-0.01, 0.01, s * 0.05);
     wing.rotation.set(s * 0.6, 0, -0.35);
     body.add(wing);
+    wings.push(wing);
   }
 
   const head = new THREE.Group();
@@ -437,6 +439,7 @@ export function makeBeest() {
   beak.position.set(0.07, -0.012, 0);
   head.add(beak);
   const eyes = [];
+  const pupils = [];
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(0.016, 0.012, s * 0.026);
@@ -444,7 +447,9 @@ export function makeBeest() {
     eye.add(ball);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 5, 3), black);
     pupil.position.set(0.004, 0.001, s * 0.008);
+    pupil.userData.home = pupil.position.clone();
     eye.add(pupil);
+    pupils.push(pupil);
     head.add(eye);
     eyes.push(eye);
   }
@@ -468,6 +473,74 @@ export function makeBeest() {
     legs.push(hip);
   }
 
-  g.userData = { body, head, eyes, legs, skin };
+  g.userData = { body, torso, tail, wings, head, skull, beak, eyes, pupils, legs, skin, shin };
   return g;
+}
+
+const BASE_SKIN = new THREE.Color(0xd8b4a0);
+const SICKLY_SKIN = new THREE.Color(0xb4b894);
+const FLUSHED_SKIN = new THREE.Color(0xe0806c);
+const COOKED_SKIN = new THREE.Color(0x8a5a3a);
+
+/**
+ * Give a beest the look its traits call for (5.4): sickly, flushed or cooked skin,
+ * malformation, and eyes that show its wits and mania. Pass `dead` for a stillbirth.
+ * Returns per-part rest values that the animation builds on.
+ */
+export function shapeBeest(mesh, t, seed = 1) {
+  const p = mesh.userData;
+  const r = rng(seed);
+  const side = r() < 0.5 ? -1 : 1; // which side the malformation favours
+
+  // Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked.
+  const skin = BASE_SKIN.clone()
+    .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
+    .lerp(FLUSHED_SKIN, t.mania * 0.45)
+    .lerp(COOKED_SKIN, t.cooked * 0.65);
+  p.skin.color.copy(skin);
+  p.shin.color.copy(skin).multiplyScalar(0.88);
+
+  // Malformation: everything a little wrong, and on one side more than the other.
+  const m = 1 - t.symmetry;
+  p.torso.scale.set(1.15 * (1 + 0.15 * m * r()), 0.95 * (1 - 0.1 * m), 0.9 * (1 + 0.35 * m));
+  p.torso.position.z = side * 0.012 * m;
+  p.head.rotation.x = side * 0.45 * m;
+  p.beak.rotation.y = side * 0.5 * m;
+  p.beak.scale.set(1, 1 - 0.3 * m * r(), 1);
+  const [eyeA, eyeB] = side < 0 ? p.eyes : [...p.eyes].reverse();
+  eyeA.scale.setScalar(1 + 0.7 * m);
+  eyeB.scale.setScalar(1 - 0.35 * m);
+  eyeB.position.y -= 0.01 * m;
+  const [wingA, wingB] = side < 0 ? p.wings : [...p.wings].reverse();
+  wingA.scale.set(1 - 0.9 * m, 1, 1 - 0.6 * m); // shrivelled stub
+  wingB.scale.set(1 + 0.3 * m, 1, 1);
+  const [legA] = side < 0 ? p.legs : [...p.legs].reverse();
+  legA.scale.y = 1 - 0.35 * m; // one short leg: it limps
+  p.tail.rotation.y = side * 0.8 * m;
+
+  // Eyes: manic ones are wide with pinprick pupils; witless ones wander apart.
+  for (const pupil of p.pupils) pupil.scale.setScalar(1 - 0.5 * t.mania);
+  const daft = Math.max(0, 0.6 - t.wit) / 0.6;
+  p.pupils.forEach((pupil, i) => {
+    const s = i === 0 ? 1 : -1;
+    pupil.position.copy(pupil.userData.home);
+    pupil.position.y += s * 0.008 * daft;
+    pupil.position.x -= 0.004 * daft;
+  });
+  // ...and it holds its head at a vacant tilt, with heavy lids.
+  p.head.rotation.x += -side * 0.4 * daft;
+  const lids = 1 - 0.35 * daft;
+  eyeA.scale.y *= lids;
+  eyeB.scale.y *= lids;
+  // A crooked, drooping beak on a malformed one.
+  p.beak.rotation.z += 0.35 * m;
+
+  return {
+    side,
+    malformed: m,
+    legScale: legA.scale.y,
+    eyeOpen: [eyeA.scale.y, eyeB.scale.y],
+    eyeScale: [eyeA.scale.x, eyeB.scale.x],
+    eyeRefs: [eyeA, eyeB],
+  };
 }

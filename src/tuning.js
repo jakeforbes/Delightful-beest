@@ -111,6 +111,16 @@ export const tuning = {
 
   turns: { tooMany: 6 }, // half-turns
 
+  traits: {
+    // How the egg's meters become traits (5.4). Traits run 0–1.
+    maniaPerCookSec: 0.08, // mania from time spent cooking
+    maniaPerHotRub: 0.15, // mania from each rub that ended in the cooking range
+    symmetryPerScramble: 0.2, // malformation from each point of scramble
+    lopsidedSymmetry: 0.35, // symmetry if the egg was never turned
+    balanceLossPerHalfTurn: 0.12, // balance lost per half-turn beyond turns.tooMany
+    cookedPerCookSec: 0.07, // how brown the beest comes out
+  },
+
   beest: {
     // The hatchling's idle behaviour (real time).
     size: 1.3, // scale of the model
@@ -119,6 +129,10 @@ export const tuning = {
     hopHeight: 0.06,
     hopSec: 0.32,
     wobbleSec: 2.5, // newborn trembling after it breaks free
+    weakDieSec: 12, // a beest too weak to walk dies this long after hatching
+    coughEverySec: [4, 9], // sickly
+    fallChance: 0.7, // chance of toppling on landing at balance 0
+    fallSec: [0.8, 1.6], // time lying on its side before getting up
   },
 
   hunger: { firstAfterSec: 60, starveSec: 60 },

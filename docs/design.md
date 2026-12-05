@@ -182,8 +182,27 @@ for the rest of the session, through evolution as well.
 | **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
 | **Balance** | Too many Turns lowers it | Always stumbling → steady |
 
-- If the egg is never rolled (Turns = 0), the creature comes out lopsided.
+- If the egg is never rolled (less than one half-turn), the creature comes out lopsided.
 - If it is rolled too much (Turns over `turns.tooMany`), Balance drops in proportion to the excess.
+- Mania comes from `traits.maniaPerCookSec` per second spent cooking, plus
+  `traits.maniaPerHotRub` for each rub that ended in the cooking range.
+- A cooked egg also gives a browner beest (`traits.cookedPerCookSec`).
+- **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
+  unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
+- **Too weak (fail):** Care 0. The beest can't stand: it lies on its side, trembling and peeping
+  faintly, and dies after `beest.weakDieSec`.
+
+#### How traits show
+
+| Trait | Look | Behaviour |
+|---|---|---|
+| **Vigour** low (sickly) | Pale, greenish skin | Head hangs; slower, lower, rarer hops; a small wet cough every `beest.coughEverySec` |
+| **Mania** high | Flushed skin, wide eyes with pinprick pupils | Restless: quick, frequent, bigger hops, jittering, fast head movements. Very manic (over 0.75): throws itself at the walls and batters its head against them |
+| **Wit** low (derpy) | Wandering, mismatched pupils, heavy lids, vacant head tilt | Hops in any direction, walls included, and bonks into them; slow blinks |
+| **Wit** high (clever) | Steady eyes | Turns away from walls; often stops to look up at the player |
+| **Symmetry** low (lopsided, malformed) | One bulging eye and one small one, a shrivelled wing stub, a crooked drooping beak, a skewed body, a twisted tail, one short leg | Leans to its short side and limps |
+| **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
+| **Cooked** | Browned skin | |
 
 ### 5.5 The hatchling
 
@@ -193,12 +212,10 @@ thin legs with bird feet, stubby featherless wings and a little pointed tail. It
 something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
 direction for its evolutions.
 
-Its look and movement will vary with its traits (5.4). That comes next; for now every hatchling
-is the same.
+Its look and movement vary with its traits (see "How traits show" in 5.4).
 
 - Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
-  a newborn bird, shoving straw aside. Later it hops, walks, limps or stumbles depending on its
-  traits.
+  a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
 - So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
   with its eyes half closed, chirping.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
@@ -264,7 +281,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - Reset: back to the start of the box.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
-- Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
+- Trait presets for testing the hatchling: **hatch as** in the debug panel, or
+  `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
+  `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
 
 ## 7. Tuning (starting values)
 
@@ -298,6 +317,15 @@ in `src/tuning.js`.
 | `hatch.selfOpenSec` | 20 | Real time |
 | `fetus.pokesToPop` | 4 | |
 | `turns.tooMany` | 6 | Counted in half-turns |
+| `traits.maniaPerCookSec` | 0.08 | |
+| `traits.maniaPerHotRub` | 0.15 | |
+| `traits.symmetryPerScramble` | 0.2 | |
+| `traits.lopsidedSymmetry` | 0.35 | Symmetry if the egg was never turned |
+| `traits.balanceLossPerHalfTurn` | 0.12 | Beyond `turns.tooMany` |
+| `traits.cookedPerCookSec` | 0.07 | |
+| `beest.weakDieSec` | 12 | Real time |
+| `beest.coughEverySec` | 4–9 | Real time |
+| `beest.fallChance` | 0.7 | At balance 0 |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |

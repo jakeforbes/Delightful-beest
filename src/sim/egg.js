@@ -18,7 +18,8 @@ export class EggSim {
     this.lastCareAt = -Infinity;
     this.scramble = 0;
     this.wit = 0.5; // 0 = no sense of self-preservation, 1 = clever
-    this.cookSec = 0; // time spent cooking, feeds Mania later
+    this.cookSec = 0; // time spent cooking, feeds Mania
+    this.overWarmRubs = 0; // rubs that ended too hot (in the cooking range), feeds Mania
     this.cooking = false;
     this.halfTurns = 0;
     this.streak = 0; // taps in the current streak
@@ -75,6 +76,7 @@ export class EggSim {
     if (!this.developing) return;
     const w = tuning.warmth;
     const inGoodRange = this.warmth >= w.goodMin && this.warmth < w.cookStart;
+    if (this.warmth >= w.cookStart) this.overWarmRubs++;
     if (inGoodRange && this.time - this.lastCareAt >= tuning.care.minGapSec) {
       this.care++;
       this.lastCareAt = this.time;
@@ -167,6 +169,7 @@ export class EggSim {
       wit: this.wit.toFixed(2),
       'half-turns': this.halfTurns.toFixed(2),
       'cook sec': this.cookSec.toFixed(1),
+      'hot rubs': this.overWarmRubs,
       'egg time': this.time.toFixed(1),
       'hatch at': this.hatchAt.toFixed(0),
       phase: this.phase,

@@ -338,3 +338,29 @@ export function pop() {
   noise(t, 0.05, { type: 'lowpass', freq: 1800, gain: 0.5 });
   splurt(1.2);
 }
+
+/** A small, wet, sickly cough. */
+export function cough(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 2; i++) {
+    const at = t + i * 0.16;
+    noise(at, 0.09, { freq: 700 + Math.random() * 200, q: 1.5, gain: 0.3 * strength, attack: 0.008 });
+    tone(at, 0.07, { freq: 260, endFreq: 180, type: 'triangle', gain: 0.08 * strength });
+  }
+}
+
+/** A head meeting a wooden wall. */
+export function bonk(strength = 1) {
+  if (!ready()) return;
+  knock(0.6 * strength);
+  const t = ctx.currentTime;
+  tone(t, 0.12, { freq: 520, endFreq: 380, type: 'triangle', gain: 0.08 * strength });
+}
+
+/** A faint, failing peep. */
+export function peep(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.18, { freq: 1500, endFreq: 1100, type: 'sine', gain: 0.07 * strength });
+}

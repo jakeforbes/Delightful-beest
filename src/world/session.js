@@ -24,6 +24,7 @@ import {
   makeCharredBones,
   makeGooPuddle,
   makeBeest,
+  shapeBeest,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -31,6 +32,7 @@ import {
 } from './models.js';
 import { Particles } from './effects.js';
 import { EggSim } from '../sim/egg.js';
+import { traitsFromEgg } from '../sim/traits.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -716,28 +718,35 @@ export class Session {
     const at = this.removeEgg();
     sfx.crack(1.3);
     this.spawnShards(at, 7);
-    this.spawnBeest(at);
+    this.traits = this.forcedTraits ?? traitsFromEgg(egg.sim);
+    if (this.traits.stillborn) this.stillbirth(at, this.traits);
+    else this.spawnBeest(at, this.traits);
     this.events.dispatchEvent({ type: 'hatched' });
   }
 
-  /** Straight to a hatched beest (debug jump). */
-  hatchAtOnce() {
+  /** Straight to a hatched beest (debug jump), with the given traits or a healthy one. */
+  hatchAtOnce(traits) {
     const egg = this.egg;
     egg.sim.phase = 'hatched';
     const at = this.removeEgg();
-    this.spawnBeest(at);
-    this.beest.state = 'idle';
+    this.traits = traits;
+    if (traits.stillborn) return this.stillbirth(at, traits);
+    this.spawnBeest(at, traits);
+    if (this.beest.state === 'wobble') this.beest.state = 'idle';
   }
 
   /**
-   * The beest, newly hatched. For now it trembles, then hops and pecks about the
-   * nest; a tap startles it, a rub makes it lean in. (Hunger, feeding and traits
-   * come with the hatchling milestone.)
+   * The beest, newly hatched. Its look and behaviour come from its traits (5.4):
+   * it trembles, then hops and pecks about the nest; how often and how well
+   * depends on vigour, mania, wit, symmetry and balance. A tap startles it, a rub
+   * makes it lean in. Hunger, feeding and the rest come later.
    */
-  spawnBeest(at) {
+  spawnBeest(at, traits) {
     const cfg = tuning.beest;
+    const t = traits;
     const mesh = makeBeest();
-    mesh.userData.size = cfg.size;
+    mesh.rotation.order = 'YXZ'; // turn first, then roll onto its side about its own length
+    const look = shapeBeest(mesh, t, Math.floor(Math.random() * 1e6));
     this.scene.add(mesh);
     const parts = mesh.userData;
     const pos = new THREE.Vector3(at.x, this.nestHeight(at.x, at.z), at.z);
@@ -747,73 +756,157 @@ export class Session {
       body,
     );
     const rand = (range) => range[0] + Math.random() * (range[1] - range[0]);
+    // How lively it is: manic beests are quick and restless, sickly ones slow.
+    const pace = (0.55 + 0.45 * t.vigour) * (1 + 1.3 * t.mania);
+    const lim = { x: BOX.w / 2 - BOX.wall - 0.09, z: BOX.d / 2 - BOX.wall - 0.08 };
+
     const beest = {
       name: 'beest',
       body,
       mesh,
-      state: 'wobble',
+      traits: t,
+      state: t.weak ? 'weak' : 'wobble', // wobble | idle | fallen | weak | dead
       t: 0,
       heading: (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.8, // side-on, beak showing
       pos,
       hop: null,
-      hopIn: cfg.wobbleSec + rand(cfg.hopEverySec),
+      hopIn: cfg.wobbleSec + rand(cfg.hopEverySec) / pace,
       blinkIn: 1.5,
       blinking: 0,
       peck: 0,
+      pecks: 0, // pecks left in a run of them
       lean: 0,
       startle: 0,
       squash: 0,
+      fallen: 0,
+      fallSide: 1,
+      coughIn: t.sickly ? rand(cfg.coughEverySec) : Infinity,
+      jerk: 0,
+      lookAt: 0, // clever beests look up at the player
+      dieAt: t.weak ? cfg.weakDieSec : Infinity,
       onTap: () => {
-        sfx.squawk(1);
+        if (beest.state === 'dead') return sfx.squelch(0.3);
+        sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
         sfx.buzz(10);
         beest.startle = 1;
-        // hop back, away from the finger
-        const away = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
-        beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
+        if (beest.state === 'idle' || beest.state === 'wobble') {
+          const away = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+          beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
+        }
       },
       onRubReversal: (e) => {
+        if (beest.state === 'dead') return;
         beest.lean = Math.min(1, beest.lean + 0.35);
-        if (e.reversals % 2 === 0) sfx.chirp(0.6);
+        if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
       },
+      /** Hop toward `to`. A witless beest doesn't notice the walls. */
       startHop: (to, height = 1) => {
-        const lim = { x: BOX.w / 2 - BOX.wall - 0.09, z: BOX.d / 2 - BOX.wall - 0.08 };
-        to.x = Math.max(-lim.x, Math.min(lim.x, to.x));
-        to.z = Math.max(-lim.z, Math.min(lim.z, to.z));
-        beest.hop = { from: pos.clone(), to, t: 0, height };
+        const clamped = to.clone();
+        clamped.x = Math.max(-lim.x, Math.min(lim.x, to.x));
+        clamped.z = Math.max(-lim.z, Math.min(lim.z, to.z));
+        const hitWall = clamped.distanceTo(to) > 0.01;
+        beest.hop = { from: pos.clone(), to: clamped, t: 0, height, bonk: hitWall };
         beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
+      },
+      chooseHop: () => {
+        const d = rand(cfg.hopDistance) * (0.6 + 0.4 * t.vigour) * (1 + 0.6 * t.mania);
+        let a;
+        if (t.wit < 0.35) {
+          a = Math.random() * Math.PI * 2; // anywhere, walls or not
+        } else {
+          a = beest.heading + (Math.random() - 0.5) * 2.2;
+          // a sensible beest turns away from walls
+          const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
+          if (Math.abs(ahead.x) > lim.x || Math.abs(ahead.z) > lim.z) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
+        }
+        // A very manic beest throws itself at the walls.
+        if (t.mania > 0.75 && Math.random() < (t.mania - 0.75) * 2) {
+          const wallAngle = Math.abs(pos.x) / lim.x > Math.abs(pos.z) / lim.z ? (pos.x > 0 ? 0 : Math.PI) : pos.z > 0 ? -Math.PI / 2 : Math.PI / 2;
+          a = wallAngle;
+          beest.startHop(pos.clone().add(new THREE.Vector3(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3)), 1.2);
+          return;
+        }
+        beest.startHop(pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d)));
+      },
+      land: () => {
+        const hop = beest.hop;
+        beest.hop = null;
+        beest.squash = 1;
+        sfx.rustle(0.35);
+        if (hop.bonk) {
+          sfx.bonk(1);
+          beest.startle = 1;
+          beest.jerk = 1;
+          if (t.mania > 0.75) beest.pecks = 2 + Math.floor(Math.random() * 3); // and batters the wall
+        }
+        // Poor balance: it topples over on landing.
+        if (Math.random() < (1 - t.balance) * cfg.fallChance) {
+          beest.state = 'fallen';
+          beest.fallen = rand(cfg.fallSec);
+          beest.fallSide = Math.random() < 0.5 ? -1 : 1;
+          sfx.thud(0.3);
+          sfx.squawk(0.4);
+        } else if (Math.random() < 0.3) {
+          sfx.chirp(0.5);
+        }
       },
       update: (dt) => {
         beest.t += dt;
-        // decide what to do next
-        if (beest.state === 'wobble' && beest.t >= cfg.wobbleSec) beest.state = 'idle';
-        if (beest.state === 'idle' && !beest.hop) {
-          beest.hopIn -= dt;
-          if (beest.hopIn <= 0) {
-            beest.hopIn = rand(cfg.hopEverySec);
-            if (Math.random() < 0.3) {
-              beest.peck = 1; // peck at the straw instead
-              sfx.rustle(0.3);
-            } else {
-              const a = beest.heading + (Math.random() - 0.5) * 2.2;
-              const d = rand(cfg.hopDistance);
-              beest.startHop(pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d)));
-            }
+        const st = beest.state;
+
+        // --- what it does
+        if (st === 'wobble' && beest.t >= cfg.wobbleSec) beest.state = 'idle';
+        if (st === 'fallen') {
+          beest.fallen -= dt;
+          if (beest.fallen <= 0) {
+            beest.state = 'idle';
+            beest.squash = 0.6;
           }
         }
-        // hopping
+        if (st === 'weak') {
+          if (Math.random() < dt * 0.4) sfx.peep(0.5);
+          if (beest.t >= beest.dieAt) {
+            beest.state = 'dead';
+            sfx.peep(0.3);
+            this.afterDelay(3, () => this.events.dispatchEvent({ type: 'beestDead', how: 'too weak' }));
+          }
+        }
+        if (beest.state === 'idle' && !beest.hop) {
+          if (beest.pecks > 0 && beest.peck <= 0) {
+            beest.pecks--;
+            beest.peck = 1;
+            sfx.bonk(0.5);
+          }
+          beest.hopIn -= dt;
+          if (beest.hopIn <= 0 && beest.pecks <= 0) {
+            beest.hopIn = rand(cfg.hopEverySec) / pace;
+            const roll = Math.random();
+            if (roll < 0.25) {
+              beest.peck = 1; // peck at the straw instead
+              sfx.rustle(0.3);
+            } else if (roll < 0.25 + 0.3 * t.wit) {
+              beest.lookAt = 1.5; // look up at the player
+            } else {
+              beest.chooseHop();
+            }
+          }
+          beest.coughIn -= dt;
+          if (beest.coughIn <= 0) {
+            beest.coughIn = rand(cfg.coughEverySec);
+            beest.jerk = 1;
+            sfx.cough(0.8);
+          }
+        }
+
+        // --- moving
         let lift = 0;
         if (beest.hop) {
           const hop = beest.hop;
-          hop.t += dt / cfg.hopSec;
+          hop.t += (dt / cfg.hopSec) * (0.8 + 0.4 * pace);
           const k = Math.min(1, hop.t);
           pos.lerpVectors(hop.from, hop.to, k);
-          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height;
-          if (k >= 1) {
-            beest.hop = null;
-            beest.squash = 1;
-            sfx.rustle(0.35);
-            if (Math.random() < 0.3) sfx.chirp(0.5);
-          }
+          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour);
+          if (k >= 1) beest.land();
         }
         pos.y = this.nestHeight(pos.x, pos.z);
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
@@ -822,35 +915,80 @@ export class Session {
         turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
         mesh.rotation.y += turn * Math.min(1, dt * 10);
 
-        // body language
-        const trembling = beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : 0;
+        // --- body language
+        const down = beest.state === 'weak' || beest.state === 'dead';
+        const trembling = beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : beest.state === 'weak' ? 0.5 : 0;
+        const sway = (1 - t.balance) * 0.25 * Math.sin(beest.t * 2.7) + (1 - t.balance) * 0.08 * Math.sin(beest.t * 7.1);
         beest.squash = Math.max(0, beest.squash - dt * 5);
-        beest.peck = Math.max(0, beest.peck - dt * 2.5);
+        beest.peck = Math.max(0, beest.peck - dt * 2.5 * (1 + t.mania));
         beest.lean = Math.max(0, beest.lean - dt * 0.8);
         beest.startle = Math.max(0, beest.startle - dt * 2);
+        beest.jerk = Math.max(0, beest.jerk - dt * 4);
+        beest.lookAt = Math.max(0, beest.lookAt - dt);
         const sz = cfg.size;
         mesh.scale.set(sz * (1 + 0.15 * beest.squash), sz * (1 - 0.18 * beest.squash), sz * (1 + 0.15 * beest.squash));
-        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle;
+
+        // lying on its side when fallen, weak or dead; leaning to its short leg when limping
+        const limp = (1 - look.legScale) * 0.6 * look.side;
+        const lying = beest.state === 'fallen' ? beest.fallSide * 1.35 : down ? look.side * 1.4 : 0;
+        mesh.rotation.x += ((lying || limp + sway) - mesh.rotation.x) * Math.min(1, dt * 8);
+
+        const mad = t.mania * (0.02 * Math.sin(beest.t * 47)); // manic jitter
+        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling;
-        parts.head.rotation.z = -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * 2.3) * 0.08;
+        // sickly and weak beests let their heads hang; clever ones look up at you
+        const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
+        parts.head.rotation.z =
+          -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) - droop + 0.5 * Math.min(1, beest.lookAt);
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003;
-        for (const [i, leg] of parts.legs.entries()) {
-          leg.rotation.z = beest.hop ? -0.5 : Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling;
-        }
-        // blink; eyes half shut while being rubbed, wide when startled
+        parts.legs.forEach((leg, i) => {
+          const kick = beest.state === 'fallen' ? Math.sin(beest.t * 18 + i * 2) * 0.6 : 0;
+          leg.rotation.z = beest.hop ? -0.5 : Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
+        });
+
+        // eyes: blink; half shut while rubbed, wide when startled or manic; shut when dead
         beest.blinkIn -= dt;
         if (beest.blinkIn <= 0) {
-          beest.blinking = 0.12;
-          beest.blinkIn = 1.5 + Math.random() * 3.5;
+          beest.blinking = 0.12 * (1 + (1 - t.wit)); // slow blinks for the slow-witted
+          beest.blinkIn = (1.5 + Math.random() * 3.5) / (1 + t.mania);
         }
         beest.blinking = Math.max(0, beest.blinking - dt);
-        const open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle);
-        for (const eye of parts.eyes) eye.scale.set(1 + 0.3 * beest.startle, open, 1 + 0.3 * beest.startle);
+        let open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle);
+        if (beest.state === 'dead') open = 0.08;
+        else if (down) open *= 0.5;
+        const wide = 1 + 0.3 * beest.startle + 0.2 * t.mania;
+        look.eyeRefs.forEach((eye, i) => {
+          eye.scale.set(look.eyeScale[i] * wide, look.eyeOpen[i] * open, look.eyeScale[i] * wide);
+        });
       },
     };
     mesh.traverse((o) => (o.userData.entity = beest));
     this.pickables.push(mesh);
     this.beest = beest;
+  }
+
+  /** A stillborn hatching: the shell opens on a misshapen, unmoving mess. */
+  stillbirth(at, traits) {
+    const floor = this.nestHeight(at.x, at.z);
+    const puddle = makeYolkPuddle();
+    puddle.position.set(at.x, floor + 0.012, at.z);
+    puddle.scale.setScalar(0.2);
+    this.scene.add(puddle);
+    this.growDecal(puddle, 1.2);
+    const mesh = makeBeest();
+    shapeBeest(mesh, { ...traits, symmetry: 0, vigour: 0, cooked: Math.max(traits.cooked, 0.3) }, 7);
+    mesh.userData.skin.color.multiplyScalar(0.7);
+    const sz = tuning.beest.size;
+    mesh.scale.set(sz * 1.15, sz * 0.7, sz * 1.1);
+    mesh.position.set(at.x, floor + 0.02, at.z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.set(1.45, Math.random() * Math.PI * 2, 0.2);
+    mesh.userData.head.rotation.z = -1.1;
+    for (const eye of mesh.userData.eyes) eye.scale.y = 0.08;
+    mesh.userData.legs.forEach((leg, i) => (leg.rotation.z = 0.8 + i * 0.5));
+    this.scene.add(mesh);
+    sfx.splurt(0.9);
+    this.afterDelay(tuning.fail.breakToDeathSec, () => this.events.dispatchEvent({ type: 'beestDead', how: 'stillborn' }));
   }
 
   /**
