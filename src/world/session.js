@@ -31,6 +31,7 @@ import {
   makeBloodDrop,
   makeBloodSplat,
   makeLockSpike,
+  makeBloodSmear,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -87,6 +88,8 @@ export class Session {
     this.nudgeables = new Set(); // loose bodies moved by strokes (see nudge)
     this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
     this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
+    this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
+    this.smears = [];
     resetMaterials();
 
     // --- scene
@@ -479,6 +482,8 @@ export class Session {
         sfx.prick();
         sfx.buzz(25);
         lock.shake = 0.5;
+        this.bleedUntil = Math.max(this.bleedUntil, this.time) + tuning.blood.bleedSec * 0.5;
+        this.bleedUntil = Math.min(this.bleedUntil, this.time + tuning.blood.bleedSec);
         if (lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
         lock.lastPrick = this.time;
         lock.drop = this.spawnBloodDrop(lock);
@@ -989,6 +994,41 @@ export class Session {
     for (const ent of this.holdables) if (ent.held) this.holdBody(ent.body, ent.held);
   }
 
+  get bleeding() {
+    return this.time < this.bleedUntil;
+  }
+
+  /** Every press with a bleeding finger leaves a little smear of blood on what it touches. */
+  onPress(hit) {
+    if (!this.bleeding || !hit?.object || !hit.normal) return;
+    const smear = makeBloodSmear(Math.floor(Math.random() * 1e6));
+    const obj = hit.object;
+    obj.updateWorldMatrix(true, false);
+    const at = hit.point.clone().addScaledVector(hit.normal, 0.002);
+    smear.position.copy(obj.worldToLocal(at));
+    // face along the surface normal, in the object's own frame
+    const inv = new THREE.Quaternion().copy(obj.getWorldQuaternion(new THREE.Quaternion())).invert();
+    const localNormal = hit.normal.clone().applyQuaternion(inv);
+    smear.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), localNormal);
+    smear.rotateZ(Math.random() * Math.PI);
+    const ws = obj.getWorldScale(new THREE.Vector3());
+    smear.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); // stay fingertip-sized on scaled things
+    obj.add(smear);
+    this.smears.push(smear);
+    if (this.smears.length > tuning.blood.maxSmears) this.smears.shift().removeFromParent();
+  }
+
+  /** A tap anywhere: a bleeding finger near the beest's beak gets slurped. Returns true if it took the tap. */
+  onTapAt(ndc) {
+    const b = this.beest;
+    if (!this.bleeding || !b || !['idle', 'wobble', 'fallen', 'weak'].includes(b.state)) return false;
+    const mouth = b.mouth();
+    const p = this.groundPoint(ndc, mouth.y);
+    if (!p || p.distanceTo(mouth) > tuning.blood.slurpReach) return false;
+    b.slurp();
+    return true;
+  }
+
   /** A drop of blood on the lock's spike: it stays on the iron until picked up. */
   spawnBloodDrop(lock) {
     const mesh = makeBloodDrop();
@@ -1333,6 +1373,16 @@ export class Session {
         }
         return best;
       },
+      /** Slurping blood from the player's finger. */
+      slurp: () => {
+        sfx.slurp();
+        sfx.buzz(15);
+        beest.lick = 1;
+        beest.lookAt = 1;
+        if (belly.wantsFood) belly.eat('blood', tuning.blood.slurpAmount);
+        this.bleedUntil -= tuning.blood.slurpStanchSec;
+      },
+      lick: 0,
       die: (how) => {
         if (beest.state === 'dead') return;
         beest.state = 'dead';
@@ -1642,7 +1692,9 @@ export class Session {
         beest.refuse = Math.max(0, beest.refuse - dt * 1.2);
         beest.gurgle = Math.max(0, beest.gurgle - dt * 2);
         const chewing = beest.eating ? Math.abs(Math.sin(beest.eating.t * 12)) : 0;
-        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper);
+        beest.lick = Math.max(0, beest.lick - dt * 2);
+        const licking = beest.lick > 0 ? Math.abs(Math.sin(beest.lick * 14)) : 0;
+        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper + 0.5 * licking);
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const sz = cfg.size;
@@ -2077,7 +2129,7 @@ export class Session {
       const entity = h.object.userData.entity;
       if (entity && entity.pickable !== false) {
         const normal = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
-        return { entity, point: h.point, normal };
+        return { entity, point: h.point, normal, object: h.object };
       }
     }
     return null;

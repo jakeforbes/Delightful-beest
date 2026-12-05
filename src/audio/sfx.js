@@ -503,3 +503,25 @@ export function crunch() {
   }
   tone(t, 0.25, { freq: 120, endFreq: 50, gain: 0.35 });
 }
+
+/** The beest slurping blood from a fingertip. */
+export function slurp() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 5;
+  f.frequency.setValueAtTime(400, t);
+  f.frequency.exponentialRampToValueAtTime(1800, t + 0.35);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.4, t + 0.05);
+  g.gain.setValueAtTime(0.4, t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + 0.45);
+  smack();
+}

@@ -70,6 +70,7 @@ export class Gestures {
     ev.preventDefault();
     this.el.setPointerCapture?.(ev.pointerId);
     const hit = this.pick(this.ndc(ev));
+    this.onPress?.(hit);
     const a = (this.active = {
       id: ev.pointerId,
       hit,
@@ -171,7 +172,10 @@ export class Gestures {
     const dur = performance.now() - a.startT;
 
     if (!a.mode && dur <= tuning.input.tapMaxMs) {
-      if (a.entity?.onTap) {
+      // A whole-scene tap handler can claim the tap first (e.g. a bleeding finger near the beest).
+      if (this.onTapAt?.(this.ndc(ev), a.hit)) {
+        this.emit('tap', 'claimed');
+      } else if (a.entity?.onTap) {
         a.entity.onTap(this.event(ev));
         this.emit('tap', a.entity.name);
       } else {

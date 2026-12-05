@@ -830,17 +830,43 @@ export function makeBloodSplat() {
   return mesh;
 }
 
-/** The jagged, sharp edge left when the fallen lock is broken. Point along +y. */
+/**
+ * The torn iron left when the fallen lock is broken: a long, thin, blade-like
+ * spike with jagged teeth around its root, the torn edges showing bright metal.
+ * Points along +y; its tip is in userData.tip.
+ */
 export function makeLockSpike() {
   const m = materials();
+  const bright = ps1Basic({ color: 0xd8d0c4 });
   const g = new THREE.Group();
-  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.07, 3), m.rust);
-  spike.position.y = 0.035;
-  g.add(spike);
-  const edge = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 3), ps1Basic({ color: 0xb8b0a8 })); // bright torn metal at the tip
-  edge.position.y = 0.065;
+  // the main blade: a long cone flattened into a sliver
+  const blade = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.11, 4), m.rust);
+  blade.scale.z = 0.3;
+  blade.position.y = 0.055;
+  g.add(blade);
+  // its bright cutting edge
+  const edge = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.07, 3), bright);
+  edge.scale.z = 0.4;
+  edge.position.set(0.006, 0.075, 0);
+  edge.rotation.z = -0.06;
   g.add(edge);
-  g.userData.tip = new THREE.Vector3(0, 0.07, 0);
+  // jagged teeth around the root, torn every which way
+  for (const [x, z, tilt, len] of [
+    [-0.02, 0.006, 0.7, 0.04],
+    [0.022, -0.004, -0.6, 0.035],
+    [-0.008, -0.01, 0.25, 0.03],
+    [0.012, 0.01, -0.35, 0.028],
+  ]) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.007, len, 3), m.rust);
+    tooth.position.set(x, len / 2, z);
+    tooth.rotation.z = tilt;
+    g.add(tooth);
+    const glint = new THREE.Mesh(new THREE.ConeGeometry(0.002, len * 0.4, 3), bright);
+    glint.position.set(x - Math.sin(tilt) * len * 0.45, len * 0.85, z);
+    glint.rotation.z = tilt;
+    g.add(glint);
+  }
+  g.userData.tip = new THREE.Vector3(0.002, 0.11, 0);
   return g;
 }
 
@@ -893,4 +919,23 @@ export function makeBoschHeadGeometry() {
   }
   geo.computeVertexNormals();
   return geo;
+}
+
+/** A small smear of blood, facing +z, for things touched with a bleeding finger. */
+export function makeBloodSmear(seed = 1) {
+  const r = rng(seed);
+  const shape = new THREE.Shape();
+  const n = 7;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = 0.006 + r() * 0.006;
+    const x = Math.cos(a) * rad * 1.5; // a fingertip's smear, longer than wide
+    const y = Math.sin(a) * rad;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const mat = ps1Basic({ color: 0x7a0a0c, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+  mesh.rotation.z = r() * Math.PI;
+  return mesh;
 }

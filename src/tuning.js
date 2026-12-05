@@ -188,7 +188,14 @@ export const tuning = {
     tuftDensity: 25, // light, so the egg can shove them about
   },
 
-  blood: { cooldownSec: 5 },
+  blood: {
+    cooldownSec: 5,
+    bleedSec: 25, // after a prick the finger bleeds this long (real time), smearing what it touches
+    slurpReach: 0.1, // tap this close to the beest's beak while bleeding and it slurps the blood
+    slurpAmount: 0.3, // a slurp is this much of a blood meal
+    slurpStanchSec: 5, // each slurp stops the bleeding this much sooner
+    maxSmears: 60, // oldest smears vanish beyond this
+  },
 
   skeleton: {
     firstAfterSec: 120,

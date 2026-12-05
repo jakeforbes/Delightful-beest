@@ -27,6 +27,8 @@ async function boot() {
   };
 
   game = new Game({ ps1, overlay, gestures });
+  gestures.onPress = (hit) => game.session?.onPress(hit);
+  gestures.onTapAt = (ndc, hit) => game.session?.onTapAt(ndc, hit) ?? false;
   const debug = new Debug(document.getElementById('debug-root'), game);
   window.beest = game; // handy in the browser console
 
