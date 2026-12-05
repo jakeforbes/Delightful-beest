@@ -25,6 +25,7 @@ import {
   makeGooPuddle,
   makeBeest,
   shapeBeest,
+  makeShadowHand,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -43,11 +44,21 @@ const G_LID = 0x0002;
 const G_LOOSE = 0x0004;
 const groups = (member, filter) => (member << 16) | filter;
 
+/** The stranger with a faint lantern glow, so he shows in the dark. */
+function makeStrangerLit() {
+  const s = makeStranger();
+  const glow = new THREE.PointLight(0xffb070, 1.6, 2.6, 1);
+  glow.position.set(0, 1.1, 0.5);
+  s.add(glow);
+  return s;
+}
+
 export const CAMERA_POSES = {
   stranger: { pos: [0, 1.45, 2.6], look: [0, 1.15, -1.6] },
   box: { pos: [0, 2.2, 2.5], look: [0, 0.2, 0.15] },
   egg: { pos: [0, 1.85, 1.05], look: [0, 0.12, 0.0] },
-  hatchling: { pos: [0, 1.4, 0.85], look: [0, 0.12, -0.06] },
+  hatchling: { pos: [0, 2.05, 1.5], look: [0, 0.08, -0.02] },
+  yard: { pos: [0, 2.6, 2.55], look: [0, 0.0, 0.2] }, // wider, once a wall is down
   mourn: { pos: [0.15, 1.8, 2.5], look: [-0.4, 0.75, 0.05] },
 };
 
@@ -71,10 +82,17 @@ export class Session {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(fogColor);
     this.scene.fog = new THREE.Fog(fogColor, 3.2, 8);
-    this.scene.add(new THREE.AmbientLight(0x6b5a4a, 1.1));
-    const sun = new THREE.DirectionalLight(0xffd9a0, 2.4);
-    sun.position.set(1.4, 3, 2.2);
-    this.scene.add(sun);
+    // A pool of warm light on the box; dim, cold moonlight everywhere else.
+    this.scene.add(new THREE.AmbientLight(0x6b5a4a, 0.42));
+    const moon = new THREE.DirectionalLight(0x7d86a8, 0.35);
+    moon.position.set(-1.5, 3, 2);
+    this.scene.add(moon);
+    const spotPos = new THREE.Vector3(0.5, 3.4, 1.3);
+    const spot = new THREE.SpotLight(0xffd9a0, 2.6, 0, 1, 0.45, 0);
+    spot.position.copy(spotPos);
+    spot.target.position.set(0, 0, 0.05);
+    spot.angle = Math.atan((tuning.dark.lightRadius + 0.25) / spotPos.distanceTo(spot.target.position));
+    this.scene.add(spot, spot.target);
 
     this.camera = new THREE.PerspectiveCamera(58, game.ps1.aspect, 0.05, 30);
     this.camLook = new THREE.Vector3();
@@ -122,32 +140,122 @@ export class Session {
   }
 
   buildBox() {
-    const { w, d, h, wall } = BOX;
-    const mesh = makeBoxBody();
-    this.scene.add(mesh);
+    const { w, d, wall } = BOX;
+    const { base, walls } = makeBoxBody();
+    this.scene.add(base);
     this.boxBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    const parts = [
-      [w / 2, wall / 2, d / 2, 0, wall / 2, 0],
-      [w / 2, h / 2, wall / 2, 0, h / 2, d / 2 - wall / 2],
-      [w / 2, h / 2, wall / 2, 0, h / 2, -d / 2 + wall / 2],
-      [wall / 2, h / 2, d / 2, w / 2 - wall / 2, h / 2, 0],
-      [wall / 2, h / 2, d / 2, -w / 2 + wall / 2, h / 2, 0],
-    ];
-    for (const [hx, hy, hz, x, y, z] of parts) {
-      this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(hx, hy, hz)
-          .setTranslation(x, y, z)
-          .setFriction(0.8)
-          .setCollisionGroups(groups(G_WORLD, G_LOOSE)),
-        this.boxBody,
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(w / 2, wall / 2, d / 2)
+        .setTranslation(0, wall / 2, 0)
+        .setFriction(0.8)
+        .setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+      this.boxBody,
+    );
+    this.box = { name: 'box', onTap: () => sfx.knock(0.8) };
+    base.traverse((o) => (o.userData.entity = this.box));
+    this.pickables.push(base);
+
+    // Each wall is its own body so it can fall. The back one holds the lid's hinge
+    // and stays put; the others go flat if knocked on from the inside enough.
+    this.walls = {};
+    const centre = new THREE.Vector3(0, BOX.h / 2, 0);
+    for (const [name, mesh] of Object.entries(walls)) {
+      this.scene.add(mesh);
+      const [sx, sy, sz] = mesh.userData.size;
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(mesh.position.x, mesh.position.y, mesh.position.z),
       );
+      this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setFriction(0.8).setCollisionGroups(groups(G_WORLD, G_LOOSE)),
+        body,
+      );
+      const inward = centre.clone().sub(mesh.position).setY(0).normalize();
+      const wallEntity = {
+        name: `${name} wall`,
+        side: name,
+        body,
+        mesh,
+        inward,
+        canFall: name !== 'back',
+        taps: 0,
+        shake: 0,
+        fall: null, // { t, axis, pivot, offset, angle } while falling
+        fallen: false,
+        home: mesh.position.clone(),
+        onTap: (e) => this.tapWall(wallEntity, e),
+      };
+      mesh.traverse((o) => (o.userData.entity = wallEntity));
+      this.pickables.push(mesh);
+      this.walls[name] = wallEntity;
     }
-    this.box = {
-      name: 'box',
-      onTap: () => sfx.knock(0.8),
-    };
-    mesh.traverse((o) => (o.userData.entity = this.box));
-    this.pickables.push(mesh);
+  }
+
+  /** A tap on a wall. From the inside, enough of them knock it flat. */
+  tapWall(wall, e) {
+    // Its inside face, or its top edge (knocking down on the rim from inside the box).
+    const fromInside = e.normal && (e.normal.dot(wall.inward) > 0.5 || e.normal.y > 0.7);
+    if (!fromInside || !wall.canFall || wall.fallen || wall.fall) {
+      sfx.knock(0.8);
+      return;
+    }
+    wall.taps++;
+    wall.shake = 1;
+    sfx.knock(0.8 + 0.05 * wall.taps);
+    if (wall.taps >= tuning.box.wallTapsToFall - 2) sfx.creak(1);
+    sfx.buzz(10);
+    if (wall.taps >= tuning.box.wallTapsToFall) this.dropWall(wall);
+  }
+
+  /** The wall tips outward about its bottom outer edge and lands flat. */
+  dropWall(wall) {
+    const { w, d, wall: t } = BOX;
+    const out = wall.inward.clone().negate();
+    // pivot: bottom outer edge; axis: along the wall, turning the top outward
+    const pivot = new THREE.Vector3(wall.home.x + out.x * (t / 2), 0, wall.home.z + out.z * (t / 2));
+    const axis = new THREE.Vector3(0, 1, 0).cross(out).normalize();
+    wall.fall = { t: 0, axis, pivot, offset: wall.home.clone().sub(pivot), angle: 0, vel: 0 };
+    sfx.creak(1);
+    this.events.dispatchEvent({ type: 'wallFalling', wall: wall.side });
+  }
+
+  updateWalls(dt) {
+    for (const wall of Object.values(this.walls)) {
+      if (wall.fall) {
+        const f = wall.fall;
+        // tip over under gravity, bounce a little on landing
+        f.vel += 14 * Math.max(0.15, Math.sin(f.angle)) * dt;
+        f.angle += f.vel * dt;
+        if (f.angle >= Math.PI / 2) {
+          f.angle = Math.PI / 2;
+          if (f.vel > 1.5) {
+            sfx.thud(Math.min(1.2, f.vel / 5));
+            sfx.knock(1);
+            f.vel *= -0.25;
+          } else {
+            wall.fall = null;
+            wall.fallen = true;
+            this.events.dispatchEvent({ type: 'wallFell', wall: wall.side });
+          }
+        }
+        const q = new THREE.Quaternion().setFromAxisAngle(f.axis, f.angle);
+        const p = f.offset.clone().applyQuaternion(q).add(f.pivot);
+        wall.body.setNextKinematicTranslation(p);
+        wall.body.setNextKinematicRotation(q);
+        wall.mesh.position.copy(p);
+        wall.mesh.quaternion.copy(q);
+      } else if (wall.shake > 0 && !wall.fallen) {
+        wall.shake = Math.max(0, wall.shake - dt * 4);
+        const j = wall.shake * 0.006 * Math.sin(this.time * 80);
+        wall.mesh.position.copy(wall.home).addScaledVector(wall.inward, j);
+      }
+    }
+  }
+
+  /** Which sides are open (their wall has fallen). */
+  get openSides() {
+    const o = {};
+    for (const [name, wall] of Object.entries(this.walls)) o[name] = wall.fallen || !!wall.fall;
+    return o;
   }
 
   buildLid() {
@@ -339,6 +447,18 @@ export class Session {
     this.fireLight = new THREE.PointLight(0xff7a20, 0, 2.5, 1.5);
     this.fireLight.position.set(0, 0.35, 0);
     this.scene.add(this.fireLight);
+  }
+
+  /** Height of whatever is underfoot at (x, z): straw, the box's rim, a fallen wall or the ground. */
+  groundHeight(x, z) {
+    const { w, d, h, wall } = BOX;
+    if (Math.abs(x) < w / 2 - wall && Math.abs(z) < d / 2 - wall) return this.nestHeight(x, z);
+    if (Math.abs(x) <= w / 2 && Math.abs(z) <= d / 2) return wall;
+    const flat = (name, inside) => this.walls?.[name]?.fallen && inside;
+    if (flat('front', Math.abs(x) <= w / 2 && z > d / 2 && z < d / 2 + h)) return wall;
+    if (flat('left', x < -w / 2 && x > -w / 2 - h && Math.abs(z) < d / 2)) return wall;
+    if (flat('right', x > w / 2 && x < w / 2 + h && Math.abs(z) < d / 2)) return wall;
+    return 0;
   }
 
   /** Height of the straw lining at (x, z). */
@@ -758,7 +878,27 @@ export class Session {
     const rand = (range) => range[0] + Math.random() * (range[1] - range[0]);
     // How lively it is: manic beests are quick and restless, sickly ones slow.
     const pace = (0.55 + 0.45 * t.vigour) * (1 + 1.3 * t.mania);
+    // Where it can go: inside the walls, except on sides whose wall has fallen.
     const lim = { x: BOX.w / 2 - BOX.wall - 0.09, z: BOX.d / 2 - BOX.wall - 0.08 };
+    const far = 2.6;
+    const bounds = () => {
+      const open = this.openSides;
+      return {
+        xMin: open.left ? -far : -lim.x,
+        xMax: open.right ? far : lim.x,
+        zMin: -lim.z,
+        zMax: open.front ? far : lim.z,
+      };
+    };
+    const clampTo = (v) => {
+      const b = bounds();
+      const c = v.clone();
+      c.x = Math.max(b.xMin, Math.min(b.xMax, c.x));
+      c.z = Math.max(b.zMin, Math.min(b.zMax, c.z));
+      // out past the box, it can't be beside the box's ends without a fallen wall there
+      return c;
+    };
+    const dark = tuning.dark;
 
     const beest = {
       name: 'beest',
@@ -784,6 +924,9 @@ export class Session {
       jerk: 0,
       lookAt: 0, // clever beests look up at the player
       dieAt: t.weak ? cfg.weakDieSec : Infinity,
+      darkness: 0, // seconds spent in the dark, eased back down in the light
+      hands: null,
+      taken: null,
       onTap: () => {
         if (beest.state === 'dead') return sfx.squelch(0.3);
         sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
@@ -794,16 +937,32 @@ export class Session {
           beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
         }
       },
+      /** Strokes nudge it along the ground (back toward the light, say). */
+      onRollMove: (e) => {
+        if (beest.state === 'dead' || beest.state === 'taken' || !e.prevNdc) return;
+        const y = pos.y + 0.08;
+        const a = this.groundPoint(e.prevNdc, y);
+        const b = this.groundPoint(e.ndc, y);
+        if (!a || !b) return;
+        const move = b.sub(a).setY(0).multiplyScalar(0.9);
+        if (move.length() > 0.06) move.setLength(0.06);
+        beest.hop = null;
+        const next = clampTo(pos.clone().add(move));
+        pos.x = next.x;
+        pos.z = next.z;
+        if (move.length() > 0.004) beest.heading = Math.atan2(move.z, -move.x); // shoved, it faces back at you
+        beest.lean = Math.min(1, beest.lean + 0.1);
+        if (Math.random() < 0.05) sfx.squawk(0.4);
+        sfx.rustle(0.3);
+      },
       onRubReversal: (e) => {
-        if (beest.state === 'dead') return;
+        if (beest.state === 'dead' || beest.state === 'taken') return;
         beest.lean = Math.min(1, beest.lean + 0.35);
         if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
       },
       /** Hop toward `to`. A witless beest doesn't notice the walls. */
       startHop: (to, height = 1) => {
-        const clamped = to.clone();
-        clamped.x = Math.max(-lim.x, Math.min(lim.x, to.x));
-        clamped.z = Math.max(-lim.z, Math.min(lim.z, to.z));
+        const clamped = clampTo(to);
         const hitWall = clamped.distanceTo(to) > 0.01;
         beest.hop = { from: pos.clone(), to: clamped, t: 0, height, bonk: hitWall };
         beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
@@ -815,9 +974,12 @@ export class Session {
           a = Math.random() * Math.PI * 2; // anywhere, walls or not
         } else {
           a = beest.heading + (Math.random() - 0.5) * 2.2;
-          // a sensible beest turns away from walls
+          // a sensible beest turns away from walls, and from the dark
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
-          if (Math.abs(ahead.x) > lim.x || Math.abs(ahead.z) > lim.z) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
+          const b = bounds();
+          const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
+          const tooDark = Math.hypot(ahead.x, ahead.z) > dark.lightRadius * (0.55 + 0.35 * (1 - t.wit));
+          if (blocked || tooDark) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
         if (t.mania > 0.75 && Math.random() < (t.mania - 0.75) * 2) {
@@ -850,8 +1012,79 @@ export class Session {
           sfx.chirp(0.5);
         }
       },
+      /** The dark: linger in it and the hands come. Returns true once it has been taken. */
+      updateDark: (dt) => {
+        if (beest.taken) {
+          const k = beest.taken;
+          k.t += dt;
+          const f = Math.min(1, k.t / dark.snatchSec);
+          // dragged outward and down into the dark
+          const p = k.from.clone().addScaledVector(k.dir, f * f * 1.4);
+          p.y = pos.y - f * 0.25 + Math.sin(Math.PI * Math.min(1, f * 2)) * 0.05;
+          mesh.position.copy(p);
+          mesh.rotation.x = k.side * 1.3 * Math.min(1, f * 3);
+          beest.hands.position.copy(p);
+          beest.curlHands(1);
+          if (f >= 1 && !k.gone) {
+            k.gone = true;
+            mesh.visible = false;
+            beest.hands.visible = false;
+          }
+          return true;
+        }
+        if (beest.state === 'dead') return false;
+        const inDark = Math.hypot(pos.x, pos.z) > dark.lightRadius;
+        const before = beest.darkness;
+        beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
+        if (beest.darkness > 0 && !beest.hands) beest.makeHands();
+        if (beest.hands) {
+          const rise = Math.min(1, beest.darkness / dark.graceSec);
+          beest.hands.visible = rise > 0;
+          beest.hands.position.set(pos.x, pos.y - 0.32 + 0.34 * Math.sqrt(rise), pos.z);
+          beest.curlHands(rise * 0.6);
+          if (before === 0 && inDark) sfx.darkStir(0.6);
+        }
+        if (beest.darkness >= dark.graceSec) {
+          beest.state = 'taken';
+          beest.taken = {
+            t: 0,
+            from: mesh.position.clone(),
+            dir: new THREE.Vector3(pos.x, 0, pos.z).normalize(),
+            side: Math.random() < 0.5 ? -1 : 1,
+          };
+          sfx.squawk(1.2);
+          sfx.darkStir(1);
+          this.afterDelay(0.35, () => sfx.deathCry());
+          this.afterDelay(dark.snatchSec + 1.5, () => this.events.dispatchEvent({ type: 'beestDead', how: 'taken by the dark' }));
+          return true;
+        }
+        return false;
+      },
+      makeHands: () => {
+        const g = new THREE.Group();
+        g.userData.hands = [];
+        for (let i = 0; i < 3; i++) {
+          const hand = makeShadowHand(200 + i);
+          const a = (i / 3) * Math.PI * 2 + 0.4;
+          hand.position.set(Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
+          hand.rotation.y = -a - Math.PI / 2; // palm toward the beest
+          hand.rotation.x = -0.25;
+          g.add(hand);
+          g.userData.hands.push(hand);
+        }
+        this.scene.add(g);
+        beest.hands = g;
+      },
+      curlHands: (curl) => {
+        for (const hand of beest.hands.userData.hands) {
+          for (const finger of hand.userData.fingers) {
+            finger.forEach((joint, k) => (joint.rotation.x = curl * (0.5 + 0.35 * k) + Math.sin(beest.t * 9 + k) * 0.05));
+          }
+        }
+      },
       update: (dt) => {
         beest.t += dt;
+        if (beest.state === 'taken') return beest.updateDark(dt);
         const st = beest.state;
 
         // --- what it does
@@ -908,9 +1141,10 @@ export class Session {
           lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour);
           if (k >= 1) beest.land();
         }
-        pos.y = this.nestHeight(pos.x, pos.z);
+        pos.y = this.groundHeight(pos.x, pos.z);
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
         mesh.position.set(pos.x, pos.y + lift, pos.z);
+        if (beest.updateDark(dt)) return;
         let turn = beest.heading - mesh.rotation.y;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
         mesh.rotation.y += turn * Math.min(1, dt * 10);
@@ -1239,7 +1473,7 @@ export class Session {
   /** Bosch walks back out of the fog. */
   summonStranger() {
     if (!this.stranger) {
-      const s = makeStranger();
+      const s = makeStrangerLit();
       s.position.set(-0.85, 0, -6);
       this.scene.add(s);
       this.stranger = { mesh: s, leaving: false };
@@ -1252,7 +1486,7 @@ export class Session {
   }
 
   buildStranger() {
-    const s = makeStranger();
+    const s = makeStrangerLit();
     s.position.set(0, 0, -1.6);
     this.scene.add(s);
     this.stranger = { mesh: s, leaving: false };
@@ -1331,7 +1565,10 @@ export class Session {
     const hits = ray.intersectObjects(this.pickables, true);
     for (const h of hits) {
       const entity = h.object.userData.entity;
-      if (entity && entity.pickable !== false) return { entity, point: h.point };
+      if (entity && entity.pickable !== false) {
+        const normal = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
+        return { entity, point: h.point, normal };
+      }
     }
     return null;
   }
@@ -1373,6 +1610,7 @@ export class Session {
     }
 
     this.lid.update(realDt);
+    this.updateWalls(realDt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) tuft.update(realDt);
     this.fetus?.update(realDt);
@@ -1397,7 +1635,7 @@ export class Session {
     } else if (this.stranger?.arriving) {
       const m = this.stranger.mesh;
       const stop = this.stranger.stopZ ?? -1.6;
-      m.position.z = Math.min(stop, m.position.z + realDt * 1.1);
+      m.position.z = Math.min(stop, m.position.z + realDt * 1.8);
       if (m.position.z >= stop) this.stranger.arriving = false;
     }
 

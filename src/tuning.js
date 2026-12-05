@@ -29,6 +29,17 @@ export const tuning = {
     tapsToSharpen: 4, // taps on the fallen lock (milestone 4)
   },
 
+  box: {
+    wallTapsToFall: 6, // taps on a wall's inside face before it falls flat (not the back wall)
+  },
+
+  dark: {
+    lightRadius: 1.0, // the pool of light around the box; beyond it is darkness
+    graceSec: 1.6, // time in the dark before the hands close (real time)
+    retreatPerSec: 1.5, // how fast the hands sink back if it returns to the light
+    snatchSec: 1.2, // the hands dragging it away
+  },
+
   lid: {
     openAngle: 100, // degrees; past this the lid stays open
     maxAngle: 110, // degrees; the hinge stops here

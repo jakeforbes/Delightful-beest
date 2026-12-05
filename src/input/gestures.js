@@ -56,6 +56,7 @@ export class Gestures {
       totalDx: ev.clientX - a.startX,
       totalDy: ev.clientY - a.startY,
       point: a.hit?.point,
+      normal: a.hit?.normal, // world-space normal of the surface first touched
       cssHeight: this.el.getBoundingClientRect().height,
       ...extra,
     };

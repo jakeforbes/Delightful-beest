@@ -364,3 +364,42 @@ export function peep(strength = 1) {
   const t = ctx.currentTime;
   tone(t, 0.18, { freq: 1500, endFreq: 1100, type: 'sine', gain: 0.07 * strength });
 }
+
+/** The beest's last cry, far off in the dark: a falling shriek with echoes. */
+export function deathCry() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(1300, t);
+  o.frequency.exponentialRampToValueAtTime(1900, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(260, t + 0.9);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 1400; // far away
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.3, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+  const echo = ctx.createDelay(1);
+  echo.delayTime.value = 0.23;
+  const fb = ctx.createGain();
+  fb.gain.value = 0.42;
+  o.connect(f).connect(g);
+  g.connect(master);
+  g.connect(echo);
+  echo.connect(fb).connect(echo);
+  echo.connect(master);
+  o.start(t);
+  o.stop(t + 1.05);
+  setTimeout(() => {
+    fb.gain.value = 0;
+  }, 3000);
+}
+
+/** Something large moving in the dark. */
+export function darkStir(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { type: 'lowpass', freq: 220, gain: 0.35 * strength, attack: 0.15 });
+}

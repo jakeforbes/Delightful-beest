@@ -49,7 +49,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 |---|---|---|
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
-| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
 | **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
@@ -91,6 +91,10 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
 - Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
   tufts of straw on it and an egg nestled in the middle.
+- **The walls can come down.** Tapping a wall's inside face, or its top edge, `box.wallTapsToFall`
+  times makes it tip outward and land flat with a thud (it creaks on the last taps). The back
+  wall holds the lid's hinge and never falls. Once a wall is down, the egg, the straw and the
+  beest can leave the box on that side.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
 
@@ -217,7 +221,19 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
   a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
 - So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
-  with its eyes half closed, chirping.
+  with its eyes half closed, chirping; a stroke nudges it along the ground.
+
+#### The dark
+
+- Only a pool of warm light around the box (radius `dark.lightRadius`) is safe. Beyond it is
+  darkness, lit only by faint cold moonlight.
+- While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
+  A clever beest turns back before the dark; a witless or manic one doesn't.
+- In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
+  back to the light (on its own, or nudged there with strokes) they sink away again.
+- After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
+  is heard off screen, echoing (fail: taken by the dark).
+- Once a wall is down the camera pulls back to show the dark around the box.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
   Bond meter, for later.)
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
@@ -269,7 +285,7 @@ it, and says:
 Then the player taps to restart.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, starved, dragged away by skeletons.
+hatchling, taken by the dark, starved, dragged away by skeletons.
 
 ## 6. Debug tools
 
@@ -295,6 +311,10 @@ in `src/tuning.js`.
 |---|---|---|
 | `lock.tapsToBreak` | 5 | |
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
+| `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
+| `dark.lightRadius` | 1.0 | Metres from the box's centre |
+| `dark.graceSec` | 1.6 | Real time |
+| `dark.snatchSec` | 1.2 | Real time |
 | `lid.openAngle` | 100° | |
 | `warmth.perReversal` | 0.08 | |
 | `warmth.decayPerSec` | 0.012 | |

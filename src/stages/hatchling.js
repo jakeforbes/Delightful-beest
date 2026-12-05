@@ -15,19 +15,28 @@ export const hatchling = {
       game.session.hatchAtOnce(traits);
     }
     const s = game.session;
-    s.setCamera('hatchling', opts.keepSession ? 2 : 0);
+    const anyDown = Object.values(s.openSides).some(Boolean);
+    s.setCamera(anyDown ? 'yard' : 'hatchling', opts.keepSession ? 2 : 0);
     game.gestures.enabled = true;
     this.onDead = (ev) => game.goto('death', { how: ev.how });
+    // Once a wall is down, pull back to show the dark around the box.
+    this.onWall = () => s.setCamera('yard', 2.5);
     s.events.addEventListener('beestDead', this.onDead);
+    s.events.addEventListener('wallFalling', this.onWall);
   },
   exit(game) {
     game.session.events.removeEventListener('beestDead', this.onDead);
+    game.session.events.removeEventListener('wallFalling', this.onWall);
   },
   meters(game) {
     const s = game.session;
     const b = s.beest;
     return {
       beest: b ? (b.hop ? 'hopping' : b.state) : s.traits?.stillborn ? 'stillborn' : '-',
+      'in the dark': b ? `${b.darkness.toFixed(1)}s` : '-',
+      walls: Object.entries(s.walls)
+        .map(([k, w]) => `${k[0]}${w.fallen ? '_' : w.taps}`)
+        .join(' '),
       ...describeTraits(s.traits),
     };
   },

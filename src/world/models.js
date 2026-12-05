@@ -50,36 +50,45 @@ function box(w, h, d, material, x = 0, y = 0, z = 0) {
   return m;
 }
 
-/** The box without its lid: bottom, four walls, iron corner bands and the hasp staple. */
+/**
+ * The box without its lid. Returns { base, walls }: the base (bottom, inner floor,
+ * shadow) and four wall groups, each built around its own centre so it can fall.
+ * The iron corner bands belong to the front and back walls; the staple to the front.
+ */
 export function makeBoxBody() {
   const m = materials();
   const { w, d, h, wall } = BOX;
-  const g = new THREE.Group();
-  g.add(box(w, wall, d, m.wood, 0, wall / 2, 0)); // bottom
-  g.add(box(w, h, wall, m.wood, 0, h / 2, d / 2 - wall / 2)); // front
-  g.add(box(w, h, wall, m.wood, 0, h / 2, -d / 2 + wall / 2)); // back
-  g.add(box(wall, h, d - 2 * wall, m.wood, w / 2 - wall / 2, h / 2, 0)); // right
-  g.add(box(wall, h, d - 2 * wall, m.wood, -w / 2 + wall / 2, h / 2, 0)); // left
-  // darker inner floor
+  const base = new THREE.Group();
+  base.add(box(w, wall, d, m.wood, 0, wall / 2, 0)); // bottom
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * wall, d - 2 * wall), m.inner);
   inner.rotation.x = -Math.PI / 2;
   inner.position.y = wall + 0.002;
-  g.add(inner);
-  // iron bands at the corners
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      g.add(box(0.07, h + 0.01, 0.07, m.rust, sx * (w / 2 - 0.025), h / 2, sz * (d / 2 - 0.025)));
-    }
-  }
-  // staple the lock hangs from
-  g.add(box(0.05, 0.05, 0.03, m.rust, 0, h - 0.04, d / 2 + 0.012));
-  // blob shadow
+  base.add(inner);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), m.shadow);
   shadow.rotation.x = -Math.PI / 2;
   shadow.scale.set(1, 0.72, 1);
   shadow.position.y = 0.004;
-  g.add(shadow);
-  return g;
+  base.add(shadow);
+
+  const wallGroup = (name, size, centre) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(...centre);
+    g.add(box(...size, m.wood));
+    g.userData.size = size;
+    return g;
+  };
+  const walls = {
+    front: wallGroup('front', [w, h, wall], [0, h / 2, d / 2 - wall / 2]),
+    back: wallGroup('back', [w, h, wall], [0, h / 2, -d / 2 + wall / 2]),
+    left: wallGroup('left', [wall, h, d - 2 * wall], [-w / 2 + wall / 2, h / 2, 0]),
+    right: wallGroup('right', [wall, h, d - 2 * wall], [w / 2 - wall / 2, h / 2, 0]),
+  };
+  for (const g of [walls.front, walls.back]) {
+    for (const sx of [-1, 1]) g.add(box(0.07, h + 0.01, 0.07, m.rust, sx * (w / 2 - 0.025), 0.005, 0));
+  }
+  walls.front.add(box(0.05, 0.05, 0.03, m.rust, 0, h / 2 - 0.04, wall / 2 + 0.012)); // staple for the lock
+  return { base, walls };
 }
 
 /** The lid, built around its own centre, with the hasp strap at the front. */
@@ -543,4 +552,42 @@ export function shapeBeest(mesh, t, seed = 1) {
     eyeScale: [eyeA.scale.x, eyeB.scale.x],
     eyeRefs: [eyeA, eyeB],
   };
+}
+
+/** A gaunt shadow hand, rising from the dark. Fingers point up (+y) and curl toward +z. */
+export function makeShadowHand(seed = 1) {
+  const r = rng(seed);
+  const mat = ps1Lambert({ color: 0x0b080d, emissive: new THREE.Color(0x261630) });
+  const g = new THREE.Group();
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat);
+  arm.position.y = -0.16;
+  g.add(arm);
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 0.014), mat);
+  palm.position.y = 0.0;
+  g.add(palm);
+  const fingers = [];
+  for (let i = 0; i < 5; i++) {
+    const thumb = i === 4;
+    const root = new THREE.Group();
+    root.position.set(thumb ? 0.034 : -0.021 + i * 0.014, thumb ? 0.0 : 0.03, 0);
+    if (thumb) root.rotation.z = -0.9;
+    g.add(root);
+    let parent = root;
+    const segs = [];
+    for (let k = 0; k < (thumb ? 2 : 3); k++) {
+      const len = (thumb ? 0.025 : 0.03 + r() * 0.012) * (k === 2 ? 0.8 : 1);
+      const joint = new THREE.Group();
+      if (k > 0) joint.position.y = segs[k - 1].userData.len;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0055, len, 4), mat);
+      seg.position.y = len / 2;
+      joint.add(seg);
+      joint.userData.len = len;
+      parent.add(joint);
+      parent = joint;
+      segs.push(joint);
+    }
+    fingers.push(segs);
+  }
+  g.userData.fingers = fingers;
+  return g;
 }
