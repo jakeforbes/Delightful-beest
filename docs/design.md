@@ -86,8 +86,8 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 ### 5.2 The box
 
 - A closed wooden box with a rusty metal lock floats in an empty void.
-- Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
-  where it lies as a loose physics object.
+- Tapping the lock rattles it. After `lock.tapsToBreak` taps it gives way with a dry mechanical
+  click (no ringing) and falls to the ground, where it lies as a loose physics object.
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
 - Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
   tufts of straw on it and an egg nestled in the middle.
@@ -145,7 +145,9 @@ Taps on the egg are grouped into streaks:
 - At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
   is louder, the shell cracks audibly and hairline cracks stay on it.
 - **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
-  creature lying in a spreading puddle of bloody yolk. Then Bosch returns (5.8).
+  creature lying in a spreading puddle of bloody yolk. The creature is a soft physics body: a
+  poke squishes it and makes it jolt with a squelch, and strokes nudge it through the straw. After
+  `fail.breakToDeathSec`, Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
@@ -272,7 +274,7 @@ in `src/tuning.js`.
 | `straw.tufts` | 8 | |
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
-| `fail.breakToDeathSec` | 3.5 | Real time |
+| `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
 | `fail.burnSpreadSec` | 2.5 | Real time |
 | `fail.burnToDeathSec` | 6 | Real time |
 | `blood.cooldownSec` | 5 | |

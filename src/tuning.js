@@ -52,9 +52,26 @@ export const tuning = {
     shakeEverySec: [1.5, 3], // care 2: it shakes this often
   },
 
+  fetus: {
+    // The dead creature from a broken egg (real time).
+    density: 300,
+    friction: 0.8,
+    linearDamping: 1.5,
+    angularDamping: 3,
+    follow: 0.9, // speed as a share of finger speed while nudging
+    grip: 0.6,
+    maxSpeed: 1.2,
+    pokeLift: 0.35, // upward jolt per poke, m/s
+    pokePush: 0.25, // push away from the viewer per poke, m/s
+    pokeSpin: 0.0006,
+    squishPerPoke: 6, // how hard a poke flattens it
+    squishSpring: 180,
+    squishDamping: 9,
+  },
+
   fail: {
     // Presentation, in real time.
-    breakToDeathSec: 3.5, // from the egg breaking to Bosch's return
+    breakToDeathSec: 8, // from the egg breaking to Bosch's return (time to poke what was inside)
     burnSpreadSec: 2.5, // flames spread across the straw
     burnToDeathSec: 6, // from ignition to Bosch's return
   },

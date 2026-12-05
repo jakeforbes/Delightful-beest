@@ -264,7 +264,7 @@ export class Session {
       },
       breakOff: () => {
         lock.attached = false;
-        sfx.clank();
+        sfx.lockClick();
         sfx.buzz(30);
         mesh.userData.shackle.rotation.y = 0.9;
         mesh.userData.shackle.position.x = 0.03;
@@ -587,11 +587,7 @@ export class Session {
     puddle.scale.setScalar(0.2);
     this.scene.add(puddle);
 
-    const fetus = makeFetus();
-    fetus.position.set(at.x, floor + 0.035, at.z);
-    fetus.rotation.y = Math.random() * Math.PI * 2;
-    fetus.rotation.z = 0.25;
-    this.scene.add(fetus);
+    this.buildFetus(new THREE.Vector3(at.x, floor + 0.06, at.z));
 
     // Shell pieces fly a little way and settle in the straw.
     const r = rng(Math.floor(Math.random() * 1e6));
@@ -618,6 +614,98 @@ export class Session {
       return puddle.scale.x < 1;
     });
     this.afterDelay(tuning.fail.breakToDeathSec, () => this.events.dispatchEvent({ type: 'eggDead', how: 'broken' }));
+  }
+
+  /**
+   * The dead creature from a broken egg: a soft physics body that can be poked
+   * (it squishes and jolts) and nudged along with strokes.
+   */
+  buildFetus(at) {
+    const cfg = tuning.fetus;
+    const outer = new THREE.Group(); // follows the physics body
+    const squish = new THREE.Group(); // squashes along its own height
+    const model = makeFetus();
+    squish.add(model);
+    outer.add(squish);
+    this.scene.add(outer);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(at.x, at.y, at.z)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * Math.PI * 2, 0.25)))
+        .setLinearDamping(cfg.linearDamping)
+        .setAngularDamping(cfg.angularDamping),
+    );
+    const sideways = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+    const col = (desc) =>
+      this.world.createCollider(
+        desc.setDensity(cfg.density).setFriction(cfg.friction).setRestitution(0).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE)),
+        body,
+      );
+    col(RAPIER.ColliderDesc.capsule(0.03, 0.035).setRotation(sideways)); // body, lying along x
+    col(RAPIER.ColliderDesc.ball(0.042).setTranslation(0.065, 0.012, 0.005)); // head
+    this.synced.push({ body, object: outer });
+
+    const fetus = {
+      name: 'creature',
+      body,
+      squash: 0, // + flattened, - stretched
+      squashVel: 0,
+      push: null,
+      prevVel: new THREE.Vector3(),
+      prod: (amount) => {
+        fetus.squashVel += cfg.squishPerPoke * amount;
+      },
+      onTap: (e) => {
+        fetus.prod(1);
+        sfx.squelch(0.8);
+        sfx.buzz(10);
+        const m = body.mass();
+        // A poke pushes it down and away from the camera a little, then it jolts.
+        const away = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+        body.applyImpulse({ x: away.x * cfg.pokePush * m, y: cfg.pokeLift * m, z: away.z * cfg.pokePush * m }, true);
+        const s = cfg.pokeSpin * m;
+        body.applyTorqueImpulse({ x: (Math.random() - 0.5) * s, y: (Math.random() - 0.5) * s, z: (Math.random() - 0.5) * s }, true);
+      },
+      onRollMove: (e) => {
+        if (!e.prevNdc) return;
+        const top = body.translation().y + 0.03;
+        const a = this.groundPoint(e.prevNdc, top);
+        const b = this.groundPoint(e.ndc, top);
+        if (!a || !b) return;
+        const v = b.sub(a).multiplyScalar((cfg.follow * 1000) / e.dtMs);
+        v.y = 0;
+        if (v.length() > cfg.maxSpeed) v.setLength(cfg.maxSpeed);
+        fetus.push = { v, at: this.time };
+        fetus.squashVel += 0.6; // pressed down as it's pushed
+        if (Math.abs(e.dx) + Math.abs(e.dy) > 4) sfx.squelch(0.25);
+      },
+      onRollEnd: () => sfx.squelch(0.4),
+      onRubReversal: () => {
+        fetus.prod(0.5);
+        sfx.squelch(0.35);
+      },
+      update: (dt) => {
+        if (fetus.push && this.time - fetus.push.at < 0.1) {
+          const k = 1 - Math.pow(1 - cfg.grip, dt * 60);
+          const lv = body.linvel();
+          const v = fetus.push.v;
+          body.setLinvel({ x: lv.x + (v.x - lv.x) * k, y: lv.y, z: lv.z + (v.z - lv.z) * k }, true);
+        }
+        // Soft body: a springy squash that wobbles back.
+        fetus.squashVel += (-cfg.squishSpring * fetus.squash - cfg.squishDamping * fetus.squashVel) * dt;
+        fetus.squash += fetus.squashVel * dt;
+        fetus.squash = Math.max(-0.35, Math.min(0.55, fetus.squash));
+        const q = fetus.squash;
+        squish.scale.set(1 + 0.5 * q, 1 - q, 1 + 0.5 * q);
+        this.impactSound(fetus, (s) => {
+          fetus.prod(s);
+          sfx.squelch(0.2 + 0.4 * s);
+        });
+      },
+    };
+    outer.traverse((o) => (o.userData.entity = fetus));
+    this.pickables.push(outer);
+    this.fetus = fetus;
   }
 
   /** Warmth reached fire: the straw catches and burns, taking the egg with it. */
@@ -841,6 +929,7 @@ export class Session {
     this.lid.update(realDt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) tuft.update(realDt);
+    this.fetus?.update(realDt);
     this.egg.update(realDt, dt);
     this.smoke.update(realDt);
     this.flames.update(realDt);

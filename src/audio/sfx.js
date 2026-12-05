@@ -73,19 +73,38 @@ export function rattle(strength = 1) {
   }
 }
 
-/** A heavy metallic clank, for the lock breaking. */
-export function clank() {
+/** The lock giving way: a dry mechanical snap as the shackle springs, no ringing. */
+export function lockClick() {
   if (!ready()) return;
   const t = ctx.currentTime;
-  for (const [f, g] of [
-    [523, 0.25],
-    [1312, 0.14],
-    [2177, 0.09],
-    [3011, 0.05],
-  ]) {
-    tone(t, 0.9, { freq: f, endFreq: f * 0.985, type: 'sine', gain: g });
-  }
-  noise(t, 0.15, { freq: 3000, q: 1, gain: 0.4 });
+  // the catch releasing, then the shackle snapping open a moment later
+  noise(t, 0.012, { freq: 3800, q: 3, gain: 0.55 });
+  tone(t, 0.02, { freq: 1900, endFreq: 1200, type: 'square', gain: 0.06 });
+  noise(t + 0.045, 0.018, { freq: 2600, q: 2.5, gain: 0.6 });
+  tone(t + 0.045, 0.03, { freq: 260, endFreq: 140, gain: 0.25 });
+  // a little rusty grit
+  noise(t + 0.06, 0.06, { type: 'highpass', freq: 5000, gain: 0.08 });
+}
+
+/** A small wet squelch, for prodding something soft. strength 0–1. */
+export function squelch(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.09 + 0.08 * strength;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(900 + Math.random() * 300, t);
+  f.frequency.exponentialRampToValueAtTime(250, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.45 * strength, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
 }
 
 /** Something landing on the ground. */
