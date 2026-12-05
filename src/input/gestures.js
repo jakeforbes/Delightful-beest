@@ -1,0 +1,195 @@
+// One-finger gesture recognition: tap, drag (with flick on release), rub and roll.
+// See "Gestures" in docs/design.md.
+//
+// Objects under the finger say which gestures they accept by having handlers:
+//   onTap(e)
+//   onDragStart(e) / onDragMove(e) / onDragEnd(e)    e.flick, e.velocity on end
+//   onRollMove(e) / onRollEnd(e)                     one-way strokes, finger lifted between
+//   onRubReversal(e)                                 each change of direction once a stroke is a rub
+// The mouse behaves exactly like one finger.
+
+import { tuning } from '../tuning.js';
+
+export class Gestures {
+  /**
+   * @param {HTMLElement} el      element receiving pointer events
+   * @param {(ndc:{x:number,y:number}) => ({entity, point}|null)} pick
+   */
+  constructor(el, pick) {
+    this.el = el;
+    this.pick = pick;
+    this.active = null;
+    this.enabled = true;
+    this.listeners = new Set(); // called with (name, detail) for the debug log
+    this.onAnyDown = null;
+
+    el.addEventListener('pointerdown', (ev) => this.down(ev));
+    el.addEventListener('pointermove', (ev) => this.move(ev));
+    el.addEventListener('pointerup', (ev) => this.up(ev));
+    el.addEventListener('pointercancel', (ev) => this.cancel(ev));
+    el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
+
+  emit(name, detail = '') {
+    for (const fn of this.listeners) fn(name, detail);
+  }
+
+  ndc(ev) {
+    const r = this.el.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - r.left) / r.width) * 2 - 1,
+      y: -((ev.clientY - r.top) / r.height) * 2 + 1,
+    };
+  }
+
+  event(ev, extra = {}) {
+    const a = this.active;
+    const now = performance.now();
+    return {
+      ndc: this.ndc(ev),
+      prevNdc: a.lastNdc,
+      dtMs: Math.max(1, now - a.lastT),
+      x: ev.clientX,
+      y: ev.clientY,
+      dx: ev.clientX - a.lastX,
+      dy: ev.clientY - a.lastY,
+      totalDx: ev.clientX - a.startX,
+      totalDy: ev.clientY - a.startY,
+      point: a.hit?.point,
+      cssHeight: this.el.getBoundingClientRect().height,
+      ...extra,
+    };
+  }
+
+  down(ev) {
+    this.onAnyDown?.(ev);
+    if (!this.enabled || this.active) return;
+    ev.preventDefault();
+    this.el.setPointerCapture?.(ev.pointerId);
+    const hit = this.pick(this.ndc(ev));
+    this.active = {
+      id: ev.pointerId,
+      hit,
+      entity: hit?.entity ?? null,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      lastX: ev.clientX,
+      lastY: ev.clientY,
+      lastNdc: this.ndc(ev),
+      lastT: performance.now(),
+      startT: performance.now(),
+      mode: null, // 'drag' | 'stroke' | 'none'
+      samples: [{ x: ev.clientX, y: ev.clientY, t: performance.now() }],
+      seg: { x: 0, y: 0 },
+      lastSegDir: null,
+      reversals: 0,
+    };
+  }
+
+  move(ev) {
+    const a = this.active;
+    if (!a || ev.pointerId !== a.id) return;
+    const now = performance.now();
+    a.samples.push({ x: ev.clientX, y: ev.clientY, t: now });
+    while (a.samples.length > 2 && now - a.samples[0].t > 100) a.samples.shift();
+
+    const dist = Math.hypot(ev.clientX - a.startX, ev.clientY - a.startY);
+    if (!a.mode && dist > tuning.input.slopPx) {
+      const e = a.entity;
+      if (e?.onDragStart) {
+        a.mode = 'drag';
+        e.onDragStart(this.event(ev));
+        this.emit('drag', e.name);
+      } else if (e?.onRollMove || e?.onRubReversal) {
+        a.mode = 'stroke';
+      } else {
+        a.mode = 'none';
+      }
+    }
+
+    if (a.mode === 'drag') {
+      a.entity.onDragMove?.(this.event(ev));
+    } else if (a.mode === 'stroke') {
+      this.stroke(ev, a);
+    }
+
+    a.lastX = ev.clientX;
+    a.lastY = ev.clientY;
+    a.lastNdc = this.ndc(ev);
+    a.lastT = now;
+  }
+
+  stroke(ev, a) {
+    const t = tuning.input;
+    const dx = ev.clientX - a.lastX;
+    const dy = ev.clientY - a.lastY;
+    a.seg.x += dx;
+    a.seg.y += dy;
+    const len = Math.hypot(a.seg.x, a.seg.y);
+    if (len >= t.segmentPx) {
+      const dir = { x: a.seg.x / len, y: a.seg.y / len };
+      if (a.lastSegDir && dir.x * a.lastSegDir.x + dir.y * a.lastSegDir.y < t.reversalDot) {
+        a.reversals++;
+        if (a.reversals >= t.rubReversals) {
+          if (a.reversals === t.rubReversals) this.emit('rub', a.entity.name);
+          // Counting starts from the first change of direction once it's a rub.
+          const count = a.reversals === t.rubReversals ? t.rubReversals : 1;
+          for (let i = 0; i < count; i++) a.entity.onRubReversal?.(this.event(ev, { reversals: a.reversals }));
+        }
+      }
+      a.lastSegDir = dir;
+      a.seg.x = a.seg.y = 0;
+    }
+    // Until it becomes a rub, a stroke rolls.
+    if (a.reversals < t.rubReversals) {
+      a.entity.onRollMove?.(this.event(ev));
+    }
+  }
+
+  up(ev) {
+    const a = this.active;
+    if (!a || ev.pointerId !== a.id) return;
+    const dur = performance.now() - a.startT;
+
+    if (!a.mode && dur <= tuning.input.tapMaxMs) {
+      if (a.entity?.onTap) {
+        a.entity.onTap(this.event(ev));
+        this.emit('tap', a.entity.name);
+      } else {
+        this.emit('tap', 'nothing');
+      }
+    } else if (a.mode === 'drag') {
+      const v = this.velocity(a);
+      const speed = Math.hypot(v.x, v.y);
+      const flick = speed >= tuning.input.flickPxPerSec;
+      a.entity.onDragEnd?.(this.event(ev, { velocity: v, flick }));
+      if (flick) this.emit('flick', `${a.entity.name} ${Math.round(speed)}px/s`);
+    } else if (a.mode === 'stroke') {
+      if (a.reversals < tuning.input.rubReversals) {
+        a.entity.onRollEnd?.(this.event(ev));
+        this.emit('roll', a.entity.name);
+      } else {
+        a.entity.onRubEnd?.(this.event(ev, { reversals: a.reversals }));
+        this.emit('rub end', `${a.entity.name} ×${a.reversals}`);
+      }
+    }
+    this.active = null;
+  }
+
+  cancel(ev) {
+    const a = this.active;
+    if (!a || ev.pointerId !== a.id) return;
+    if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(ev, { velocity: { x: 0, y: 0 }, flick: false }));
+    this.active = null;
+  }
+
+  /** Release velocity in CSS px per second, from the last ~100 ms. */
+  velocity(a) {
+    const s = a.samples;
+    if (s.length < 2) return { x: 0, y: 0 };
+    const first = s[0];
+    const last = s[s.length - 1];
+    const dt = Math.max(1, last.t - first.t) / 1000;
+    return { x: (last.x - first.x) / dt, y: (last.y - first.y) / dt };
+  }
+}

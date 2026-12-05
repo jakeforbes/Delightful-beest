@@ -1,0 +1,143 @@
+// Every tunable number in the game lives here. Keep this in step with the
+// Tuning section of docs/design.md. Times are seconds of game time, so they
+// follow the debug time-speed control.
+
+export const tuning = {
+  input: {
+    tapMaxMs: 250, // longest press that still counts as a tap
+    slopPx: 10, // movement (CSS px) before a press becomes a drag, rub or roll
+    segmentPx: 14, // movement that makes one stroke segment, for spotting changes of direction
+    reversalDot: -0.3, // a new segment pointing this far against the last one is a change of direction
+    rubReversals: 2, // changes of direction before a stroke counts as a rub
+    flickPxPerSec: 900, // release speed that turns a drag into a flick
+  },
+
+  render: {
+    internalHeight: 400, // low internal resolution, scaled up with nearest-neighbour
+    minAspect: 0.45, // portrait game: wider screens get black bars
+    maxAspect: 0.62,
+    colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
+  },
+
+  cutscene: {
+    lineFadeSec: 0.8,
+    lineHoldSec: 4.0, // a line moves on by itself after this long
+  },
+
+  lock: {
+    tapsToBreak: 5,
+    tapsToSharpen: 4, // taps on the fallen lock (milestone 4)
+  },
+
+  lid: {
+    openAngle: 100, // degrees; past this the lid stays open
+    maxAngle: 110, // degrees; the hinge stops here
+    lockedPlay: 2, // degrees the lid can rattle while locked
+    dragDegPerScreen: 300, // lid degrees per full screen height of finger travel
+  },
+
+  egg: {
+    // Physics feel (real time). A stroke drags the top of the egg along with the finger.
+    follow: 0.9, // egg speed as a share of finger speed while stroking
+    grip: 0.45, // how firmly the stroke takes hold each frame (lower = more resistance)
+    maxSpeed: 1.6, // m/s
+    density: 60,
+    friction: 1.0,
+    linearDamping: 1.0, // straw drag
+    angularDamping: 1.5,
+    tapLift: 0.25, // upward impulse per tap
+    tapSpin: 0.005, // random spin per tap
+    rubHoldSec: 0.35, // the egg is held still this long after each change of direction while rubbing
+    stirEverySec: [4, 7], // care 1: the creature stirs this often (game time)
+    shakeEverySec: [1.5, 3], // care 2: it shakes this often
+  },
+
+  fetus: {
+    // The dead creature from a broken egg (real time).
+    density: 300,
+    friction: 0.8,
+    linearDamping: 1.5,
+    angularDamping: 3,
+    follow: 0.9, // speed as a share of finger speed while nudging
+    grip: 0.6,
+    maxSpeed: 1.2,
+    pokeLift: 0.35, // upward jolt per poke, m/s
+    pokePush: 0.25, // push away from the viewer per poke, m/s
+    pokeSpin: 0.0006,
+    squishPerPoke: 6, // how hard a poke flattens it
+    squishSpring: 180,
+    squishDamping: 9,
+    pokesToPop: 4, // pokes before it bursts
+  },
+
+  fail: {
+    // Presentation, in real time.
+    breakToDeathSec: 8, // from the egg breaking to Bosch's return (time to poke what was inside)
+    burnSpreadSec: 2.5, // flames spread across the straw
+    burnCrackSec: 4.5, // the charred egg cracks open on its bones
+    burnToDeathSec: 8.5, // from ignition to Bosch's return
+  },
+
+  warmth: {
+    perReversal: 0.08,
+    decayPerSec: 0.012,
+    goodMin: 0.2,
+    cookStart: 0.75,
+    cookHard: 0.9,
+    fire: 1.0,
+  },
+
+  care: { minGapSec: 15 },
+
+  tap: {
+    cooldownSec: 10,
+    goodWit: 0.05,
+    harmfulMin: 4,
+    veryHarmfulMin: 7,
+    fatal: 10,
+  },
+
+  scramble: { stillborn: 4 },
+
+  hatch: {
+    baseSec: 90,
+    secPerCare: 15,
+    minSec: 60,
+    // The hatching itself (real time, presentation):
+    pauseSec: 4, // between the first little crack and the piece falling off
+    tapsToOpen: 3, // taps on the holed egg to break the creature free
+    selfOpenSec: 20, // if nobody taps, it breaks out by itself after this long
+  },
+
+  turns: { tooMany: 6 }, // half-turns
+
+  beest: {
+    // The hatchling's idle behaviour (real time).
+    size: 1.3, // scale of the model
+    hopEverySec: [1.2, 3.5],
+    hopDistance: [0.05, 0.16],
+    hopHeight: 0.06,
+    hopSec: 0.32,
+    wobbleSec: 2.5, // newborn trembling after it breaks free
+  },
+
+  hunger: { firstAfterSec: 60, starveSec: 60 },
+
+  straw: {
+    tufts: 8, // loose tufts in the box; each is one meal later
+    tuftDensity: 25, // light, so the egg can shove them about
+  },
+
+  blood: { cooldownSec: 5 },
+
+  skeleton: {
+    firstAfterSec: 120,
+    stunSec: 3,
+    bones: 6,
+    reformSec: 30,
+    spawnEverySec: 45,
+    maxAlive: 4,
+  },
+
+  evolve: { afterSec: 300 },
+};

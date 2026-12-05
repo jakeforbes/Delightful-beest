@@ -53,9 +53,10 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
-- In the straw nest, the egg doesn't slide: each roll stroke turns it on its long axis with a
-  little drift. Each stroke gives a little resistance, with a straw rustle and the egg settling
-  at the end, which tells the player that slow, careful strokes are the intended way.
+- A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
+  the box in the direction of the stroke, shoving loose straw out of its way. The straw slows it
+  down, with a rustle, so it comes to rest where it's left. Slow, careful strokes give the most
+  control.
 - A rub doesn't move the egg. The egg stays held in place while it is being rubbed.
 
 ## 5. Session flow
@@ -85,10 +86,13 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 ### 5.2 The box
 
 - A closed wooden box with a rusty metal lock floats in an empty void.
-- Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
-  where it lies as a loose physics object.
+- Tapping the lock rattles it. After `lock.tapsToBreak` taps it gives way with a dry mechanical
+  click (no ringing) and falls to the ground, where it lies as a loose physics object.
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
-- Inside the box is a straw lining, with an egg nestled in the straw.
+- Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
+  tufts of straw on it and an egg nestled in the middle.
+- The tufts are physics objects: the egg pushes them about, and the player can tap them (they
+  rustle and hop), drag them and fling them. Later they're food (5.5).
 
 ### 5.3 The egg: hidden meters
 
@@ -98,7 +102,7 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 |---|---|---|
 | **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
-| **Turns** | Rolling, counted in half-turns of the egg | Straw rustle, the egg settling |
+| **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -108,12 +112,17 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 - **Care:** a rub counts as a warm period if warmth ends up in the good range
   (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
   counted warm period.
-  - Care 1: the egg starts to stir.
-  - Care 2: the egg shakes as the creature inside moves.
+  - Care 1: the egg starts to stir: a small jolt every `egg.stirEverySec`.
+  - Care 2: the egg shakes as the creature inside moves, every `egg.shakeEverySec`.
+- Care is checked when a rub ends, so one long rub that goes past `warmth.cookStart` doesn't count.
 - **Cooking:** from `warmth.cookStart` there's a frying crackle, and the time spent cooking adds to
   Mania. From `warmth.cookHard` the crackle gets much louder.
-- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire and the egg and straw
-  burn up.
+- **Cooking shows:** smoke rises from the egg, and it browns. The browning stays: it's the tell
+  that the creature will be more manic.
+- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
+  from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
+  char black, the charred egg splits open on a few blackened little bones (a beaked skull and
+  some long bones), and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
 three or four times in a row starts cooking, and rubbing on past that starts the fire.
@@ -134,6 +143,13 @@ Taps on the egg are grouped into streaks:
 | 10 | Fatal at the 10th tap: the egg breaks |
 
 - Every tap makes a tapping sound and jostles the egg.
+- At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
+  is louder, the shell cracks audibly and hairline cracks stay on it.
+- **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
+  creature lying in a spreading puddle of bloody yolk. The creature is a soft physics body: a
+  poke squishes it and makes it jolt with a squelch, and strokes nudge it through the straw. After
+  `fetus.pokesToPop` pokes it bursts, spraying red and white goo and leaving a deflated skin.
+  After `fail.breakToDeathSec`, Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
@@ -142,6 +158,16 @@ Taps on the egg are grouped into streaks:
 - Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
   The timer starts when the lid opens. This gives a range of about 60–90 seconds.
 - Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+- From the moment hatching starts, taps and rubs no longer shape the egg (a tap streak still
+  running is counted as finished).
+- **How it hatches:**
+  1. A little crack, and the egg shakes. Hairline cracks appear.
+  2. A pause of `hatch.pauseSec`.
+  3. A louder crack, and a piece of shell falls off the top, leaving a jagged hole with something
+     pale glinting inside. The egg twitches now and then.
+  4. The player taps the egg `hatch.tapsToOpen` times to break it open: each tap cracks it
+     further. If nobody taps, the creature breaks out by itself after `hatch.selfOpenSec`.
+  5. The shell falls away in pieces and the beest stands in the straw.
 
 ### 5.4 Traits at hatching
 
@@ -161,7 +187,20 @@ for the rest of the session, through evolution as well.
 
 ### 5.5 The hatchling
 
-- It hops, walks, limps or stumbles about like a newborn bird, depending on its traits.
+**The first beest:** a small, naked, bird-headed imp, after the bird-headed hybrids in Bosch's
+*Garden of Earthly Delights*. A long dark beak, round staring eyes, a plump bare pinkish body,
+thin legs with bird feet, stubby featherless wings and a little pointed tail. It can grow into
+something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
+direction for its evolutions.
+
+Its look and movement will vary with its traits (5.4). That comes next; for now every hatchling
+is the same.
+
+- Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
+  a newborn bird, shoving straw aside. Later it hops, walks, limps or stumbles depending on its
+  traits.
+- So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
+  with its eyes half closed, chirping.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
   Bond meter, for later.)
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
@@ -173,7 +212,7 @@ for the rest of the session, through evolution as well.
 
 | Food | How to get it | Supply |
 |---|---|---|
-| **Straw** | Drag a tuft out of the box to the creature | Runs out: the box holds `straw.tufts` tufts and the lining visibly thins with each one |
+| **Straw** | Drag one of the loose tufts from the box to the creature | Runs out: the box holds `straw.tufts` tufts |
 | **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
 | **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
 
@@ -203,7 +242,8 @@ The game records what the creature has eaten (straw, blood, bone) for its evolut
 
 ### 5.8 Death
 
-On any fail state, Bosch returns and says:
+On any fail state, Bosch walks back out of the fog and stands beside the box, looking down into
+it, and says:
 
 > The beest is deed by thyn hond.
 > Bettre mote it fare in that other world.
@@ -222,13 +262,15 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box.
-- Jump to a stage: `?start=title|cutscene|box|egg|death` so far; `hatch`, `skeletons` and
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
 
 ## 7. Tuning (starting values)
 
-All times are in seconds of game time, so they speed up with the debug time-speed control.
+All times are in seconds of game time, so they speed up with the debug time-speed control, except
+those marked "real time" (presentation). Physics feel (how the egg and straw move) is also tuned
+in `src/tuning.js`.
 
 | Key | Value | Note |
 |---|---|---|
@@ -251,10 +293,20 @@ All times are in seconds of game time, so they speed up with the debug time-spee
 | `hatch.baseSec` | 90 | |
 | `hatch.secPerCare` | 15 | |
 | `hatch.minSec` | 60 | |
+| `hatch.pauseSec` | 4 | Real time; between the first crack and the hole |
+| `hatch.tapsToOpen` | 3 | |
+| `hatch.selfOpenSec` | 20 | Real time |
+| `fetus.pokesToPop` | 4 | |
 | `turns.tooMany` | 6 | Counted in half-turns |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |
+| `egg.stirEverySec` | 4–7 | Care 1 |
+| `egg.shakeEverySec` | 1.5–3 | Care 2 |
+| `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
+| `fail.burnSpreadSec` | 2.5 | Real time |
+| `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
+| `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
 | `skeleton.stunSec` | 3 | |

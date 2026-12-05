@@ -1,0 +1,175 @@
+// PS1-style rendering: a low internal resolution scaled up with nearest-neighbour
+// filtering, vertices snapped to the pixel grid, affine (unperspective) texture
+// mapping, and a final pass that cuts colour depth with ordered dithering.
+
+import * as THREE from 'three';
+import { tuning } from '../tuning.js';
+
+// Shared by every PS1 material, so a resize updates them all.
+const snapUniform = { value: new THREE.Vector2(200, 400) };
+
+/**
+ * Patch a built-in material (Lambert, Basic, Phong) for vertex snapping and
+ * affine texture mapping. Returns the same material.
+ */
+export function ps1ify(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSnap = snapUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec2 uSnap;\nvarying float vAffW;',
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        {
+          // Snap to the low-res pixel grid, which gives the PS1 wobble.
+          vec4 p = gl_Position;
+          p.xyz /= p.w;
+          p.xy = floor(p.xy * uSnap * 0.5 + 0.5) / (uSnap * 0.5);
+          p.xyz *= gl_Position.w;
+          gl_Position = p;
+        }
+        vAffW = gl_Position.w;
+        #ifdef USE_MAP
+          // Undo perspective-correct interpolation (divided back out in the fragment shader).
+          vMapUv *= gl_Position.w;
+        #endif`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAffW;')
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 sampledDiffuseColor = texture2D( map, vMapUv / vAffW );
+          diffuseColor *= sampledDiffuseColor;
+        #endif`,
+      );
+  };
+  material.customProgramCacheKey = () => 'ps1';
+  return material;
+}
+
+/** A Lambert material with PS1 treatment. */
+export function ps1Lambert(params) {
+  return ps1ify(new THREE.MeshLambertMaterial({ flatShading: true, ...params }));
+}
+
+/** An unlit material with PS1 treatment. */
+export function ps1Basic(params) {
+  return ps1ify(new THREE.MeshBasicMaterial(params));
+}
+
+const postVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const postFragment = /* glsl */ `
+  uniform sampler2D tScene;
+  uniform float uLevels;
+  uniform float uFade;
+  varying vec2 vUv;
+
+  float bayer4(vec2 p) {
+    ivec2 i = ivec2(mod(p, 4.0));
+    int idx = i.x + i.y * 4;
+    int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    return (float(m[idx]) + 0.5) / 16.0;
+  }
+
+  vec3 toSRGB(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  }
+
+  void main() {
+    vec3 c = toSRGB(texture2D(tScene, vUv).rgb) * uFade;
+    float d = bayer4(gl_FragCoord.xy) - 0.5;
+    c += d / (uLevels - 1.0);
+    c = floor(c * (uLevels - 1.0) + 0.5) / (uLevels - 1.0);
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
+export class PS1Renderer {
+  constructor(canvas, stageEl) {
+    this.canvas = canvas;
+    this.stageEl = stageEl;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(1);
+    this.renderer.autoClear = true;
+
+    this.target = new THREE.WebGLRenderTarget(4, 4, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: true,
+    });
+    this.target.texture.colorSpace = THREE.SRGBColorSpace;
+
+    this.postMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: this.target.texture },
+        uLevels: { value: tuning.render.colorLevels },
+        uFade: { value: 1 },
+      },
+      vertexShader: postVertex,
+      fragmentShader: postFragment,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.postScene = new THREE.Scene();
+    this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMaterial));
+    this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    this.width = 0;
+    this.height = 0;
+    this.aspect = 0.5;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Fit a portrait-shaped stage to the window and size the low-res buffers. */
+  resize() {
+    const r = tuning.render;
+    const winW = window.innerWidth;
+    const winH = window.innerHeight;
+    const aspect = Math.min(r.maxAspect, Math.max(r.minAspect, winW / winH));
+    let cssH = winH;
+    let cssW = cssH * aspect;
+    if (cssW > winW) {
+      cssW = winW;
+      cssH = cssW / aspect;
+    }
+    this.stageEl.style.width = `${Math.round(cssW)}px`;
+    this.stageEl.style.height = `${Math.round(cssH)}px`;
+
+    this.height = r.internalHeight;
+    this.width = Math.round(r.internalHeight * aspect);
+    this.aspect = this.width / this.height;
+    this.renderer.setSize(this.width, this.height, false);
+    this.target.setSize(this.width, this.height);
+    snapUniform.value.set(this.width, this.height);
+    this.onResize?.(this.aspect);
+  }
+
+  /** Overall brightness, 0–1, for fades. */
+  set fade(v) {
+    this.postMaterial.uniforms.uFade.value = v;
+  }
+
+  get fade() {
+    return this.postMaterial.uniforms.uFade.value;
+  }
+
+  render(scene, camera) {
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.render(scene, camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.postScene, this.postCamera);
+  }
+}

@@ -32,7 +32,7 @@ and play-tests on a phone through preview links.
   gesture by having its handler (`onTap`, `onDragStart`…, `onRollMove`, `onRubReversal`).
 - `src/render/`: PS1-style renderer (`ps1.js`) and procedural placeholder textures
 - `src/world/`: the `Session` (scene, camera, physics, objects) and low-poly models
-- `src/stages/`: one file per stage (title, cutscene, box, egg, death; hatchling and evolution to come)
+- `src/stages/`: one file per stage (title, cutscene, box, egg, hatchling, death; evolution to come)
 - `src/sim/`: hidden meters, traits, hunger, diet, skeleton behaviour (from the egg milestone on)
 - `src/audio/sfx.js`: procedural Web Audio sound effects
 - `src/ui/overlay.js`: title, text box and death overlays
