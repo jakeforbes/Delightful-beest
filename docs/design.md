@@ -28,11 +28,18 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
 
 - **Art:** textures and cut-outs taken from public-domain scans of *The Garden of Earthly Delights*
   (Bosch) and *The Triumph of Death* (Bruegel). Record every source in `ASSETS.md`.
-- **Renderer:** draw at a low internal resolution (about 240 × 426 in portrait) and scale up with
+- **Renderer:** draw at a low internal resolution (480 pixels tall, about 220–300 wide in portrait) and scale up with
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
   and a limited colour palette.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
+- **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
+  narrow jaw) wearing the face from the Recueil d'Arras portrait of Bosch (c. 1550), projected
+  flat onto the front so the drawing stays legible; the pale soft cap from that drawing, grey
+  hair to his collar. A long dark wine-coloured coat buttoned down the front like the portrait's,
+  with a high collar, full skirts, rounded shoulders, bent sleeves and turned-back cuffs; old,
+  bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
+  a table, framed on his head and torso and lit by a warm lantern glow from the front.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
@@ -49,13 +56,15 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 |---|---|---|
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
-| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest |
-| **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
+| **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
+| **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger; let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
-- In the straw nest, the egg doesn't slide: each roll stroke turns it on its long axis with a
-  little drift. Each stroke gives a little resistance, with a straw rustle and the egg settling
-  at the end, which tells the player that slow, careful strokes are the intended way.
+- A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
+  the box in the direction of the stroke, shoving loose straw out of its way. The straw slows it
+  down, with a rustle, so it comes to rest where it's left. Slow, careful strokes give the most
+  control.
 - A rub doesn't move the egg. The egg stays held in place while it is being rubbed.
 
 ## 5. Session flow
@@ -85,10 +94,21 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 ### 5.2 The box
 
 - A closed wooden box with a rusty metal lock floats in an empty void.
-- Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
-  where it lies as a loose physics object.
+- Tapping the lock rattles it. After `lock.tapsToBreak` taps it gives way with a dry mechanical
+  click (no ringing) and falls to the ground, where it lies as a loose physics object.
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
-- Inside the box is a straw lining, with an egg nestled in the straw.
+- Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
+  tufts of straw on it and an egg nestled in the middle.
+- **The walls can come down,** in order:
+  1. The side walls: tapping one's inside face, or its top edge, `box.wallTapsToFall` times makes
+     it tip outward and land flat with a thud (it creaks on the last taps).
+  2. Once both sides are down, the front is loose: drag it toward you to pull it down. Let go
+     past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
+  3. Also once both sides are down, the back wall falls to taps like the sides did. The lid's
+     hinge tears free and the lid topples off behind the box.
+  Once a wall is down, the egg, the straw and the beest can leave the box on that side.
+- The tufts are physics objects: the egg pushes them about, and the player can tap them (they
+  rustle and hop), drag them and fling them. Later they're food (5.5).
 
 ### 5.3 The egg: hidden meters
 
@@ -98,7 +118,8 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 |---|---|---|
 | **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
-| **Turns** | Rolling, counted in half-turns of the egg | Straw rustle, the egg settling |
+| **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
+| **Rolled up / right** | The net direction of roll strokes on screen, in screen heights: up minus down, right minus left | A faint tint creeping into the shell |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -108,12 +129,17 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 - **Care:** a rub counts as a warm period if warmth ends up in the good range
   (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
   counted warm period.
-  - Care 1: the egg starts to stir.
-  - Care 2: the egg shakes as the creature inside moves.
+  - Care 1: the egg starts to stir: a small jolt every `egg.stirEverySec`.
+  - Care 2: the egg shakes as the creature inside moves, every `egg.shakeEverySec`.
+- Care is checked when a rub ends, so one long rub that goes past `warmth.cookStart` doesn't count.
 - **Cooking:** from `warmth.cookStart` there's a frying crackle, and the time spent cooking adds to
   Mania. From `warmth.cookHard` the crackle gets much louder.
-- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire and the egg and straw
-  burn up.
+- **Cooking shows:** smoke rises from the egg, and it browns. The browning stays: it's the tell
+  that the creature will be more manic.
+- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
+  from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
+  char black, the charred egg splits open on a few blackened little bones (a beaked skull and
+  some long bones), and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
 three or four times in a row starts cooking, and rubbing on past that starts the fire.
@@ -134,6 +160,15 @@ Taps on the egg are grouped into streaks:
 | 10 | Fatal at the 10th tap: the egg breaks |
 
 - Every tap makes a tapping sound and jostles the egg.
+- **Pieces of shell** (from breaking, hatching or burning) are loose physics objects: strokes nudge
+  them, and each tap chips one smaller (by `shell.shrinkPerTap`) until it crumbles to dust.
+- At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
+  is louder, the shell cracks audibly and hairline cracks stay on it.
+- **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
+  creature lying in a spreading puddle of bloody yolk. The creature is a soft physics body: a
+  poke squishes it and makes it jolt with a squelch, and strokes nudge it through the straw. After
+  `fetus.pokesToPop` pokes it bursts, spraying red and white goo and leaving a deflated skin.
+  After `fail.breakToDeathSec`, Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
@@ -142,6 +177,16 @@ Taps on the egg are grouped into streaks:
 - Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
   The timer starts when the lid opens. This gives a range of about 60–90 seconds.
 - Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+- From the moment hatching starts, taps and rubs no longer shape the egg (a tap streak still
+  running is counted as finished).
+- **How it hatches:**
+  1. A little crack, and the egg shakes. Hairline cracks appear.
+  2. A pause of `hatch.pauseSec`.
+  3. A louder crack, and a piece of shell falls off the top, leaving a jagged hole with something
+     pale glinting inside. The egg twitches now and then.
+  4. The player taps the egg `hatch.tapsToOpen` times to break it open: each tap cracks it
+     further. If nobody taps, the creature breaks out by itself after `hatch.selfOpenSec`.
+  5. The shell falls away in pieces and the beest stands in the straw.
 
 ### 5.4 Traits at hatching
 
@@ -156,54 +201,198 @@ for the rest of the session, through evolution as well.
 | **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
 | **Balance** | Too many Turns lowers it | Always stumbling → steady |
 
-- If the egg is never rolled (Turns = 0), the creature comes out lopsided.
+- If the egg is never rolled (less than one half-turn), the creature comes out lopsided.
 - If it is rolled too much (Turns over `turns.tooMany`), Balance drops in proportion to the excess.
+- Mania comes from `traits.maniaPerCookSec` per second spent cooking, plus
+  `traits.maniaPerHotRub` for each rub that ended in the cooking range.
+- A cooked egg also gives a browner beest (`traits.cookedPerCookSec`).
+- **Colour from rolling:** rolling the egg up makes the beest lighter, down darker; right makes
+  it bluer, left redder. The full shift takes `traits.colourPerScreen` screen heights of net
+  rolling in that direction. Rolling also counts toward Turns, so a strongly coloured beest
+  risks poor balance.
+- **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
+  unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
+- **Too weak (fail):** Care 0. The beest can't stand: it lies on its side, trembling and peeping
+  faintly, and dies after `beest.weakDieSec`.
+
+#### How traits show
+
+| Trait | Look | Behaviour |
+|---|---|---|
+| **Vigour** low (sickly) | Pale, greenish skin | Head hangs; slower, lower, rarer hops; a small wet cough every `beest.coughEverySec` |
+| **Mania** high | Flushed skin, wide eyes with pinprick pupils | Restless: quick, frequent, bigger hops, jittering, fast head movements. Very manic (over 0.75): throws itself at the walls and batters its head against them |
+| **Wit** low (derpy) | Wandering, mismatched pupils, heavy lids, vacant head tilt | Hops in any direction, walls included, and bonks into them; slow blinks |
+| **Wit** high (clever) | Steady eyes | Turns away from walls; often stops to look up at the player |
+| **Symmetry** low (lopsided, malformed) | One bulging eye and one small one, a shrivelled wing stub, a crooked drooping beak, a skewed body, a twisted tail, one short leg | Leans to its short side and limps |
+| **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
+| **Cooked** | Browned skin | |
+| **Spots** (blood dabbed on the egg) | Dark red-brown spots over its body and head, more for more dabs (full at `traits.dabsForFullSpots`) | |
+| **Lightness** (rolled up/down) | Paler or darker skin | |
+| **Hue** (rolled right/left) | Bluer or redder skin | |
 
 ### 5.5 The hatchling
 
-- It hops, walks, limps or stumbles about like a newborn bird, depending on its traits.
+**The first beest:** a small, naked, bird-headed imp, after the bird-headed hybrids in Bosch's
+*Garden of Earthly Delights*. A long dark beak, round staring eyes, a plump bare pinkish body,
+thin legs with bird feet, stubby featherless wings and a little pointed tail. It can grow into
+something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
+direction for its evolutions.
+
+Its look and movement vary with its traits (see "How traits show" in 5.4).
+
+- Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
+  a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
+- So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
+  with its eyes half closed, chirping; a stroke nudges it along the ground.
+
+#### The secret seed
+
+- Once the box is flattened (all four walls down), a seed is hidden at a random spot on the
+  floor of the box, under the straw.
+- To find it: clear the straw tufts away (none within `seed.clearRadius`) and rub the bare floor.
+  Within `seed.hintRadius` of the seed, rubbing makes a faint glint; right on it
+  (`seed.findRadius`), `seed.rubsToFind` changes of direction turn it up. It pops out of the
+  boards with a chime and a little burst of light.
+- The seed can be nudged and picked up. Dropped (or nudged) onto a poop (within
+  `seed.plantReach`), it takes root: the poop is stuck in place from then on and is no longer
+  food.
+- It grows in game time: a seedling with two leaves after `plant.seedlingSec`, and after
+  `plant.flowerSec` a strange flower in the manner of the Garden of Earthly Delights: a swollen
+  pink pod on a tall stem, split into spiky petals round a glossy red-black heart, slowly
+  turning.
+- Press and hold the flower to pluck it, and feed it to the beest (a hungry beest will also go
+  after it on its own). A flower is a little food (plant), and the beest will gain a new trait
+  when it evolves (5.7). For now the game records that it has eaten one.
+
+#### The bleeding finger
+
+- Pricking a finger on the lock's blade makes it bleed for up to `blood.bleedSec`. While it
+  bleeds, everything you press on gets a little smear of blood where you touched it: straw, the
+  box, the egg, the beest.
+- Tapping near the beest's beak while bleeding makes it slurp the blood off your finger (a small
+  blood meal, if it's hungry), which also stops the bleeding sooner (`blood.slurpStanchSec`).
+
+#### Flies
+
+- A poop left lying for `poop.fliesAfterSec` draws flies out of the dark: one every
+  `poop.fliesEverySec`, up to `poop.maxFliesPerPoop` each. They buzz round it, and the drone gets
+  louder the more there are.
+- With `flies.tooMany` or more about, or once the beest is dirty (`flies.dirtyBeestDraws`), up to
+  `flies.maxBiters` of them go for the beest. Each bite (every `flies.biteEverySec`) makes it yelp
+  and raises a red welt on its skin; it gets sicklier (`flies.vigourPerBite`, `flies.gutPerBite`),
+  and its skin turns greener as its vigour drops.
+- Tap a fly and it zips off for `flies.scaredSec`, then comes back. Tap it again and it drops
+  dead, legs up: a dead fly can be picked up and fed to the beest.
+- Flies whose poop is gone or eaten drift off into the dark.
+
+#### The dark
+
+- Only a pool of warm light around the box (radius `dark.lightRadius`) is safe. Beyond it is
+  darkness, lit only by faint cold moonlight.
+- While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
+  A clever beest turns back before the dark; a witless or manic one doesn't.
+- In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
+  back to the light (on its own, or nudged there with strokes) they sink away again.
+- After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
+  is heard off screen, echoing, then a crunch (fail: taken by the dark).
+- Once a wall is down the camera pulls back to show the dark around the box.
 - **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
   Bond meter, for later.)
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
   streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
-- **Hunger:** `hunger.firstAfterSec` after hatching, it gets hungry and whimpers. If it isn't fed
-  within `hunger.starveSec`, it dies of starvation. Each meal resets the hunger timer.
+- **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
+  A hungry beest gives a small whimper every `hunger.whimperEverySec` (beak open, looking up at
+  you) and goes after food lying within `food.seekRange`. If it isn't fed within
+  `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
+  hunger down by that food's `hunger` value.
+- **Eating:** bring food to its beak (carry it there, or drop it nearby for it to find). If it's
+  hungry enough (hunger at least `hunger.fullBelow`) it snatches it and chews for
+  `food.chewSec`, with crunching, rustling or wet chewing sounds depending on the food, and a
+  lip-smack at the end. Otherwise it turns its head away with a huff.
+- **Digestion:** each meal takes `gut.digestSec` to pass through. Meanwhile its belly gurgles
+  and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, and leaves a dropping behind
+  it: a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
+  health falls below `gut.sicklyBelow`.
+- **Poop:** a firm log can be nudged, picked up, and thrown away: thrown out past
+  `poop.goneBeyond` it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
+  it flat, and then it's stuck. A runny one is stuck from the start: taps only make a little
+  splurt.
+- **Rolling in it:** if the beest lands in a runny or squished poop it topples into the mess.
+  It gets dirty (`dirt.perRoll`, shown as smears of dung on its body), and its vigour and gut
+  health drop (`dirt.vigourPerRoll`, `dirt.gutPerRoll`).
+- **Gut health and diet** are tracked from the first meal: gut health starts from vigour, each
+  real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
+  (plant, animal, iron, calcium, and how much poop) will decide its evolution.
 
 #### Food
 
-| Food | How to get it | Supply |
-|---|---|---|
-| **Straw** | Drag a tuft out of the box to the creature | Runs out: the box holds `straw.tufts` tufts and the lining visibly thins with each one |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
-| **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
+| Food | How to get it | Gives | Supply |
+|---|---|---|---|
+| **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or tap near the beest's beak with the bleeding finger and it slurps the blood straight off it | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a slurp is `blood.slurpAmount` of a drop |
+| **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
+| **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
+| **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
+| **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
+| **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
 The game records what the creature has eaten (straw, blood, bone) for its evolution.
 
 ### 5.6 Skeletons
 
-- The first skeleton arrives `skeleton.firstAfterSec` after hatching. It walks in from off screen
-  and heads for the creature.
-- **Grab:** if it reaches the creature, it grabs and yanks it, adding Injury. One skeleton alone
-  can't kill the creature.
-- **Poke or flick:** stuns it for `skeleton.stunSec`.
-- **Repeated taps or a fling:** break it into `skeleton.bones` loose bones.
-- **Bones:** tap one to turn it to dust. A bone can also be dragged to the creature as food. Bones
-  left lying around for `skeleton.reformSec` re-form into a new skeleton.
-- **More of them over time:** later skeletons walk in from the edges or rise out of the ground, one
-  every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once.
-- **Ignore them** and they drag the creature away off screen, killing it (fail).
+Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
+grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony arms reaching out.
+
+- **Arrival:** the first comes `skeleton.firstAfterSec` after hatching, walking in out of the
+  dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
+  some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
+- **Hunting:** they walk at `skeleton.walkSpeed` straight for the beest, clattering, and climb
+  over any wall still standing.
+- **Grab:** within `skeleton.grabReach` one seizes the beest and clings to its side, yanking at
+  it every `skeleton.yankEverySec`: each yank adds `skeleton.yankInjury` injury (shown as dark
+  red scratches) and makes it a little sicklier. One skeleton alone can't kill it (injury stops
+  at 0.9), and injury heals slowly (`skeleton.healPerSec`). While held it can't hop, eat, or be
+  taken by the dark.
+- **Dragged away (fail):** with two or more holding it, they drag it toward the dark at
+  `skeleton.dragSpeed`. Past `skeleton.dragAwayAt` from the box it's gone: a cry off in the
+  dark, then a crunch.
+- **Fighting back:**
+  - Poke one (tap) or flick it (a quick stroke) and it's stunned for `skeleton.stunSec`,
+    knocked back from the beest, swaying.
+  - Tap a stunned one until it has had `skeleton.tapsToBreak` taps, or press and hold to pick
+    one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
+    flick, it's just dazed.
+- **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
+  heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
+  itself together and stands up again.
 
 ### 5.7 Evolution
 
-- About `evolve.afterSec` after hatching, the creature grows into a larger form.
-- The form depends on what it ate most: straw, blood, bone or a mix.
-- All its traits carry over.
-- For the prototype, show the differences in code (size, colour tint, asymmetry, how it moves)
-  rather than drawing separate art for every combination.
+- When it has eaten `evolve.afterMeals` times, the beest evolves (once, for now): it stops,
+  curls up, trembles and glows for `evolve.changeSec` while a low drone rises, then comes out
+  `evolve.scale` times bigger with a deeper cry.
+- Everything it was born with (5.4) carries over. What changes comes from its **diet** (shares
+  of plant, animal and calcium; iron counts half as animal) and its **health**:
+  - **Straw (plant ≥ 0.35):** it stays a bird, and more so: a crest of quills, feathered wings,
+    a fanned tail, a longer beak.
+  - **Blood (animal ≥ `evolve.dietThreshold`):** less of a bird: the beak shrinks back to a
+    toothy snout, ears grow, the wings wither, the tail grows long and bare, the skin reddens.
+  - **Calcium (≥ `evolve.dietThreshold`):** rigid: bony spines down its back, knobbly joints, a
+    hard angular hide; it hardly sways or squashes and hops lower.
+  - **Poor health** (vigour and gut, less welts, dirt, injury and poop eaten, below
+    `evolve.poorHealthBelow`): growth goes uneven, one to three of these: a distended limb (one
+    swollen, overlong leg, or one huge useless wing); a long neck too weak to lift its head,
+    which hangs nearly to the ground; or its beak falls off (and lies in the straw).
+  - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
+    frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
+- The form gets a name for the debug panel, such as "bony, half-beastly, misgrown beest".
+- Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
+  be designed.
 
 ### 5.8 Death
 
-On any fail state, Bosch returns and says:
+On any fail state, Bosch walks back out of the fog and stands beside the box, looking down into
+it, and says:
 
 > The beest is deed by thyn hond.
 > Bettre mote it fare in that other world.
@@ -212,7 +401,7 @@ On any fail state, Bosch returns and says:
 Then the player taps to restart.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, starved, dragged away by skeletons.
+hatchling, taken by the dark, starved, dragged away by skeletons.
 
 ## 6. Debug tools
 
@@ -222,18 +411,28 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box.
-- Jump to a stage: `?start=title|cutscene|box|egg|death` so far; `hatch`, `skeletons` and
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
-- Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
+- **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly or
+  flower), five meals, and let it evolve at once.
+- Trait presets for testing the hatchling: **hatch as** in the debug panel, or
+  `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
+  `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
 
 ## 7. Tuning (starting values)
 
-All times are in seconds of game time, so they speed up with the debug time-speed control.
+All times are in seconds of game time, so they speed up with the debug time-speed control, except
+those marked "real time" (presentation). Physics feel (how the egg and straw move) is also tuned
+in `src/tuning.js`.
 
 | Key | Value | Note |
 |---|---|---|
 | `lock.tapsToBreak` | 5 | |
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
+| `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
+| `dark.lightRadius` | 1.0 | Metres from the box's centre |
+| `dark.graceSec` | 1.6 | Real time |
+| `dark.snatchSec` | 1.2 | Real time |
 | `lid.openAngle` | 100° | |
 | `warmth.perReversal` | 0.08 | |
 | `warmth.decayPerSec` | 0.012 | |
@@ -251,18 +450,94 @@ All times are in seconds of game time, so they speed up with the debug time-spee
 | `hatch.baseSec` | 90 | |
 | `hatch.secPerCare` | 15 | |
 | `hatch.minSec` | 60 | |
+| `hatch.pauseSec` | 4 | Real time; between the first crack and the hole |
+| `hatch.tapsToOpen` | 3 | |
+| `hatch.selfOpenSec` | 20 | Real time |
+| `fetus.pokesToPop` | 4 | |
 | `turns.tooMany` | 6 | Counted in half-turns |
+| `traits.maniaPerCookSec` | 0.08 | |
+| `traits.maniaPerHotRub` | 0.15 | |
+| `traits.symmetryPerScramble` | 0.2 | |
+| `traits.lopsidedSymmetry` | 0.35 | Symmetry if the egg was never turned |
+| `traits.balanceLossPerHalfTurn` | 0.12 | Beyond `turns.tooMany` |
+| `traits.cookedPerCookSec` | 0.07 | |
+| `traits.colourPerScreen` | 1 | Screen heights of net rolling for the full colour shift |
+| `shell.shrinkPerTap` | 0.7 | |
+| `shell.dustBelow` | 0.3 | Size at which a piece crumbles (4 taps) |
+| `beest.weakDieSec` | 12 | Real time |
+| `beest.coughEverySec` | 4–9 | Real time |
+| `beest.fallChance` | 0.7 | At balance 0 |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |
+| `input.holdMs` | 350 | Press-and-hold to pick up |
+| `box.frontFallsPastDeg` | 40 | |
+| `hunger.fullBelow` | 0.15 | |
+| `hunger.whimperEverySec` | 3–6 | Real time |
+| `food.straw.hunger` | 0.4 | |
+| `food.blood.hunger` | 0.3 | |
+| `food.shell.hunger` | 0.2 | Per whole piece |
+| `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
+| `food.reach` | 0.12 | |
+| `food.seekRange` | 0.45 | |
+| `gut.digestSec` | 25 | |
+| `gut.gurgleEverySec` | 3–7 | Real time |
+| `gut.sicklyBelow` | 0.5 | Also: below this a dropping is runny |
+| `blood.bleedSec` | 25 | Real time |
+| `blood.slurpReach` | 0.1 | |
+| `blood.slurpAmount` | 0.3 | Of a blood meal |
+| `blood.slurpStanchSec` | 5 | |
+| `poop.tapsToSquish` | 3 | |
+| `poop.goneBeyond` | 1.7 | Metres from the box |
+| `poop.fliesAfterSec` | 20 | |
+| `poop.fliesEverySec` | 6 | |
+| `poop.maxFliesPerPoop` | 3 | |
+| `flies.tooMany` | 5 | |
+| `flies.dirtyBeestDraws` | 0.3 | |
+| `flies.maxBiters` | 4 | |
+| `flies.biteEverySec` | 3–6 | Real time |
+| `flies.vigourPerBite` / `.gutPerBite` | 0.015 / 0.01 | |
+| `flies.scaredSec` | 2.5 | Real time |
+| `food.fly.hunger` | 0.05 | |
+| `dirt.perRoll` | 0.35 | |
+| `seed.findRadius` | 0.16 | |
+| `seed.hintRadius` | 0.4 | |
+| `seed.clearRadius` | 0.1 | |
+| `seed.rubsToFind` | 6 | |
+| `seed.plantReach` | 0.09 | |
+| `plant.seedlingSec` | 40 | |
+| `plant.flowerSec` | 100 | |
+| `food.flower.hunger` | 0.15 | |
+| `dirt.vigourPerRoll` / `.gutPerRoll` | 0.05 / 0.05 | |
+| `egg.stirEverySec` | 4–7 | Care 1 |
+| `egg.shakeEverySec` | 1.5–3 | Care 2 |
+| `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
+| `fail.burnSpreadSec` | 2.5 | Real time |
+| `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
+| `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
+| `skeleton.walkSpeed` | 0.16 | m/s |
+| `skeleton.grabReach` | 0.12 | |
+| `skeleton.yankEverySec` | 2.5 | Real time |
+| `skeleton.yankInjury` | 0.12 | |
+| `skeleton.tapsToBreak` | 3 | |
+| `skeleton.dragSpeed` | 0.12 | m/s |
+| `skeleton.dragAwayAt` | 1.6 | |
+| `skeleton.riseChance` | 0.5 | |
+| `skeleton.healPerSec` | 0.01 | |
 | `skeleton.stunSec` | 3 | |
 | `skeleton.bones` | 6 | |
 | `skeleton.reformSec` | 30 | |
 | `skeleton.spawnEverySec` | 45 | |
 | `skeleton.maxAlive` | 4 | |
-| `evolve.afterSec` | 300 | |
+| `evolve.afterMeals` | 5 | Meals before it evolves |
+| `evolve.scale` | 1.35 | |
+| `evolve.changeSec` | 3.5 | Real time |
+| `evolve.poorHealthBelow` | 0.55 | |
+| `evolve.dietThreshold` | 0.25 | |
+| `traits.dabsForFullSpots` | 6 | |
+| `food.bone.hunger` | 0.25 | Calcium |
 
 ## 8. Open questions
 
