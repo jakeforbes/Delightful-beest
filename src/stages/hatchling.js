@@ -5,6 +5,7 @@
 // Hunger, feeding, skeletons and evolution come next.
 
 import { TRAIT_PRESETS, describeTraits } from '../sim/traits.js';
+import { tuning } from '../tuning.js';
 
 export const hatchling = {
   enter(game, opts = {}) {
@@ -41,6 +42,8 @@ export const hatchling = {
       ...(b?.eating ? { eating: b.eating.kind } : {}),
       ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
       flies: s.flies?.length ?? 0,
+      seed: s.secret.found ? (s.seed?.gone ? 'planted' : 'found') : s.flattened ? `hidden (${s.secret.rubs}/${tuning.seed.rubsToFind})` : 'hidden',
+      ...([...(s.poops ?? [])].some((p) => p.planted) ? { plant: [...s.poops].filter((p) => p.planted).map((p) => p.planted.stage).join(', ') } : {}),
       ...(b?.welts ? { welts: b.welts } : {}),
       ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
       ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),

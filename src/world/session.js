@@ -36,6 +36,8 @@ import {
   makeFly,
   makeWelt,
   makeDirtSpot,
+  makeSeed,
+  makePlant,
   charredShellMaterial,
   crackedEggMaterial,
   charStraw,
@@ -171,7 +173,12 @@ export class Session {
         .setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
       this.boxBody,
     );
-    this.box = { name: 'box', onTap: () => sfx.knock(0.8) };
+    this.box = {
+      name: 'box',
+      onTap: () => sfx.knock(0.8),
+      // rubbing the bare floor, once the box is flattened, can turn up the hidden seed
+      onRubReversal: (e) => this.rubFloor(e),
+    };
     base.traverse((o) => (o.userData.entity = this.box));
     this.pickables.push(base);
 
@@ -270,11 +277,15 @@ export class Session {
     wall.fall = { t: 0, axis, pivot, offset: wall.home.clone().sub(pivot), angle, vel };
     wall.pull = null;
     if (wall.side === 'back') {
-      // the lid goes with it, flopping loose on its hinge
-      this.lid.joint.setLimits(-Math.PI, Math.PI);
-      this.lid.joint.configureMotorPosition(0, 0, 0.2);
+      // the lid goes with it: its hinge tears free and it topples off behind the box,
+      // leaving the floor of the box bare
+      this.world.removeImpulseJoint(this.lid.joint, true);
       this.lid.loose = true;
-      this.lid.body.wakeUp();
+      const lb = this.lid.body;
+      const m = lb.mass();
+      lb.applyImpulse({ x: 0, y: 1.2 * m, z: -1.6 * m }, true);
+      lb.applyTorqueImpulse({ x: -0.4 * m * 0.05, y: 0, z: 0 }, true);
+      lb.wakeUp();
     }
     sfx.creak(1);
     this.events.dispatchEvent({ type: 'wallFalling', wall: wall.side });
@@ -570,11 +581,199 @@ export class Session {
     );
     this.buildTufts();
     this.buildEgg();
+    // somewhere on the floor of the box, under the straw, a seed is hidden
+    const iw = BOX.w / 2 - BOX.wall - 0.1;
+    const id = BOX.d / 2 - BOX.wall - 0.08;
+    this.secret = { spot: { x: (Math.random() * 2 - 1) * iw, z: (Math.random() * 2 - 1) * id }, found: false, rubs: 0 };
     this.flames = new Particles(this.scene, flameTexture(), { max: 90, additive: true });
     this.smoke = new Particles(this.scene, puffTexture(), { max: 50 });
     this.fireLight = new THREE.PointLight(0xff7a20, 0, 2.5, 1.5);
     this.fireLight.position.set(0, 0.35, 0);
     this.scene.add(this.fireLight);
+  }
+
+  // ---------------------------------------------------------------- the secret seed
+
+  get flattened() {
+    return Object.values(this.walls).every((w) => w.fallen);
+  }
+
+  /** A rub on the box floor: near the hidden seed, on bare floor, once flattened, it's found. */
+  rubFloor(e) {
+    const secret = this.secret;
+    const p = e.point;
+    if (!p || secret.found || !this.flattened) return;
+    const cfg = tuning.seed;
+    const iw = BOX.w / 2 - BOX.wall;
+    const id = BOX.d / 2 - BOX.wall;
+    if (Math.abs(p.x) > iw || Math.abs(p.z) > id) return;
+    const strawThere = this.tufts.some((t) => {
+      if (t.gone) return false;
+      const q = t.body.translation();
+      return Math.hypot(q.x - p.x, q.z - p.z) < cfg.clearRadius;
+    });
+    if (strawThere) return sfx.rustle(0.4);
+    const d = Math.hypot(p.x - secret.spot.x, p.z - secret.spot.z);
+    if (d < cfg.findRadius) {
+      secret.rubs++;
+      this.dustPuff({ x: p.x, y: this.nestHeight(p.x, p.z), z: p.z }, false, 2);
+      if (secret.rubs >= cfg.rubsToFind) this.revealSeed();
+      else sfx.glint();
+    } else if (d < cfg.hintRadius && Math.random() < 0.5) {
+      sfx.glint();
+    }
+  }
+
+  revealSeed() {
+    const secret = this.secret;
+    secret.found = true;
+    sfx.chime(1);
+    sfx.buzz(30);
+    const at = new THREE.Vector3(secret.spot.x, this.nestHeight(secret.spot.x, secret.spot.z) + 0.03, secret.spot.z);
+    const mesh = makeSeed();
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5));
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.013).setDensity(400).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND)),
+      body,
+    );
+    body.applyImpulse({ x: 0, y: 0.0006, z: 0 }, true); // it pops up out of the boards
+    const seed = {
+      name: 'seed',
+      body,
+      mesh,
+      onTap: () => sfx.tink(0.3),
+      onRollMove: (e) => this.nudge(seed, e, 0.9, 1),
+      onDrop: () => this.tryPlant(seed),
+      update: () => {
+        // nudged into dung, it takes root too
+        if (!seed.held && seed.body.linvel && Math.hypot(seed.body.linvel().x, seed.body.linvel().z) < 0.05) this.tryPlant(seed);
+      },
+    };
+    this.holdable(seed, 0.12);
+    // a bigger, invisible target so a fingertip can find it
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    target.userData.entity = seed;
+    this.pickables.push(target);
+    this.synced.push({ body, object: mesh });
+    this.nudgeables.add(seed);
+    this.seed = seed;
+    for (let i = 0; i < 8; i++) {
+      this.flames.spawn({
+        pos: at.clone(),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.3 + Math.random() * 0.3, (Math.random() - 0.5) * 0.3),
+        life: 0.7,
+        size: 0.03,
+        grow: -0.5,
+        colors: [new THREE.Color(0xfff4c0), new THREE.Color(0xc8a040)],
+      });
+    }
+  }
+
+  /** If the seed is on (or right by) a poop, plant it there. */
+  tryPlant(seed) {
+    if (seed.gone) return;
+    const p = seed.body.translation();
+    for (const poop of this.poops ?? []) {
+      if (poop.gone || poop.planted) continue;
+      const q = poop.mesh.position;
+      if (Math.hypot(q.x - p.x, q.z - p.z) > tuning.seed.plantReach) continue;
+      this.removeLoose(seed);
+      this.plantIn(poop);
+      return;
+    }
+  }
+
+  /** The seed takes root in the dung: it will become a seedling, then a flower. */
+  plantIn(poop) {
+    sfx.squelch(0.3);
+    sfx.glint();
+    // rooted: the poop stays put now, and it's no longer food
+    poop.held = null;
+    this.holdables.delete(poop);
+    this.nudgeables.delete(poop);
+    this.foods.delete(poop);
+    poop.holdToPick = false;
+    poop.onRollMove = undefined;
+    poop.onDragStart = poop.onDragMove = poop.onDragEnd = undefined;
+    if (poop.body.bodyType() !== RAPIER.RigidBodyType.Fixed) poop.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    this.synced = this.synced.filter((x) => x.body !== poop.body);
+    const plant = makePlant();
+    const q = poop.mesh.position;
+    plant.group.position.set(q.x, this.groundHeight(q.x, q.z) + 0.02, q.z);
+    plant.group.scale.setScalar(0.01);
+    this.scene.add(plant.group);
+    poop.planted = { t: 0, stage: 'seed', plant };
+    poop.name = 'planted poop';
+  }
+
+  /** Grow a planted poop's plant (game time); a full flower can be plucked and eaten. */
+  growPlant(poop, gameDt) {
+    const g = poop.planted;
+    const cfg = tuning.plant;
+    g.t += gameDt;
+    const { plant } = g;
+    if (g.stage === 'seed') {
+      plant.group.scale.setScalar(0.01);
+      if (g.t >= cfg.seedlingSec) {
+        g.stage = 'seedling';
+        sfx.glint();
+      }
+    } else if (g.stage === 'seedling') {
+      const k = Math.min(1, (g.t - cfg.seedlingSec) / ((cfg.flowerSec - cfg.seedlingSec) * 0.4));
+      plant.group.scale.setScalar(0.4 + 0.6 * k);
+      if (g.t >= cfg.flowerSec) {
+        g.stage = 'flower';
+        plant.seedling.visible = false;
+        plant.flower.visible = true;
+        plant.group.scale.setScalar(1);
+        sfx.chime(0.6);
+        this.addFlower(poop);
+      }
+    } else if (g.stage === 'flower' && plant.head.parent === plant.flower) {
+      plant.head.rotation.y += gameDt * 0.2; // turning slowly
+    }
+  }
+
+  /** The flower head: pluck it (press and hold) and feed it to the beest. */
+  addFlower(poop) {
+    const { plant } = poop.planted;
+    const head = plant.head;
+    head.updateWorldMatrix(true, false);
+    const at = head.getWorldPosition(new THREE.Vector3());
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z));
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.025).setDensity(100).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND)),
+      body,
+    );
+    const flower = {
+      name: 'flower',
+      body,
+      mesh: head,
+      onStem: true,
+      food: { kind: 'flower', amount: 1 },
+      onTap: () => {
+        sfx.glint();
+        head.rotation.z = 0.3;
+      },
+      onPick: () => {
+        if (!flower.onStem) return;
+        flower.onStem = false;
+        // plucked: the head comes away from the stem
+        const p = head.getWorldPosition(new THREE.Vector3());
+        this.scene.attach(head);
+        head.position.copy(p);
+        head.scale.setScalar(1);
+        body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+        this.synced.push({ body, object: head });
+        sfx.rustle(0.6);
+      },
+    };
+    this.holdable(flower, 0.12);
+    head.traverse((o) => (o.userData.entity = flower));
+    this.pickables.push(head);
+    this.foods.add(flower);
   }
 
   /** Height of whatever is underfoot at (x, z): straw, the box's rim, a fallen wall or the ground. */
@@ -992,7 +1191,7 @@ export class Session {
   removeLoose(ent) {
     ent.gone = true;
     ent.held = null;
-    this.scene.remove(ent.mesh);
+    ent.mesh.removeFromParent();
     this.synced = this.synced.filter((x) => x.body !== ent.body);
     this.pickables = this.pickables.filter((x) => x !== ent.mesh && x.parent !== ent.mesh);
     this.nudgeables.delete(ent);
@@ -1184,6 +1383,7 @@ export class Session {
             return;
           }
         }
+        if (poop.planted) this.growPlant(poop, gameDt);
         // left lying, it draws flies
         poop.age += gameDt;
         if (poop.age >= cfg.fliesAfterSec && poop.flies < cfg.maxFliesPerPoop) {
@@ -2450,6 +2650,7 @@ export class Session {
     this.updateHeld();
     for (const drop of this.blood ?? []) if (!drop.gone) drop.update();
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
+    if (this.seed && !this.seed.gone) this.seed.update();
     this.updateFlies(realDt, dt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);

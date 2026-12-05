@@ -16,6 +16,7 @@ export class Belly {
     this.hungrySec = 0; // how long it has been hungry
     this.gut = clamp(0.4 + 0.6 * traits.vigour); // gut health
     this.diet = { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 };
+    this.flowers = 0; // flowers eaten: each brings a new trait at evolution
     this.meals = 0;
     this.digesting = []; // { kind, left } meals on their way through
     this.dead = false;
@@ -47,6 +48,10 @@ export class Belly {
     if (!this.hungry) this.hungrySec = 0;
     for (const n of ['plant', 'animal', 'iron', 'calcium']) {
       if (food[n]) this.diet[n] += food[n] * amount;
+    }
+    if (kind === 'flower') {
+      this.flowers++;
+      this.traits.bloom = true; // a new trait waiting for evolution
     }
     if (kind === 'poop') {
       this.diet.poop++;
@@ -86,6 +91,7 @@ export class Belly {
       hunger: this.hunger.toFixed(2) + (this.hungry ? ` (hungry ${this.hungrySec.toFixed(0)}s)` : ''),
       gut: this.gut.toFixed(2),
       digesting: this.digesting.length,
+      ...(this.flowers ? { flowers: `${this.flowers} (new trait at evolution)` } : {}),
       diet: `plant ${d.plant.toFixed(1)} animal ${d.animal.toFixed(1)} iron ${d.iron.toFixed(1)} calcium ${d.calcium.toFixed(1)} poop ${d.poop}`,
     };
   }

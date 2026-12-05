@@ -169,6 +169,7 @@ export const tuning = {
     // What each food does. hunger: how much it fills; nutrients go into the diet tally.
     straw: { hunger: 0.4, plant: 1 },
     fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
+    flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -196,6 +197,20 @@ export const tuning = {
     maxWelts: 20,
     scaredSec: 2.5, // a fly tapped once flies off this long, then comes back
     size: 1.6, // scale of the fly model
+  },
+
+  seed: {
+    // The secret seed, under the straw once the box is flattened (all four walls down).
+    findRadius: 0.16, // rubbing the bare floor this close to it counts
+    hintRadius: 0.4, // closer than this, rubbing makes a faint glint
+    clearRadius: 0.1, // no straw tuft may lie this close to the rub
+    rubsToFind: 6, // changes of direction while rubbing on it
+    plantReach: 0.09, // drop the seed this close to a poop to plant it
+  },
+
+  plant: {
+    seedlingSec: 40, // game time from planting to a seedling
+    flowerSec: 100, // game time from planting to a flower
   },
 
   dirt: {

@@ -979,3 +979,78 @@ export function makeDirtSpot(seed = 1) {
   mesh.scale.set(1.4, 0.5, 1.1);
   return mesh;
 }
+
+/** The hidden seed: a glossy dark husk with a pale stripe. Origin at its centre. */
+export function makeSeed() {
+  const g = new THREE.Group();
+  const husk = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 4), ps1Lambert({ color: 0x3a2412, flatShading: false }));
+  husk.scale.set(1.6, 0.9, 1);
+  g.add(husk);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.0115, 0.0025, 3, 8), ps1Basic({ color: 0xe8d8a0 }));
+  stripe.rotation.y = Math.PI / 2;
+  stripe.scale.set(1, 0.9, 1);
+  g.add(stripe);
+  return g;
+}
+
+/**
+ * The plant that grows from a seed in dung: a seedling with two leaves, and later a
+ * strange flower in the manner of the Garden of Earthly Delights: a swollen pink pod on
+ * a tall stem, splitting into spiky petals around a glossy red-black heart.
+ * Returns { group, seedling, flower, head }: show seedling or flower by growth.
+ */
+export function makePlant() {
+  const green = ps1Lambert({ color: 0x5a7a2a });
+  const dark = ps1Lambert({ color: 0x3a5a1a });
+  const pink = ps1Lambert({ color: 0xe08a9a, flatShading: false });
+  const deep = ps1Lambert({ color: 0x6a0a1a, emissive: new THREE.Color(0x200004), flatShading: false });
+  const group = new THREE.Group();
+
+  const seedling = new THREE.Group();
+  const shoot = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.05, 4), green);
+  shoot.position.y = 0.025;
+  seedling.add(shoot);
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 3), green);
+    leaf.scale.set(1.6, 0.25, 0.8);
+    leaf.position.set(s * 0.014, 0.05, 0);
+    leaf.rotation.z = s * 0.4;
+    seedling.add(leaf);
+  }
+  group.add(seedling);
+
+  const flower = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.14, 5), green);
+  stem.position.y = 0.07;
+  stem.rotation.z = 0.08;
+  flower.add(stem);
+  for (const [s, y] of [
+    [-1, 0.04],
+    [1, 0.07],
+  ]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 3), dark);
+    leaf.scale.set(1.8, 0.2, 0.7);
+    leaf.position.set(s * 0.02, y, 0);
+    leaf.rotation.z = s * 0.5;
+    flower.add(leaf);
+  }
+  const head = new THREE.Group();
+  head.position.set(0.008, 0.145, 0);
+  const pod = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pink);
+  pod.scale.set(1, 1.2, 1);
+  head.add(pod);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.04, 4), pink);
+    petal.position.set(Math.cos(a) * 0.018, 0.018, Math.sin(a) * 0.018);
+    petal.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+    head.add(petal);
+  }
+  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), deep);
+  heart.position.y = 0.02;
+  head.add(heart);
+  flower.add(head);
+  flower.visible = false;
+  group.add(flower);
+  return { group, seedling, flower, head };
+}

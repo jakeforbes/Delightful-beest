@@ -578,3 +578,17 @@ export function yelp() {
   const t = ctx.currentTime;
   tone(t, 0.09, { freq: 1900, endFreq: 2600, type: 'triangle', gain: 0.08 });
 }
+
+/** Something precious found: a soft, bright little chime. */
+export function chime(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  [1318, 1760, 2637].forEach((f, i) => tone(t + i * 0.08, 0.9, { freq: f, endFreq: f, gain: 0.08 * strength }));
+}
+
+/** A faint glint, when rubbing close to something hidden. */
+export function glint() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 2900 + Math.random() * 400, gain: 0.025 });
+}

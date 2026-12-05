@@ -104,8 +104,8 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
      it tip outward and land flat with a thud (it creaks on the last taps).
   2. Once both sides are down, the front is loose: drag it toward you to pull it down. Let go
      past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
-  3. Also once both sides are down, the back wall falls to taps like the sides did, taking the
-     lid (hinged to it) down with it.
+  3. Also once both sides are down, the back wall falls to taps like the sides did. The lid's
+     hinge tears free and the lid topples off behind the box.
   Once a wall is down, the egg, the straw and the beest can leave the box on that side.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
@@ -244,6 +244,25 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
   with its eyes half closed, chirping; a stroke nudges it along the ground.
 
+#### The secret seed
+
+- Once the box is flattened (all four walls down), a seed is hidden at a random spot on the
+  floor of the box, under the straw.
+- To find it: clear the straw tufts away (none within `seed.clearRadius`) and rub the bare floor.
+  Within `seed.hintRadius` of the seed, rubbing makes a faint glint; right on it
+  (`seed.findRadius`), `seed.rubsToFind` changes of direction turn it up. It pops out of the
+  boards with a chime and a little burst of light.
+- The seed can be nudged and picked up. Dropped (or nudged) onto a poop (within
+  `seed.plantReach`), it takes root: the poop is stuck in place from then on and is no longer
+  food.
+- It grows in game time: a seedling with two leaves after `plant.seedlingSec`, and after
+  `plant.flowerSec` a strange flower in the manner of the Garden of Earthly Delights: a swollen
+  pink pod on a tall stem, split into spiky petals round a glossy red-black heart, slowly
+  turning.
+- Press and hold the flower to pluck it, and feed it to the beest (a hungry beest will also go
+  after it on its own). A flower is a little food (plant), and the beest will gain a new trait
+  when it evolves (5.7). For now the game records that it has eaten one.
+
 #### The bleeding finger
 
 - Pricking a finger on the lock's blade makes it bleed for up to `blood.bleedSec`. While it
@@ -313,6 +332,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
+| **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
 | **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
 The game records what the creature has eaten (straw, blood, bone) for its evolution.
@@ -335,6 +355,7 @@ The game records what the creature has eaten (straw, blood, bone) for its evolut
 
 - About `evolve.afterSec` after hatching, the creature grows into a larger form.
 - The form depends on what it ate most: straw, blood, bone or a mix.
+- If it has eaten a flower, it gains a new trait as it evolves (to be designed).
 - All its traits carry over.
 - For the prototype, show the differences in code (size, colour tint, asymmetry, how it moves)
   rather than drawing separate art for every combination.
@@ -448,6 +469,14 @@ in `src/tuning.js`.
 | `flies.scaredSec` | 2.5 | Real time |
 | `food.fly.hunger` | 0.05 | |
 | `dirt.perRoll` | 0.35 | |
+| `seed.findRadius` | 0.16 | |
+| `seed.hintRadius` | 0.4 | |
+| `seed.clearRadius` | 0.1 | |
+| `seed.rubsToFind` | 6 | |
+| `seed.plantReach` | 0.09 | |
+| `plant.seedlingSec` | 40 | |
+| `plant.flowerSec` | 100 | |
+| `food.flower.hunger` | 0.15 | |
 | `dirt.vigourPerRoll` / `.gutPerRoll` | 0.05 / 0.05 | |
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
