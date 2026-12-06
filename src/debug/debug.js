@@ -1,0 +1,133 @@
+// Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
+// Open with ?debug=1, or the small "dbg" button in the corner.
+
+import { STAGES } from '../game.js';
+import { TRAIT_PRESETS } from '../sim/traits.js';
+
+const SPEEDS = [1, 5, 20];
+
+export class Debug {
+  constructor(root, game) {
+    this.game = game;
+    this.log = [];
+    this.frames = 0;
+    this.fpsTime = 0;
+    this.fps = 0;
+
+    root.innerHTML = `
+      <button class="dbg-toggle">dbg</button>
+      <div class="dbg-panel" hidden>
+        <div class="dbg-row speeds">
+          ${SPEEDS.map((s) => `<button data-speed="${s}">${s}×</button>`).join('')}
+          <button data-reset>reset</button>
+        </div>
+        <div class="dbg-row">
+          <select data-stage>
+            ${Object.keys(STAGES)
+              .map((s) => `<option value="${s}">${s}</option>`)
+              .join('')}
+          </select>
+          <button data-jump>jump</button>
+        </div>
+        <div class="dbg-row">
+          <select data-traits>
+            ${Object.keys(TRAIT_PRESETS)
+              .map((s) => `<option value="${s}">${s}</option>`)
+              .join('')}
+          </select>
+          <button data-hatch>hatch as</button>
+        </div>
+        <div class="dbg-row">
+          <select data-evolve>
+            ${['straw', 'blood', 'calcium', 'sickly', 'flower'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-evolve-now>evolve on</button>
+        </div>
+        <div class="dbg-row">
+          <button data-merchant>merchant now</button>
+          <select data-ware>
+            ${['bell', 'thimble', 'candle'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-give>give</button>
+        </div>
+        <h4>state</h4>
+        <div class="dbg-kv" data-kv></div>
+        <h4>gestures</h4>
+        <div class="dbg-log" data-log></div>
+      </div>`;
+
+    this.panel = root.querySelector('.dbg-panel');
+    this.kv = root.querySelector('[data-kv]');
+    this.logEl = root.querySelector('[data-log]');
+    this.stageSel = root.querySelector('[data-stage]');
+
+    root.querySelector('.dbg-toggle').addEventListener('click', () => (this.panel.hidden = !this.panel.hidden));
+    root.querySelectorAll('[data-speed]').forEach((b) =>
+      b.addEventListener('click', () => this.setSpeed(Number(b.dataset.speed))),
+    );
+    root.querySelector('[data-reset]').addEventListener('click', () => game.reset());
+    root.querySelector('[data-jump]').addEventListener('click', () => game.goto(this.stageSel.value));
+    this.stageSel.addEventListener('change', () => game.goto(this.stageSel.value));
+    const traitSel = root.querySelector('[data-traits]');
+    const evoSel = root.querySelector('[data-evolve]');
+    root.querySelector('[data-evolve-now]').addEventListener('click', () => game.session?.debugEvolve(evoSel.value));
+    // the merchant comes at once, to this beest (or a fresh, evolving one)
+    root.querySelector('[data-merchant]').addEventListener('click', () =>
+      game.goto('merchant', { keepSession: game.stageName === 'hatchling' }),
+    );
+    const wareSel = root.querySelector('[data-ware]');
+    root.querySelector('[data-give]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.spawnWare(wareSel.value);
+    });
+    root.querySelector('[data-hatch]').addEventListener('click', () =>
+      game.goto('hatchling', { traits: TRAIT_PRESETS[traitSel.value] }),
+    );
+    this.shownStage = '';
+    // Touches on the debug panel must not reach the game.
+    root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+
+    game.gestures.listeners.add((name, detail) => this.addLog(`${name} ${detail}`));
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('debug') === '1') this.panel.hidden = false;
+    this.setSpeed(Number(params.get('speed')) || 1);
+  }
+
+  setSpeed(s) {
+    this.game.speed = s;
+    this.panel.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
+  }
+
+  addLog(text) {
+    const t = (this.game.gameTime % 1000).toFixed(1).padStart(5, ' ');
+    this.log.unshift(`${t}  ${text}`);
+    this.log.length = Math.min(this.log.length, 8);
+  }
+
+  update(realDt) {
+    this.frames++;
+    this.fpsTime += realDt;
+    if (this.fpsTime >= 0.5) {
+      this.fps = Math.round(this.frames / this.fpsTime);
+      this.frames = 0;
+      this.fpsTime = 0;
+    }
+    if (this.panel.hidden) return;
+    const g = this.game;
+    const rows = {
+      fps: this.fps,
+      stage: g.stageName,
+      speed: `${g.speed}×`,
+      'game time': g.gameTime.toFixed(1),
+      ...g.meters(),
+    };
+    this.kv.innerHTML = Object.entries(rows)
+      .map(([k, v]) => `<span>${k}</span><span>${v}</span>`)
+      .join('');
+    this.logEl.innerHTML = this.log.map((l) => `<div>${l}</div>`).join('');
+    if (this.shownStage !== g.stageName) {
+      this.shownStage = g.stageName;
+      this.stageSel.value = g.stageName;
+    }
+  }
+}
