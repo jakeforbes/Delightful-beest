@@ -28,16 +28,30 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
 
 - **Art:** textures and cut-outs taken from public-domain scans of *The Garden of Earthly Delights*
   (Bosch) and *The Triumph of Death* (Bruegel). Record every source in `ASSETS.md`.
-- **Renderer:** draw at a low internal resolution (about 240 × 426 in portrait) and scale up with
+- **Colour:** earthy and PS1-like, but with clear contrast: warm oak, cold blue-grey wrought
+  iron with a dull glint, bright straw, dark glossy dung (chocolate when healthy, bilious olive
+  when not). The final pass lifts contrast and saturation a little (`render.contrast`,
+  `render.saturation`).
+- **Renderer:** draw at a low internal resolution (480 pixels tall, about 220–300 wide in portrait) and scale up with
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
   and a limited colour palette.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
+- **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
+  narrow jaw) wearing the face from the Recueil d'Arras portrait of Bosch (c. 1550), projected
+  flat onto the front so the drawing stays legible; the pale soft cap from that drawing, grey
+  hair to his collar. A long dark wine-coloured coat buttoned down the front like the portrait's,
+  with a high collar, full skirts, rounded shoulders, bent sleeves and turned-back cuffs; old,
+  bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
+  a table, framed on his head and torso and lit by a warm lantern glow from the front.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
 - **Orientation:** portrait, so the phone can be held in one hand **(proposal)**.
-- **Input:** touch. On PC the mouse behaves exactly like one finger.
+- **Input:** touch. On PC the mouse behaves exactly like one finger. It's a one-finger game: with several
+  fingers on the glass, the newest is the finger. A second finger coming down ends the first
+  one's gesture (whatever it held is let go, and it makes no tap), and leaving the page with a
+  finger down lets go too, so input can never get stuck on a lost touch.
 - **Audio:** browsers block audio until the first tap, so the game opens with "tap to begin".
 - **Haptics:** use `navigator.vibrate` only as an extra. It works on Android but not on iPhones.
 
@@ -49,13 +63,16 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 |---|---|---|
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
-| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest |
-| **Drag** | Press on a loose object and move it; it follows the finger under physics | Lid, straw tufts, blood drop, bones, lock |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
+| **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
+| **Pick up** | Press and hold still for `input.holdMs`, then move (a firm poop needs no hold: press on it and move): the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
+| **Hold down** | Press and hold still on something that can't be picked up | With a bleeding finger, on flat wood or the ground: a pool of blood (5.5) |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
-- In the straw nest, the egg doesn't slide: each roll stroke turns it on its long axis with a
-  little drift. Each stroke gives a little resistance, with a straw rustle and the egg settling
-  at the end, which tells the player that slow, careful strokes are the intended way.
+- A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
+  the box in the direction of the stroke, shoving loose straw out of its way. The straw slows it
+  down, with a rustle, so it comes to rest where it's left. Slow, careful strokes give the most
+  control.
 - A rub doesn't move the egg. The egg stays held in place while it is being rubbed.
 
 ## 5. Session flow
@@ -68,6 +85,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 3 | The egg (incubation) | It hatches, breaks or burns |
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
+| 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | — | Death | Bosch's death lines, then tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -85,10 +103,32 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
 ### 5.2 The box
 
 - A closed wooden box with a rusty metal lock floats in an empty void.
-- Tapping the lock rattles it. After `lock.tapsToBreak` taps it breaks and falls to the ground,
-  where it lies as a loose physics object.
+- Tapping the lock rattles it. After `lock.tapsToBreak` taps it gives way with a dry mechanical
+  click (no ringing) and falls to the ground, where it lies as a loose physics object.
 - Dragging the lid swings it open on its hinge. Past `lid.openAngle` the lid stays open.
-- Inside the box is a straw lining, with an egg nestled in the straw.
+- Inside the box is a thin straw lining, shaped like a shallow bowl, with `straw.tufts` loose
+  tufts of straw on it and an egg nestled in the middle.
+- **The walls can come down,** in order:
+  1. The side walls: tapping one's inside face, or its top edge, `box.wallTapsToFall` times makes
+     it tip outward and land flat with a thud (it creaks on the last taps).
+  2. Once both sides are down, the front is loose: drag it toward you to pull it down. Let go
+     past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
+  3. Also once both sides are down, the back wall falls to taps like the sides did. The lid's
+     hinge tears free and the lid topples off behind the box.
+  Once a wall is down, the egg, the straw and the beest can leave the box on that side.
+- The tufts are physics objects: the egg pushes them about, and the player can tap them (they
+  rustle and hop), drag them and fling them. Later they're food (5.5).
+- **Roaches:** `roach.count` roaches hide under the straw, out of sight. Disturbing the straw near
+  one (tapping, dragging or rolling a tuft, or rubbing the floor, within `roach.disturbReach`)
+  sends it scurrying across the straw with a dry skitter to a new hiding place.
+  - **Tapped twice** (taps within `roach.quickSec` of each other) it **plays dead**: flips onto
+    its back, legs twitching, for `roach.playDeadSec`, then rights itself and scurries off.
+  - **Tapped `roach.tapsToSquish` times quickly** it's **squished** for good.
+  - Lying still (playing dead or squished), it can be **picked up** (press and hold) and carried
+    to the beest as food (`food.roach`). A hungry beest that is out hunting snaps up a roach
+    running loose too.
+  - Once the lid is open and a wall is down, a disturbed roach may instead (`roach.fleeChance`)
+    **run away** out through a fallen wall into the dark, gone for good.
 
 ### 5.3 The egg: hidden meters
 
@@ -98,7 +138,8 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 |---|---|---|
 | **Warmth** | Rubbing. Fades over time. | Purr, a warm glow |
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
-| **Turns** | Rolling, counted in half-turns of the egg | Straw rustle, the egg settling |
+| **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
+| **Rolled up / right** | The net direction of roll strokes on screen, in screen heights: up minus down, right minus left | A faint tint creeping into the shell |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -108,15 +149,24 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 - **Care:** a rub counts as a warm period if warmth ends up in the good range
   (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
   counted warm period.
-  - Care 1: the egg starts to stir.
-  - Care 2: the egg shakes as the creature inside moves.
+  - Care 1: the egg starts to stir: a small jolt every `egg.stirEverySec`.
+  - Care 2: the egg shakes as the creature inside moves, every `egg.shakeEverySec`.
+- Care is checked when a rub ends, so one long rub that goes past `warmth.cookStart` doesn't count.
 - **Cooking:** from `warmth.cookStart` there's a frying crackle, and the time spent cooking adds to
   Mania. From `warmth.cookHard` the crackle gets much louder.
-- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire and the egg and straw
-  burn up.
+- **Cooking shows:** smoke rises from the egg, and it browns. The browning stays: it's the tell
+  that the creature will be more manic.
+- **Smouldering (a last warning):** from `warmth.smoulder` the straw under the egg smoulders:
+  thick dark smoke rolls up from round it, sparks fly, the shell glows red and ticks and pops
+  in the heat. Leave it and it cools back down; rub on and it catches.
+- **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
+  from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
+  char black, the charred egg splits open on a few blackened little bones (a beaked skull and
+  some long bones), and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
-three or four times in a row starts cooking, and rubbing on past that starts the fire.
+three or four times in a row starts cooking, rubbing on past that makes it smoulder, and one more
+rub starts the fire.
 
 #### Taps and the tap streak
 
@@ -134,14 +184,35 @@ Taps on the egg are grouped into streaks:
 | 10 | Fatal at the 10th tap: the egg breaks |
 
 - Every tap makes a tapping sound and jostles the egg.
+- **Pieces of shell** (from breaking, hatching or burning) are loose physics objects: strokes nudge
+  them, and each tap chips one smaller (by `shell.shrinkPerTap`) until it crumbles to dust.
+- At the 4th tap of a streak there's a splurting sound and the egg sloshes. At the 7th the splurt
+  is louder, the shell cracks audibly and hairline cracks stay on it.
+- **Breaking (fail):** at the 10th tap the shell splits into pieces. Inside is a dead, unborn
+  creature lying in a spreading puddle of bloody yolk. The creature is a soft physics body: a
+  poke squishes it and makes it jolt with a squelch, and strokes nudge it through the straw. After
+  `fetus.pokesToPop` pokes it bursts, spraying red and white goo and leaving a deflated skin.
+  After `fail.breakToDeathSec`, Bosch returns (5.8).
 - **Scramble at hatching:** a little scramble gives a malformed, derpy creature. At
   `scramble.stillborn` or more, the egg hatches into a stillborn mess (fail).
 
 #### Hatching
 
 - Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
-  The timer starts when the lid opens. This gives a range of about 60–90 seconds.
-- Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+  The timer starts when the lid opens. It always hatches after about a minute (55–65 s), warmed
+  or not, unless it's overheated or tapped to pieces: warming is optional, but it shapes the
+  beest (Vigour, 5.4).
+- Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about a minute.
+- From the moment hatching starts, taps and rubs no longer shape the egg (a tap streak still
+  running is counted as finished).
+- **How it hatches:**
+  1. A little crack, and the egg shakes. Hairline cracks appear.
+  2. A pause of `hatch.pauseSec`.
+  3. A louder crack, and a piece of shell falls off the top, leaving a jagged hole with something
+     pale glinting inside. The egg twitches now and then.
+  4. The player taps the egg `hatch.tapsToOpen` times to break it open: each tap cracks it
+     further. If nobody taps, the creature breaks out by itself after `hatch.selfOpenSec`.
+  5. The shell falls away in pieces and the beest stands in the straw.
 
 ### 5.4 Traits at hatching
 
@@ -150,69 +221,653 @@ for the rest of the session, through evolution as well.
 
 | Trait | Comes from | 0 → 1 |
 |---|---|---|
-| **Vigour** | Care | Care 0: too weak to walk, dies soon after hatching (fail). Care 1: sickly, with a little cough. Care 2 or more: healthy. |
+| **Vigour** | Care | Care 0 (never warmed): **cold**: pale, grey-blue and bloodless, sickly, shivering, with thin cold peeps. Care 1: sickly, with a little cough. Care 2 or more: healthy. |
 | **Mania** | Time spent cooking, rubs beyond the good range | Calm → self-destructively manic |
 | **Wit** | Good tap streaks raise it; Scramble lowers it | No sense of self-preservation → clever |
 | **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
 | **Balance** | Too many Turns lowers it | Always stumbling → steady |
+| **Fireproof** | The egg heated until it smouldered (`warmth.smoulder`), and not burned | Fire can't kill it (5.5, fire in the straw) |
 
-- If the egg is never rolled (Turns = 0), the creature comes out lopsided.
+- If the egg is never rolled (less than one half-turn), the creature comes out lopsided.
 - If it is rolled too much (Turns over `turns.tooMany`), Balance drops in proportion to the excess.
+- Mania comes from `traits.maniaPerCookSec` per second spent cooking, plus
+  `traits.maniaPerHotRub` for each rub that ended in the cooking range.
+- A cooked egg also gives a browner beest (`traits.cookedPerCookSec`).
+- **Colour from rolling:** rolling the egg up makes the beest lighter, down darker; right makes
+  it bluer, left redder. The full shift takes `traits.colourPerScreen` screen heights of net
+  rolling in that direction. Rolling also counts toward Turns, so a strongly coloured beest
+  risks poor balance.
+- **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
+  unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
+- **Too weak (fail):** the beest can't stand: it lies on its side, trembling and peeping
+  faintly, and dies after `beest.weakDieSec`. (The egg no longer makes one: a neglected egg
+  hatches a cold beest instead. It's still in the debug presets.)
+
+#### How traits show
+
+| Trait | Look | Behaviour |
+|---|---|---|
+| **Vigour** low (sickly) | Pale, greenish skin | Head hangs; slower, lower, rarer hops; a small wet cough every `beest.coughEverySec` |
+| **Mania** high | Flushed skin, wide eyes with pinprick pupils | Restless: quick, frequent, bigger hops, jittering, fast head movements. Very manic (over 0.75): throws itself at the walls and batters its head against them |
+| **Wit** low (derpy) | Wandering, mismatched pupils, heavy lids, vacant head tilt | Hops in any direction, walls included, and bonks into them; slow blinks |
+| **Wit** high (clever) | Steady eyes | Turns away from walls; often stops to look up at the player |
+| **Symmetry** low (lopsided, malformed) | One bulging eye and one small one, a shrivelled wing stub, a crooked drooping beak, a skewed body, a twisted tail, one short leg | Leans to its short side and limps |
+| **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
+| **Cooked** | Browned skin | |
+| **Spots** (blood dabbed on the egg) | Dark red-brown spots over its body and head, more for more dabs (full at `traits.dabsForFullSpots`) | |
+| **Lightness** (rolled up/down) | Paler or darker skin | |
+| **Hue** (rolled right/left) | Bluer or redder skin | |
 
 ### 5.5 The hatchling
 
-- It hops, walks, limps or stumbles about like a newborn bird, depending on its traits.
-- **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
-  Bond meter, for later.)
-- **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
-  streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
-- **Hunger:** `hunger.firstAfterSec` after hatching, it gets hungry and whimpers. If it isn't fed
-  within `hunger.starveSec`, it dies of starvation. Each meal resets the hunger timer.
+**The first beest:** a small, naked, bird-headed imp, after the bird-headed hybrids in Bosch's
+*Garden of Earthly Delights*. A long dark beak, round staring eyes, a plump bare pinkish body,
+thin legs with bird feet, stubby featherless wings and a little pointed tail. It can grow into
+something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
+direction for its evolutions.
+
+Its look and movement vary with its traits (see "How traits show" in 5.4).
+
+- Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
+  a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
+- So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
+  with its eyes half closed, chirping; a stroke nudges it along the ground.
+
+#### The secret seed
+
+- Once the box is flattened (all four walls down), a seed is hidden at a random spot on the
+  floor of the box, under the straw.
+- To find it: clear the straw tufts away (none within `seed.clearRadius`) and rub the bare floor.
+  Within `seed.hintRadius` of the seed, rubbing makes a faint glint; right on it
+  (`seed.findRadius`), `seed.rubsToFind` changes of direction turn it up. It pops out of the
+  boards with a chime and a little burst of light.
+- The seed can be nudged and picked up. Dropped (or nudged) onto a poop (within
+  `seed.plantReach`), it takes root: the poop is stuck in place from then on and is no longer
+  food.
+- It grows in game time: a seedling with two leaves after `plant.seedlingSec`, and after
+  `plant.flowerSec` a strange flower in the manner of the Garden of Earthly Delights: a swollen
+  pink pod on a tall stem, split into spiky petals round a glossy red-black heart, slowly
+  turning.
+- Press and hold the flower to pluck it, and feed it to the beest (a hungry beest will also go
+  after it on its own). A flower is a little food (plant), and the beest will gain a new trait
+  when it evolves (5.7). For now the game records that it has eaten one.
+
+#### The bleeding finger
+
+- Pricking a finger on the lock's blade makes it bleed for up to `blood.bleedSec`. While it
+  bleeds, everything you press on gets a little smear of blood where you touched it: straw, the
+  box, the egg, the beest.
+- **Pooling blood:** while the finger bleeds, press and hold it on wood lying flat (the box
+  floor, a fallen wall, the lid lying down) or on the ground: drops fall and a pool of blood
+  spreads under it, to full size (`blood.poolRadius`) after `blood.poolGrowSec`. It uses up the
+  bleeding as it goes (a full pool, `blood.poolStanchSec` of it) and stops spreading when the
+  bleeding stops. Lift the finger and the pool is left: `blood.poolAmount` of a blood meal at
+  full size, less for a smaller one. A hungry beest within `food.seekRange` goes to it and laps
+  it up, head down, slurping, as it shrinks away; one whose beak is already beside it drinks if
+  it has room. Only `blood.maxPools` stay; the oldest soaks away. (A tap by its beak no longer
+  feeds it: too little to see.)
+
+#### Flies
+
+- **Swatting:** a fly has a target of `flies.tapRadius` round it and wins over what's behind it;
+  a tap within `flies.nearMiss` of one on screen still counts. The first tap scares it off; the
+  second kills it (one is enough while it's biting the beest).
+- A poop left lying for `poop.fliesAfterSec` draws flies out of the dark: one every
+  `poop.fliesEverySec`, up to `poop.maxFliesPerPoop` each. They buzz round it, and the drone gets
+  louder the more there are.
+- With `flies.tooMany` or more about, or once the beest is dirty (`flies.dirtyBeestDraws`), up to
+  `flies.maxBiters` of them go for the beest. Each bite (every `flies.biteEverySec`) makes it yelp
+  and raises a red welt on its skin; it gets sicklier (`flies.vigourPerBite`, `flies.gutPerBite`),
+  and its skin turns greener as its vigour drops.
+- Tap a fly and it zips off for `flies.scaredSec`, then comes back. Tap it again and it drops
+  dead, legs up: a dead fly can be picked up and fed to the beest.
+- Flies whose poop is gone or eaten drift off into the dark.
+
+#### The dark
+
+- Only a pool of warm light around the box (radius `dark.lightRadius`) is safe. Beyond it is
+  darkness, lit only by faint cold moonlight.
+- **The light spreads as the beest grows:** each evolution widens the pool of light (and the
+  dusk past it, the shadow hands' edge, and the play space's invisible walls) by
+  `dark.growPerEvolution` of its first size, spreading out over `dark.growSec`, and the yard view
+  pulls back by `dark.zoomPerEvolution`. Anything hidden in the dark (the mirror) that the
+  spreading light reaches comes to light, as under a candle.
+- While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
+  A clever beest turns back before the dark; a witless or manic one doesn't.
+- **The dark isn't quite black:** past the edge of the light the ground has a dim dusk of its
+  own, so the shadow hands, which are pure black, show against it.
+- **A warning at the edge:** out of the box and within `dark.warnDist` of the edge of the light,
+  a black hand rises slowly out of the ground just past the edge, out in the shadow, where it's
+  heading, fingers curling as if feeling for it; nearer still, a second. There's a faint stir out
+  in the dark, and the beest trembles. Back toward the box, they sink away.
+- In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
+  back to the light (on its own, or nudged there with strokes) they sink away again.
+- With the hands rising round it (after `dark.fleeAfterSec` in the dark), any beest, clever or
+  not, scrambles back toward the light, squawking; the player can help it with strokes.
+- After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
+  is heard off screen, echoing, then a crunch (fail: taken by the dark).
+- Once a wall is down the camera pulls back to show the dark around the box.
+- **The lure:** `lure.firstAfterSec` after hatching, and then every `lure.cooldownSec` after
+  the last one goes, a hand rises out of the dark `lure.pastEdge` past the edge of the light (in
+  view, inside the play space, never behind the box), holding up a little bronze bell. Once a
+  wall is down and the beest is idle, it rings it every `lure.ringEverySec`, the wrist shaking
+  and the bell glinting, for `lure.ringSec`. Like the player's bell, it calls the beest: each
+  ring draws it (chance `lure.heedChance`, up to `lure.contentResists` less for a content
+  beest), and it heads out toward it, into the dark, entranced: it doesn't scramble back from
+  the rising hands. Within `lure.grabReach` of the hand, out in the dark, it's taken (as by
+  the dark). To save it:
+  - **tap the hand**: it sinks away;
+  - **ring your own bell**: the lure is drowned out, the hand sinks, and the beest comes to
+    your bell instead;
+  - **bring a candle** (or a torch): its light drives the hand off;
+  - or stroke the beest back into the light.
+- **Temper: rubbed and poked.** The hatched beest keeps a hidden temper, from −1 (content and
+  docile) to +1 (cross and fierce), settling back toward nothing over `temper.settleSec`.
+  - **Rub it gently:** it leans into your finger, half-closes its eyes, chirps, and now and
+    then purrs. Each back-and-forth soothes it (`temper.perRub`). Rubbed back and forth too fast
+    (quicker than `temper.roughSec` a turn) it's rough handling: it squawks, and it annoys it a
+    little (`temper.perRough`) instead.
+  - **Poke it** (a tap): a squawk and a startled hop, as before, and it annoys it
+    (`temper.perPoke`). Cross past `temper.huffAbove`, it nips at the poking finger, and now and
+    then snorts a puff of breath (embers, for an ember-skinned beest).
+  - **Content:** it wanders less: it rests up to (1 + `temper.calmSlows`) times as long between
+    hops, hops shorter, and keeps nearer the middle of the light (`temper.calmStaysNear`). It's
+    docile: past `temper.docileBelow`, even a bestial or fighting beest leaves cherubs, lizards
+    and roaches alone unless it's hungry, and a second-form beest is slower to strike at
+    skeletons and hounds. It's harder to lure into the dark (5.5, the lure).
+  - **Cross:** restless, hopping more often; past `temper.fierceAbove` it goes after cherubs,
+    lizards and roaches even when fed, and a second-form beest strikes quicker.
+- **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
+  A hungry beest begs like a nestling every `hunger.begEverySec`: a run of quick, high cheeps,
+  beak agape, head up, wings aflutter and a little bounce. Once it has been hungry for half of
+  `hunger.starveSec` the begging turns to a small whimper every `hunger.whimperEverySec`. Food
+  held out within `hunger.eagerReach` of its beak makes it eager: it turns to it, gapes and
+  flutters, cheeps every `hunger.eagerBegEverySec` and hops after it. It also goes after food
+  lying within `food.seekRange`, and when it gets there it pecks it up and eats it. If it isn't fed within
+  `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
+  hunger down by that food's `hunger` value.
+- **Eating:** bring food to its beak (carry it there, or drop it nearby for it to find). If it's
+  hungry enough (hunger at least `hunger.fullBelow`) it snatches it: what it eats is gone,
+  drawn into its beak and gulped down. It chews for `food.chewSec`, with crunching, rustling or
+  wet chewing sounds depending on the food, and a lip-smack at the end. Then, if it's no
+  longer hungry, it's content: a burp (one time in `food.burpChance`) with its head tossed up,
+  or a soft purr for `food.purrSec`, eyes half shut. Still hungry, it cheeps for more.
+  Otherwise it turns its head away with a huff.
+- **Digestion:** each meal takes `gut.digestSec` to pass through. Meanwhile its belly gurgles
+  and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, with a strained little grunt,
+  breaks wind (a dry toot from a healthy gut, a wet sputter from a sick one) and leaves a
+  dropping behind it, then gives a small sigh of relief (and a chirp, if it's healthy): a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
+  health falls below `gut.sicklyBelow`.
+- **An evolved gut is slower:** before it evolves every meal comes out as a dropping; after the
+  first evolution only every other meal does, after the second about one meal in three
+  (`gut.poopsPerMeal`).
+- **Poop:** a firm log can be picked up and thrown away. It's easy to grab: it has a generous
+  target round it (`poop.grabRadius`) that wins over the straw, and there's no need to hold
+  still first: press on it and move. Thrown out past `poop.goneBeyond` (times the light's spread)
+  it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
+  it flat, and then it's stuck. A runny one is stuck from the start: taps only make a little
+  splurt.
+- **Rolling in it:** if the beest lands in a runny or squished poop it topples into the mess.
+  It gets dirty (`dirt.perRoll`, shown as smears of dung on its body), and its vigour and gut
+  health drop (`dirt.vigourPerRoll`, `dirt.gutPerRoll`).
+- **Gut health and diet** are tracked from the first meal: gut health starts from vigour, each
+  real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
+  (plant, animal, iron, calcium, and how much poop) will decide its evolution.
+
+#### Light and dark: the candle's reach, and what lies in the dark
+
+- **The play space grows with the light.** A candle set down out toward the edge of the light
+  pushes the edges of the play space out round its own light (up to `light.maxReach` from the
+  box): the invisible walls that keep loose things in view move out, things can be carried
+  further, and the yard view pulls back to take it all in (the fog pulls back with it). Carry
+  the candle out step by step and the space follows. Taken back in, the edges close in again.
+- **Hidden in shadow:** out in the dark lie things you can't see or touch until a candle's
+  light (or a dropped torch's, or a cherub garden's, or the spreading light of an evolution)
+  falls on them; then they appear with a soft chime. They're laid out at the start of every
+  run. To begin with, one:
+  - **A small mirror** (`mirror.hiddenAt` from the box, in a random direction): round glass in
+    a dark bronze rim with a handle. It glints now and then in the light. It can be nudged,
+    tapped, picked up and carried. Lying within `mirror.stareReach` of the beest (and the beest
+    not hungry), the beest stares into it: still, facing it, its head tilting slowly one way and
+    the other, with a soft chirp or peep now and then.
+- **Mushrooms:** a poop left untouched in the dark (out past the light round the box, in no
+  candle's light) for `mushroom.growSec` sprouts a mushroom, which grows over
+  `mushroom.sproutSec`: a clear mushroom shape, a thick cream stem with a skirt, a broad brown
+  domed cap with pale flecks overhanging dark gills, and a faint cold glow; the poop is rooted where it lies from then on. Tap the ripe mushroom to pluck it, or
+  press and hold to pick it up; it's food (`food.mushroom`). Each one eaten makes the next
+  evolution paler and spongier (5.7).
+- The shadowy hands keep away from a beest in a candle's light, and so does the warning at the
+  edge.
+
+#### The box decays
+
+After the beest's second evolution (`decay.startAfterSec` later, over `decay.sec`), whatever of
+the box the player hasn't smashed goes to rot: the boards darken and go damp and mossy, moss
+patches spread over them, and the bedding greens over as grass comes up through it. From
+`decay.fallAt` of the way, the walls still standing sag and fall flat one after another; from
+`decay.rotAt`, the boards (fallen walls and the lid) rot away, each into a low mound under moss
+and grass with a few rotten stubs in it: green space, where an apple core will take root as in a
+cherub's garden.
+
+#### Fire in the straw
+
+- **The candle's flame** is a small live fire: a blue root, a white core, a yellow and orange
+  teardrop and a halo of light, dancing and leaning, guttering when knocked, now and then
+  sending up a spark.
+- **Sparks:** a candle standing (not carried) within `candle.strawReach` of straw (the bedding
+  in the box, or a loose tuft) may drop a spark into it: a chance of
+  `candle.sparkChancePerSec` each second. Where it lands the straw **smoulders**: a glowing
+  coal, a thread of smoke, a quiet crackle, all growing. **Tap it** within `fire.smoulderSec`
+  to smother it (a hiss and a puff of steam).
+- **Fire:** left alone, it bursts into flame and spreads across the straw at
+  `fire.spreadPerSec` (to `fire.maxRadius`), roaring and lighting the box orange, with black
+  smoke. Loose tufts in it shrivel away in `fire.tuftBurnSec` (burnt straw is no food) and the
+  bedding chars. After `fire.burnSec` it has burned itself out; burnt straw won't catch again.
+- **The beest in the flames** panics, squawking, and leaps away from the fire's heart. In them
+  for `fire.burnBeestSec`, it burns:
+  - with no defence it dies (fail: burned);
+  - **fireproof** (heated in the egg until it smouldered, 5.4), it doesn't die: its skin turns
+    to charcoal, cracked all over with glowing seams that brighten and dim like a coal, and it
+    crackles faintly. From then on fire can't hurt it, and every `ember.belchEverySec` it
+    belches up an ember that arcs out of its beak; one that lands in straw sets it smouldering
+    one time in `ember.igniteChance`.
 
 #### Food
 
-| Food | How to get it | Supply |
-|---|---|---|
-| **Straw** | Drag a tuft out of the box to the creature | Runs out: the box holds `straw.tufts` tufts and the lining visibly thins with each one |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times so it breaks into a sharp edge. Tap the edge to prick your finger and a drop of blood appears on the metal. Drag the drop to the creature. | Unlimited, one drop per `blood.cooldownSec` **(proposal)** |
-| **Bone** | Left behind when a skeleton breaks (see 5.6). Drag a bone to the creature. | Depends on skeletons |
+| Food | How to get it | Gives | Supply |
+|---|---|---|---|
+| **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or, while bleeding, press and hold on wood or the ground to leave a pool of blood for it to lap up | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a few pools per prick, each up to `blood.poolAmount` |
+| **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
+| **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
+| **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
+| **Mushroom** | Grown from a poop left in the dark (5.5, light and dark); pluck it | A little plant; makes the next evolution pale and spongy | One per poop left in the dark |
+| **Dead moth** | Tap the moth that comes to the candle (5.7b) | A little more animal than a fly | One at a time, while there's a candle |
+| **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
+| **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
 The game records what the creature has eaten (straw, blood, bone) for its evolution.
 
 ### 5.6 Skeletons
 
-- The first skeleton arrives `skeleton.firstAfterSec` after hatching. It walks in from off screen
-  and heads for the creature.
-- **Grab:** if it reaches the creature, it grabs and yanks it, adding Injury. One skeleton alone
-  can't kill the creature.
-- **Poke or flick:** stuns it for `skeleton.stunSec`.
-- **Repeated taps or a fling:** break it into `skeleton.bones` loose bones.
-- **Bones:** tap one to turn it to dust. A bone can also be dragged to the creature as food. Bones
-  left lying around for `skeleton.reformSec` re-form into a new skeleton.
-- **More of them over time:** later skeletons walk in from the edges or rise out of the ground, one
-  every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once.
-- **Ignore them** and they drag the creature away off screen, killing it (fail).
+Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
+grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony arms reaching out.
+
+- **Arrival:** the first comes `skeleton.firstAfterSec` after hatching, walking in out of the
+  dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
+  some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
+- **Sneaky:** they move like cartoon sneaks: crouched low on bent knees, hunched forward, bony
+  claws held up in front, tiptoeing with high careful steps and a springy bounce. They come on in
+  short creeps, stopping between them to peer about, then close the last bit in a rush. They climb
+  over any wall still standing.
+- **Grab:** within `skeleton.grabReach` one seizes the beest and clings to its side, yanking at
+  it every `skeleton.yankEverySec`: each yank adds `skeleton.yankInjury` injury (shown as dark
+  red scratches) and makes it a little sicklier. One skeleton alone can't kill it (injury stops
+  at 0.9), and injury heals slowly (`skeleton.healPerSec`). While held it can't hop, eat, or be
+  taken by the dark.
+- **Dragged away (fail):** with two or more holding it, they drag it toward the dark at
+  `skeleton.dragSpeed`. Past `skeleton.dragAwayAt` from the box it's gone: a cry off in the
+  dark, then a crunch.
+- **Fighting back:**
+  - It takes `skeleton.tapsToStun` taps to stun one (a poke short of that only rattles it: it
+    jolts and keeps on), or a flick (a quick stroke). Stunned for `skeleton.stunSec`, it's
+    knocked back from the beest, swaying. When it comes round it sneaks away, glancing back over
+    its shoulder, for `skeleton.fleeSec`, then creeps back again.
+  - Tap a stunned one `skeleton.tapsToBreak` more times, or press and hold to pick
+    one up and fling it, and it falls apart into `skeleton.bones` loose bones and its **skull**.
+    Dropped without a flick, it's just dazed.
+- **The bannerman:** once `skeleton.banner.afterSpawns` skeletons have come, any new one may
+  (`skeleton.banner.chance`, one at a time) be a bannerman, as in Bruegel's Triumph of Death: a
+  skeleton in a dented iron kettle-hat, holding up a tattered dark red banner on a long pole.
+  He doesn't grab the beest; he comes to within `skeleton.banner.standOff` of it and plants
+  himself there, holding the banner high and beckoning, and while he stands the others come
+  `skeleton.banner.rallyRate` as often, `skeleton.banner.rallyExtra` more at once, gathering to
+  him out of the dark. He takes `skeleton.banner.tapsToStun` taps to stun and
+  `skeleton.banner.tapsToBreak` more to scatter (halved with the thimble), `skeleton.banner.hp`
+  of the beest's blows, more than one fall, and won't be charmed (a song only makes him reel).
+  **Tap his banner** (the cloth or the pole, not him) and it's torn from his grip with a snap of
+  old cloth: he's stunned, and just a skeleton now (no more rallying), and the banner falls
+  loose. It can be picked up and carried (see the shrine, below).
+- **Cherubs** (after the beest's second evolution, 5.7): `cherub.firstAfterSec` after it, and
+  then every `cherub.everySec` (`cherub.maxAlive` at a time), a cherub flutters down out of the
+  dark: a plump, pink, curly-haired infant with small white wings and a white sash, cooing. It
+  means the beest no harm. It picks a spot in the light, or out at its edge, and hovers low over it; left alone for
+  `cherub.gardenStartSec`, the ground under it starts to turn into a little green garden (turf,
+  grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
+  garden stays. A grown garden gives a soft green-gold light: within `cherub.gardenLight` of it
+  the dark can't take the beest, and, like a candle's, its light pushes the play space out.
+  - **Tap it:** the first tap startles it with a squeak: it flits off to another spot, and its
+    half-grown garden withers. `cherub.tapsToKill` taps in all kill it: it bursts into a puff of
+    white feathers and pink petals.
+  - **The beest:** a hungry one, or a fierce one (beastly, a hunter, or a second form that
+    burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
+    and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
+    (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **Hounds of Hell:** every `hound.cherubsPerHound`th cherub killed (by the player's taps, or
+  the beest snapping one up; a hound's own kills don't count) summons one, `hound.summonDelaySec`
+  later. The ground splits open at the edge of the light, toward the front or the sides, in a
+  jagged crack glowing red-hot, with flame and red smoke and a crack like thunder; a howl; and a
+  hound climbs up out of it. At most `hound.maxAlive` at once; a summoning owed waits for room.
+  - **The look:** after the lean hunting dogs that turn on the damned in the Hell panel of
+    Bosch's Garden of Earthly Delights. Gaunt and deep-chested with a waist tucked up high, ribs
+    showing through a faintly mottled hide, long thin legs, a long narrow muzzle full of teeth,
+    tall pointed ears, a whip of a tail, a spiked iron collar. The first is grey, the next green,
+    and so on by turns. Content, its eyes are a dull yellow, its ears up, its tail wagging; when
+    it turns, its eyes burn red, its ears go flat, its hackles bristle and its tail stiffens.
+  - **Two moods:** while the beest is fed and well, it hunts everything else: the nearest
+    skeleton, low cherub or lizard within `hound.huntRange`, run down at `hound.runSpeed` and
+    killed with a chomp and a growl (a skeleton breaks apart, dropping its skull and any torch;
+    a cherub bursts; a lizard is left dead), then worried for `hound.killEverySec`. With nothing
+    to hunt it prowls the light, sniffing. **When the beest is hungry, weak (vigour under
+    `hound.weakBelow`) or hurt (injury over `hound.hurtAbove`), it turns on it:** it creeps up,
+    head low and growling, circles just out of reach, and every `hound.biteEverySec` springs
+    from `hound.lungeRange` and bites: a scratch, a squawk, and the skeleton's yank injury plus
+    `hound.biteInjury` more. The hound's bites can kill: at an injury of 1 the beest is mauled to
+    death.
+  - **Fighting it:** each tap makes it yelp and flinch and takes one of its `hound.hp` (two with
+    the thimble). `hound.tapsToDriveOff` taps within `hound.tapWindowSec` (half with the
+    thimble) send it off yelping, tail tucked, into the dark for `hound.fleeSec`. A beest of the
+    second evolution fights a hound that has turned on it as it fights skeletons: burning,
+    pecking, tongue-lashing (blows from its hp), grabbing (it's thrown, hurt, and runs off), or
+    singing (it's calmed for `hound.charmSec`, whatever the beest's state). Killed, it sinks back
+    down through a new rift into the ground, in a gout of red smoke.
+- **Torchbearers:** `skeleton.torchChance` of the ordinary skeletons that walk in out of the dark
+  (never one clawing up out of the ground, nor a bannerman) carry a burning torch, a crooked stick
+  with a head of pitch-soaked rags, held up in the left hand and kept upright whatever the arm is
+  doing; it flickers, spits sparks and throws a real warm light round it as they come. Smashed
+  (tapped apart, flung, or broken by the beest), a torchbearer drops its torch, still burning:
+  - **It can start a fire:** landing with its head by straw (the bedding, or a loose tuft within
+    `torch.strawReach`), it sets the straw smouldering at once, and lying there it drops more
+    sparks (`torch.sparkChancePerSec`). Each spark is one the player can tap out (5.5, fire in
+    the straw); left, the fire spreads as from a candle's spark. On bare ground or wood it just
+    burns.
+  - It's a loose thing: tap it (it knocks about and showers sparks), roll it, or press and hold
+    to carry it, burning, anywhere, into the straw too. Burning, it lights a circle of
+    `torch.radius` like a candle's: the hands can't reach into it, it pushes the play space
+    out, and it brings hidden things to light.
+  - After `torch.burnSec` it dies down and goes out in a puff of smoke, leaving a charred stick
+    that crumbles to ash after `torch.charredSec`.
+  - (Only `torch.lights` real lights are shared among all the torches, carried and dropped: the
+    ones nearest the beest shine.)
+- **Skulls and the shrine:**
+  - **Skulls:** every smashed skeleton leaves its skull, which pops off and rolls. It's a loose
+    thing: tap it and it hops with a clack; press and hold to pick it up. The beest can eat it
+    (`food.skull`, calcium, with a bony crunch).
+  - **Stacking:** dropped within `shrine.stackReach` of another skull, or of a stack, a skull
+    goes on top of it, grinning out at the viewer. Picking any skull off a stack brings it down.
+    **Three lying still together** (all within `shrine.clusterReach` of one, or a stack of two
+    and one beside it) hop into a stack by themselves, and a beat later the altar rises.
+  - **The mausoleum altar:** a stack of `shrine.skullsForAltar` grinds up out of the ground,
+    shuddering and raising dust, as a little stone mausoleum: a tomb chest on a plinth with a
+    pitched-roofed tomb-house on top and a dark arched door, the three skulls set in a row on the
+    ledge in front. It's solid. Only one can be raised. From then on the skeletons are drawn to
+    it, not to the beest: any clinging to the beest let go, and they creep to it and kneel round
+    it (`shrine.gatherRadius`), bowing with their arms raised; a bannerman stands by it holding
+    his banner high.
+  - **The sewage shrine:** a poop dropped, thrown or lying within `shrine.absorbReach` of the
+    altar slides into it with a glug and is gone (no flies). After `shrine.poopsForShrine`, it
+    becomes a sewage shrine: brown sludge brims out of the door and slops down over the skulls,
+    green streaks run down the stone, which goes a sour green, and a brown pool spreads round
+    its foot, bubbling and gurgling now and then. It draws no flies.
+  - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
+    is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
+    its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
+    nothing to fetch they kneel round the shrine. Knocked about while carrying (stunned, picked
+    up, flung, smashed), a skeleton drops the poop where it stands.
+  - **The banner:** dropped (or thrown) within `shrine.flagReach` of the altar or shrine, the
+    torn banner is planted on its roof, stirring in the wind. Once it's a sewage shrine with the
+    banner planted, it always has a crew: while fewer than `shrine.crew` skeletons are about, a
+    new one claws up out of the ground beside it every `shrine.recruitSec`.
+  - Skeletons kneeling or at work can still be tapped, flung and smashed by the player, and
+    fought by the beest, as before.
+- **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
+  heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
+  itself together and stands up again.
 
 ### 5.7 Evolution
 
-- About `evolve.afterSec` after hatching, the creature grows into a larger form.
-- The form depends on what it ate most: straw, blood, bone or a mix.
-- All its traits carry over.
-- For the prototype, show the differences in code (size, colour tint, asymmetry, how it moves)
-  rather than drawing separate art for every combination.
+- When it has eaten `evolve.afterMeals` times, the beest evolves (once, for now): it stops,
+  curls up, trembles and glows for `evolve.changeSec` while a low drone rises, then comes out
+  `evolve.scale` times bigger with a deeper cry.
+- Everything it was born with (5.4) carries over. What changes comes from its **diet** (shares
+  of plant, animal and calcium; iron counts half as animal) and its **health**:
+  - **Straw (plant ≥ 0.35):** it stays a bird, and more so: a crest of quills, feathered wings
+    (a fan of separate tapering flight feathers, folded along its sides, spreading as it hops),
+    a fanned tail, a longer beak.
+  - **Blood (animal ≥ `evolve.dietThreshold`):** less of a bird: the beak shrinks back to a
+    toothy snout, ears grow, the wings wither, the tail grows long and bare, the skin reddens.
+  - **Calcium (≥ `evolve.dietThreshold`):** rigid: bony spines down its back, knobbly joints, a
+    hard angular hide; it hardly sways or squashes and hops lower.
+  - **Poor health** (vigour and gut, less welts, dirt, injury and poop eaten, below
+    `evolve.poorHealthBelow`): growth goes uneven, one to three of these: a distended limb (one
+    swollen, overlong leg, or one huge useless wing); a long neck too weak to lift its head,
+    which hangs nearly to the ground; or its beak falls off (and lies in the straw).
+  - **Mostly flies** (more than `evolve.frogShare` of its meals flies or moths): frog traits on
+    the same odd little demon, not a frog. Its beak stays, but a pale throat sac hangs under it,
+    breathing in and out and swelling for a rattling croak every `evolve.croakEverySec`; its
+    eyes bulge up out of its skull, one higher than the other; warts come up across its back in
+    a sickly olive, and its skin takes a sallow tinge; its thighs thicken and its toes grow long
+    and webbed; and it hops (further) rather than walks. It hunts with a **sticky tongue**: a
+    fly or moth within `evolve.tongueReach` gets the tongue shot out at it with a wet thwip, and
+    is reeled in stuck to the tip and eaten (or spat out if it isn't hungry). A hungry one
+    tongues dead flies and moths lying about too, and an idle one flicks its tongue now and then
+    (`evolve.tongueFlickEverySec`). Flies' nourishment is mostly animal, but a fly-eater grows
+    frog traits instead of beastly ones, and fewer feathers.
+  - **Mushrooms eaten** (each one `evolve.spongyPerMushroom`, up to 1): pale and spongy. Its
+    skin blanches toward a mushroom's off-white, its body puffs up soft, its hide is pitted all
+    over with pores, and it squashes like a sponge when it lands.
+  - **A cog eaten:** clockwork: a brass wind-up key in its back that turns as it goes, a cog
+    turning in a dark window in each flank, brass rivets, and a dry tick, tick.
+  - **Roaches eaten** (each one `evolve.bugPerRoach`, up to 1): bug traits: a dark glossy shell
+    of plates down its back, long whipping antennae from its brow, and a pair of thin extra legs
+    jutting from its flanks; more roaches, more of it. A roach first eaten after the first
+    evolution brings these out at the second.
+  - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
+    frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
+- **What the new form can do:**
+  - **Walk:** healthier than `evolve.walkHealth` (and without a distended limb), it walks with a
+    proper alternating stride instead of only hopping.
+  - **Sing:** healthy ones (vigour and gut at least 0.6), feathered or blooming ones especially,
+    and not beakless, now and then lift their heads and warble a short trilled song (every
+    `evolve.songEverySec`; a blooming one's song is higher and purer).
+  - **Hunt flies:** beastly ones, and clever healthy ones, stalk flies within
+    `evolve.huntRange`, leap at them and snap them out of the air (within `evolve.snapReach`),
+    eating them if hungry.
+- Every hop now has a crouch before take-off, legs kicking back in the air and reaching forward
+  to land.
+- The form gets a name for the debug panel, such as "bony, half-beastly, misgrown beest".
+- **Round two:** after `evolve.secondAfterMeals` more meals, it evolves again, `evolve.scale2`
+  bigger, and the strongest thing in its life so far shapes it, down one of nine paths. Each path
+  scores from what it has eaten in all, what it was born with and what has happened to it:
+
+  | Path | Comes from | The second form | Fights skeletons by |
+  |---|---|---|---|
+  | **Fire** | Ember skin (most), or fireproof | Ember fiend: black horns, a crest of living flame down its back, burning eyes, sparks | **Burning:** a gout of flame from its mouth; the skeleton comes apart in blackened bones (and the straw may catch) |
+  | **Ice** | Cold at hatching | Frost beest: pale blue, a ridge and crown of icicles, an icy beak, frosty breath | **Pecking**, and the peck freezes it, rimed and glittering, for `fight.freezeSec` |
+  | **Flight** | Feathered (straw) | High-flier: great wings of long separate flight feathers that fold at its sides and fan open and beat as it hops, a fanned tail | **Pecking** |
+  | **Flies** | Frog traits, flies and moths eaten | Toad-tongue: crowded with warts, sallow green, the tongue (it gets one if it had none) | **Slapping with its tongue** |
+  | **Mushroom** | Mushrooms eaten | Fungal beest: shelves of bracket fungus up its flanks, a mushroom cap on its head, spores | **Grabbing:** seized, shaken and flung |
+  | **Blood** | Beastly, blood drunk | Gnasher: tusks, a hump of muscle, raw red skin, hooked claws | **Pecking** (biting) |
+  | **Music** | The heavenly choir (most), or musical | Choir beest: a row of brass organ pipes up its back that thrum as it sings, a gold sheen | **Charming with song:** skeletons near it stop, sway with their arms up, and wander off into the dark |
+  | **Clockwork** | A cog eaten | Clockwork beest: brass plates, gears turning on its back and flanks, ticking | **Grabbing** |
+  | **Poop** | Poop eaten | Dung beest: crusted with dung, a stink rising, three flies circling it | **Grabbing** |
+
+- **Fighting back:** a second-evolution beest strikes at a skeleton within its reach
+  (`fight.reach`, by how it fights; one clinging to it first), every `fight.everySec`. Blows
+  take `fight.damage` of a skeleton's hit points (`skeleton.hp`); one that's left standing is
+  knocked back and stunned. Flung, a skeleton breaks where it lands (a bannerman instead loses
+  `fight.throwDamage`). Charmed ones dance for `fight.charmSec`, then go.
+- Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
+  be designed.
+
+### 5.7b The merchant
+
+`merchant.afterEvolveSec` (game time) after the beest first evolves, once it is calm (not
+eating, held, or in the dark), a merchant shuffles out of the dark
+behind the box: a red devil wound in dirty bandages. His sharp teeth, red lips, burning eyes and
+horns show through the wrappings, and here and there a glimpse of red skin; the rest is
+covered. While he's here only he, his shears and his wares take touches, and **the game pauses**:
+from his arrival until he turns to leave, nothing else moves and no timer runs (hunger,
+digestion, flies, skeletons, fire, growth), so there's time to read and choose.
+
+He says, a line at a time:
+
+> Is that a beest that ye han?
+> I can selle yow thynges to make it thryve.
+> I axe but a smal prys...
+> A fynger.
+> Ye nede but oon. So manye ye han to spare.
+
+Then he holds his shears out toward the player, snicking them open and shut, and asks
+(the text stays up, but taps go through it):
+
+> Be we acorded?
+
+- **Tap the shears:** the view closes in on the shears and the player's own hand, alone against
+  the dark (his hand isn't seen). The hand reaches out toward him, trembling; the shears turn and
+  come down over a finger (the ring finger, `merchant.snipFinger`; never the pointer), and snip:
+  a grinding scrape, a crunch and a wet click. The end of the finger drops away with a few drops;
+  no more than that. The stump bleeds for `blood.bleedSec`, like a pricked finger (5.5). He
+  chuckles:
+
+  > The bargayn is maad.
+  > Chees what yow liketh of my ware.
+
+  Three wares are laid out on a scrap of cloth: a **bell**, a **thimble** and a **candle**. Tap
+  one to take it; the others go back under his wrappings. He says:
+
+  > God yeve yow good day.
+
+  and walks back into the dark. The ware is dropped into the box.
+- **Tap his face instead:** he flinches back with a hiss, snatches the shears away and says
+
+  > Thou horeson! The devel fecche thy beest!
+
+  and leaves: no sale, no finger lost.
+
+#### The wares
+
+- **Bell:** a loose thing. A tap knocks it about and rings it; press and hold to pick it up,
+  and jiggle the finger (faster than `bell.jiggleRing` screen heights a second) to ring it. It
+  also rings when it lands hard. Wherever it rings, the beest heads there for `bell.callSec`
+  (it can be lured toward the walls, or into the dark).
+- **Thimble:** a tap, or press and hold, puts it on (a small thimble shows in the top corner).
+  With it on:
+  - skeletons take half the taps, rounded up: one to stun, two more to scatter;
+  - `thimble.tapsToBreakLock` taps on the fallen lock burst it open, with a clatter of iron, and
+    inside is a brass **cog**: a loose thing, and food. Eaten, it makes the next evolution
+    clockwork;
+  - the finger can't be pricked on the broken lock (and the bleeding stops);
+  - `thimble.tapsToSplinter` taps on any board of the box (a wall, standing or fallen, or the
+    lid) break it into splinters, which can be nudged and picked up. A wall broken away leaves
+    that side open, as a fallen one does; breaking the back wall drops the lid.
+- **Candle:** a loose thing that stays upright; press and hold to carry it. Its flame flickers
+  (and gutters when it's knocked or carried) and lights the ground round it. Within
+  `candle.radius` of it the grasping hands can't reach the beest, even out in the dark. After
+  `candle.mothAfterSec` a pale moth comes and spirals round the flame (another
+  `candle.mothEverySec` after each one is gone). A tap kills it and it drops: a dead moth is
+  food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
+  air like a fly. More on light later.
+
+#### The merchant again (5.7c)
+
+`merchant.secondAfterSec` (game time) after the beest's second evolution, once it's calm, the
+merchant comes back, with another bargain:
+
+> Ywis, the beest wexeth wel and faire.
+> Peraventure ye wolde chaffare with me?
+> A yifte of greet merveille, in eschaunge for but oon fynger that ye nede nat.
+
+then *Be we acorded?*, and so on as before (the same lines for the deal, the farewell and the
+curse). If the player agrees, the shears take another
+finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
+before. Poked in the face, he curses and goes, as before. His wares this time:
+
+- **Apple:** a big red apple (`apple.size`, bigger than the hatchling's head), food
+  (`food.apple`). The beest eats it in `apple.bites` bites, each a share of it: a pale scoop of
+  flesh, flecked with a pip, out of the side turned toward it, with a crunch. The apple stays
+  where it lies between bites (the beest comes back to it while it's hungry); only the last bite
+  counts as a meal (one dropping, not three). The last bite leaves the **core**: a pale waist of
+  flesh with the red skin at either end, the stalk, and pips showing. It's a loose thing to
+  carry.
+  - **Core and poop:** a core lying with a poop (dropped on it or within `apple.poopReach`,
+    either way round) takes root in it there and then, with a squelch: both sink into a little
+    mound of dark earth and a **sapling** springs up, a thin green stem with a few bright
+    leaves. Over `apple.growSec` it grows (a sapling for the first `apple.saplingShare` of
+    that) into a small apple tree.
+  - A core left lying for `apple.rootSec` in a cherub's garden (or the green over a rotted
+    board) takes root the same way.
+  - Grown, the tree lets an apple fall every `apple.fruitEverySec`, and each apple leaves a core
+    of its own.
+- **Kettle:** an iron kettle on three legs. Drop things into its mouth (anything carried, let go
+  over it) and they go in. Heated (a candle's flame within `kettle.heatReach`, a fire in the
+  straw or a smouldering spot under it, or a fiery beest sitting by it) for `kettle.cookSec`,
+  what's in it cooks into stew, one portion for each thing: it steams and bubbles. Press and hold
+  on it with stew in it and a portion is pulled out on your finger; feed it to the beest
+  (`food.stew`) and it grows `kettle.growPerStew` bigger (up to `kettle.maxGrowth`). Grown
+  `kettle.hatAtGrowth`, it takes the kettle and wears it upside down on its head, as a hat. With
+  no stew in it, press and hold picks the kettle up.
+- **Shovel:** carry it and let go over bare ground (not the box, not a fallen wall), or tap it
+  lying on bare ground, and it's driven in upright, blade down: the first spadeful, in a spray of
+  earth. Standing there, each tap on it digs again (it heaves up and bites back in), and the pit
+  of turned earth spreads. After `shovel.digsToOpen` it breaks through into the **abyss**: a black
+  mouth in a spill of fresh earth, a red glow and a dark red breath rising from far below, and a
+  hollow exhale. The shovel comes out and lies beside it. (Up to `shovel.maxHoles` holes; press
+  and hold pulls a standing shovel up.)
+  - Anything loose left lying over the hole falls in, tumbling and shrinking away, with a long
+    fading whistle and, long after, a faint thud: gone for good. A skeleton that walks onto it,
+    too.
+  - **The beest** falls in if it steps on it (fail: fell into the abyss). A clever one sees it
+    and turns away.
+  - **Lizards:** `lizard.firstAfterSec` after it opens, and then every `lizard.everySec`
+    (`lizard.chance`, up to `lizard.maxOut`), a lizard crawls out: it scuttles about near the
+    hole in darts and stops, and after `lizard.outSec` goes back down. A tap kills it, belly up,
+    and it's food (`food.lizard`); a hungry or fierce beest catches it like a cherub. Eaten, a
+    lizard gives the beest **reptile traits** at once: overlapping scales down its back, a frill
+    of skin round its neck, slit pupils, an olive tinge.
+
+#### The bell's song (a secret)
+
+- Every ring of the bell the beest hears makes it a little more **musical** (trait, by
+  `song.musicalPerRing`, up to 1); once it's a little musical, it sings a note back after a
+  ring.
+- After `song.ringsToStart` rings, when it's idle and not hungry, it starts a game of copying:
+  it faces you and sings a pattern of short and long notes (golden motes rising from its beak),
+  then looks up at you, waiting. Answer with the bell:
+  - a **short ring** is one strike (a tap on the bell);
+  - a **long ring** is the held bell jiggled for at least `song.longRingSec` (strikes closer
+    than `song.burstGapSec` run together into one note);
+  - a **pause** is the bell quiet for `song.pauseHeardSec` or more between notes; and when it's
+    been quiet for `song.answerEndSec`, the answer is over.
+- The three patterns, in order:
+  1. short
+  2. long, pause, short
+  3. long, pause, short short, pause, long
+- Right: a happy double chirp and a bounce, and after `song.nextSec` the next pattern. Wrong: a
+  puzzled squawk and a shake of the head, and it sings the same one again; after
+  `song.failsBeforeRest` wrong answers in a row, or no answer within `song.waitSec`, it rests
+  for `song.retrySec`.
+- All three answered: it gains the **heavenly choir**. A pale gold halo floats over its head,
+  shimmering, and from then on, every `evolve.songEverySec`, it lifts its head and a choir of
+  voices sings through it, swelling into a chord. Its game notes are sung by the choir too.
+- The beest doesn't wander off, or come to the bell's ring, while it's playing.
 
 ### 5.8 Death
 
-On any fail state, Bosch returns and says:
+On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
+(rocking, bobbing and stooping into each step at `stranger.walkSpeed`, slowing as he comes
+near), and stands beside the box, looking down into it, and says:
 
 > The beest is deed by thyn hond.
 > Bettre mote it fare in that other world.
 > God yeve thee good day.
 
-Then the player taps to restart.
+Then the view fades to black over `death.fadeOutSec`, and the new run fades in from black over
+`death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, starved, dragged away by skeletons.
+hatchling, taken by the dark, starved, dragged away by skeletons, burned in the straw, fell
+into the abyss.
 
 ## 6. Debug tools
 
@@ -221,26 +876,58 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - An overlay showing every hidden meter, trait, timer and the tap streak, updating live.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
-- Reset: back to the start of the box.
-- Jump to a stage: `?start=title|cutscene|box|egg|death` so far; `hatch`, `skeletons` and
+- Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
+  the stranger's gift, as after a death.
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|death` so far (`merchant`
+  starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
-- Trait presets, such as healthy, sickly, manic and lopsided, for testing the hatchling.
+- **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
+  flower or flies), five meals, and let it evolve at once.
+- **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle.
+- **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
+  thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
+  now** brings his second visit.
+- Trait presets for testing the hatchling: **hatch as** in the debug panel, or
+  `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
+  `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
 
 ## 7. Tuning (starting values)
 
-All times are in seconds of game time, so they speed up with the debug time-speed control.
+All times are in seconds of game time, so they speed up with the debug time-speed control, except
+those marked "real time" (presentation). Physics feel (how the egg and straw move) is also tuned
+in `src/tuning.js`.
 
 | Key | Value | Note |
 |---|---|---|
 | `lock.tapsToBreak` | 5 | |
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
+| `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
+| `dark.lightRadius` | 1.0 | Metres from the box's centre, before evolving |
+| `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
+| `dark.growSec` | 4 | Real time |
+| `dark.graceSec` | 3.2 | Real time |
+| `lure.firstAfterSec` | 180 | Game time from hatching |
+| `lure.cooldownSec` | 45–90 | Game time |
+| `lure.ringSec` / `.ringEverySec` | 12 / 0.9 | Game time / real time |
+| `lure.heedChance` / `.contentResists` | 0.85 / 0.75 | |
+| `lure.pastEdge` / `.grabReach` | 0.16 / 0.13 | m |
+| `temper.perRub` / `.perRough` / `.perPoke` | 0.05 / 0.03 / 0.18 | |
+| `temper.roughSec` | 0.09 | Real time |
+| `temper.settleSec` | 90 | Game time |
+| `temper.calmSlows` / `.calmStaysNear` | 1.2 / 0.3 | |
+| `temper.fierceAbove` / `.docileBelow` / `.huffAbove` | 0.4 / −0.3 / 0.5 | |
+| `temper.huffEverySec` | 3–6 | Real time |
+| `dark.fleeAfterSec` | 0.4 | Real time |
+| `dark.snatchSec` | 1.2 | Real time |
 | `lid.openAngle` | 100° | |
 | `warmth.perReversal` | 0.08 | |
 | `warmth.decayPerSec` | 0.012 | |
 | `warmth.goodMin` | 0.2 | |
 | `warmth.cookStart` | 0.75 | |
 | `warmth.cookHard` | 0.9 | |
-| `warmth.fire` | 1.0 | |
+| `warmth.smoulder` | 1.0 | A last warning |
+| `warmth.fire` | 1.25 | About one more rub past smouldering |
 | `care.minGapSec` | 15 | |
 | `tap.cooldownSec` | 10 | |
 | `tap.goodWit` | 0.05 | |
@@ -248,21 +935,209 @@ All times are in seconds of game time, so they speed up with the debug time-spee
 | `tap.veryHarmfulMin` | 7 | |
 | `tap.fatal` | 10 | |
 | `scramble.stillborn` | 4 | |
-| `hatch.baseSec` | 90 | |
-| `hatch.secPerCare` | 15 | |
-| `hatch.minSec` | 60 | |
+| `hatch.baseSec` | 65 | |
+| `hatch.secPerCare` | 5 | |
+| `hatch.minSec` | 55 | |
+| `hatch.pauseSec` | 4 | Real time; between the first crack and the hole |
+| `hatch.tapsToOpen` | 3 | |
+| `hatch.selfOpenSec` | 20 | Real time |
+| `fetus.pokesToPop` | 4 | |
 | `turns.tooMany` | 6 | Counted in half-turns |
+| `traits.maniaPerCookSec` | 0.08 | |
+| `traits.maniaPerHotRub` | 0.15 | |
+| `traits.symmetryPerScramble` | 0.2 | |
+| `traits.lopsidedSymmetry` | 0.35 | Symmetry if the egg was never turned |
+| `traits.balanceLossPerHalfTurn` | 0.12 | Beyond `turns.tooMany` |
+| `traits.cookedPerCookSec` | 0.07 | |
+| `traits.colourPerScreen` | 1 | Screen heights of net rolling for the full colour shift |
+| `shell.shrinkPerTap` | 0.7 | |
+| `shell.dustBelow` | 0.3 | Size at which a piece crumbles (4 taps) |
+| `beest.weakDieSec` | 12 | Real time |
+| `beest.coughEverySec` | 4–9 | Real time |
+| `beest.fallChance` | 0.7 | At balance 0 |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
 | `straw.tufts` | 8 | |
+| `input.holdMs` | 350 | Press-and-hold to pick up |
+| `box.frontFallsPastDeg` | 40 | |
+| `hunger.fullBelow` | 0.15 | |
+| `hunger.whimperEverySec` | 3–6 | Real time; once hungry for half of `hunger.starveSec` |
+| `hunger.begEverySec` | 2.5–5 | Real time; before that |
+| `hunger.eagerReach` | 0.4 | m from the beak to food held out |
+| `hunger.eagerBegEverySec` | 0.8 | Real time |
+| `food.burpChance` | 0.35 | Otherwise a purr |
+| `food.purrSec` | 1.6 | Real time |
+| `stranger.walkSpeed` | 1.1 | m/s, at the quick part of each step |
+| `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
+| `food.straw.hunger` | 0.4 | |
+| `food.blood.hunger` | 0.3 | |
+| `food.shell.hunger` | 0.2 | Per whole piece |
+| `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
+| `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `roach.count` / `.size` | 2 / 1.3 | |
+| `roach.disturbReach` | 0.14 | m |
+| `roach.speed` | 0.4 | m/s |
+| `roach.tapsToPlayDead` / `.tapsToSquish` | 2 / 5 | |
+| `roach.quickSec` | 2.5 | Real time between taps |
+| `roach.playDeadSec` | 15 | Game time |
+| `roach.fleeChance` | 0.5 | Per scurry, once it can get out |
+| `food.reach` | 0.12 | |
+| `food.seekRange` | 0.45 | |
+| `gut.digestSec` | 25 | |
+| `gut.poopsPerMeal` | 1 / 0.5 / 0.34 | Before evolving / after the first / after the second |
+| `gut.gurgleEverySec` | 3–7 | Real time |
+| `gut.sicklyBelow` | 0.5 | Also: below this a dropping is runny |
+| `blood.bleedSec` | 25 | Real time |
+| `blood.poolGrowSec` | 1.5 | Real time, held down |
+| `blood.poolRadius` | 0.07 | m, full size |
+| `blood.poolAmount` | 1 | Of a blood meal, full size |
+| `blood.poolStanchSec` | 6 | Of the bleeding, per full pool |
+| `blood.maxPools` | 4 | |
+| `poop.tapsToSquish` | 3 | |
+| `poop.goneBeyond` | 1.7 | Metres from the box, times the light's spread |
+| `poop.grabRadius` | 0.085 | m |
+| `poop.fliesAfterSec` | 30 | |
+| `poop.fliesEverySec` | 12 | |
+| `poop.maxFliesPerPoop` | 2 | |
+| `flies.tooMany` | 6 | |
+| `flies.dirtyBeestDraws` | 0.3 | |
+| `flies.maxBiters` | 3 | |
+| `flies.biteEverySec` | 3–6 | Real time |
+| `flies.vigourPerBite` / `.gutPerBite` | 0.015 / 0.01 | |
+| `flies.scaredSec` | 2.5 | Real time |
+| `food.fly.hunger` | 0.05 | |
+| `dirt.perRoll` | 0.35 | |
+| `seed.findRadius` | 0.16 | |
+| `seed.hintRadius` | 0.4 | |
+| `seed.clearRadius` | 0.1 | |
+| `seed.rubsToFind` | 6 | |
+| `seed.plantReach` | 0.09 | |
+| `plant.seedlingSec` | 40 | |
+| `plant.flowerSec` | 100 | |
+| `food.flower.hunger` | 0.15 | |
+| `dirt.vigourPerRoll` / `.gutPerRoll` | 0.05 / 0.05 | |
+| `egg.stirEverySec` | 4–7 | Care 1 |
+| `egg.shakeEverySec` | 1.5–3 | Care 2 |
+| `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
+| `fail.burnSpreadSec` | 2.5 | Real time |
+| `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
+| `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
+| `skeleton.walkSpeed` | 0.16 | m/s |
+| `skeleton.torchChance` | 0.33 | Of ordinary skeletons walking in |
+| `hound.cherubsPerHound` / `.maxAlive` | 3 / 2 | |
+| `hound.summonDelaySec` | 3 | |
+| `hound.size` / `.hp` | 1.3 / 10 | |
+| `hound.prowlSpeed` / `.runSpeed` / `.stalkSpeed` / `.lungeSpeed` | 0.13 / 0.6 / 0.1 / 1.3 | m/s |
+| `hound.lungeRange` / `.biteReach` / `.huntRange` | 0.38 / 0.11 / 1.8 | m |
+| `hound.biteEverySec` / `.biteInjury` | 2.5 / 0.1 | |
+| `hound.killEverySec` | 3 | |
+| `hound.weakBelow` / `.hurtAbove` | 0.35 / 0.5 | Vigour / injury that turn it on the beest |
+| `hound.tapsToDriveOff` / `.tapWindowSec` | 3 / 3 | Window in real time |
+| `hound.fleeSec` / `.charmSec` | 8 / 10 | |
+| `torch.burnSec` / `.charredSec` | 30 / 12 | |
+| `torch.sparkChancePerSec` | 0.6 | Per second, lying by straw |
+| `torch.strawReach` | 0.1 | m |
+| `torch.radius` | 0.4 | m |
+| `torch.lightIntensity` / `.lights` | 1.3 / 2 | |
+| `skeleton.grabReach` | 0.12 | |
+| `skeleton.yankEverySec` | 2.5 | Real time |
+| `skeleton.yankInjury` | 0.12 | |
+| `skeleton.tapsToStun` | 2 | Half, rounded up, with the thimble |
+| `skeleton.hp` | 3 | Against the beest's blows |
+| `skeleton.banner.*` | chance 0.3 after 3 spawns; hp 12; taps 4 + 8; stand-off 0.5 m; rally ×0.45 time, +2 | |
+| `thimble.tapsToBreakLock` | 6 | |
+| `food.cog` | hunger 0.05, iron 0.5 | |
+| `evolve.secondAfterMeals` / `.scale2` | 6 / 1.2 | |
+| `cherub.firstAfterSec` / `.everySec` / `.maxAlive` | 25 / 50 / 1 | Game time, after the second evolution |
+| `cherub.gardenStartSec` / `.gardenSec` / `.gardenRadius` | 4 / 14 / 0.2 | |
+| `cherub.tapsToKill` / `.huntRange` / `.snapReach` | 3 / 0.7 / 0.17 | |
+| `cherub.gardenLight` / `.gardenGlow` | 0.5 m / 1.0 | |
+| `decay.startAfterSec` / `.sec` / `.fallAt` / `.rotAt` | 20 / 150 / 0.45 / 0.8 | Game time |
+| `flies.tapRadius` / `.nearMiss` | 0.08 m / 0.045 screen heights | |
+| `food.cherub` | hunger 0.4, animal 0.5 | |
+| `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
+| `food.apple` / `.stew` / `.lizard` | hunger 0.6, plant 1 (the whole apple) / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
+| `apple.size` / `.bites` | 2.2 / 3 | |
+| `apple.poopReach` | 0.09 | m |
+| `apple.saplingShare` | 0.35 | Of `apple.growSec` |
+| `apple.rootSec` / `.growSec` / `.fruitEverySec` | 20 / 60 / 45 | Game time |
+| `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
+| `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
+| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
+| `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time |
+| `fight.everySec` | 2.2 | Game time |
+| `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
+| `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |
+| `fight.throwDamage` / `.freezeSec` / `.charmSec` | 4 / 5 / 4 | |
+| `skeleton.tapsToBreak` | 3 | More taps once stunned; half, rounded up, with the thimble |
+| `dark.warnDist` | 0.32 | m from the edge of the light |
+| `skeleton.dragSpeed` | 0.12 | m/s |
+| `skeleton.dragAwayAt` | 1.6 | |
+| `skeleton.riseChance` | 0.5 | |
+| `skeleton.healPerSec` | 0.01 | |
 | `skeleton.stunSec` | 3 | |
 | `skeleton.bones` | 6 | |
 | `skeleton.reformSec` | 30 | |
 | `skeleton.spawnEverySec` | 45 | |
 | `skeleton.maxAlive` | 4 | |
-| `evolve.afterSec` | 300 | |
+| `evolve.afterMeals` | 5 | Meals before it evolves |
+| `evolve.scale` | 1.35 | |
+| `evolve.changeSec` | 3.5 | Real time |
+| `evolve.poorHealthBelow` | 0.55 | |
+| `evolve.dietThreshold` | 0.25 | |
+| `evolve.walkHealth` | 0.5 | |
+| `evolve.walkSpeed` | 0.14 | m/s |
+| `evolve.songEverySec` | 8–16 | Real time |
+| `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
+| `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
+| `light.maxReach` | 1.9 | m from the box |
+| `song.ringsToStart` / `.musicalPerRing` | 5 / 0.1 | |
+| `song.shortSec` / `.longSec` / `.gapSec` / `.pauseSec` | 0.18 / 0.8 / 0.25 / 0.9 | Real time: its singing |
+| `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
+| `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
+| `mirror.hiddenAt` / `.stareReach` | 1.45 / 0.3 | m |
+| `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
+| `food.mushroom` | hunger 0.25, plant 0.3 | |
+| `evolve.spongyPerMushroom` | 0.5 | |
+| `evolve.bugPerRoach` | 0.5 | |
+| `candle.sparkChancePerSec` | 0.08 | Game time |
+| `candle.strawReach` | 0.12 | m |
+| `fire.smoulderSec` | 5 | Game time to tap it out |
+| `fire.spreadPerSec` / `.maxRadius` | 0.12 / 0.9 | m/s, m |
+| `fire.burnSec` | 14 | Game time |
+| `fire.tuftBurnSec` | 1.5 | Game time |
+| `fire.burnBeestSec` | 1.5 | Game time in the flames |
+| `ember.belchEverySec` | 10–20 | Real time |
+| `ember.igniteChance` | 0.3 | |
+| `evolve.tongueReach` | 0.42 | m |
+| `evolve.tongueFlickEverySec` | 6–12 | Real time |
+| `evolve.croakEverySec` | 7–14 | Real time |
+| `skeleton.fleeSec` | 2.5–4 | Real time |
+| `traits.dabsForFullSpots` | 6 | |
+| `food.bone.hunger` | 0.25 | Calcium |
+| `food.skull.hunger` / `.calcium` | 0.3 / 1.2 | |
+| `shrine.stackReach` | 0.07 | m |
+| `shrine.skullsForAltar` | 3 | |
+| `shrine.clusterReach` | 0.13 | m |
+| `shrine.gatherRadius` | 0.24 | m |
+| `shrine.absorbReach` | 0.16 | m |
+| `shrine.poopsForShrine` | 2 | |
+| `shrine.pickReach` / `.deliverReach` | 0.06 / 0.18 | m |
+| `shrine.workSpeed` | 1.3 | Times `skeleton.walkSpeed` |
+| `shrine.flagReach` | 0.2 | m |
+| `shrine.crew` | 3 | |
+| `shrine.recruitSec` | 8 | Game time |
+| `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
+| `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
+| `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
+| `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
+| `bell.callSec` | 5 | Game time the beest heads for the ring |
+| `thimble.tapsToSplinter` | 3 | Per board |
+| `candle.radius` | 0.55 | m |
+| `candle.lightIntensity` | 1.6 | |
+| `candle.mothAfterSec` / `.mothEverySec` | 15 / 30 | Game time |
 
 ## 8. Open questions
 
@@ -270,3 +1145,6 @@ All times are in seconds of game time, so they speed up with the debug time-spee
 - How do injuries from skeletons show on the creature, and do they heal?
 - What does each diet's evolved form look like, and what does it do differently?
 - Does Bond (affection from rubbing) affect anything in this prototype?
+- Does the merchant come again (with other wares, for another finger), and does the curse of a
+  spurned merchant do anything? Fewer fingers could mean weaker taps, or smears of blood.
+- Light: the candle is the first light the player can move. What else does light do?
