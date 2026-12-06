@@ -218,6 +218,8 @@ export const tuning = {
     lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
+    wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
+    milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
     gutPerMeal: 0.02, // a real meal settles the gut a little
     reach: 0.12, // how close food must come to its beak to be eaten
@@ -352,6 +354,12 @@ export const tuning = {
     singerSpotNear: 0.45, // m: a cherub drawn by its singing tends a spot this near it
     huntRange: 0.7, // a hungry or fierce beest goes after one this near
     snapReach: 0.17, // and snaps it up this near its beak
+    flowerAfterGardens: 1, // once this many gardens have grown, a poop lying about draws a swarm
+    flowerSwarm: 3, // cherubs in the swarm, come one after another
+    flowerRing: 0.07, // m: the ring they circle the poop in
+    flowerHeight: 0.1, // m above it
+    flowerBlessSec: 6, // game time circling it (with two or more of them) before it's turned to flowers
+    flowerEverySec: 25, // game time after one blessing before the next swarm
   },
 
   apple: {
@@ -497,12 +505,47 @@ export const tuning = {
     holyChime: 0.5, // the bell rung
     holyFruit: 1, // an apple eaten to the core, or falling from a tree
     holyTree: 2, // an apple tree sprouting
+    holyFlower: 1, // a poop turned to flowers by the cherubs
     holySong: 1, // the beest singing
     holyWadeSec: 0.1, // each second (game time) the beest wades in its pool
     holyChoir: 3, // the beest gaining the heavenly choir
     zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
     heals: 0.03, // injury healed a second (game time), standing in its pool
     calms: 0.02, // and toward content
+  },
+
+  bone: {
+    // The age of bone: the skin refused, the skeletons farm (5.6 in the design doc)
+    plots: 10, // the wheat field: two rows of plots beside the altar
+    plotSpacing: 0.11, // m between plots
+    fieldOut: 0.32, // m from the altar, out away from the box, to the field's middle
+    tillSec: 2.5, // game time a skeleton kneels at a bare plot, tilling and sowing it
+    growSec: 40, // game time a sown plot takes to ripen
+    stubbleSec: 12, // game time cut stubble lies before the plot can be sown again
+    reaperAt: 6, // ripe plots that summon the reaper
+    reaperEverySec: 45, // game time before it can come again, after it leaves or falls
+    reaperSize: 1.9, // times an ordinary skeleton
+    reaperRiseIn: 0.2, // m in from the field's middle, toward the box, that it rises
+    reaperSpeed: 0.09, // m/s (real time)
+    reaperReach: 0.22, // m: the sweep of its scythe
+    reaperSwingSec: 1.4, // real time
+    reaperHurt: 0.35, // injury to the beest caught in the sweep
+    reaperHp: 10, // taps to bring it down (a thimbled finger counts double)
+    reaperTapsToDriveOff: 4, // taps within tapWindowSec drive it back into the earth
+    tapWindowSec: 2.5, // real time
+    sheafFireReach: 0.07, // m: a sheaf this close to fire catches
+    sheafBurnSec: 4, // game time a sheaf burns before it's ash
+    cowAt: 6, // sheaves cut, all told, before the cow comes
+    cowSize: 1.0,
+    cowSpeed: 0.05, // m/s (real time)
+    cowGrazeSec: 4, // game time it grazes a plot or a sheaf
+    milkReach: 0.12, // m from its udder for a hungry beest to drink
+    milkEverySec: 20, // game time between drinks
+    guardChance: 0.3, // share of ordinary skeletons walking in that come as guards (helmet and sword)
+    guardSpeed: 1.6, // times an ordinary skeleton's walk
+    guardPatrol: 0.22, // m: the ring they walk round the beest
+    guardRange: 0.4, // m: a cherub this near the beest is cut down
+    swingSec: 0.6, // real time
   },
 
   frog: {
@@ -523,6 +566,9 @@ export const tuning = {
     tapsToShoo: 4, // quick pokes (within tapWindowSec) that send it off
     tapWindowSec: 3, // real time
     leaveAfterSec: 90, // game time with no flies about before it leaves
+    fountainHopEverySec: 0.5, // game time between hops on its way over to the Fountain of Life's pool
+    fountainPaddleSec: 7, // and, living in it, between hops about the pool
+    fountainSink: 0.02, // m it sits down in the water (grown; scales with it)
   },
 
   torch: {

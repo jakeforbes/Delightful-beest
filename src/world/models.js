@@ -3090,6 +3090,273 @@ export function makeFlame() {
 }
 
 /**
+ * A plot of the skeletons' wheat: a square of dark tilled earth, and on it a little stand of
+ * stalks with bearded ears, green when young, gold when ripe. Feet at y = 0. userData: soil,
+ * stalks (a group: scale it to grow), stalkMat and earMat (to colour as it ripens).
+ */
+export function makeWheatPlot(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.1), ps1Lambert({ color: 0x3a2a1a }));
+  soil.position.y = 0.004;
+  g.add(soil);
+  for (let i = 0; i < 4; i++) {
+    const furrow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.004, 0.006), ps1Lambert({ color: 0x2a1c10 }));
+    furrow.position.set(0, 0.009, -0.035 + i * 0.023);
+    g.add(furrow);
+  }
+  const stalks = new THREE.Group();
+  stalks.position.y = 0.008;
+  g.add(stalks);
+  const stalkMat = ps1Lambert({ color: 0x6a9a3a });
+  const earMat = ps1Lambert({ color: 0x8aaa4a });
+  for (let i = 0; i < 9; i++) {
+    const x = -0.032 + (i % 3) * 0.032 + (r() - 0.5) * 0.012;
+    const z = -0.032 + Math.floor(i / 3) * 0.032 + (r() - 0.5) * 0.012;
+    const h = 0.1 + r() * 0.03;
+    const stalk = new THREE.Group();
+    stalk.position.set(x, 0, z);
+    stalk.rotation.set((r() - 0.5) * 0.15, 0, (r() - 0.5) * 0.15);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.002, h, 3), stalkMat);
+    stem.position.y = h / 2;
+    stalk.add(stem);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.006, 4, 3), earMat);
+    ear.scale.set(0.7, 2.6, 0.7);
+    ear.position.y = h + 0.012;
+    stalk.add(ear);
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 3), earMat);
+    beard.position.y = h + 0.03;
+    stalk.add(beard);
+    stalks.add(stalk);
+  }
+  g.userData = { soil, stalks, stalkMat, earMat };
+  return g;
+}
+
+/** A sheaf of cut wheat, bound round its middle: gold stalks, the bearded ears at one end. Along x. */
+export function makeSheaf(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const straw = ps1Lambert({ color: 0xd8b050 });
+  const ears = ps1Lambert({ color: 0xc89838 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rr = 0.006 + r() * 0.008;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.13, 3), straw);
+    stalk.rotation.z = Math.PI / 2 + (r() - 0.5) * 0.15;
+    stalk.position.set(-0.01, Math.cos(a) * rr, Math.sin(a) * rr);
+    g.add(stalk);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.006, 4, 3), ears);
+    ear.scale.set(2.4, 0.8, 0.8);
+    ear.position.set(0.065, Math.cos(a) * rr * 1.6, Math.sin(a) * rr * 1.6);
+    g.add(ear);
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 3, 8), ps1Lambert({ color: 0x8a6a30 }));
+  band.rotation.y = Math.PI / 2;
+  g.add(band);
+  return g;
+}
+
+/**
+ * Arm a skeleton as a guard: a dented iron helmet with a nose-guard, and a short sword in its
+ * right hand. userData.sword (to swing).
+ */
+export function armGuard(g) {
+  const p = g.userData;
+  const iron = ps1Phong({ color: 0x6a6a6e, specular: 0x9a9aa0, shininess: 40 });
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), iron);
+  helm.position.set(-0.002, 0.008, 0);
+  helm.scale.set(1.05, 1.0, 1.05);
+  p.skull.add(helm);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.004, 3, 10), iron);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(-0.002, 0.008, 0);
+  p.skull.add(rim);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.006), iron);
+  nose.position.set(0.04, -0.004, 0);
+  p.skull.add(nose);
+  // the sword, in the right hand, pointing out along the forearm
+  const sword = new THREE.Group();
+  sword.position.set(0, -0.09, 0);
+  p.elbows[1].add(sword);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.025, 4), ps1Lambert({ color: 0x3a2a1a }));
+  sword.add(grip);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.04), iron);
+  guard.position.y = -0.014;
+  sword.add(guard);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.11, 0.012), ps1Phong({ color: 0xb8b8c0, specular: 0xffffff, shininess: 70 }));
+  blade.position.y = -0.072;
+  sword.add(blade);
+  g.userData.sword = sword;
+  return g;
+}
+
+/**
+ * The reaper: a giant skeleton in a ragged hooded robe, carrying a scythe, a long crooked snath
+ * with a great curved blade. Built on a skeleton (makeSkeleton), so it poses the same. userData
+ * adds scythe (in its right hand).
+ */
+export function makeReaper() {
+  const g = makeSkeleton();
+  const p = g.userData;
+  const cloth = ps1Lambert({ color: 0x2a2220, side: THREE.DoubleSide });
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.085, 0.24, 9, 1, true), cloth);
+  robe.position.set(0, 0.06, 0);
+  p.body.add(robe);
+  for (let i = 0; i < 7; i++) {
+    const rag = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 3), cloth);
+    const a = (i / 7) * Math.PI * 2;
+    rag.position.set(Math.cos(a) * 0.08, -0.07, Math.sin(a) * 0.08);
+    rag.rotation.x = Math.PI;
+    p.body.add(rag);
+  }
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.05, 9, 6, Math.PI * 0.6, Math.PI * 1.8, 0, Math.PI * 0.7), cloth);
+  hood.position.set(-0.008, 0.008, 0);
+  hood.scale.set(1.1, 1.15, 1.05);
+  p.skull.add(hood);
+  const scythe = new THREE.Group();
+  scythe.position.set(0, -0.09, 0);
+  p.elbows[1].add(scythe);
+  const wood = ps1Lambert({ color: 0x4a3420 });
+  const snath = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.36, 5), wood);
+  snath.position.y = 0.05;
+  snath.rotation.z = 0.08;
+  scythe.add(snath);
+  const blade = new THREE.Mesh(
+    new THREE.TorusGeometry(0.09, 0.006, 3, 12, Math.PI * 0.55),
+    ps1Phong({ color: 0x9a9aa0, specular: 0xffffff, shininess: 60 }),
+  );
+  blade.scale.set(1, 1, 0.35);
+  blade.position.set(-0.005, 0.23, 0);
+  blade.rotation.z = Math.PI * 0.62;
+  scythe.add(blade);
+  g.userData.scythe = scythe;
+  return g;
+}
+
+/**
+ * An emaciated cow, after the starved cattle of Bosch's and Bruegel's lean years: a long bony
+ * frame of a pale dun hide, ribs and hip bones standing out, knobbled knees, a long drooping
+ * head with curving horns, a slack pink udder. Facing +x, hooves at y = 0, about 0.32 long.
+ * userData: body (to fatten: scale z), neck, head, jaw, legs [{ hip, knee, front }], tail, udder.
+ */
+export function makeCow(seed = 3) {
+  const r = rng(seed);
+  const hide = ps1Lambert({ color: 0xb8a888 });
+  const dark = ps1Lambert({ color: 0x5a4a38 });
+  const bone = ps1Lambert({ color: 0xd8ccb0 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.17;
+  g.add(body);
+  const barrel = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), hide);
+  barrel.scale.set(0.11, 0.045, 0.036);
+  body.add(barrel);
+  // ribs and hips standing out of it
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.003), bone);
+      rib.position.set(0.04 - i * 0.017, -0.005, sd * 0.035);
+      rib.rotation.z = -0.2;
+      body.add(rib);
+    }
+    const hip = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.022, 4), bone);
+    hip.position.set(-0.085, 0.035, sd * 0.03);
+    body.add(hip);
+    for (let i = 0; i < 2; i++) {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.012 + r() * 0.01, 5, 3), dark);
+      patch.scale.set(1.4, 0.8, 0.4);
+      patch.position.set(-0.07 + r() * 0.13, 0.015 + r() * 0.015, sd * 0.03);
+      body.add(patch);
+    }
+  }
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.006, 0.008), bone);
+  spine.position.y = 0.044;
+  body.add(spine);
+  // the udder, slack and pink
+  const udder = new THREE.Group();
+  udder.position.set(-0.05, -0.045, 0);
+  body.add(udder);
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.018, 7, 5), ps1Lambert({ color: 0xd89a94 }));
+  bag.scale.set(1, 0.7, 0.9);
+  udder.add(bag);
+  for (const [dx, dz] of [[-0.008, -0.008], [-0.008, 0.008], [0.008, -0.008], [0.008, 0.008]]) {
+    const teat = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.002, 0.012, 4), ps1Lambert({ color: 0xc88078 }));
+    teat.position.set(dx, -0.014, dz);
+    udder.add(teat);
+  }
+  // the neck and drooping head, with curving horns
+  const neck = new THREE.Group();
+  neck.position.set(0.1, 0.01, 0);
+  body.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, 0.07, 6), hide);
+  neckMesh.position.set(0.025, 0.005, 0);
+  neckMesh.rotation.z = -1.1;
+  neck.add(neckMesh);
+  const head = new THREE.Group();
+  head.position.set(0.06, -0.01, 0);
+  neck.add(head);
+  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.028, 0.03), hide);
+  skull.position.set(0.02, 0, 0);
+  skull.rotation.z = -0.4;
+  head.add(skull);
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.028), ps1Lambert({ color: 0x8a6a5a }));
+  muzzle.position.set(0.048, -0.014, 0);
+  head.add(muzzle);
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.004, 4, 3), ps1Basic({ color: 0x100804 }));
+    eye.position.set(0.012, 0.008, sd * 0.015);
+    head.add(eye);
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.003, 3, 6, Math.PI * 0.6), bone);
+    horn.position.set(-0.004, 0.012, sd * 0.02);
+    horn.rotation.set(sd * 1.2, 0, 0.4);
+    head.add(horn);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 3), hide);
+    ear.position.set(-0.004, 0.0, sd * 0.024);
+    ear.rotation.x = sd * 1.4;
+    head.add(ear);
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0.04, -0.022, 0);
+  head.add(jaw);
+  // thin legs with knobbled knees
+  const legs = [];
+  for (const [x, sd] of [[0.075, -1], [0.075, 1], [-0.08, -1], [-0.08, 1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.15, sd * 0.024);
+    g.add(hip);
+    const front = x > 0;
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.006, 0.075, 5), hide);
+    thigh.position.y = -0.036;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.072;
+    hip.add(knee);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), bone);
+    knee.add(knob);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.004, 0.07, 5), hide);
+    shin.position.y = -0.035;
+    knee.add(shin);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.01), dark);
+    hoof.position.set(0.002, -0.072, 0);
+    knee.add(hoof);
+    legs.push({ hip, knee, front });
+  }
+  const tail = new THREE.Group();
+  tail.position.set(-0.11, 0.03, 0);
+  body.add(tail);
+  const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.003, 0.1, 3), hide);
+  tailMesh.position.y = -0.05;
+  tail.add(tailMesh);
+  const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), dark);
+  tuft.scale.set(0.8, 1.6, 0.8);
+  tuft.position.y = -0.1;
+  tail.add(tuft);
+  g.userData = { body, neck, head, jaw, legs, tail, udder };
+  return g;
+}
+
+/**
  * The Fountain of Life, after the one in the Paradise panel of Bosch's Garden of Earthly
  * Delights: a slender rose-pink spire, Gothic and half grown, standing on a dark blue rock in a
  * pool. At its foot a hollow pink globe, and in the dark round hole in it an owl looks out. Its

@@ -135,7 +135,11 @@ export class SkeletonHorde {
     this.list.push(sk);
     this.spawned++;
     // one in three walking in out of the dark carries a torch (never one clawing up out of the ground)
-    if (kind === 'common' && mode === 'walk' && Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
+    if (kind === 'common' && mode === 'walk' && !sk.skinned) {
+      // in the age of bone, some come armed, as guards for the beest; otherwise one in three carries a torch
+      if (this.s.boneAge?.active && Math.random() < tuning.bone.guardChance) this.s.boneAge.arm(sk);
+      else if (Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
+    }
     if (mode === 'rise') {
       sfx.darkStir(0.5);
       sfx.rustle(1);
@@ -286,7 +290,7 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      const duty = this.s.shrine?.drive(sk, dt);
+      const duty = this.s.boneAge?.guardDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
       if (duty) {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;
@@ -427,7 +431,7 @@ export class SkeletonHorde {
     sk.step = (sk.step ?? 0) + dt * speed * 55; // stride rate follows speed
     const step = sk.step;
     const moving = speed > 0;
-    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95, worship: 1.05, carry: 0.6 }[mood];
+    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95, worship: 1.05, carry: 0.6, till: 1.1, patrol: 0.45, strike: 0.6 }[mood];
     sk.crouch = (sk.crouch ?? crouch) + (crouch - (sk.crouch ?? crouch)) * Math.min(1, dt * 6);
     const c = sk.crouch;
     sk.yank = Math.max(0, (sk.yank ?? 0) - dt * 3);
@@ -460,7 +464,7 @@ export class SkeletonHorde {
     m.rotation.y += turn * Math.min(1, dt * (mood === 'flee' ? 10 : 5));
 
     // body: hunched forward, hips swaying side to side as it steps
-    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05, worship: 0.7, carry: 0.3 }[mood];
+    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05, worship: 0.7, carry: 0.3, till: 0.9, patrol: 0.2, strike: 0.35 }[mood];
     sk.jolt = Math.max(0, (sk.jolt ?? 0) - dt * 3);
     if (sk.pokes && sk.t - (sk.pokedAt ?? 0) > tuning.skeleton.stunSec) sk.pokes = 0; // the poke is forgotten
     p.body.rotation.z = -lean - 0.3 * sk.yank - (mood === 'worship' ? 0.45 * (0.5 + 0.5 * Math.sin(sk.phase * 2.2 + sk.id)) : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
@@ -512,6 +516,21 @@ export class SkeletonHorde {
         // the poop held out in front, at arm's length
         sh.rotation.z = 1.35 + 0.05 * wiggle;
         el.rotation.z = 0.55;
+      } else if (mood === 'till') {
+        // scratching at the earth with both claws, by turns
+        sh.rotation.z = 0.6 + 0.35 * Math.sin(sk.phase * 9 + i * Math.PI);
+        el.rotation.z = 0.4 + 0.3 * Math.max(0, Math.sin(sk.phase * 9 + i * Math.PI));
+      } else if (mood === 'patrol' || mood === 'strike') {
+        // the sword held up before it, the other arm swinging; a strike: raised, then brought down hard
+        const sw = sk.swing ?? 0; // 1 → 0 over the stroke
+        const up = sw > 0.5 ? (1 - sw) / 0.5 : sw / 0.5;
+        if (i === 1) {
+          sh.rotation.z = 1.2 + (sw > 0 ? 1.4 * up - (sw < 0.5 ? 0.8 * (1 - up) : 0) : 0.1 * wiggle);
+          el.rotation.z = 0.5 + (sw > 0 ? -0.3 * up : 0);
+        } else {
+          sh.rotation.z = moving ? 0.4 * Math.sin(step + Math.PI) : 0.3;
+          el.rotation.z = 0.6;
+        }
       } else if (mood === 'rally') {
         // the banner held high in one hand, the other beckoning
         sh.rotation.z = i === 1 ? 2.6 : 1.2 + 0.5 * Math.sin(sk.phase * 4);

@@ -439,7 +439,7 @@ export function chew(kind = 'straw') {
   } else if (kind === 'skull' || kind === 'bone') {
     noise(t, 0.05, { type: 'highpass', freq: 1600, gain: 0.3 });
     noise(t + 0.03, 0.04, { freq: 900, q: 2, gain: 0.25 });
-  } else if (kind === 'straw') {
+  } else if (kind === 'straw' || kind === 'wheat') {
     noise(t, 0.07, { type: 'highpass', freq: 3000, gain: 0.14, attack: 0.01 });
   } else {
     squelch(kind === 'poop' ? 0.35 : 0.25);
@@ -1390,4 +1390,62 @@ export function trickle(strength = 1) {
   noise(t, 0.5, { type: 'bandpass', freq: 1800 + Math.random() * 800, q: 1.5, gain: 0.05 * strength, attack: 0.1 });
   const f = 900 + Math.random() * 700;
   tone(t + Math.random() * 0.2, 0.08, { freq: f, endFreq: f * 1.6, type: 'sine', gain: 0.06 * strength });
+}
+
+/** A blade cutting the air: a quick falling whoosh. */
+export function swish(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 3;
+  f.frequency.setValueAtTime(3200, t);
+  f.frequency.exponentialRampToValueAtTime(600, t + 0.22 * strength);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.22 * Math.min(1.5, strength), t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25 * strength);
+  src.connect(f).connect(g).connect(master);
+  src.start(t);
+  src.stop(t + 0.3 * strength + 0.05);
+}
+
+/** A thin, hollow low: a starved cow's moo. */
+export function moo(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 1.1;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(120, t);
+  o.frequency.linearRampToValueAtTime(150, t + 0.35);
+  o.frequency.exponentialRampToValueAtTime(95, t + dur);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(400, t);
+  f.frequency.linearRampToValueAtTime(900, t + 0.3);
+  f.frequency.exponentialRampToValueAtTime(300, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.16 * strength, t + 0.15);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+/** A shimmer: a cluster of high, bright bells, beating softly, with a sparkle of air. */
+export function shimmer(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = [1568, 1976, 2349, 2637, 3136];
+  for (let i = 0; i < base.length; i++) {
+    const at = t + i * 0.06 + Math.random() * 0.03;
+    const f = base[i] * (1 + (Math.random() - 0.5) * 0.004);
+    tone(at, 0.9, { freq: f, type: 'sine', gain: 0.05 * strength, attack: 0.04 });
+    tone(at, 0.9, { freq: f * 1.003, type: 'sine', gain: 0.04 * strength, attack: 0.04 }); // (the beating)
+  }
+  noise(t, 0.8, { type: 'highpass', freq: 6000, gain: 0.05 * strength, attack: 0.2 });
 }

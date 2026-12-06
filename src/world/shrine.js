@@ -362,6 +362,9 @@ export class Shrine {
         return { speed: 0, mood: 'pause' };
       }
     }
+    // in the age of bone, idle hands farm
+    const farm = this.s.boneAge?.farmDrive(sk, dt);
+    if (farm) return farm;
     // nothing to fetch: kneel round the altar, bowing to it
     const a = sk.id * 2.39996;
     const gr = this.reach(cfg.gatherRadius) + (this.altar.skulls > 3 ? 0.03 * Math.sqrt(this.altar.skulls - 3) * this.altar.scale : 0);
@@ -577,6 +580,22 @@ export class Shrine {
   /** Debug: three skulls in a row in front of the box, to stack. */
   debugSkulls() {
     for (const x of [-0.18, 0, 0.18]) this.dropSkull(new THREE.Vector3(x, 0, 0.62));
+  }
+
+  /** Debug: an altar, raised at once from three skulls, out in front of the box. */
+  debugAltar() {
+    if (this.altar) return;
+    const pos = new THREE.Vector3(0, 0, 0.62);
+    pos.y = this.s.groundHeight(pos.x, pos.z);
+    const stack = { pos, skulls: [] };
+    this.stacks.push(stack);
+    for (let i = 0; i < 3; i++) {
+      const before = this.skulls.length;
+      this.dropSkull(pos.clone());
+      const skull = this.skulls[before] ?? this.skulls.at(-1);
+      if (skull) this.addToStack(stack, skull);
+    }
+    this.raiseAltar(stack);
   }
 
   meters() {

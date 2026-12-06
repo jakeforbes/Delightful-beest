@@ -6,12 +6,14 @@
 // it goes for cherubs too (a low one in reach), though it doesn't always get them; and when
 // it's eaten enough cherubs it takes the veil, like the pig in a nun's habit in Bosch's Hell.
 // Poked enough it hops off; and when there have been no flies for a good while, it leaves (and
-// comes back as it was, when they gather again).
+// comes back as it was, when they gather again). Once the Fountain of Life has risen, it hops
+// over into its pool and lives there, paddling about, snatching what comes near (it doesn't
+// leave it for want of flies).
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeFrog, addNunHabit } from './models.js';
+import { makeFrog, addNunHabit, BOX } from './models.js';
 
 export class Frogs {
   /** @param {import('./session.js').Session} session */
@@ -20,6 +22,8 @@ export class Frogs {
     this.frog = null;
     this.eaten = { fly: 0, cherub: 0 };
     this.stage = 'small'; // small | grown | nun (it keeps it between visits)
+    this.BOXW = BOX.w / 2 - BOX.wall; // the pool's half-width and half-depth (the box's inside)
+    this.BOXD = BOX.d / 2 - BOX.wall;
   }
 
   /** Its size for what it's become. */
@@ -31,6 +35,47 @@ export class Frogs {
   /** How far its reach goes, at its size (the tuning's figures are for a grown frog). */
   reach(x) {
     return (x * (this.frog?.mesh.scale.x ?? this.sizeFor())) / tuning.frog.size;
+  }
+
+  /** The fountain, once it's risen (the frog lives in its pool), or null. */
+  fountain() {
+    const F = this.s.fountain;
+    return F?.f && F.f.rise >= 1 ? F : null;
+  }
+
+  /** In the fountain's pool (and clear of its rock)? */
+  inPool(p) {
+    const F = this.fountain();
+    return !!F && F.inPool(p);
+  }
+
+  /** The water's surface, if there's a fountain. */
+  waterY() {
+    const f = this.s.fountain.f;
+    return f.mesh.position.y + f.level;
+  }
+
+  /** How far out from its rock a point is: under 1, inside it. */
+  rockE(p) {
+    const k = this.s.fountain.f.mesh.userData.spire.scale.x;
+    return Math.hypot(p.x / (0.115 * k), p.z / (0.09 * k));
+  }
+
+  /** A spot in the pool, open water between the rock and the rim, near `near` if it can be. */
+  poolSpot(near) {
+    const { BOXW, BOXD } = this;
+    let best = null;
+    let bestD = Infinity;
+    for (let i = 0; i < 40; i++) {
+      const p = new THREE.Vector3((Math.random() * 2 - 1) * (BOXW - 0.06), 0, (Math.random() * 2 - 1) * (BOXD - 0.05));
+      if (this.rockE(p) < 1.3) continue;
+      const d = near ? p.distanceTo(near.clone().setY(0)) : Math.random();
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best ?? new THREE.Vector3((near?.x ?? 1) < 0 ? -(BOXW - 0.08) : BOXW - 0.08, 0, 0);
   }
 
   liveFlies() {
@@ -105,6 +150,7 @@ export class Frogs {
     f.taps.push(s.time);
     if (f.taps.length >= cfg.tapsToShoo) return this.leave();
     if (f.state === 'sit') {
+      if (this.inPool(f.pos)) return this.hopTo(f, this.poolSpot(), true); // (to another bit of the pool)
       const a = Math.random() * Math.PI * 2;
       this.hopTo(f, f.pos.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.2)), true);
     }
@@ -169,7 +215,12 @@ export class Frogs {
     }
     const p = f.parts;
     f.croak = Math.max(0, f.croak - dt * 1.5);
-    const groundAt = (x, z) => (s.horde ? s.horde.footHeight(x, z) : s.groundHeight(x, z));
+    const groundAt = (x, z) => {
+      // in the fountain, it sits low in the water
+      if (this.inPool({ x, z })) return this.waterY() - cfg.fountainSink * (f.mesh.scale.x / cfg.size);
+      return s.horde ? s.horde.footHeight(x, z) : s.groundHeight(x, z);
+    };
+    const swimming = this.inPool(f.pos);
 
     if (f.state === 'leave') {
       // hop, hop, away into the dark, and gone
@@ -199,9 +250,12 @@ export class Frogs {
       if (k >= 1) {
         f.hop = null;
         f.legs = 0;
+        // (never left standing in the fountain's rock)
+        if (this.inPool(f.pos) && this.rockE(f.pos) < 1.15) f.pos.multiplyScalar(1.15 / Math.max(0.05, this.rockE(f.pos)));
         f.pos.y = groundAt(f.pos.x, f.pos.z);
         if (f.state === 'hop') f.state = 'sit';
-        if (Math.random() < 0.3) sfx.squelch(0.15);
+        if (this.inPool(f.pos)) this.splash(f, !this.inPool(h.from));
+        else if (Math.random() < 0.3) sfx.squelch(0.15);
       }
     } else if (f.state === 'tongue') {
       this.updateTongue(f, dt);
@@ -214,6 +268,22 @@ export class Frogs {
       if (prey) {
         f.catchIn = cfg.catchEverySec;
         this.snatch(f, prey);
+      } else if (this.fountain() && !swimming) {
+        // the fountain's risen: over to its pool, hop by hop
+        if (f.hopIn <= 0) {
+          f.hopIn = cfg.fountainHopEverySec;
+          if (!f.home || this.rockE(f.home) < 1.3) f.home = this.poolSpot(f.pos);
+          this.hopTo(f, f.home);
+        }
+      } else if (swimming) {
+        // paddling about its pool: now and then a hop to another bit of it
+        f.home = null;
+        if (f.hopIn <= 0) {
+          f.hopIn = cfg.fountainPaddleSec * (0.6 + Math.random() * 0.8);
+          const flyIn = flies.find((x) => this.inPool(x.pos));
+          this.hopTo(f, flyIn ? this.poolSpot(flyIn.pos) : this.poolSpot(f.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.3))));
+        }
+        if (Math.random() < dt * 0.6) this.ripple(f, 0.6);
       } else if (f.hopIn <= 0 && flies.length) {
         // after the nearest of them
         f.hopIn = cfg.hopEverySec * (0.7 + Math.random() * 0.6);
@@ -227,7 +297,7 @@ export class Frogs {
         if (c && Math.random() < 0.6) this.hopTo(f, c.pos.clone().setY(0));
       }
       // no flies for long: off it goes
-      f.quietFor = flies.length ? 0 : f.quietFor + gameDt;
+      f.quietFor = flies.length || swimming ? 0 : f.quietFor + gameDt; // (in the fountain, it stays)
       if (f.quietFor > cfg.leaveAfterSec) this.leave();
       // now and then, a croak, its throat swelling
       f.croakIn -= dt;
@@ -291,6 +361,45 @@ export class Frogs {
     }
   }
 
+  /** A ring spreading on the water round it. */
+  ripple(f, strength = 1) {
+    const y = this.waterY() + 0.004;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      this.s.smoke.spawn({
+        pos: new THREE.Vector3(f.pos.x + Math.cos(a) * 0.02, y, f.pos.z + Math.sin(a) * 0.02),
+        vel: new THREE.Vector3(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08),
+        life: 0.8,
+        size: 0.008,
+        grow: 0.5,
+        colors: [new THREE.Color(0xe8f6ff), new THREE.Color(0x90c0dc)],
+        opacity: 0.5 * strength,
+      });
+    }
+  }
+
+  /** It lands in the water: a plop (a splash, if it's just jumped in). */
+  splash(f, into) {
+    const s = this.s;
+    sfx.plop?.();
+    this.ripple(f, into ? 1 : 0.7);
+    if (!into) return;
+    sfx.croak();
+    for (let i = 0; i < 10; i++) {
+      s.smoke.spawn({
+        pos: f.pos.clone().setY(this.waterY() + 0.01),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3),
+        life: 0.6,
+        size: 0.008,
+        grow: 0,
+        colors: [new THREE.Color(0xe8f6ff), new THREE.Color(0x90c0dc)],
+        opacity: 0.7,
+        gravity: 1.2,
+        floor: this.waterY(),
+      });
+    }
+  }
+
   /** Fed on enough flies: it swells up to its full size. */
   grow(f) {
     this.stage = 'grown';
@@ -338,7 +447,7 @@ export class Frogs {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     m.rotation.y += turn * Math.min(1, dt * 10);
     // in the air its hind legs kick out straight; sat, folded
-    const legs = f.legs ?? 0;
+    const legs = (f.legs ?? 0) || (f.state === 'sit' && this.inPool(f.pos) ? 0.15 + 0.12 * Math.sin(this.s.time * 3) : 0); // (paddling)
     for (const h of p.hind) {
       h.thigh.rotation.z = -0.35 - 0.9 * legs;
       h.shin.rotation.z = -1.1 * legs;
@@ -358,6 +467,6 @@ export class Frogs {
     if (!f && !this.eaten.fly && !this.eaten.cherub) return {};
     const cfg = tuning.frog;
     const next = this.stage === 'small' ? `grows at ${cfg.growAfterFlies} flies` : this.stage === 'grown' ? `takes the veil at ${cfg.evolveAfterCherubs} cherubs` : 'in its habit';
-    return { frog: `${this.stage} (${next}), ${f ? f.state : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs` };
+    return { frog: `${this.stage} (${next}), ${f ? f.state + (this.inPool(f.pos) ? ' in the fountain' : '') : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs` };
   }
 }

@@ -347,6 +347,13 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   - Poked, it croaks and hops aside; `frog.tapsToShoo` quick pokes (within `frog.tapWindowSec`)
     and it hops off into the dark. With no flies about for `frog.leaveAfterSec`, it leaves. It
     comes back when the flies do, as it was (small, grown or veiled).
+  - **It moves into the fountain:** once the Fountain of Life has risen (5.6), the frog hops
+    over to it (a hop every `frog.fountainHopEverySec`) and in with a splash, and lives in its
+    pool, sat low in the water (`frog.fountainSink`), legs paddling, ripples spreading round it.
+    Every `frog.fountainPaddleSec` or so it hops to another bit of the pool (toward a fly in it,
+    if there is one); it never sits in the fountain's rock. It snatches flies and cherubs in
+    reach as before, but doesn't leave for want of flies. Poked, it hops elsewhere in the pool;
+    shooed off, it comes back with the flies and goes straight back in.
 
 #### The dark
 
@@ -576,6 +583,17 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
     and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
     (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **Cherubs turn poop to flowers:** once `cherub.flowerAfterGardens` gardens have grown, a poop
+  lying loose in the light (not rooted, carried off or floating in the fountain) draws a swarm:
+  `cherub.flowerSwarm` cherubs come down one after another and circle it (`cherub.flowerRing`
+  round, `cherub.flowerHeight` up), sprinkling it with gold, with a soft shimmering of bells.
+  After `cherub.flowerBlessSec` of it (counted at full rate with two or more circling), with a
+  bright shimmer and a chime it's turned to flowers: a little round of turf and blossoms, and a
+  flower, already open, out of the dung (to pluck and feed the beest, as from the secret seed),
+  while the dung sinks away and draws no more flies. They fly off; the next swarm comes no
+  sooner than `cherub.flowerEverySec` after. Picked up, eaten or carried off first, the swarm
+  scatters back to gardening. They're cherubs all the same: taps, the beest, the frog and the
+  guards take them as ever. It's holy (`fountain.holyFlower`).
 - **A singing beest draws cherubs:** a beest that sings (an evolved singer, one with the
   heavenly choir, or the choir beest of the second evolution) draws them: they come every
   `cherub.everySec` × `cherub.singerEvery`, up to `cherub.singerMaxAlive` at once, and each of
@@ -603,7 +621,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     never skeletons). Each adds holiness: a cherub coming (`fountain.holyCherub`), a cherub's
     garden grown (`.holyGarden`), the unicorn settling to graze (`.holyUnicorn`), each patch in
     its hoofprints (`.holyPatch`), the bell rung (`.holyChime`), an apple eaten to the core or
-    falling from a tree (`.holyFruit`), an apple tree sprouting (`.holyTree`), the beest singing
+    falling from a tree (`.holyFruit`), an apple tree sprouting (`.holyTree`), a poop turned to
+    flowers (`.holyFlower`), the beest singing
     (`.holySong`), wading in the pool (`.holyWadeSec` a second), gaining the heavenly choir
     (`.holyChoir`). At each total in `fountain.stageAt` it grows a stage, with two chimes and a
     shimmer of pale light (and the choir, at the last), swelling to `fountain.stageSize` of
@@ -735,6 +754,43 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     cap of hair (brown, gold, black or red; long, sometimes). They behave as skeletons in
     everything (they creep, grab, kneel, work for the shrine, carry torches) and smashed they
     fall apart into bones and a skull all the same. Bannermen stay bone.
+  - **The age of bone (refused):** the skin refused, the skeletons organize.
+    - **Wheat:** skeletons with nothing better to do (no poop to fetch) farm. A field of
+      `bone.plots` plots, `bone.plotSpacing` apart in two rows, is laid out beside the altar
+      (to one side of it, or out beyond it: wherever it's in the light, off the box's floor and
+      clear of the altar). A skeleton kneels at a bare plot for `bone.tillSec`, scratching at the
+      earth, and sows it. Sown, it greens and grows over `bone.growSec`, ripening to gold, ears
+      nodding. Cut or grazed, it's stubble for `bone.stubbleSec`, then bare again, to be sown.
+    - **The reaper:** with `bone.reaperAt` plots ripe, the earth heaves at the field's inner edge
+      and the reaper rises out of it: a giant skeleton (`bone.reaperSize` times one), in a ragged
+      hooded robe, with a scythe, a long crooked snath and a great curved blade. It walks
+      (`bone.reaperSpeed`) to the nearest ripe wheat, draws the scythe back and sweeps it round
+      low (`bone.reaperSwingSec`): everything ripe within `bone.reaperReach` is cut into sheaves,
+      and so is anything living in the sweep: a low cherub bursts (no hound for it), and the
+      beest, if it's wandered into the wheat, is cut (`bone.reaperHurt` injury; enough of it
+      kills: *cut down by the reaper*). With nothing left ripe, it goes back down into the earth
+      at the edge of the light. Tapping it: `bone.reaperTapsToDriveOff` taps within
+      `bone.tapWindowSec` drive it back into the earth; `bone.reaperHp` in all (a thimbled finger
+      counts double) bring it down in a clatter of bones and grave-dust, and its skull rolls free.
+      It comes again no sooner than `bone.reaperEverySec` after.
+    - **Sheaves:** loose golden bundles of wheat, to pick up, roll or throw. The beest eats them
+      (`food.wheat`). Near fire (a blaze in the straw, a candle's flame, a burning torch, within
+      `bone.sheafFireReach`) a sheaf catches and burns for `bone.sheafBurnSec`, shrinking to ash,
+      and may set the straw alight.
+    - **The cow:** with `bone.cowAt` sheaves cut, all told, an emaciated cow wanders in out of the
+      dark: ribs and hip bones showing through a hide of dirty white and brown, a sagging spine,
+      a bony head with curving horns, a slack pink udder. It wanders (`bone.cowSpeed`) to a sheaf
+      lying about, or the wheat, growing or ripe, and grazes it (`bone.cowGrazeSec`), taking it to
+      stubble; it fills out a little with every meal (never fat). Tapped, it moos. A hungry
+      beest near its udder (`bone.milkReach`) drinks its thin milk (`food.milk`), no oftener than
+      every `bone.milkEverySec`; the cow often wanders over to a hungry beest. Once a run.
+    - **Guards:** `bone.guardChance` of ordinary skeletons walking in come armed, in dented iron
+      helmets with nose-guards, with short swords. They don't grab the beest: they walk a ring
+      (`bone.guardPatrol`) round it, faster than the others (`bone.guardSpeed`), and go for any
+      cherub that comes within `bone.guardRange` of it: the first stroke (`bone.swingSec`)
+      startles it, the second cuts it down (no hound for it). They can be tapped, flung and
+      smashed like any skeleton.
+    - The mill, and bread, come in a later age.
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
     is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
@@ -1010,7 +1066,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1256,6 +1312,9 @@ in `src/tuning.js`.
 | `cherub.singerEvery` / `.singerMaxAlive` | 0.4 / 3 | |
 | `cherub.songDraws` | 12 | Game time |
 | `cherub.singerSpotNear` | 0.45 | m |
+| `cherub.flowerAfterGardens` / `.flowerSwarm` | 1 / 3 | |
+| `cherub.flowerRing` / `.flowerHeight` | 0.07 / 0.1 | m |
+| `cherub.flowerBlessSec` / `.flowerEverySec` | 6 / 25 | Game time |
 | `unicorn.gardensToSummon` / `.summonDelaySec` | 3 / 4 | |
 | `unicorn.size` / `.walkSpeed` / `.grazeSec` | 1.25 / 0.11 / 7 | m/s, game time |
 | `unicorn.lightRadius` / `.glow` | 0.45 / 0.9 | |
@@ -1270,7 +1329,7 @@ in `src/tuning.js`.
 | `fountain.stageSize` | 0.4, 0.52, 0.64, 0.76, 0.9, 1 | Of `fountain.scale` |
 | `fountain.stageTiers` | 1, 2, 3, 4, 5, 5 | |
 | `fountain.holyCherub` / `.holyGarden` / `.holyUnicorn` / `.holyPatch` | 1 / 2 / 0.5 / 0.3 | |
-| `fountain.holyChime` / `.holyFruit` / `.holyTree` | 0.5 / 1 / 2 | |
+| `fountain.holyChime` / `.holyFruit` / `.holyTree` / `.holyFlower` | 0.5 / 1 / 2 / 1 | |
 | `fountain.holySong` / `.holyWadeSec` / `.holyChoir` | 1 / 0.1 / 3 | Wading per second, game time |
 | `fountain.heals` / `.calms` | 0.03 / 0.02 | Per second, game time |
 | `frog.summonAt` | 5 | Flies |
@@ -1281,6 +1340,8 @@ in `src/tuning.js`.
 | `frog.catchEverySec` / `.hopEverySec` / `.leaveAfterSec` | 1.1 / 1.6 / 90 | Game time |
 | `frog.hopSec` / `.tapWindowSec` | 0.35 / 3 | Real time |
 | `frog.cherubChance` / `.tapsToShoo` | 0.5 / 4 | |
+| `frog.fountainHopEverySec` / `.fountainPaddleSec` | 0.5 / 7 | Game time |
+| `frog.fountainSink` | 0.02 | m, grown (scaled to its size) |
 | `shrine.gatherRadius` | 0.24 | m |
 | `shrine.absorbReach` | 0.16 | m |
 | `shrine.poopsForShrine` | 2 | |
@@ -1289,6 +1350,21 @@ in `src/tuning.js`.
 | `shrine.flagReach` | 0.2 | m |
 | `shrine.crew` | 3 | |
 | `shrine.recruitSec` | 8 | Game time |
+| `bone.plots` / `.plotSpacing` / `.fieldOut` | 10 / 0.11 / 0.32 | m |
+| `bone.tillSec` / `.growSec` / `.stubbleSec` | 2.5 / 40 / 12 | Game time |
+| `bone.reaperAt` / `.reaperEverySec` | 6 / 45 | Ripe plots / game time |
+| `bone.reaperSize` / `.reaperRiseIn` | 1.9 / 0.2 | Times a skeleton / m |
+| `bone.reaperSpeed` / `.reaperReach` | 0.09 / 0.22 | m/s (real time) / m |
+| `bone.reaperSwingSec` / `.tapWindowSec` | 1.4 / 2.5 | Real time |
+| `bone.reaperHurt` / `.reaperHp` / `.reaperTapsToDriveOff` | 0.35 / 10 / 4 | |
+| `bone.sheafFireReach` / `.sheafBurnSec` | 0.07 / 4 | m / game time |
+| `bone.cowAt` / `.cowSize` / `.cowSpeed` | 6 / 1.0 / 0.05 | Sheaves / / m/s (real time) |
+| `bone.cowGrazeSec` / `.milkEverySec` | 4 / 20 | Game time |
+| `bone.milkReach` | 0.12 | m |
+| `bone.guardChance` / `.guardSpeed` | 0.3 / 1.6 | / times `skeleton.walkSpeed` |
+| `bone.guardPatrol` / `.guardRange` | 0.22 / 0.4 | m |
+| `bone.swingSec` | 0.6 | Real time |
+| `food.wheat` / `.milk` | hunger 0.35, plant 1 / hunger 0.3, animal 0.3, calcium 0.3 | |
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
 | `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |

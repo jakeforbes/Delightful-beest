@@ -61,6 +61,12 @@ export class Debug {
           <button data-bless>bless</button>
         </div>
         <div class="dbg-row">
+          <button data-boneside>bone side</button>
+          <button data-ripen>ripen</button>
+          <button data-reaper>reaper</button>
+          <button data-cow>cow</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
@@ -99,6 +105,25 @@ export class Debug {
     root.querySelector('[data-hound]').addEventListener('click', () => game.session?.hounds.debugSummon());
     root.querySelector('[data-unicorn]').addEventListener('click', () => game.session && !game.session.unicorns.u && game.session.unicorns.arrive());
     root.querySelector('[data-fountain]').addEventListener('click', () => game.session && !game.session.fountain.f && game.session.fountain.raise());
+    // the age of bone: the skin refused (and skulls for an altar, if there's none)
+    root.querySelector('[data-boneside]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.shrine) return;
+      s.skinsAsked = true;
+      s.skinsAllowed = false;
+      if (!s.shrine.altar) s.shrine.debugAltar();
+      for (let i = 0; i < 3; i++) s.horde?.spawn('walk');
+    });
+    // the whole field sown and ripe
+    root.querySelector('[data-ripen]').addEventListener('click', () => game.session?.boneAge.debugRipen());
+    root.querySelector('[data-reaper]').addEventListener('click', () => {
+      const b = game.session?.boneAge;
+      if (b && !b.reaper && b.plots) b.summonReaper();
+    });
+    root.querySelector('[data-cow]').addEventListener('click', () => {
+      const b = game.session?.boneAge;
+      if (b && !b.cow) b.summonCow();
+    });
     // as much holiness as the fountain's next stage wants
     root.querySelector('[data-bless]').addEventListener('click', () => {
       const f = game.session?.fountain;

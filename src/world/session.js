@@ -62,6 +62,7 @@ import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addBugTraits, makeKettle } from './models.js';
 import { Shrine } from './shrine.js';
+import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
 import { Hounds } from './hounds.js';
 import { LureHand } from './lure.js';
@@ -156,6 +157,7 @@ export class Session {
     this.buildNest();
     this.roaches = new Roaches(this); // under the straw
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
+    this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
@@ -1733,10 +1735,11 @@ export class Session {
       update: (dt, gameDt) => {
         poop.squash = Math.max(0, poop.squash - dt * 4);
         const flat = mesh.userData.flat ? 1 : 0;
+        const k = poop.shrink ?? 1; // (turned to flowers by the cherubs, it sinks away)
         mesh.scale.set(
-          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat),
-          (1 - 0.35 * poop.squash) * (1 - 0.7 * flat),
-          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat),
+          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat) * k,
+          (1 - 0.35 * poop.squash) * (1 - 0.7 * flat) * k,
+          (1 + 0.25 * poop.squash) * (1 + 0.6 * flat) * k,
         );
         // tossed away out of the light: gone (with a distant plop)
         if (!poop.runny && !poop.squished && !poop.held) {
@@ -3948,6 +3951,7 @@ export class Session {
     this.decay.update(dt);
     this.roaches.update(realDt, dt);
     this.shrine.update(realDt, dt);
+    this.boneAge.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);
     this.lure.update(realDt, dt);

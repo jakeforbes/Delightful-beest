@@ -2,7 +2,9 @@
 // dark. It means no harm: left alone, it hovers low over a spot and the ground under it turns to
 // a little green garden, and then it flies away. A tap startles it off to another spot; three
 // kill it (it bursts into feathers and petals). A hungry or fierce beest goes after it and
-// gulps it down. See 5.6b (cherubs) in docs/design.md.
+// gulps it down. Once there's a garden grown, a poop lying about draws a little swarm of them:
+// they circle it, sprinkling it with gold, and with a shimmer it's turned to flowers. See 5.6b
+// (cherubs) in docs/design.md.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -19,11 +21,13 @@ export class Cherubs {
     this.gardens = [];
     this.clock = 0;
     this.nextAt = null; // set once the beest has evolved twice
+    this.blessing = null; // a swarm turning a poop to flowers: { poop, t, due, flowerIn }
+    this.blessIn = 0;
   }
 
   /** Living cherubs, as prey for a hunting beest: { pos, state, kill() }. */
   get preys() {
-    return this.list.filter((c) => ['garden', 'arrive', 'startled'].includes(c.state));
+    return this.list.filter((c) => ['garden', 'arrive', 'startled', 'bless'].includes(c.state));
   }
 
   /** A spot for it to tend: somewhere in the light, not on a garden already there. */
@@ -48,12 +52,12 @@ export class Cherubs {
     return new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 0.8);
   }
 
-  spawn() {
+  spawn(near = null) {
     const s = this.s;
     const mesh = makeCherub();
     mesh.scale.setScalar(tuning.cherub.size);
     const b = s.beest;
-    const spot = this.pickSpot(null, this.singer() && b ? b.pos : null);
+    const spot = near ? near.clone().setY(0) : this.pickSpot(null, this.singer() && b ? b.pos : null);
     const from = spot.clone().setLength(2.2).setY(1.4);
     mesh.position.copy(from);
     s.scene.add(mesh);
@@ -97,6 +101,7 @@ export class Cherubs {
     if (!this.list.includes(c) || c.state === 'leave') return;
     sfx.squeak();
     c.state = 'startled';
+    c.poop = null;
     c.tend = 0;
     if (c.garden) {
       // the half-grown garden withers away
@@ -173,8 +178,138 @@ export class Cherubs {
         this.spawn();
       }
     }
+    this.updateBlessing(dt, gameDt);
     for (const c of [...this.list]) this.updateOne(c, dt, gameDt);
     for (const g of this.gardens) g.update?.(dt);
+  }
+
+  /** A poop they could turn to flowers: lying loose, in the light, not rooted or carried off. */
+  blessable(poop) {
+    if (poop.gone || poop.held || poop.planted) return false;
+    const p = poop.body.translation();
+    if (this.s.fountain?.f && this.s.fountain.inPool(p)) return false; // (not one floating in the fountain)
+    return Math.hypot(p.x, p.z) < this.s.lightRadius - 0.1 && p.y < 0.4;
+  }
+
+  /**
+   * Once a garden has grown, a poop lying about draws a swarm: cherubs come down round it,
+   * circle it, and sprinkle it with gold, and with a shimmer it's turned to flowers.
+   */
+  updateBlessing(dt, gameDt) {
+    const s = this.s;
+    const cfg = tuning.cherub;
+    const b = s.beest;
+    const ok = b && !['dead', 'taken'].includes(b.state);
+    let B = this.blessing;
+    if (!B) {
+      this.blessIn = Math.max(0, this.blessIn - gameDt);
+      if (!ok || this.blessIn > 0 || this.gardens.length < cfg.flowerAfterGardens) return;
+      let poop = null;
+      for (const q of s.poops ?? []) if (this.blessable(q) && (!poop || Math.random() < 0.5)) poop = q;
+      if (!poop) return;
+      B = this.blessing = { poop, t: 0, due: cfg.flowerSwarm, spawnIn: 0, shimmerIn: 0 };
+    }
+    const poop = B.poop;
+    const swarm = this.list.filter((c) => c.state === 'bless' && c.poop === poop);
+    // the poop's gone (eaten, carried off, picked up): they scatter back to their gardening
+    if (!this.blessable(poop)) {
+      for (const c of swarm) {
+        c.poop = null;
+        c.state = 'startled';
+        c.spot = this.pickSpot();
+      }
+      if (swarm.length) sfx.squeak();
+      this.blessing = null;
+      this.blessIn = cfg.flowerEverySec * 0.5;
+      return;
+    }
+    // they come down out of the dark, one after another
+    B.spawnIn -= dt;
+    if (B.due > 0 && B.spawnIn <= 0) {
+      B.due--;
+      B.spawnIn = 0.5 + Math.random() * 0.5;
+      const c = this.spawn(poop.mesh.position);
+      c.state = 'bless';
+      c.poop = poop;
+      c.ring = (cfg.flowerSwarm - B.due) * ((Math.PI * 2) / cfg.flowerSwarm);
+    }
+    // all of them that have stayed (the beest, the frog, a finger may thin them out)
+    if (!swarm.length && B.due <= 0) {
+      this.blessing = null;
+      this.blessIn = cfg.flowerEverySec;
+      return;
+    }
+    const p = poop.body.translation();
+    const at = swarm.filter((c) => Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < cfg.flowerRing * 1.6);
+    if (!at.length) return;
+    // circling it, sprinkling gold
+    B.t += gameDt * Math.min(1, at.length / 2);
+    B.shimmerIn -= dt;
+    if (B.shimmerIn <= 0) {
+      B.shimmerIn = 0.9 + Math.random() * 0.5;
+      sfx.shimmer(0.35);
+    }
+    for (const c of at) {
+      if (Math.random() > dt * 6) continue;
+      s.flames.spawn({
+        pos: c.pos.clone(),
+        vel: new THREE.Vector3((p.x - c.pos.x) * 0.8, -0.12, (p.z - c.pos.z) * 0.8),
+        life: 0.8,
+        size: 0.008,
+        grow: -0.4,
+        colors: [new THREE.Color(0xfff4b0), new THREE.Color(0xe8b040)],
+      });
+    }
+    if (B.t < cfg.flowerBlessSec) return;
+    // turned to flowers
+    this.bloom(poop);
+    for (const c of swarm) {
+      c.poop = null;
+      c.state = 'leave';
+      const a = Math.random() * Math.PI * 2;
+      c.spot = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); // (off any way)
+    }
+    this.blessing = null;
+    this.blessIn = cfg.flowerEverySec;
+  }
+
+  /** The poop, sprinkled enough, shimmers and is turned to flowers. */
+  bloom(poop) {
+    const s = this.s;
+    const q = poop.body.translation();
+    const at = new THREE.Vector3(q.x, s.groundHeight(q.x, q.z), q.z);
+    // a little round of turf and blossoms where it lay
+    const patch = makeGarden(Math.floor(Math.random() * 1e6));
+    patch.position.set(at.x, at.y + 0.003, at.z);
+    patch.scale.setScalar(0.01);
+    s.scene.add(patch);
+    // and a flower out of the dung itself, already open, to pluck and feed the beest
+    s.plantIn(poop);
+    poop.planted.t = tuning.plant.flowerSec;
+    poop.planted.stage = 'seedling';
+    poop.name = 'flowering poop';
+    // the dung itself sinks away under the flowers (and draws no more flies)
+    poop.flies = tuning.poop.maxFliesPerPoop;
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 1.2);
+      patch.scale.setScalar(0.01 + 0.44 * k);
+      poop.shrink = Math.max(0.15, 1 - k * 0.85);
+      return k < 1;
+    });
+    sfx.shimmer(1);
+    s.afterDelay(0.3, () => sfx.chime(0.5));
+    for (let i = 0; i < 20; i++) {
+      s.flames.spawn({
+        pos: at.clone().add(new THREE.Vector3(0, 0.03, 0)),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15 + Math.random() * 0.25, (Math.random() - 0.5) * 0.3),
+        life: 1.1,
+        size: 0.01,
+        grow: -0.5,
+        colors: i % 2 ? [new THREE.Color(0xfff8d0), new THREE.Color(0xffd070)] : [new THREE.Color(0xffd0e0), new THREE.Color(0xe07090)],
+      });
+    }
+    s.fountain?.bless(tuning.fountain.holyFlower);
   }
 
   updateOne(c, dt, gameDt) {
@@ -188,6 +323,11 @@ export class Cherubs {
     if (c.state === 'leave') {
       goal = c.spot.clone().setLength(2.5).setY(1.6);
       speed *= 1.2;
+    } else if (c.state === 'bless' && c.poop) {
+      // round and round the poop, low, bobbing
+      const q = c.poop.body.translation();
+      const a = c.ring + c.phase * 1.3;
+      goal = new THREE.Vector3(q.x + Math.cos(a) * cfg.flowerRing, s.groundHeight(q.x, q.z) + cfg.flowerHeight + 0.02 * Math.sin(c.phase * 2 + c.ring), q.z + Math.sin(a) * cfg.flowerRing);
     } else {
       const low = c.state === 'garden' ? cfg.tendHeight : 0.3;
       goal = new THREE.Vector3(c.spot.x, ground + low, c.spot.z);
@@ -208,6 +348,7 @@ export class Cherubs {
       if (c.pos.length() > 2.3) this.remove(c);
       return;
     }
+    if (c.state === 'bless') return; // (the swarm's work is done in updateBlessing)
     if ((c.state === 'arrive' || c.state === 'startled') && d < 0.03) c.state = 'garden';
     if (c.state !== 'garden') return;
     // left alone, the ground under it greens
@@ -256,6 +397,7 @@ export class Cherubs {
         this.list.map((c) => (c.state === 'garden' ? `tending ${Math.max(0, cfg.gardenStartSec + cfg.gardenSec - c.tend).toFixed(0)}s` : c.state)).join(', ') ||
         (this.nextAt !== null ? `next in ${Math.max(0, this.nextAt - this.clock).toFixed(0)}s` : '-'),
       ...(this.gardens.length ? { gardens: this.gardens.length } : {}),
+      ...(this.blessing ? { 'blessing a poop': `${this.blessing.t.toFixed(1)}/${cfg.flowerBlessSec}s` } : {}),
     };
   }
 }
