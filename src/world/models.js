@@ -844,6 +844,35 @@ export function makeBloodDrop() {
   return mesh;
 }
 
+/** A pool of blood left by a bleeding finger held down: an irregular dark puddle, lying flat. */
+export function makeBloodPool(seed = 1, radius = 0.045) {
+  const r = rng(seed);
+  const shape = new THREE.Shape();
+  const n = 11;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = radius * (0.75 + r() * 0.35);
+    const x = Math.cos(a) * rad;
+    const y = Math.sin(a) * rad;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const g = new THREE.Group();
+  const pool = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    ps1Lambert({ color: 0x7a0508, emissive: new THREE.Color(0x1a0002), transparent: true, opacity: 0.95, depthWrite: false }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  g.add(pool);
+  // a wet shine on it
+  const shine = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.22, 5), ps1Basic({ color: 0xc04040, transparent: true, opacity: 0.6, depthWrite: false }));
+  shine.rotation.x = -Math.PI / 2;
+  shine.position.set(-radius * 0.25, 0.0005, -radius * 0.2);
+  shine.scale.set(1.4, 0.7, 1);
+  g.add(shine);
+  return g;
+}
+
 /** A small splash of blood on the ground. */
 export function makeBloodSplat() {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(0.02, 6), ps1Lambert({ color: 0x6a0608, transparent: true, opacity: 0.9, depthWrite: false }));

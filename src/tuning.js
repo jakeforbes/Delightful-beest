@@ -280,9 +280,11 @@ export const tuning = {
   blood: {
     cooldownSec: 5,
     bleedSec: 25, // after a prick the finger bleeds this long (real time), smearing what it touches
-    slurpReach: 0.1, // tap this close to the beest's beak while bleeding and it slurps the blood
-    slurpAmount: 0.3, // a slurp is this much of a blood meal
-    slurpStanchSec: 5, // each slurp stops the bleeding this much sooner
+    poolGrowSec: 1.5, // real time: held down while bleeding, a pool of blood spreads to full size
+    poolRadius: 0.07, // m, a full pool
+    poolAmount: 1, // a full pool is this much of a blood meal (a smaller one, less)
+    poolStanchSec: 6, // a full pool uses up this much of the bleeding
+    maxPools: 4, // the oldest pool soaks away beyond this
     maxSmears: 60, // oldest smears vanish beyond this
   },
 

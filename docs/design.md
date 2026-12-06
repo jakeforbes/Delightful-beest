@@ -63,6 +63,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
 | **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
 | **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger; let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
+| **Hold down** | Press and hold still on something that can't be picked up | With a bleeding finger, on flat wood or the ground: a pool of blood (5.5) |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
 - A roll stroke drags the top of the egg along with the finger, so the egg rolls and slides around
@@ -274,8 +275,15 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - Pricking a finger on the lock's blade makes it bleed for up to `blood.bleedSec`. While it
   bleeds, everything you press on gets a little smear of blood where you touched it: straw, the
   box, the egg, the beest.
-- Tapping near the beest's beak while bleeding makes it slurp the blood off your finger (a small
-  blood meal, if it's hungry), which also stops the bleeding sooner (`blood.slurpStanchSec`).
+- **Pooling blood:** while the finger bleeds, press and hold it on wood lying flat (the box
+  floor, a fallen wall, the lid lying down) or on the ground: drops fall and a pool of blood
+  spreads under it, to full size (`blood.poolRadius`) after `blood.poolGrowSec`. It uses up the
+  bleeding as it goes (a full pool, `blood.poolStanchSec` of it) and stops spreading when the
+  bleeding stops. Lift the finger and the pool is left: `blood.poolAmount` of a blood meal at
+  full size, less for a smaller one. A hungry beest within `food.seekRange` goes to it and laps
+  it up, head down, slurping, as it shrinks away; one whose beak is already beside it drinks if
+  it has room. Only `blood.maxPools` stay; the oldest soaks away. (A tap by its beak no longer
+  feeds it: too little to see.)
 
 #### Flies
 
@@ -342,7 +350,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 | Food | How to get it | Gives | Supply |
 |---|---|---|---|
 | **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or tap near the beest's beak with the bleeding finger and it slurps the blood straight off it | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a slurp is `blood.slurpAmount` of a drop |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or, while bleeding, press and hold on wood or the ground to leave a pool of blood for it to lap up | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a few pools per prick, each up to `blood.poolAmount` |
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
@@ -504,7 +512,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - An overlay showing every hidden meter, trait, timer and the tap streak, updating live.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
-- Reset: back to the start of the box.
+- Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
+  the stranger's gift, as after a death.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|death` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
@@ -588,9 +597,11 @@ in `src/tuning.js`.
 | `gut.gurgleEverySec` | 3–7 | Real time |
 | `gut.sicklyBelow` | 0.5 | Also: below this a dropping is runny |
 | `blood.bleedSec` | 25 | Real time |
-| `blood.slurpReach` | 0.1 | |
-| `blood.slurpAmount` | 0.3 | Of a blood meal |
-| `blood.slurpStanchSec` | 5 | |
+| `blood.poolGrowSec` | 1.5 | Real time, held down |
+| `blood.poolRadius` | 0.07 | m, full size |
+| `blood.poolAmount` | 1 | Of a blood meal, full size |
+| `blood.poolStanchSec` | 6 | Of the bleeding, per full pool |
+| `blood.maxPools` | 4 | |
 | `poop.tapsToSquish` | 3 | |
 | `poop.goneBeyond` | 1.7 | Metres from the box |
 | `poop.fliesAfterSec` | 30 | |

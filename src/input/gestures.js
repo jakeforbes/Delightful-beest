@@ -8,6 +8,8 @@
 //                                                    Moving sooner strokes it instead (onRollMove).
 //   onRollMove(e) / onRollEnd(e)                     one-way strokes, finger lifted between
 //   onRubReversal(e)                                 each change of direction once a stroke is a rub
+// Scene-wide hooks: onTapAt(ndc, hit) can claim a tap; onHoldAt(ndc, hit) can claim a press and
+// hold on something that isn't picked up (or on nothing), and onHoldEnd() hears when it lifts.
 // The mouse behaves exactly like one finger.
 
 import { tuning } from '../tuning.js';
@@ -99,7 +101,14 @@ export class Gestures {
   hold(a) {
     if (this.active !== a || a.mode) return;
     const e = a.entity;
-    if (!e?.onDragStart || !this.holdToPick(e)) return;
+    if (!e?.onDragStart || !this.holdToPick(e)) {
+      // a hold on a surface: the scene may want it (a bleeding finger pooling blood)
+      if (this.onHoldAt?.(a.lastNdc, a.hit)) {
+        a.mode = 'hold';
+        this.emit('hold', e?.name ?? 'ground');
+      }
+      return;
+    }
     a.mode = 'drag';
     e.onDragStart(this.event({ clientX: a.lastX, clientY: a.lastY }));
     this.emit('pick up', e.name);
@@ -187,6 +196,9 @@ export class Gestures {
       const flick = speed >= tuning.input.flickPxPerSec;
       a.entity.onDragEnd?.(this.event(ev, { velocity: v, flick }));
       if (flick) this.emit('flick', `${a.entity.name} ${Math.round(speed)}px/s`);
+    } else if (a.mode === 'hold') {
+      this.onHoldEnd?.();
+      this.emit('hold end');
     } else if (a.mode === 'stroke') {
       if (a.reversals < tuning.input.rubReversals) {
         a.entity.onRollEnd?.(this.event(ev));
@@ -204,6 +216,7 @@ export class Gestures {
     if (!a || ev.pointerId !== a.id) return;
     clearTimeout(a.holdTimer);
     if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(ev, { velocity: { x: 0, y: 0 }, flick: false }));
+    if (a.mode === 'hold') this.onHoldEnd?.();
     this.active = null;
   }
 

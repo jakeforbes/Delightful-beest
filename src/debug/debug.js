@@ -20,6 +20,7 @@ export class Debug {
         <div class="dbg-row speeds">
           ${SPEEDS.map((s) => `<button data-speed="${s}">${s}×</button>`).join('')}
           <button data-reset>reset</button>
+          <button data-restart>restart</button>
         </div>
         <div class="dbg-row">
           <select data-stage>
@@ -66,6 +67,8 @@ export class Debug {
       b.addEventListener('click', () => this.setSpeed(Number(b.dataset.speed))),
     );
     root.querySelector('[data-reset]').addEventListener('click', () => game.reset());
+    // a whole new run: fade to black and back to the stranger's gift
+    root.querySelector('[data-restart]').addEventListener('click', () => game.restart());
     root.querySelector('[data-jump]').addEventListener('click', () => game.goto(this.stageSel.value));
     this.stageSel.addEventListener('change', () => game.goto(this.stageSel.value));
     const traitSel = root.querySelector('[data-traits]');

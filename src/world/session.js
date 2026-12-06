@@ -32,6 +32,7 @@ import {
   makePoop,
   makeBloodDrop,
   makeBloodSplat,
+  makeBloodPool,
   makeLockSpike,
   makeBloodSmear,
   makeFly,
@@ -1239,16 +1240,92 @@ export class Session {
     if (this.smears.length > tuning.blood.maxSmears) this.smears.shift().removeFromParent();
   }
 
-  /** A tap anywhere: a bleeding finger near the beest's beak gets slurped. Returns true if it took the tap. */
-  onTapAt(ndc) {
-    if (this.visit?.blocking) return false;
-    const b = this.beest;
-    if (!this.bleeding || !b || !['idle', 'wobble', 'fallen', 'weak'].includes(b.state)) return false;
-    const mouth = b.mouth();
-    const p = this.groundPoint(ndc, mouth.y);
-    if (!p || p.distanceTo(mouth) > tuning.blood.slurpReach) return false;
-    b.slurp();
+  /** A tap anywhere, before the thing under it hears it. Returns true if it took the tap. */
+  onTapAt() {
+    return false;
+  }
+
+  /**
+   * A press and hold with a bleeding finger on wood lying flat (the box floor, a fallen wall,
+   * the lid lying down, a wall's top) or on the ground: blood pools under the finger, spreading
+   * while it's held. Returns true if it took the hold.
+   */
+  onHoldAt(ndc, hit) {
+    if (this.visit?.blocking || !this.bleeding || this.pooling) return false;
+    const e = hit?.entity;
+    let at;
+    if (e) {
+      const wood = e === this.box || e === this.lid || Object.values(this.walls).includes(e);
+      if (!wood || !hit.normal || hit.normal.y < 0.6) return false; // not on a standing face
+      at = hit.point.clone();
+    } else {
+      at = this.groundPoint(ndc, 0);
+      if (!at || Math.abs(at.x) > 1 || at.z < -1.1 || at.z > 1.35) return false;
+    }
+    at.y = Math.max(at.y, this.groundHeight(at.x, at.z)) + 0.004; // on top of the straw, inside
+    const cfg = tuning.blood;
+    const mesh = makeBloodPool(Math.floor(Math.random() * 1e6), cfg.poolRadius);
+    mesh.position.copy(at);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    mesh.scale.setScalar(0.3);
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(at.x, at.y, at.z));
+    const pool = {
+      name: 'blood pool',
+      body,
+      mesh,
+      pool: true,
+      fill: 0.1,
+      dripIn: 0,
+      food: { kind: 'blood', amount: 0 },
+      /** Lapped up where it lies: it shrinks away while the beest drinks. */
+      onEaten: () => {
+        this.scene.add(mesh);
+        const s0 = mesh.scale.x;
+        let k = 0;
+        this.animations.push((dt) => {
+          k = Math.min(1, k + dt / tuning.food.chewSec);
+          mesh.scale.setScalar(Math.max(0.001, s0 * (1 - k)));
+          if (k < 1) return true;
+          mesh.removeFromParent();
+          return false;
+        });
+      },
+    };
+    this.pooling = pool;
+    this.pools = (this.pools ?? []).filter((p) => !p.gone);
+    this.pools.push(pool);
+    if (this.pools.length > cfg.maxPools) this.removeLoose(this.pools.shift());
+    sfx.drip();
+    sfx.buzz(15);
     return true;
+  }
+
+  /** The finger lifts: the pool is left, food for a hungry beest nearby. */
+  endPool() {
+    const pool = this.pooling;
+    if (!pool) return;
+    this.pooling = null;
+    pool.food.amount = tuning.blood.poolAmount * pool.fill;
+    this.foods.add(pool);
+    sfx.drip();
+  }
+
+  /** While a finger is held down bleeding, its pool spreads (and uses up the bleeding). */
+  updatePools(dt) {
+    const pool = this.pooling;
+    if (!pool) return;
+    const cfg = tuning.blood;
+    if (!this.bleeding || pool.fill >= 1) return;
+    const add = Math.min(1 - pool.fill, dt / cfg.poolGrowSec);
+    pool.fill += add;
+    this.bleedUntil -= add * cfg.poolStanchSec;
+    pool.mesh.scale.setScalar(0.3 + 0.7 * Math.sqrt(pool.fill));
+    pool.dripIn -= dt;
+    if (pool.dripIn <= 0) {
+      pool.dripIn = 0.22 + Math.random() * 0.15;
+      sfx.drip();
+    }
   }
 
   /**
@@ -1828,6 +1905,15 @@ export class Session {
         const q = m.getWorldQuaternion(new THREE.Quaternion());
         const s0 = m.getWorldScale(new THREE.Vector3());
         this.removeLoose(f);
+        if (f.onEaten) {
+          // a pool of blood is lapped up where it lies, head down
+          f.onEaten();
+          belly.eat(kind, amount);
+          beest.eating = { t: 0, kind, chews: 0, lap: true };
+          beest.heading = Math.atan2(-(from.z - pos.z), from.x - pos.x);
+          sfx.slurp();
+          return;
+        }
         this.scene.add(m);
         m.position.copy(from);
         m.quaternion.copy(q);
@@ -1860,15 +1946,6 @@ export class Session {
           }
         }
         return best;
-      },
-      /** Slurping blood from the player's finger. */
-      slurp: () => {
-        sfx.slurp();
-        sfx.buzz(15);
-        beest.lick = 1;
-        beest.lookAt = 1;
-        if (belly.wantsFood) belly.eat('blood', tuning.blood.slurpAmount);
-        this.bleedUntil -= tuning.blood.slurpStanchSec;
       },
       lick: 0,
       grabbedBy: new Set(), // skeletons holding it
@@ -2186,7 +2263,10 @@ export class Session {
           const chews = Math.floor(e.t / 0.26);
           if (chews > e.chews) {
             e.chews = chews;
-            sfx.chew(e.kind);
+            if (e.lap) {
+              beest.lick = 1;
+              if (chews % 2 === 0) sfx.slurp();
+            } else sfx.chew(e.kind);
           }
           if (e.t >= food.chewSec) {
             beest.eating = null;
@@ -2495,7 +2575,8 @@ export class Session {
           Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) -
           droop +
           0.5 * Math.min(1, beest.lookAt) +
-          0.35 * begging +
+          0.35 * begging -
+          (beest.eating?.lap ? 0.6 : 0) +
           0.45 * Math.sin(Math.PI * beest.burp) -
           0.15 * purring;
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
@@ -3080,6 +3161,7 @@ export class Session {
     this.updateFlies(realDt, dt);
     if (!this.visit?.blocking) this.horde?.update(realDt, dt); // the skeletons keep still while he's here
     updateWares(this, realDt, dt);
+    this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
