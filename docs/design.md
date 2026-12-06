@@ -81,6 +81,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 3 | The egg (incubation) | It hatches, breaks or burns |
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
+| 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | — | Death | Bosch's death lines, then tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -337,6 +338,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
+| **Dead moth** | Tap the moth that comes to the candle (5.7b) | A little more animal than a fly | One at a time, while there's a candle |
 | **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
 | **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
 
@@ -407,6 +409,70 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 - Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
   be designed.
 
+### 5.7b The merchant
+
+`merchant.afterEvolveSec` (game time) after the beest first evolves, once it is calm (not
+eating, held, or in the dark), the skeletons keep still and a merchant shuffles out of the dark
+behind the box: a red devil wound in dirty bandages. His sharp teeth, red lips, burning eyes and
+horns show through the wrappings, and here and there a glimpse of red skin; the rest is
+covered. While he's here only he, his shears and his wares take touches.
+
+He says, a line at a time:
+
+> Is that a beest that ye han?
+> I can selle yow thynges to make it thryve.
+> I axe but a smal prys...
+> A fynger.
+> Ye nede but oon. So manye ye han to spare.
+
+Then he holds his shears out toward the player, snicking them open and shut, and asks
+(the text stays up, but taps go through it):
+
+> Be we acorded?
+
+- **Tap the shears:** the view closes in on the shears and the player's own hand, alone against
+  the dark (his hand isn't seen). The hand reaches out toward him, trembling; the shears turn and
+  come down over a finger (the ring finger, `merchant.snipFinger`; never the pointer), and snip:
+  a grinding scrape, a crunch and a wet click. The end of the finger drops away with a few drops;
+  no more than that. The stump bleeds for `blood.bleedSec`, like a pricked finger (5.5). He
+  chuckles:
+
+  > The bargayn is maad.
+  > Chees what yow liketh of my ware.
+
+  Three wares are laid out on a scrap of cloth: a **bell**, a **thimble** and a **candle**. Tap
+  one to take it; the others go back under his wrappings. He says:
+
+  > God yeve yow good day.
+
+  and walks back into the dark. The ware is dropped into the box.
+- **Tap his face instead:** he flinches back with a hiss, snatches the shears away and says
+
+  > Thou horeson! The devel fecche thy beest!
+
+  and leaves: no sale, no finger lost.
+
+#### The wares
+
+- **Bell:** a loose thing. A tap knocks it about and rings it; press and hold to pick it up,
+  and jiggle the finger (faster than `bell.jiggleRing` screen heights a second) to ring it. It
+  also rings when it lands hard. Wherever it rings, the beest heads there for `bell.callSec`
+  (it can be lured toward the walls, or into the dark).
+- **Thimble:** a tap, or press and hold, puts it on (a small thimble shows in the top corner).
+  With it on:
+  - a stunned skeleton breaks after `thimble.tapsToBreakSkeleton` taps in all (the first stuns);
+  - the finger can't be pricked on the broken lock (and the bleeding stops);
+  - `thimble.tapsToSplinter` taps on any board of the box (a wall, standing or fallen, or the
+    lid) break it into splinters, which can be nudged and picked up. A wall broken away leaves
+    that side open, as a fallen one does; breaking the back wall drops the lid.
+- **Candle:** a loose thing that stays upright; press and hold to carry it. Its flame flickers
+  (and gutters when it's knocked or carried) and lights the ground round it. Within
+  `candle.radius` of it the grasping hands can't reach the beest, even out in the dark. After
+  `candle.mothAfterSec` a pale moth comes and spirals round the flame (another
+  `candle.mothEverySec` after each one is gone). A tap kills it and it drops: a dead moth is
+  food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
+  air like a fly. More on light later.
+
 ### 5.8 Death
 
 On any fail state, Bosch walks back out of the fog and stands beside the box, looking down into
@@ -429,10 +495,13 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box.
-- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|death` so far; `skeletons` and
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|death` so far (`merchant`
+  starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly or
   flower), five meals, and let it evolve at once.
+- **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
+  thimble or candle into the box.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
   `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
   `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
@@ -561,6 +630,16 @@ in `src/tuning.js`.
 | `skeleton.fleeSec` | 2.5–4 | Real time |
 | `traits.dabsForFullSpots` | 6 | |
 | `food.bone.hunger` | 0.25 | Calcium |
+| `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
+| `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
+| `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
+| `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
+| `bell.callSec` | 5 | Game time the beest heads for the ring |
+| `thimble.tapsToBreakSkeleton` | 2 | Counting the tap that stuns |
+| `thimble.tapsToSplinter` | 3 | Per board |
+| `candle.radius` | 0.55 | m |
+| `candle.lightIntensity` | 1.6 | |
+| `candle.mothAfterSec` / `.mothEverySec` | 15 / 30 | Game time |
 
 ## 8. Open questions
 
@@ -568,3 +647,6 @@ in `src/tuning.js`.
 - How do injuries from skeletons show on the creature, and do they heal?
 - What does each diet's evolved form look like, and what does it do differently?
 - Does Bond (affection from rubbing) affect anything in this prototype?
+- Does the merchant come again (with other wares, for another finger), and does the curse of a
+  spurned merchant do anything? Fewer fingers could mean weaker taps, or smears of blood.
+- Light: the candle is the first light the player can move. What else does light do?

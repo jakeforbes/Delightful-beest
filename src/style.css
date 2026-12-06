@@ -210,3 +210,24 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* things the player has on (the thimble), top left */
+.hud {
+  position: absolute;
+  top: 3%;
+  left: 4%;
+  display: flex;
+  gap: 0.5em;
+  pointer-events: none;
+}
+
+.hud-thimble {
+  width: 18px;
+  height: 22px;
+  border-radius: 45% 45% 12% 12%;
+  background:
+    radial-gradient(circle at 30% 30%, #5a4018 1.5px, transparent 2px) 0 0 / 6px 6px,
+    linear-gradient(90deg, #7a5a20, #e0b860 45%, #8a6828);
+  box-shadow: 0 0 0 2px #1d140b;
+  opacity: 0.85;
+}

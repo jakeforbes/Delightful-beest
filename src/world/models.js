@@ -12,6 +12,7 @@ import {
   crackedEggTexture,
   yolkTexture,
   gooTexture,
+  bandageTexture,
   robeTexture,
   handTexture,
   faceTexture,
@@ -1308,4 +1309,327 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     notes.pod = pod;
   }
   return notes;
+}
+
+// ------------------------------------------------------------------ the merchant
+
+/**
+ * The merchant: a red devil wound in dirty bandages, so only glimpses of him show: red
+ * skin through the gaps, two burning eyes in a slit, a mouthful of sharp teeth, horns
+ * poking through. Hunched, long-armed, about as tall as the stranger. Feet at y = 0,
+ * facing +z. userData: head, jaw, eyes, arms[2], tails (loose bandage ends).
+ */
+export function makeMerchant() {
+  const bandage = ps1Lambert({ map: bandageTexture(), flatShading: false });
+  const red = ps1Lambert({ color: 0xa8140c, flatShading: false });
+  const dark = ps1Basic({ color: 0x140404 });
+  const ember = ps1Basic({ color: 0xffb020 });
+  const horn = ps1Lambert({ color: 0x4a3a2c });
+  const tooth = ps1Basic({ color: 0xeee6d2 });
+  const g = new THREE.Group();
+
+  // a hunched, wrapped body
+  const body = new THREE.Group();
+  g.add(body);
+  const profile = [
+    [0.3, 0.0],
+    [0.27, 0.3],
+    [0.22, 0.7],
+    [0.2, 0.95],
+    [0.24, 1.15],
+    [0.26, 1.28],
+    [0.2, 1.36],
+    [0.1, 1.42],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(profile, 14), bandage);
+  torso.scale.set(1.05, 1, 0.8);
+  body.add(torso);
+  body.rotation.x = 0.18; // hunched toward you
+  // glimpses of red: a bare patch on the chest and one at the waist
+  const patch = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), red);
+  patch.position.set(0.07, 1.18, 0.2);
+  patch.scale.set(1, 0.6, 0.3);
+  body.add(patch);
+  const patch2 = patch.clone();
+  patch2.position.set(-0.1, 0.8, 0.17);
+  patch2.scale.set(1.3, 0.4, 0.3);
+  body.add(patch2);
+
+  // the head: long-chinned, wound tight
+  const head = new THREE.Group();
+  head.position.set(0, 1.58, 0.08);
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), bandage);
+  skull.scale.set(0.9, 1.12, 0.95);
+  head.add(skull);
+  const chin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.12, 8), bandage);
+  chin.position.set(0, -0.13, 0.03);
+  chin.rotation.x = Math.PI + 0.25;
+  head.add(chin);
+  // the eye slit: a gap in the wrappings with two burning eyes
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.05), dark);
+  slit.position.set(0, 0.03, 0.105);
+  head.add(slit);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), ember);
+    eye.position.set(s * 0.045, 0.03, 0.125);
+    eye.scale.set(1.3, 0.7, 0.6);
+    head.add(eye);
+    eyes.push(eye);
+    const skin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 3), red); // red skin round the eye
+    skin.position.set(s * 0.045, 0.03, 0.112);
+    skin.scale.set(1.6, 0.9, 0.4);
+    head.add(skin);
+  }
+  // the mouth gap: red lips, sharp teeth
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.06, 0.1);
+  head.add(jaw);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.04), dark);
+  jaw.add(mouth);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.012, 0.045), red);
+  lip.position.y = -0.018;
+  jaw.add(lip);
+  for (let i = 0; i < 7; i++) {
+    const up = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 3), tooth);
+    up.position.set(-0.045 + i * 0.015, 0.008, 0.02);
+    up.rotation.x = Math.PI;
+    jaw.add(up);
+    const down = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 3), tooth);
+    down.position.set(-0.04 + i * 0.014, -0.01, 0.02);
+    jaw.add(down);
+  }
+  // horns poking through the bandages
+  for (const s of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.17, 6), horn);
+    h.position.set(s * 0.075, 0.15, 0.0);
+    h.rotation.set(-0.2, 0, -s * 0.45);
+    head.add(h);
+    // red skin where the horn breaks through the wrappings
+    const sore = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 4), red);
+    sore.position.set(s * 0.066, 0.095, 0.0);
+    sore.scale.set(1, 0.45, 1);
+    sore.rotation.z = -s * 0.45;
+    head.add(sore);
+  }
+  // loose ends of bandage hanging from the head and arms
+  const tails = [];
+  const strip = ps1Lambert({ map: bandageTexture(), side: THREE.DoubleSide });
+  for (const [x, y, z, len] of [
+    [0.08, 0.08, -0.08, 0.22],
+    [-0.1, 0.02, -0.06, 0.3],
+  ]) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(0.035, len), strip);
+    t.geometry.translate(0, -len / 2, 0);
+    t.position.set(x, y, z);
+    head.add(t);
+    tails.push(t);
+  }
+
+  // long wrapped arms, red clawed fingertips showing
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.25, 1.3, 0.02);
+    body.add(shoulder);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.38, 7), bandage);
+    upper.position.y = -0.19;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.38;
+    shoulder.add(elbow);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.36, 7), bandage);
+    fore.position.y = -0.18;
+    elbow.add(fore);
+    for (let f = 0; f < 4; f++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.07, 4), f % 2 ? red : horn);
+      claw.position.set(-0.02 + f * 0.013, -0.39, 0.01);
+      claw.rotation.x = Math.PI;
+      elbow.add(claw);
+    }
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.2), strip);
+    tail.geometry.translate(0, -0.1, 0);
+    tail.position.set(0, -0.25, -0.03);
+    elbow.add(tail);
+    tails.push(tail);
+    shoulder.rotation.x = -0.5; // arms held forward, as if presenting
+    elbow.rotation.x = -0.6;
+    arms.push({ shoulder, elbow });
+  }
+  g.userData = { body, head, jaw, eyes, arms, tails };
+  return g;
+}
+
+/** Old iron shears, open. Pivot at the origin, blades along -z (pointing away). userData: blades[2]. */
+export function makeScissors() {
+  const iron = ps1Phong({ color: 0x6a7078, specular: 0x9aa4ae, shininess: 40 });
+  const g = new THREE.Group();
+  const blades = [];
+  for (const s of [-1, 1]) {
+    const half = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.13, 3), iron);
+    blade.rotation.x = -Math.PI / 2;
+    blade.position.z = -0.065;
+    blade.scale.set(1, 1, 0.35);
+    half.add(blade);
+    const shank = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.05), iron);
+    shank.position.z = 0.025;
+    half.add(shank);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), iron);
+    loop.position.set(s * 0.012, 0, 0.062);
+    loop.rotation.x = Math.PI / 2;
+    half.add(loop);
+    half.rotation.y = s * 0.3; // open
+    g.add(half);
+    blades.push(half);
+  }
+  const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.005, 4, 3), iron);
+  g.add(rivet);
+  g.userData.blades = blades;
+  return g;
+}
+
+/**
+ * The player's own hand, reaching out palm down: four fingers and a thumb along -z.
+ * userData.fingers: [index, middle, ring, little], each { root, tip } (tip can come off).
+ */
+export function makePlayerHand() {
+  const skin = ps1Lambert({ color: 0xd8a888, flatShading: false });
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.09), skin);
+  g.add(palm);
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.12, 7), skin);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.z = 0.1;
+  g.add(wrist);
+  const fingers = [];
+  const lengths = [0.075, 0.085, 0.078, 0.06];
+  for (let i = 0; i < 4; i++) {
+    const root = new THREE.Group();
+    root.position.set(-0.03 + i * 0.02, 0, -0.045);
+    root.rotation.y = (i - 1.5) * 0.08;
+    g.add(root);
+    const len = lengths[i];
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, len * 0.55, 6), skin);
+    base.rotation.x = Math.PI / 2;
+    base.position.z = -len * 0.275;
+    root.add(base);
+    const tip = new THREE.Group(); // the part beyond the middle knuckle
+    tip.position.z = -len * 0.55;
+    root.add(tip);
+    const end = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, len * 0.45, 6), skin);
+    end.rotation.x = Math.PI / 2;
+    end.position.z = -len * 0.225;
+    tip.add(end);
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.003, 0.012), ps1Lambert({ color: 0xe8c8b8 }));
+    nail.position.set(0, 0.007, -len * 0.38);
+    tip.add(nail);
+    fingers.push({ root, tip });
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.06, 6), skin);
+  thumb.rotation.set(Math.PI / 2, 0, 0);
+  thumb.rotation.y = -0.6;
+  thumb.position.set(-0.052, -0.004, -0.01);
+  g.add(thumb);
+  g.userData.fingers = fingers;
+  return g;
+}
+
+// ------------------------------------------------------------------ wares
+
+/** A bronze hand bell with a wooden grip and a clapper. Mouth down, origin at its centre. userData.clapper */
+export function makeBell() {
+  const bronze = ps1Phong({ color: 0xa87a30, specular: 0xffe0a0, shininess: 50, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+  const pts = [
+    [0.045, -0.04],
+    [0.04, -0.03],
+    [0.028, 0.0],
+    [0.022, 0.025],
+    [0.012, 0.035],
+    [0.0, 0.037],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 10), bronze));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.05, 6), ps1Lambert({ map: woodTexture() }));
+  grip.position.y = 0.06;
+  g.add(grip);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), bronze);
+  clapper.position.y = -0.032;
+  g.add(clapper);
+  g.userData.clapper = clapper;
+  return g;
+}
+
+/** A dimpled brass thimble. Origin at its centre. */
+export function makeThimble() {
+  const brass = ps1Phong({ color: 0xc8a048, specular: 0xfff0c0, shininess: 60, flatShading: false });
+  const g = new THREE.Group();
+  const pts = [
+    [0.016, -0.02],
+    [0.016, 0.01],
+    [0.013, 0.02],
+    [0.0, 0.024],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 10), brass));
+  const dimple = ps1Basic({ color: 0x5a4018 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.002, 3, 2), dimple);
+    d.position.set(Math.cos(a) * 0.0162, 0.0 + (i % 2) * 0.008, Math.sin(a) * 0.0162);
+    g.add(d);
+  }
+  return g;
+}
+
+/** A stub of tallow candle on an iron dish, with a flame (userData.flame). Origin at the dish. */
+export function makeCandle() {
+  const m = materials();
+  const g = new THREE.Group();
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.008, 10), m.rust);
+  g.add(dish);
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.07, 8), ps1Lambert({ color: 0xe8dcc0, flatShading: false }));
+  wax.position.y = 0.039;
+  g.add(wax);
+  const drip = new THREE.Mesh(new THREE.SphereGeometry(0.006, 4, 3), ps1Lambert({ color: 0xe8dcc0 }));
+  drip.position.set(0.013, 0.06, 0.004);
+  drip.scale.set(0.8, 2, 0.8);
+  g.add(drip);
+  const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.01, 3), ps1Basic({ color: 0x1a1008 }));
+  wick.position.y = 0.079;
+  g.add(wick);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.024, 5), ps1Basic({ color: 0xffd070 }));
+  flame.position.y = 0.094;
+  g.add(flame);
+  g.userData.flame = flame;
+  return g;
+}
+
+/** A pale, dusty moth: a furry body and two broad wings (userData.wings: [{ wing, s }]). */
+export function makeMoth() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), ps1Lambert({ color: 0x9a8a6a }));
+  body.scale.set(1.8, 0.9, 0.9);
+  g.add(body);
+  const wingMat = ps1Lambert({ color: 0xd8ccb0, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.CircleGeometry(0.022, 5), wingMat);
+    wing.geometry.translate(0, 0.02, 0); // hinged at the body: rotation.x = side * angle spreads it
+    wing.position.set(0.002, 0.004, 0);
+    wing.scale.set(1, 0.8, 1);
+    wing.rotation.x = s * 1.2;
+    g.add(wing);
+    wings.push({ wing, s });
+  }
+  g.userData.wings = wings;
+  return g;
+}
+
+/** A splinter of broken board. */
+export function makeSplinter(seed = 1) {
+  const r = rng(seed);
+  const m = materials();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.02 + r() * 0.05, 0.008, 0.012 + r() * 0.02), m.wood);
+  return mesh;
 }

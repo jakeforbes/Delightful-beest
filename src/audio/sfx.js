@@ -704,3 +704,110 @@ export function bellow() {
   o.start(t);
   o.stop(t + 0.65);
 }
+
+/** Shears through a finger: a grinding scrape, a crunch of bone, a wet click. */
+export function snip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  // the blades scraping together
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 8;
+  f.frequency.setValueAtTime(5200, t);
+  f.frequency.exponentialRampToValueAtTime(2200, t + 0.12);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + 0.16);
+  // bone giving way
+  noise(t + 0.09, 0.05, { type: 'bandpass', freq: 1300, q: 2, gain: 0.6 });
+  noise(t + 0.11, 0.04, { type: 'bandpass', freq: 800, q: 2, gain: 0.5 });
+  tone(t + 0.09, 0.12, { freq: 180, endFreq: 70, gain: 0.4 });
+  // and the wet click of the blades meeting
+  noise(t + 0.15, 0.015, { freq: 3500, q: 6, gain: 0.5 });
+  setTimeout(() => squelch(0.5), 170);
+}
+
+/** A bell, struck. strength 0–1. */
+export function bell(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = 1240;
+  for (const [mult, g, dur] of [
+    [1, 0.18, 1.6],
+    [2.76, 0.07, 0.9],
+    [5.4, 0.04, 0.5],
+    [0.5, 0.05, 1.2],
+  ]) {
+    tone(t, dur * (0.5 + 0.5 * strength), { freq: base * mult, endFreq: base * mult * 0.998, gain: g * strength });
+  }
+}
+
+/** The merchant flinching: a hiss and a guttural snarl. */
+export function hiss() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { type: 'highpass', freq: 3000, gain: 0.25, attack: 0.02 });
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(110, t);
+  o.frequency.linearRampToValueAtTime(80, t + 0.6);
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 30;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lg).connect(amp.gain);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 600;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+  o.connect(amp).connect(lp).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + 0.7);
+  lfo.stop(t + 0.7);
+}
+
+/** A low, wet chuckle, for a bargain struck. */
+export function chuckle() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) {
+    const at = t + i * 0.13;
+    tone(at, 0.1, { freq: 140 - i * 8, endFreq: 100 - i * 8, type: 'sawtooth', gain: 0.07 });
+    noise(at, 0.08, { type: 'lowpass', freq: 500, gain: 0.12 });
+  }
+}
+
+/** Brass on something hard: the thimbled finger tapping. */
+export function clink() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 2300 + Math.random() * 300, gain: 0.1 });
+  noise(t, 0.02, { freq: 4500, q: 4, gain: 0.15 });
+}
+
+/** Wood splitting into splinters. */
+export function splinter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 5; i++) noise(t + i * 0.025, 0.04, { type: 'bandpass', freq: 900 + Math.random() * 1400, q: 2, gain: 0.45 });
+  tone(t, 0.18, { freq: 160, endFreq: 70, gain: 0.35 });
+}
+
+/** A moth's soft, papery fluttering. */
+export function flutter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 5; i++) noise(t + i * 0.04, 0.025, { type: 'lowpass', freq: 900, gain: 0.08 });
+}

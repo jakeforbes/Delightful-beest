@@ -174,6 +174,7 @@ export const tuning = {
     fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
     flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
     bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
+    moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -220,6 +221,28 @@ export const tuning = {
   plant: {
     seedlingSec: 40, // game time from planting to a seedling
     flowerSec: 100, // game time from planting to a flower
+  },
+
+  merchant: {
+    afterEvolveSec: 20, // game time after the first evolution that the merchant comes
+    snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
+  },
+
+  bell: {
+    jiggleRing: 0.5, // finger speed (screen heights per second) that rings a held bell
+    callSec: 5, // game time the beest keeps heading for where the bell rang
+  },
+
+  thimble: {
+    tapsToBreakSkeleton: 2, // with the thimble on, taps on a skeleton that break it (the first stuns)
+    tapsToSplinter: 3, // taps on a board of the box that break it into splinters
+  },
+
+  candle: {
+    radius: 0.55, // the circle of light round the candle; the hands can't reach into it
+    lightIntensity: 1.6,
+    mothAfterSec: 15, // game time a lit candle stands before a moth comes
+    mothEverySec: 30, // and again after one is gone
   },
 
   dirt: {

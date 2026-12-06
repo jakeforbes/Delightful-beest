@@ -112,11 +112,14 @@ export class SkeletonHorde {
 
   tap(sk) {
     sfx.clatter(1);
+    if (this.s.thimble) sfx.clink();
     sfx.buzz(12);
     if (sk.state === 'stunned') {
       sk.taps++;
       sk.stun = tuning.skeleton.stunSec;
-      if (sk.taps >= tuning.skeleton.tapsToBreak) this.breakApart(sk);
+      // a thimbled finger breaks them sooner
+      const need = this.s.thimble ? tuning.thimble.tapsToBreakSkeleton : tuning.skeleton.tapsToBreak;
+      if (sk.taps >= need) this.breakApart(sk);
       return;
     }
     if (sk.state === 'held' || sk.state === 'thrown') return;

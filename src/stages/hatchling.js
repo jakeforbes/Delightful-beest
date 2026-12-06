@@ -2,7 +2,8 @@
 //
 // The beest's look and behaviour come from its traits, worked out from the egg
 // (src/sim/traits.js). A beest too weak to walk, or a stillbirth, ends the run.
-// Hunger, feeding, skeletons and evolution come next.
+// Hunger, feeding, skeletons and evolution; after the first evolution the merchant
+// comes (src/stages/merchant.js).
 
 import { TRAIT_PRESETS, describeTraits } from '../sim/traits.js';
 import { tuning } from '../tuning.js';
@@ -24,6 +25,15 @@ export const hatchling = {
     this.onWall = () => s.setCamera('yard', 2.5);
     s.events.addEventListener('beestDead', this.onDead);
     s.events.addEventListener('wallFalling', this.onWall);
+  },
+  /** The merchant comes once, a little while after the beest first evolves (5.7b). */
+  update(game, dt) {
+    const s = game.session;
+    const b = s.beest;
+    if (!b?.evolved || s.merchantCame || b.state === 'evolving') return;
+    s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
+    const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
+    if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true });
   },
   exit(game) {
     game.session.events.removeEventListener('beestDead', this.onDead);
@@ -50,6 +60,10 @@ export const hatchling = {
       ...(b?.welts ? { welts: b.welts } : {}),
       ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
       ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),
+      merchant: s.merchantDeal ?? (b?.evolved ? `in ${Math.max(0, tuning.merchant.afterEvolveSec - (s.sinceEvolved ?? 0)).toFixed(0)}s` : 'after evolving'),
+      ...(s.fingersLost ? { 'fingers lost': s.fingersLost } : {}),
+      ...(s.thimble ? { thimble: 'on' } : {}),
+      ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
       ...describeTraits(s.traits),
     };
   },

@@ -334,3 +334,51 @@ export const gooTexture = () =>
       }
     }),
   );
+
+/**
+ * Dirty bandages, wound round and round: off-white strips with darker edges, brown and
+ * rust stains, and here and there a slit of red skin showing through.
+ */
+export const bandageTexture = () =>
+  cached('bandage', () =>
+    canvasTexture(64, (g, n) => {
+      const r = rng(23);
+      g.fillStyle = '#c8bc9a';
+      g.fillRect(0, 0, n, n);
+      // strips wound at a slant
+      for (let i = -n; i < n * 2; i += 7) {
+        g.strokeStyle = '#8a7c5c';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(i, 0);
+        g.lineTo(i - n * 0.35, n);
+        g.stroke();
+        g.strokeStyle = 'rgba(240, 232, 210, 0.5)';
+        g.beginPath();
+        g.moveTo(i + 2, 0);
+        g.lineTo(i + 2 - n * 0.35, n);
+        g.stroke();
+      }
+      // grime and old blood
+      for (let i = 0; i < 14; i++) {
+        const c = ['rgba(90, 62, 30, 0.45)', 'rgba(110, 30, 20, 0.4)', 'rgba(60, 50, 30, 0.35)'][Math.floor(r() * 3)];
+        g.fillStyle = c;
+        g.beginPath();
+        g.ellipse(r() * n, r() * n, 2 + r() * 6, 1 + r() * 4, r() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
+      // glimpses of red skin between the wrappings
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = '#a8140c';
+        const x = r() * n;
+        const y = r() * n;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 6, y - 1);
+        g.lineTo(x + 5, y + 1.5);
+        g.lineTo(x - 1, y + 2);
+        g.fill();
+      }
+      speckle(g, n, r, 120, ['rgba(0,0,0,0.15)', 'rgba(255,250,230,0.2)'], 1, 1);
+    }),
+  );

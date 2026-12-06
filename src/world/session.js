@@ -46,6 +46,8 @@ import {
 } from './models.js';
 import { Particles } from './effects.js';
 import { SkeletonHorde } from './skeletons.js';
+import { G_WORLD, G_LID, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
+import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -54,13 +56,6 @@ import { evolutionFrom } from '../sim/evolution.js';
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
 
-// Collision groups: (membership << 16) | filter
-const G_WORLD = 0x0001;
-const G_LID = 0x0002;
-const G_LOOSE = 0x0004;
-const G_GROUND = 0x0008; // the ground only (the lid lands on it, but passes the box walls)
-const G_THROWN = 0x0010; // things that can be thrown out of view (the invisible walls let them pass)
-const groups = (member, filter) => (member << 16) | filter;
 
 /** The stranger with a faint lantern glow, so he shows in the dark. */
 function makeStrangerLit() {
@@ -80,6 +75,8 @@ export const CAMERA_POSES = {
   hatchling: { pos: [0, 2.05, 1.5], look: [0, 0.08, -0.02] },
   yard: { pos: [0, 2.6, 2.55], look: [0, 0.0, 0.2] }, // wider, once a wall is down
   mourn: { pos: [0.15, 1.8, 2.5], look: [-0.4, 0.75, 0.05] },
+  // the merchant behind the box, like the stranger, a little lower: he stoops
+  merchant: { pos: [0, 1.38, 1.85], look: [0, 1.12, -0.9], fov: 40 },
 };
 
 export class Session {
@@ -255,6 +252,7 @@ export class Session {
    * falls the same way; the front is pulled down instead (see the front wall's drag).
    */
   tapWall(wall, e) {
+    if (chipBoard(this, wall, e)) return; // the thimbled finger splinters the wood
     const fromInside = e.normal && (e.normal.dot(wall.inward) > 0.5 || e.normal.y > 0.7);
     const canFallNow = wall.side === 'left' || wall.side === 'right' || (wall.side === 'back' && this.sidesDown);
     if (!fromInside || !canFallNow || wall.fallen || wall.fall) {
@@ -384,6 +382,7 @@ export class Session {
     const lid = {
       name: 'lid',
       body,
+      mesh,
       joint,
       dragging: false,
       locked: true,
@@ -394,7 +393,7 @@ export class Session {
         const q = body.rotation();
         return 2 * Math.atan2(-q.x, q.w);
       },
-      onTap: () => sfx.knock(0.7),
+      onTap: (e) => chipBoard(this, lid, e) || sfx.knock(0.7),
       onDragStart: () => {
         if (lid.loose) return;
         lid.dragging = true;
@@ -504,6 +503,12 @@ export class Session {
       },
       /** Tapping the spike pricks the finger: a drop of blood is left on the iron. */
       prick: () => {
+        if (this.thimble) {
+          // brass between finger and iron: no blood
+          sfx.clink();
+          lock.shake = 0.4;
+          return;
+        }
         sfx.prick();
         sfx.buzz(25);
         lock.shake = 0.5;
@@ -784,7 +789,7 @@ export class Session {
     const { w, d, h, wall } = BOX;
     if (Math.abs(x) < w / 2 - wall && Math.abs(z) < d / 2 - wall) return this.nestHeight(x, z);
     if (Math.abs(x) <= w / 2 && Math.abs(z) <= d / 2) return wall;
-    const flat = (name, inside) => this.walls?.[name]?.fallen && inside;
+    const flat = (name, inside) => this.walls?.[name]?.fallen && !this.walls[name].broken && inside;
     if (flat('front', Math.abs(x) <= w / 2 && z > d / 2 && z < d / 2 + h)) return wall;
     if (flat('left', x < -w / 2 && x > -w / 2 - h && Math.abs(z) < d / 2)) return wall;
     if (flat('right', x > w / 2 && x < w / 2 + h && Math.abs(z) < d / 2)) return wall;
@@ -1213,6 +1218,7 @@ export class Session {
 
   /** Every press with a bleeding finger leaves a little smear of blood on what it touches. */
   onPress(hit) {
+    if (this.visit?.blocking) return;
     if (!this.bleeding || !hit?.object || !hit.normal) return;
     // blood on the shell marks the beest inside
     if (hit.entity === this.egg && this.egg.sim.developing) this.egg.sim.bloodDabs++;
@@ -1235,6 +1241,7 @@ export class Session {
 
   /** A tap anywhere: a bleeding finger near the beest's beak gets slurped. Returns true if it took the tap. */
   onTapAt(ndc) {
+    if (this.visit?.blocking) return false;
     const b = this.beest;
     if (!this.bleeding || !b || !['idle', 'wobble', 'fallen', 'weak'].includes(b.state)) return false;
     const mouth = b.mouth();
@@ -2082,7 +2089,8 @@ export class Session {
         }
         if (beest.state === 'dead') return false;
         // held by skeletons, it's theirs, not the dark's
-        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > dark.lightRadius;
+        // a candle's circle of light keeps the hands off too
+        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > dark.lightRadius && !litByCandle(this, pos);
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -2246,11 +2254,12 @@ export class Session {
             }
           }
           // a hunter stalks flies, leaps and snaps them out of the air
-          if (beest.evolved?.hunts && !beest.hop && this.flies?.length) {
+          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this)] : [];
+          if (beest.evolved?.hunts && !beest.hop && preys.length) {
             const m = beest.mouth();
             let prey = null;
             let best = tuning.evolve.huntRange;
-            for (const f of this.flies) {
+            for (const f of preys) {
               if (f.state === 'dead') continue;
               const d = f.pos.distanceTo(m);
               if (d < best) {
@@ -2262,7 +2271,7 @@ export class Session {
               sfx.snap();
               beest.peck = 1;
               beest.snapJaw = 1;
-              const dead = this.killFly(prey);
+              const dead = prey.kill ? prey.kill() : this.killFly(prey);
               if (belly.wantsFood) beest.eat(dead);
             } else if (prey && beest.hopIn <= 0.6) {
               // a leap at it: no walking when hunting
@@ -2272,8 +2281,18 @@ export class Session {
               beest.hopIn = 0.8;
             }
           }
+          // called by the bell: it heads for where it rang
+          if (beest.called) {
+            beest.called.left -= dt;
+            const dir = beest.called.at.clone().sub(pos).setY(0);
+            if (beest.called.left <= 0 || dir.length() < 0.1) beest.called = null;
+            else if (!beest.hop && beest.hopIn <= 0.8) {
+              beest.startHop(pos.clone().add(dir.clampLength(0, 0.2)));
+              beest.hopIn = 0.9;
+            }
+          }
           beest.hopIn -= dt;
-          if (beest.hopIn <= 0 && beest.pecks <= 0) {
+          if (beest.hopIn <= 0 && beest.pecks <= 0 && !beest.called) {
             beest.hopIn = rand(cfg.hopEverySec) / pace;
             const roll = Math.random();
             const snack = belly.hungry && beest.nearestFood();
@@ -2703,6 +2722,31 @@ export class Session {
     }
   }
 
+  // ---------------------------------------------------------------- the merchant's wares
+
+  /** Put the ware the player bought from the merchant into the box. */
+  spawnWare(kind) {
+    return spawnWare(this, kind);
+  }
+
+  /** The bell rang at `at`: the beest heads there for a while. */
+  callBeest(at) {
+    const b = this.beest;
+    if (!b || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    b.called = { at: at.clone(), left: tuning.bell.callSec };
+    b.lookAt = 0.6;
+  }
+
+  /** A small mark in the corner for something the player has on: the thimble. */
+  showHud(kind) {
+    if (!this.hud) {
+      this.hud = document.createElement('div');
+      this.hud.className = 'hud';
+      document.getElementById('stage')?.appendChild(this.hud);
+    }
+    if (!this.hud.querySelector(`.hud-${kind}`)) this.hud.insertAdjacentHTML('beforeend', `<div class="hud-${kind}"></div>`);
+  }
+
   /** Bosch walks back out of the fog. */
   summonStranger() {
     if (!this.stranger) {
@@ -2813,7 +2857,8 @@ export class Session {
   pick(ndc) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hits = ray.intersectObjects(this.pickables, true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
+    // while the merchant is here, only his things can be touched
+    const hits = ray.intersectObjects(this.visit?.blocking ? this.visit.pickables : this.pickables, true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
     // Something with pickPriority (a skeleton clinging to the beest) wins over whatever is
     // just in front of it.
     if (hits.length) {
@@ -2883,7 +2928,9 @@ export class Session {
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
     if (this.seed && !this.seed.gone) this.seed.update();
     this.updateFlies(realDt, dt);
-    this.horde?.update(realDt, dt);
+    if (!this.visit?.blocking) this.horde?.update(realDt, dt); // the skeletons keep still while he's here
+    updateWares(this, realDt, dt);
+    this.visit?.update(realDt, dt);
     this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
     this.fetus?.update(realDt);
@@ -2930,6 +2977,8 @@ export class Session {
 
   dispose() {
     sfx.fireStop(0.3);
+    this.visit?.dispose();
+    this.hud?.remove();
     this.world.free();
     this.scene.traverse((o) => o.geometry?.dispose());
   }
