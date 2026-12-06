@@ -643,7 +643,9 @@ export const tuning = {
   },
 
   skeleton: {
-    firstAfterSec: 120, // game time after hatching
+    firstAfterSec: 120, // game time after hatching, at the latest
+    firstAfterMeals: 2, // or sooner: this soon after the hatchling's second meal
+    firstAfterMealSec: 8, // game time after that meal
     torchChance: 0.33, // share of (ordinary) skeletons that come carrying a burning torch
     stunSec: 3, // real time
     bones: 6,

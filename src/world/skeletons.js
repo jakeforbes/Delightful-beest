@@ -51,6 +51,11 @@ export class SkeletonHorde {
     const b = this.s.beest;
     const beestOk = b && !['dead', 'taken', 'evolving'].includes(b.state);
     this.clock += gameDt;
+    // the first comes soon after the hatchling's second meal (or firstAfterSec, if that's sooner)
+    if (!this.spawned && !this.mealCue && b && b.belly.meals >= cfg.firstAfterMeals) {
+      this.mealCue = true;
+      this.nextAt = Math.min(this.nextAt, this.clock + cfg.firstAfterMealSec);
+    }
     // a bannerman rallies them: they come sooner, and more of them
     const banner = this.bannerman;
     const max = cfg.maxAlive + (banner ? cfg.banner.rallyExtra : 0);
@@ -734,7 +739,7 @@ export class SkeletonHorde {
     return {
       skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : (s.torch ? 'torch ' : '') + s.state)).join(', ') || 0,
       ...(this.bones.length ? { bones: this.bones.length } : {}),
-      'next skeleton': this.alive < tuning.skeleton.maxAlive ? `${Math.max(0, this.nextAt - this.clock).toFixed(0)}s` : 'max',
+      'next skeleton': this.alive < tuning.skeleton.maxAlive ? `${Math.max(0, this.nextAt - this.clock).toFixed(0)}s${!this.spawned && !this.mealCue ? ` (or ${tuning.skeleton.firstAfterMealSec}s after meal ${tuning.skeleton.firstAfterMeals})` : ''}` : 'max',
     };
   }
 }

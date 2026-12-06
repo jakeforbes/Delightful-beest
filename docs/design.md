@@ -533,8 +533,9 @@ The game records what the creature has eaten (straw, blood, bone) for its evolut
 Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
 grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony arms reaching out.
 
-- **Arrival:** the first comes `skeleton.firstAfterSec` after hatching, walking in out of the
-  dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
+- **Arrival:** the first comes `skeleton.firstAfterMealSec` after the hatchling's
+  `skeleton.firstAfterMeals`th meal (its second), or `skeleton.firstAfterSec` after hatching if
+  that comes sooner, walking in out of the dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
   some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
 - **Sneaky:** they move like cartoon sneaks: crouched low on bent knees, hunched forward, bony
   claws held up in front, tiptoeing with high careful steps and a springy bounce. They come on in
@@ -1205,7 +1206,8 @@ in `src/tuning.js`.
 | `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
 | `fail.burnToDeathSec` | 8.5 | Real time |
 | `blood.cooldownSec` | 5 | |
-| `skeleton.firstAfterSec` | 120 | |
+| `skeleton.firstAfterSec` | 120 | Game time after hatching, at the latest |
+| `skeleton.firstAfterMeals` / `.firstAfterMealSec` | 2 / 8 | Or this soon (game time) after its second meal |
 | `skeleton.walkSpeed` | 0.16 | m/s |
 | `skeleton.torchChance` | 0.33 | Of ordinary skeletons walking in |
 | `hound.cherubsPerHound` / `.maxAlive` | 3 / 2 | |
