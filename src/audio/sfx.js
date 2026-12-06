@@ -1012,6 +1012,14 @@ export function croak() {
   }
 }
 
+/** A smouldering spot smothered: a short hiss of steam. */
+export function fizzle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.35 * strength + 0.1, { type: 'highpass', freq: 3500, gain: 0.3 * strength, attack: 0.01 });
+  noise(t, 0.12, { type: 'bandpass', freq: 1200, q: 2, gain: 0.15 * strength });
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

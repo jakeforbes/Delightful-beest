@@ -64,6 +64,9 @@ export const hatchling = {
       ...(s.fingersLost ? { 'fingers lost': s.fingersLost } : {}),
       ...(s.thimble ? { thimble: 'on' } : {}),
       ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
+      ...s.fire.meters(),
+      ...(b?.scorch ? { scorch: b.scorch.toFixed(1) } : {}),
+      ...(b?.ember ? { skin: `ember (belch in ${b.ember.belchIn.toFixed(0)}s)` } : {}),
       ...describeTraits(s.traits),
     };
   },

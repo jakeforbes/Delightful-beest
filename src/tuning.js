@@ -256,8 +256,26 @@ export const tuning = {
   candle: {
     radius: 0.55, // the circle of light round the candle; the hands can't reach into it
     lightIntensity: 1.6,
+    sparkChancePerSec: 0.08, // game time: chance each second that a candle standing by straw drops a spark into it
+    strawReach: 0.12, // m: how near straw the candle must stand
     mothAfterSec: 15, // game time a lit candle stands before a moth comes
     mothEverySec: 30, // and again after one is gone
+  },
+
+  fire: {
+    // Fire in the straw, after hatching (from a candle's spark or a belched ember). Game time.
+    smoulderSec: 5, // a smouldering spot can be tapped out this long; then it bursts into flame
+    spreadPerSec: 0.12, // m/s the flames spread across the straw
+    maxRadius: 0.9,
+    burnSec: 14, // a blaze burns this long before it has died down
+    tuftBurnSec: 1.5, // a loose tuft in the flames shrivels away in this long
+    burnBeestSec: 1.5, // in the flames this long, the beest burns (dies, or, if fireproof, turns to embers)
+  },
+
+  ember: {
+    // A fireproof beest that has burned: its skin smoulders and it belches embers.
+    belchEverySec: [10, 20], // real time
+    igniteChance: 0.3, // a belched ember landing in straw sets it smouldering
   },
 
   dirt: {

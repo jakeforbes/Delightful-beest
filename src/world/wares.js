@@ -256,8 +256,33 @@ function spawnCandle(s, at) {
       candle.gutter = Math.max(0, candle.gutter - dt * 1.5);
       const flick = 0.85 + 0.15 * Math.sin(s.time * 13) * Math.sin(s.time * 7.3) - 0.4 * candle.gutter * Math.abs(Math.sin(s.time * 30));
       light.intensity = tuning.candle.lightIntensity * flick;
-      flame.scale.set(1 + 0.3 * candle.gutter, flick, 1);
-      flame.rotation.z = Math.sin(s.time * 9) * 0.1 + candle.gutter * Math.sin(s.time * 25) * 0.4;
+      // the flame dances: stretching and shrinking, leaning, guttering when knocked
+      const { outer, inner, halo } = flame.userData;
+      const lick = Math.sin(s.time * 17) * Math.sin(s.time * 5.3);
+      flame.scale.set(1 + 0.3 * candle.gutter, flick * (1 + 0.15 * lick), 1);
+      outer.position.x = Math.sin(s.time * 9) * 0.003 + candle.gutter * Math.sin(s.time * 25) * 0.006;
+      inner.position.x = outer.position.x * 0.5;
+      outer.material.opacity = 0.85 + 0.15 * lick;
+      halo.material.opacity = 0.3 + 0.15 * flick;
+      // and now and then a spark goes up
+      if (Math.random() < dt * (0.8 + 4 * candle.gutter)) {
+        const at = candle.flameAt().add(new THREE.Vector3(0, 0.05, 0));
+        s.flames.spawn({
+          pos: at,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.08),
+          life: 0.5 + Math.random() * 0.4,
+          size: 0.008,
+          grow: -0.8,
+          colors: [new THREE.Color(0xffe0a0), new THREE.Color(0xff5010)],
+        });
+      }
+      // standing on or by straw, it may drop a spark into it
+      if (!candle.held && s.fire && Math.random() < gameDt * tuning.candle.sparkChancePerSec) {
+        const p = body.translation();
+        const a = Math.random() * Math.PI * 2;
+        const at = new THREE.Vector3(p.x + Math.cos(a) * 0.05, 0, p.z + Math.sin(a) * 0.05);
+        if (s.fire.nearStraw(at, tuning.candle.strawReach)) s.fire.spark(at);
+      }
       // a moth comes to the light
       if (!candle.moth) {
         candle.mothIn -= gameDt;

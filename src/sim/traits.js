@@ -29,6 +29,8 @@ export function traitsFromEgg(sim) {
     // Blood dabbed on the shell comes out as spots on its skin.
     spots: clamp(sim.bloodDabs / t.dabsForFullSpots),
     stillborn: sim.scramble >= tuning.scramble.stillborn,
+    // Heated in the egg until it smouldered (and not burned): fire won't kill it.
+    fireproof: sim.peakWarmth >= tuning.warmth.smoulder,
     weak: care === 0,
     sickly: care === 1,
   };
@@ -46,6 +48,7 @@ const healthy = {
   hue: 0,
   spots: 0,
   stillborn: false,
+  fireproof: false,
   weak: false,
   sickly: false,
 };
@@ -63,6 +66,7 @@ export const TRAIT_PRESETS = {
   wretched: { ...healthy, care: 1, vigour: 0.5, sickly: true, mania: 0.8, wit: 0.1, symmetry: 0.2, balance: 0.2, cooked: 0.5 },
   'pale blue': { ...healthy, lightness: 1, hue: 1 },
   spotted: { ...healthy, spots: 1 },
+  fireproof: { ...healthy, fireproof: true, mania: 0.5, cooked: 0.5 },
   'dark red': { ...healthy, lightness: -1, hue: -1 },
   stillborn: { ...healthy, symmetry: 0, stillborn: true },
 };
@@ -81,5 +85,6 @@ export function describeTraits(t) {
     ...(t.spots ? { spots: f(t.spots) } : {}),
     'hue (red−, blue+)': f(t.hue ?? 0),
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
+    ...(t.fireproof ? { fireproof: 'yes' } : {}),
   };
 }

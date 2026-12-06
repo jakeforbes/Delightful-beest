@@ -49,6 +49,7 @@ import { Particles } from './effects.js';
 import { SkeletonHorde } from './skeletons.js';
 import { G_WORLD, G_LID, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.js';
+import { StrawFire } from './fire.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -135,6 +136,7 @@ export class Session {
     this.buildNest();
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
+    this.fire = new StrawFire(this);
   }
 
   // ---------------------------------------------------------------- building
@@ -2093,6 +2095,66 @@ export class Session {
         if (notes.beakFell) this.dropBeak(beest);
         this.events.dispatchEvent({ type: 'evolved', form: evo.name });
       },
+      /** Standing in the flames: it panics and flees; too long and it burns. */
+      inFire: (dt, from) => {
+        if (beest.ember || ['dead', 'taken', 'evolving'].includes(beest.state)) return;
+        beest.scorch = (beest.scorch ?? 0) + dt;
+        beest.scorchedAt = this.time;
+        beest.startle = 1;
+        if (Math.random() < dt * 3) sfx.squawk(1.1);
+        if (!beest.hop && beest.state !== 'weak') {
+          const away = pos.clone().sub(from).setY(0);
+          if (away.lengthSq() < 1e-6) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+          beest.startHop(pos.clone().add(away.setLength(0.2)), 1.3, false);
+        }
+        if (beest.scorch < tuning.fire.burnBeestSec) return;
+        if (t.fireproof) beest.becomeEmber();
+        else {
+          parts.skin.color.setRGB(0.12, 0.08, 0.06); // burnt
+          beest.die('burned');
+        }
+      },
+      /** Fireproof, it doesn't die in the flames: its skin cracks and glows like a coal. */
+      becomeEmber: () => {
+        const r = tuning.ember.belchEverySec;
+        beest.ember = { belchIn: r[0] + Math.random() * (r[1] - r[0]), mat: new THREE.MeshBasicMaterial({ color: 0xff7a20 }) };
+        beest.scorch = 0;
+        parts.skin.color.setRGB(0.1, 0.075, 0.065); // charcoal
+        parts.shin.color.setRGB(0.08, 0.06, 0.05);
+        // glowing cracks across its hide, lying along the surface
+        const up = new THREE.Vector3(0, 1, 0);
+        const crack = (parent, n, rad, y0) => {
+          for (let i = 0; i < n; i++) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(0.025 + Math.random() * 0.035, 0.008, 0.009), beest.ember.mat);
+            const a = Math.random() * Math.PI * 2;
+            const v = y0 + Math.random() * 1.3;
+            const normal = new THREE.Vector3(Math.cos(a) * Math.cos(v), Math.sin(v), Math.sin(a) * Math.cos(v));
+            m.position.copy(normal).multiplyScalar(rad);
+            m.quaternion.setFromUnitVectors(up, normal);
+            m.rotateY(Math.random() * Math.PI);
+            parent.add(m);
+          }
+        };
+        crack(parts.torso, 24, 0.058, -0.6);
+        crack(parts.skull, 8, 0.036, -0.4);
+        sfx.crack(0.8);
+        sfx.bellow?.();
+        sfx.crackle(1, 0.3);
+        sfx.buzz(60);
+        const at = mesh.position.clone().add(new THREE.Vector3(0, 0.1, 0));
+        for (let i = 0; i < 20; i++) {
+          this.flames.spawn({
+            pos: at.clone(),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.6, (Math.random() - 0.5) * 0.6),
+            life: 0.7,
+            size: 0.03,
+            grow: -0.6,
+            colors: [new THREE.Color(0xffd080), new THREE.Color(0xff4010)],
+          });
+        }
+        t.form = t.form ? `ember-skinned ${t.form}` : 'ember-skinned';
+        this.events.dispatchEvent({ type: 'ember' });
+      },
       /** Out goes the sticky tongue at prey: { live } a flying thing, { food } a dead one, or a flick. */
       shootTongue: (prey) => {
         const tg = beest.evolved?.tongue;
@@ -2724,6 +2786,37 @@ export class Session {
           parts.head.position.set(0.085, -0.03 + 0.01 * Math.sin(beest.t * 1.3), 0);
           parts.head.rotation.z = -1.1 + 0.08 * Math.sin(beest.t * 0.9) - 0.3 * Math.sin(Math.PI * beest.peck);
         }
+        // scorched skin cools off out of the flames
+        if (beest.scorch && this.time - (beest.scorchedAt ?? 0) > 0.3) beest.scorch = Math.max(0, beest.scorch - dt * 0.5);
+        // ember skin: cracks glowing and dimming like a coal, a faint crackle, and now and then
+        // it belches up an ember
+        if (beest.ember && beest.state !== 'dead') {
+          const glow = 0.5 + 0.25 * Math.sin(beest.t * 5.3) * Math.sin(beest.t * 2.1) + 0.15 * Math.sin(beest.t * 19);
+          beest.ember.mat.color.setRGB(1, 0.3 + 0.35 * glow, 0.05 + 0.1 * glow);
+          parts.skin.emissive?.setRGB(0.06 + 0.06 * glow, 0.015 + 0.01 * glow, 0);
+          sfx.crackle(0.08, dt);
+          if (Math.random() < dt * 0.6) {
+            this.flames.spawn({
+              pos: mesh.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.12, (Math.random() - 0.5) * 0.08)),
+              vel: new THREE.Vector3(0, 0.2, 0),
+              life: 0.5,
+              size: 0.008,
+              grow: -0.8,
+              colors: [new THREE.Color(0xffc060), new THREE.Color(0xff3010)],
+            });
+          }
+          beest.ember.belchIn -= dt;
+          if (beest.ember.belchIn <= 0 && beest.state === 'idle' && !beest.eating && !beest.hop) {
+            const r = tuning.ember.belchEverySec;
+            beest.ember.belchIn = r[0] + Math.random() * (r[1] - r[0]);
+            beest.burp = 1;
+            sfx.burp(1);
+            sfx.crack(0.3);
+            const m = beest.mouth();
+            const fwd = new THREE.Vector3(Math.cos(beest.heading), 0, -Math.sin(beest.heading));
+            this.fire.throwEmber(m, fwd.multiplyScalar(0.35 + Math.random() * 0.2).add(new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.5, 0)));
+          }
+        }
         // a frog-tongued beest's throat sac: it breathes in and out, and now and then swells
         // up for a croak
         if (ev?.sac) {
@@ -3316,6 +3409,7 @@ export class Session {
     this.updateFlies(realDt, dt);
     if (!this.visit?.blocking) this.horde?.update(realDt, dt); // the skeletons keep still while he's here
     updateWares(this, realDt, dt);
+    this.fire.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     this.lock.update(realDt);

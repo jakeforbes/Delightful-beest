@@ -213,6 +213,7 @@ for the rest of the session, through evolution as well.
 | **Wit** | Good tap streaks raise it; Scramble lowers it | No sense of self-preservation → clever |
 | **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
 | **Balance** | Too many Turns lowers it | Always stumbling → steady |
+| **Fireproof** | The egg heated until it smouldered (`warmth.smoulder`), and not burned | Fire can't kill it (5.5, fire in the straw) |
 
 - If the egg is never rolled (less than one half-turn), the creature comes out lopsided.
 - If it is rolled too much (Turns over `turns.tooMany`), Balance drops in proportion to the excess.
@@ -351,6 +352,29 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - **Gut health and diet** are tracked from the first meal: gut health starts from vigour, each
   real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
   (plant, animal, iron, calcium, and how much poop) will decide its evolution.
+
+#### Fire in the straw
+
+- **The candle's flame** is a small live fire: a blue root, a white core, a yellow and orange
+  teardrop and a halo of light, dancing and leaning, guttering when knocked, now and then
+  sending up a spark.
+- **Sparks:** a candle standing (not carried) within `candle.strawReach` of straw (the bedding
+  in the box, or a loose tuft) may drop a spark into it: a chance of
+  `candle.sparkChancePerSec` each second. Where it lands the straw **smoulders**: a glowing
+  coal, a thread of smoke, a quiet crackle, all growing. **Tap it** within `fire.smoulderSec`
+  to smother it (a hiss and a puff of steam).
+- **Fire:** left alone, it bursts into flame and spreads across the straw at
+  `fire.spreadPerSec` (to `fire.maxRadius`), roaring and lighting the box orange, with black
+  smoke. Loose tufts in it shrivel away in `fire.tuftBurnSec` (burnt straw is no food) and the
+  bedding chars. After `fire.burnSec` it has burned itself out; burnt straw won't catch again.
+- **The beest in the flames** panics, squawking, and leaps away from the fire's heart. In them
+  for `fire.burnBeestSec`, it burns:
+  - with no defence it dies (fail: burned);
+  - **fireproof** (heated in the egg until it smouldered, 5.4), it doesn't die: its skin turns
+    to charcoal, cracked all over with glowing seams that brighten and dim like a coal, and it
+    crackles faintly. From then on fire can't hurt it, and every `ember.belchEverySec` it
+    belches up an ember that arcs out of its beak; one that lands in straw sets it smouldering
+    one time in `ember.igniteChance`.
 
 #### Food
 
@@ -521,7 +545,7 @@ Then the view fades to black over `death.fadeOutSec`, and the new run fades in f
 `death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, taken by the dark, starved, dragged away by skeletons.
+hatchling, taken by the dark, starved, dragged away by skeletons, burned in the straw.
 
 ## 6. Debug tools
 
@@ -675,6 +699,15 @@ in `src/tuning.js`.
 | `evolve.songEverySec` | 8–16 | Real time |
 | `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
 | `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
+| `candle.sparkChancePerSec` | 0.08 | Game time |
+| `candle.strawReach` | 0.12 | m |
+| `fire.smoulderSec` | 5 | Game time to tap it out |
+| `fire.spreadPerSec` / `.maxRadius` | 0.12 / 0.9 | m/s, m |
+| `fire.burnSec` | 14 | Game time |
+| `fire.tuftBurnSec` | 1.5 | Game time |
+| `fire.burnBeestSec` | 1.5 | Game time in the flames |
+| `ember.belchEverySec` | 10–20 | Real time |
+| `ember.igniteChance` | 0.3 | |
 | `evolve.tongueReach` | 0.42 | m |
 | `evolve.tongueFlickEverySec` | 6–12 | Real time |
 | `evolve.croakEverySec` | 7–14 | Real time |

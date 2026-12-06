@@ -15,6 +15,7 @@ import { tuning } from '../tuning.js';
 export class EggSim {
   constructor() {
     this.warmth = 0;
+    this.peakWarmth = 0; // the hottest it has been
     this.care = 0;
     this.lastCareAt = -Infinity;
     this.scramble = 0;
@@ -144,6 +145,7 @@ export class EggSim {
 
   checkHeat() {
     const w = tuning.warmth;
+    this.peakWarmth = Math.max(this.peakWarmth, this.warmth);
     if (this.warmth >= w.fire) {
       this.die('burned');
       this.emit('ignite');

@@ -50,6 +50,7 @@ export class Debug {
             ${['bell', 'thimble', 'candle'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-give>give</button>
+          <button data-spark>spark</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -79,6 +80,12 @@ export class Debug {
       game.goto('merchant', { keepSession: game.stageName === 'hatchling' }),
     );
     const wareSel = root.querySelector('[data-ware]');
+    // a spark in the straw beside the beest
+    root.querySelector('[data-spark]').addEventListener('click', () => {
+      const s = game.session;
+      const p = s?.beest?.pos;
+      if (p) s.fire.spark(p.clone().add({ x: 0.12, y: 0, z: 0.05 }));
+    });
     root.querySelector('[data-give]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.spawnWare(wareSel.value);
     });

@@ -16,6 +16,8 @@ import {
   robeTexture,
   handTexture,
   faceTexture,
+  flameTexture,
+  puffTexture,
   rng,
 } from '../render/textures.js';
 
@@ -1675,10 +1677,46 @@ export function makeCandle() {
   const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.01, 3), ps1Basic({ color: 0x1a1008 }));
   wick.position.y = 0.079;
   g.add(wick);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.024, 5), ps1Basic({ color: 0xffd070 }));
-  flame.position.y = 0.094;
-  g.add(flame);
-  g.userData.flame = flame;
+  g.userData.flame = makeFlame();
+  g.userData.flame.position.y = 0.086;
+  g.add(g.userData.flame);
+  return g;
+}
+
+/**
+ * A small live flame: a blue root, a white-hot core, a glowing teardrop of yellow inside one of
+ * orange, and a soft halo of light round it. Origin at the root; it rises along +y.
+ * userData: core, inner, outer, halo (to flicker).
+ */
+export function makeFlame() {
+  const g = new THREE.Group();
+  const glow = (tex, color, opacity, sx, sy, y, additive = true) => {
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex,
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      }),
+    );
+    s.scale.set(sx, sy, 1);
+    s.position.y = y;
+    g.add(s);
+    return s;
+  };
+  const root = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 5, 3), ps1Basic({ color: 0x2a48c8 }));
+  root.scale.set(1, 0.6, 1);
+  g.add(root);
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.018, 5), ps1Basic({ color: 0xfffae8 }));
+  core.position.y = 0.009;
+  g.add(core);
+  const halo = glow(puffTexture(), 0xff7020, 0.4, 0.11, 0.11, 0.014);
+  // the body of the flame is drawn solid, not added, so it stays orange against bright straw
+  const outer = glow(flameTexture(), 0xff5a10, 0.9, 0.036, 0.075, 0.024, false);
+  const inner = glow(flameTexture(), 0xffc030, 0.95, 0.022, 0.046, 0.016, false);
+  g.userData = { core, inner, outer, halo };
   return g;
 }
 
