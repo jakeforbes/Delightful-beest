@@ -69,6 +69,8 @@ export const hatchling = {
       flies: s.flies?.length ?? 0,
       ...(s.horde ? s.horde.meters() : {}),
       ...(b?.injury ? { injury: b.injury.toFixed(2) } : {}),
+      ...(b && Math.abs(b.temper) > 0.02 ? { temper: `${b.temper < 0 ? 'content' : 'cross'} ${Math.abs(b.temper).toFixed(2)}` } : {}),
+      ...s.lure.meters(),
       seed: s.secret.found ? (s.seed?.gone ? 'planted' : 'found') : s.flattened ? `hidden (${s.secret.rubs}/${tuning.seed.rubsToFind})` : 'hidden',
       ...([...(s.poops ?? [])].some((p) => p.planted) ? { plant: [...s.poops].filter((p) => p.planted).map((p) => p.planted.stage).join(', ') } : {}),
       ...(b?.welts ? { welts: b.welts } : {}),

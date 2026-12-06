@@ -64,6 +64,7 @@ import { addReptileTraits, addBugTraits, makeKettle } from './models.js';
 import { Shrine } from './shrine.js';
 import { Torches } from './torches.js';
 import { Hounds } from './hounds.js';
+import { LureHand } from './lure.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -154,6 +155,7 @@ export class Session {
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
+    this.lure = new LureHand(this); // a hand in the dark with a bell
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -161,7 +163,7 @@ export class Session {
     this.cherubs = new Cherubs(this);
     setupWares2(this);
     this.decay = new BoxDecay(this);
-    if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
+    this.light.placeMirror(); // out in the dark, for a candle (or a torch) to find
   }
 
   /** The radius of the pool of light round the box: it spreads with each evolution. */
@@ -2081,6 +2083,7 @@ export class Session {
       peck: 0,
       pecks: 0, // pecks left in a run of them
       lean: 0,
+      temper: 0, // -1 content and docile … +1 cross and fierce (5.5, handling it)
       startle: 0,
       squash: 0,
       fallen: 0,
@@ -2516,6 +2519,16 @@ export class Session {
         sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
         sfx.buzz(10);
         beest.startle = 1;
+        // poked: it doesn't like it, and it remembers
+        const tc = tuning.temper;
+        beest.temper = Math.min(1, beest.temper + tc.perPoke);
+        if (beest.temper > tc.huffAbove) {
+          // cross enough to nip at the finger
+          beest.peck = 1;
+          beest.snapJaw = 1;
+          sfx.snap();
+          beest.huff();
+        }
         if (beest.state === 'idle' || beest.state === 'wobble') {
           const away = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
           beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
@@ -2541,8 +2554,36 @@ export class Session {
       },
       onRubReversal: (e) => {
         if (beest.state === 'dead' || beest.state === 'taken') return;
+        // a gentle rub soothes it; a frantic one is just another kind of poking
+        const tc = tuning.temper;
+        const rough = this.time - (beest.lastRub ?? -9) < tc.roughSec;
+        beest.lastRub = this.time;
+        if (rough) {
+          beest.temper = Math.min(1, beest.temper + tc.perRough);
+          if (e.reversals % 3 === 0) sfx.squawk(0.4);
+          return;
+        }
+        beest.temper = Math.max(-1, beest.temper - tc.perRub);
         beest.lean = Math.min(1, beest.lean + 0.35);
-        if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
+        beest.pleased = 1;
+        if (e.reversals % 4 === 0) sfx.contentPurr(0.8);
+        else if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
+      },
+      /** Cross: a snort, with a puff of breath (or smoke, or embers) from its nostrils. */
+      huff: () => {
+        sfx.huff();
+        const m = beest.mouth();
+        for (let i = 0; i < 4; i++) {
+          this.smoke.spawn({
+            pos: m.clone().add(new THREE.Vector3(0, 0.01, 0)),
+            vel: new THREE.Vector3(Math.cos(beest.heading) * 0.15 + (Math.random() - 0.5) * 0.05, 0.06, -Math.sin(beest.heading) * 0.15 + (Math.random() - 0.5) * 0.05),
+            life: 0.6,
+            size: 0.015,
+            grow: 1.5,
+            colors: beest.ember ? [new THREE.Color(0xff8030), new THREE.Color(0x402010)] : [new THREE.Color(0xd8d0c8), new THREE.Color(0x908880)],
+            opacity: 0.45,
+          });
+        }
       },
       /** Hop toward `to`. A witless beest doesn't notice the walls. */
       startHop: (to, height = 1, mayWalk = true) => {
@@ -2563,7 +2604,7 @@ export class Session {
         beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
       },
       chooseHop: () => {
-        const d = rand(cfg.hopDistance) * (0.6 + 0.4 * t.vigour) * (1 + 0.6 * t.mania) * (beest.evolved?.frog ? 1.5 : 1);
+        const d = rand(cfg.hopDistance) * (0.6 + 0.4 * t.vigour) * (1 + 0.6 * t.mania) * (beest.evolved?.frog ? 1.5 : 1) * (1 - 0.35 * Math.max(0, -beest.temper));
         let a;
         if (t.wit < 0.35) {
           a = Math.random() * Math.PI * 2; // anywhere, walls or not
@@ -2573,7 +2614,7 @@ export class Session {
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
-          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit));
+          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper));
           if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
@@ -2652,7 +2693,8 @@ export class Session {
         }
         beest.updateLurkers(dt, inDark);
         // with the hands rising round it, any beest scrambles back toward the light
-        if (inDark && beest.darkness > dark.fleeAfterSec && !beest.hop && ['idle', 'wobble'].includes(beest.state) && !beest.grabbedBy.size) {
+        // (unless a hand's bell has it entranced)
+        if (inDark && beest.darkness > dark.fleeAfterSec && !beest.hop && ['idle', 'wobble'].includes(beest.state) && !beest.grabbedBy.size && !beest.called?.lure) {
           const home = new THREE.Vector3(-pos.x, 0, -pos.z).setLength(0.18);
           beest.called = null;
           beest.startHop(pos.clone().add(home), 1.1, false);
@@ -2757,6 +2799,16 @@ export class Session {
       update: (dt, gameDt = dt) => {
         beest.t += dt;
         if (beest.state === 'taken') return beest.updateDark(dt);
+        // its temper settles back over time; a cross one snorts now and then
+        beest.temper -= beest.temper * Math.min(1, gameDt / tuning.temper.settleSec);
+        beest.pleased = Math.max(0, (beest.pleased ?? 0) - dt * 0.5);
+        if (beest.temper > tuning.temper.huffAbove && beest.state !== 'dead') {
+          beest.huffIn = (beest.huffIn ?? 2) - dt;
+          if (beest.huffIn <= 0) {
+            beest.huffIn = rand(tuning.temper.huffEverySec);
+            beest.huff();
+          }
+        }
         const st = beest.state;
         if (st === 'evolving') {
           beest.changing += dt;
@@ -2942,7 +2994,10 @@ export class Session {
           // a hunter stalks flies, leaps and snaps them out of the air
           const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this), ...this.roaches.preys] : [];
           // a hungry or fierce beest goes after a cherub (a hunter does anyway, below)
-          const fierce = beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights);
+          // (its temper counts: a cross one is fierce, a content one docile)
+          const tc = tuning.temper;
+          const fierce =
+            beest.temper > tc.fierceAbove || ((beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights)) && beest.temper > tc.docileBelow);
           if (!beest.evolved?.hunts && (belly.hungry || fierce) && !beest.hop) {
             const m = beest.mouth();
             let ch = null;
@@ -3060,7 +3115,10 @@ export class Session {
           }
           beest.hopIn -= dt;
           if (beest.hopIn <= 0 && beest.pecks <= 0 && !beest.called) {
-            beest.hopIn = rand(cfg.hopEverySec) / pace;
+            // content, it rests longer between hops; cross, it's restless
+            const content = Math.max(0, -beest.temper);
+            const cross = Math.max(0, beest.temper);
+            beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross);
             const roll = Math.random();
             const snack = belly.hungry && beest.nearestFood();
             if (snack) {
@@ -3601,6 +3659,7 @@ export class Session {
     if (['singing', 'waiting'].includes(this.song.state)) return; // busy with the game
     b.called = { at: at.clone(), left: tuning.bell.callSec };
     b.lookAt = 0.6;
+    this.lure?.outRung(); // (and a hand ringing out in the dark is drowned out, and sinks away)
   }
 
   /** A small mark in the corner for something the player has on: the thimble. */
@@ -3855,6 +3914,7 @@ export class Session {
     this.shrine.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);
+    this.lure.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

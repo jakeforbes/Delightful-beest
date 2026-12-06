@@ -176,6 +176,21 @@ export const tuning = {
     fallSec: [0.8, 1.6], // time lying on its side before getting up
   },
 
+  temper: {
+    // How it takes to being handled, once hatched: -1 content and docile … +1 cross and fierce.
+    perRub: 0.05, // each back-and-forth of a gentle rub soothes it this much
+    roughSec: 0.09, // real time: rubbed back and forth faster than this, it's too rough
+    perRough: 0.03, // and that annoys it a little instead
+    perPoke: 0.18, // each poke (a tap on it) annoys it this much
+    settleSec: 90, // game time for its temper to settle most of the way back to nothing
+    calmSlows: 1.2, // content, it rests longer between hops: up to (1 + this) times as long
+    calmStaysNear: 0.3, // and keeps nearer the middle of the light (up to this share nearer)
+    fierceAbove: 0.4, // cross past this, it goes after cherubs (and lizards, roaches) even when fed
+    docileBelow: -0.3, // content past this, it leaves them alone unless it's hungry
+    huffAbove: 0.5, // cross past this, it huffs and snorts now and then, and nips at a poke
+    huffEverySec: [3, 6], // real time
+  },
+
   hunger: {
     firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
     starveSec: 60, // hungry this long without food and it dies
@@ -286,7 +301,8 @@ export const tuning = {
 
   shrine: {
     stackReach: 0.07, // m: a skull dropped this near another (or a stack) goes on top of it
-    skullsForAltar: 3, // a stack this tall becomes a mausoleum altar
+    skullsForAltar: 3, // a stack this tall (or this many lying together) becomes a mausoleum altar
+    clusterReach: 0.13, // m: skulls lying still this near one another count as together
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
     absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
     poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
@@ -414,6 +430,18 @@ export const tuning = {
     tapWindowSec: 3, // real time
     fleeSec: 8, // game time it keeps off before it comes back
     charmSec: 10, // game time a song keeps it calm
+  },
+
+  lure: {
+    // A hand in the dark that rings a little bell to lure the beest out to it.
+    firstAfterSec: 180, // game time from hatching before it first comes
+    cooldownSec: [45, 90], // game time between one going and the next coming
+    ringSec: 12, // game time it rings before it gives up and sinks away
+    ringEverySec: 0.9, // real time between rings
+    heedChance: 0.85, // chance a ring draws the beest (less for a content beest)
+    contentResists: 0.75, // a fully content beest is this much less likely to heed it
+    pastEdge: 0.16, // m: how far out past the edge of the light it rises
+    grabReach: 0.13, // m: the beest this near it, out in the dark, is taken
   },
 
   torch: {

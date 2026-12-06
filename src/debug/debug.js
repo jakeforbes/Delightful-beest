@@ -54,6 +54,7 @@ export class Debug {
           <button data-skulls>skulls</button>
           <button data-torch>torch</button>
           <button data-hound>hound</button>
+          <button data-lure>lure</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -91,6 +92,13 @@ export class Debug {
     root.querySelector('[data-cherub]').addEventListener('click', () => game.session?.cherubs.spawn());
     root.querySelector('[data-skulls]').addEventListener('click', () => game.session?.shrine.debugSkulls());
     root.querySelector('[data-hound]').addEventListener('click', () => game.session?.hounds.debugSummon());
+    // the bell-ringing hand comes now (or as soon as the beest is out and idle)
+    root.querySelector('[data-lure]').addEventListener('click', () => {
+      const l = game.session?.lure;
+      if (!l) return;
+      l.age = Math.max(l.age, 9999);
+      l.nextIn = 0;
+    });
     // a torchbearer walks in out of the dark
     root.querySelector('[data-torch]').addEventListener('click', () => {
       const s = game.session;

@@ -347,10 +347,36 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
   is heard off screen, echoing, then a crunch (fail: taken by the dark).
 - Once a wall is down the camera pulls back to show the dark around the box.
-- **Rub:** affection. It leans into your finger and chirps. **(Proposal:** this raises a hidden
-  Bond meter, for later.)
-- **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
-  streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
+- **The lure:** `lure.firstAfterSec` after hatching, and then every `lure.cooldownSec` after
+  the last one goes, a hand rises out of the dark `lure.pastEdge` past the edge of the light (in
+  view, inside the play space, never behind the box), holding up a little bronze bell. Once a
+  wall is down and the beest is idle, it rings it every `lure.ringEverySec`, the wrist shaking
+  and the bell glinting, for `lure.ringSec`. Like the player's bell, it calls the beest: each
+  ring draws it (chance `lure.heedChance`, up to `lure.contentResists` less for a content
+  beest), and it heads out toward it, into the dark, entranced: it doesn't scramble back from
+  the rising hands. Within `lure.grabReach` of the hand, out in the dark, it's taken (as by
+  the dark). To save it:
+  - **tap the hand**: it sinks away;
+  - **ring your own bell**: the lure is drowned out, the hand sinks, and the beest comes to
+    your bell instead;
+  - **bring a candle** (or a torch): its light drives the hand off;
+  - or stroke the beest back into the light.
+- **Temper: rubbed and poked.** The hatched beest keeps a hidden temper, from −1 (content and
+  docile) to +1 (cross and fierce), settling back toward nothing over `temper.settleSec`.
+  - **Rub it gently:** it leans into your finger, half-closes its eyes, chirps, and now and
+    then purrs. Each back-and-forth soothes it (`temper.perRub`). Rubbed back and forth too fast
+    (quicker than `temper.roughSec` a turn) it's rough handling: it squawks, and it annoys it a
+    little (`temper.perRough`) instead.
+  - **Poke it** (a tap): a squawk and a startled hop, as before, and it annoys it
+    (`temper.perPoke`). Cross past `temper.huffAbove`, it nips at the poking finger, and now and
+    then snorts a puff of breath (embers, for an ember-skinned beest).
+  - **Content:** it wanders less: it rests up to (1 + `temper.calmSlows`) times as long between
+    hops, hops shorter, and keeps nearer the middle of the light (`temper.calmStaysNear`). It's
+    docile: past `temper.docileBelow`, even a bestial or fighting beest leaves cherubs, lizards
+    and roaches alone unless it's hungry, and a second-form beest is slower to strike at
+    skeletons and hounds. It's harder to lure into the dark (5.5, the lure).
+  - **Cross:** restless, hopping more often; past `temper.fierceAbove` it goes after cherubs,
+    lizards and roaches even when fed, and a second-form beest strikes quicker.
 - **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
   A hungry beest begs like a nestling every `hunger.begEverySec`: a run of quick, high cheeps,
   beak agape, head up, wings aflutter and a little bounce. Once it has been hungry for half of
@@ -396,7 +422,9 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   further, and the yard view pulls back to take it all in (the fog pulls back with it). Carry
   the candle out step by step and the space follows. Taken back in, the edges close in again.
 - **Hidden in shadow:** out in the dark lie things you can't see or touch until a candle's
-  light falls on them; then they appear with a soft chime. To begin with, one:
+  light (or a dropped torch's, or a cherub garden's, or the spreading light of an evolution)
+  falls on them; then they appear with a soft chime. They're laid out at the start of every
+  run. To begin with, one:
   - **A small mirror** (`mirror.hiddenAt` from the box, in a random direction): round glass in
     a dark bronze rim with a handle. It glints now and then in the light. It can be nudged,
     tapped, picked up and carried. Lying within `mirror.stareReach` of the beest (and the beest
@@ -567,6 +595,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     (`food.skull`, calcium, with a bony crunch).
   - **Stacking:** dropped within `shrine.stackReach` of another skull, or of a stack, a skull
     goes on top of it, grinning out at the viewer. Picking any skull off a stack brings it down.
+    **Three lying still together** (all within `shrine.clusterReach` of one, or a stack of two
+    and one beside it) hop into a stack by themselves, and a beat later the altar rises.
   - **The mausoleum altar:** a stack of `shrine.skullsForAltar` grinds up out of the ground,
     shuddering and raising dust, as a little stone mausoleum: a tomb chest on a plinth with a
     pitched-roofed tomb-house on top and a dark arched door, the three skulls set in a row on the
@@ -842,7 +872,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -865,6 +895,17 @@ in `src/tuning.js`.
 | `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
 | `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
+| `lure.firstAfterSec` | 180 | Game time from hatching |
+| `lure.cooldownSec` | 45–90 | Game time |
+| `lure.ringSec` / `.ringEverySec` | 12 / 0.9 | Game time / real time |
+| `lure.heedChance` / `.contentResists` | 0.85 / 0.75 | |
+| `lure.pastEdge` / `.grabReach` | 0.16 / 0.13 | m |
+| `temper.perRub` / `.perRough` / `.perPoke` | 0.05 / 0.03 / 0.18 | |
+| `temper.roughSec` | 0.09 | Real time |
+| `temper.settleSec` | 90 | Game time |
+| `temper.calmSlows` / `.calmStaysNear` | 1.2 / 0.3 | |
+| `temper.fierceAbove` / `.docileBelow` / `.huffAbove` | 0.4 / −0.3 / 0.5 | |
+| `temper.huffEverySec` | 3–6 | Real time |
 | `dark.fleeAfterSec` | 0.4 | Real time |
 | `dark.snatchSec` | 1.2 | Real time |
 | `lid.openAngle` | 100° | |
@@ -1064,6 +1105,7 @@ in `src/tuning.js`.
 | `food.skull.hunger` / `.calcium` | 0.3 / 1.2 | |
 | `shrine.stackReach` | 0.07 | m |
 | `shrine.skullsForAltar` | 3 | |
+| `shrine.clusterReach` | 0.13 | m |
 | `shrine.gatherRadius` | 0.24 | m |
 | `shrine.absorbReach` | 0.16 | m |
 | `shrine.poopsForShrine` | 2 | |

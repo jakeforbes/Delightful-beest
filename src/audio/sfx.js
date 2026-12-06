@@ -490,6 +490,13 @@ export function drip() {
 }
 
 /** A short refusal: a huffy little grunt. */
+/** A small hand bell rung out in the dark: thin, sweet, a little off. */
+export function handbell(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [f, g] of [[1720, 0.09], [1790, 0.05], [3460, 0.03]]) tone(t, 0.9, { freq: f, endFreq: f * 0.995, type: 'sine', gain: g * strength });
+}
+
 export function huff() {
   if (!ready()) return;
   const t = ctx.currentTime;

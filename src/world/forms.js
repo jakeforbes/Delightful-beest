@@ -92,7 +92,8 @@ export function fightBack(s, b, dt) {
     }
   }
   if (!target) return;
-  b.fightIn = tuning.fight.everySec;
+  // a content beest is slow to strike; a cross one quick
+  b.fightIn = tuning.fight.everySec * (b.temper < 0 ? 1 - b.temper : 1 - 0.4 * b.temper);
   const to = target.pos.clone().sub(b.pos);
   b.heading = Math.atan2(-to.z, to.x);
   const dmg = tuning.fight.damage;

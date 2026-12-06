@@ -112,6 +112,49 @@ export class Shrine {
     if (stack.skulls.length >= cfg.skullsForAltar && !this.altar) this.raiseAltar(stack);
   }
 
+  /**
+   * Three skulls lying still together (loose, or a stack and a loose one beside it) come
+   * together: they hop into a stack, and the altar rises.
+   */
+  gatherSkulls() {
+    const cfg = tuning.shrine;
+    const still = (sk) => !sk.gone && !sk.held && !sk.stack && sk.body.linvel && Math.hypot(...Object.values(sk.body.linvel())) < 0.05;
+    const loose = this.skulls.filter(still);
+    // each place a group could gather round: a stack, or a loose skull
+    const centres = [
+      ...this.stacks.map((st) => ({ pos: st.pos, stack: st })),
+      ...loose.map((sk) => {
+        const p = sk.body.translation();
+        return { pos: new THREE.Vector3(p.x, 0, p.z), skull: sk };
+      }),
+    ];
+    for (const c of centres) {
+      if (c.stack?.gathering) continue;
+      const near = loose.filter((sk) => {
+        if (sk === c.skull) return false;
+        const p = sk.body.translation();
+        return Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < cfg.clusterReach;
+      });
+      const count = (c.stack ? c.stack.skulls.length : 1) + near.length;
+      if (count < cfg.skullsForAltar) continue;
+      let stack = c.stack;
+      if (!stack) {
+        const q = c.skull.body.translation();
+        stack = { pos: new THREE.Vector3(q.x, this.s.groundHeight(q.x, q.z), q.z), skulls: [] };
+        this.stacks.push(stack);
+        this.addToStack(stack, c.skull);
+      }
+      for (const sk of near) if (stack.skulls.length < cfg.skullsForAltar) this.addToStack(stack, sk);
+      stack.gathering = true;
+      sfx.clatter(1);
+      // a beat, stacked, then the ground gives
+      this.s.afterDelay(0.6, () => {
+        if (!this.altar && this.stacks.includes(stack) && stack.skulls.length >= cfg.skullsForAltar) this.raiseAltar(stack);
+      });
+      return;
+    }
+  }
+
   addToStack(stack, skull) {
     const s = this.s;
     skull.stack = stack;
@@ -403,6 +446,7 @@ export class Shrine {
       s.impactSound(this.flag, (v) => sfx.knock(0.2 * v));
       if (!this.flag.held && this.flag.handled) this.tryPlant(); // thrown onto it
     }
+    if (!this.altar) this.gatherSkulls();
     const altar = this.altar;
     if (!altar) return;
     // grinding up out of the ground, shuddering
