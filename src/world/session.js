@@ -50,6 +50,8 @@ import { SkeletonHorde } from './skeletons.js';
 import { G_WORLD, G_LID, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.js';
 import { StrawFire } from './fire.js';
+import { LitSpace } from './light.js';
+import { tendPoop } from './mushrooms.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -137,6 +139,7 @@ export class Session {
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
+    if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
   // ---------------------------------------------------------------- building
@@ -149,19 +152,9 @@ export class Session {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const c = RAPIER.ColliderDesc.cuboid(15, 0.5, 15).setTranslation(0, -0.5, 0).setFriction(0.9);
     this.world.createCollider(c.setCollisionGroups(groups(G_WORLD | G_GROUND, 0xffff)), body);
-    // Invisible walls keep loose things within the view.
-    const walls = [
-      [1.0, 1, 0, 0.05, 2, 3], // right
-      [-1.0, 1, 0, 0.05, 2, 3], // left
-      [0, 1, 1.35, 2, 2, 0.05], // front
-      [0, 1, -1.1, 2, 2, 0.05], // back
-    ];
-    for (const [x, y, z, hx, hy, hz] of walls) {
-      this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setCollisionGroups(groups(G_WORLD, G_LOOSE)),
-        body,
-      );
-    }
+    // Invisible walls keep loose things within the view: they belong to the lit space
+    // (src/world/light.js), which moves them out as a candle pushes the light out.
+    this.light = new LitSpace(this);
   }
 
   buildBox() {
@@ -1565,6 +1558,7 @@ export class Session {
           }
         }
         if (poop.planted) this.growPlant(poop, gameDt);
+        tendPoop(this, poop, gameDt); // left alone in the dark, a mushroom comes up
         // left lying, it draws flies
         poop.age += gameDt;
         if (poop.age >= cfg.fliesAfterSec && poop.flies < cfg.maxFliesPerPoop) {
@@ -2401,7 +2395,8 @@ export class Session {
         const id = BOX.d / 2 - BOX.wall;
         const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
         const r = Math.hypot(pos.x, pos.z);
-        const near = outside && !inDark ? Math.max(0, Math.min(1, (r - (dark.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        // (not while a candle's light is round it)
+        const near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (dark.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
         const before = beest.lurk ?? 0;
         beest.lurk = before + (near - before) * Math.min(1, dt * 3);
         if (near > 0.3 && this.time - (beest.lurkSoundAt ?? -9) > 4) {
@@ -2714,6 +2709,21 @@ export class Session {
               beest.hopIn = 0.8;
             }
           }
+          // a mirror lying near: it stares into it, still, head tilting this way and that
+          const mir = this.light.mirror;
+          beest.staring = false;
+          if (mir && !mir.hiddenNow && !mir.gone && !mir.held && !belly.hungry) {
+            const q = mir.body.translation();
+            const dir = new THREE.Vector3(q.x - pos.x, 0, q.z - pos.z);
+            if (dir.length() < tuning.mirror.stareReach) {
+              beest.staring = true;
+              beest.heading = Math.atan2(-dir.z, dir.x);
+              beest.hopIn = Math.max(beest.hopIn, 0.5);
+              beest.stareSec = (beest.stareSec ?? 0) + dt;
+              if (Math.random() < dt * 0.25) (Math.random() < 0.5 ? sfx.chirp : sfx.peep)(0.35);
+            }
+          }
+          if (!beest.staring) beest.stareSec = 0;
           // eager for food held out: it hops after it
           if (beest.lure && !beest.hop && beest.hopIn <= 0.6) {
             const dir = beest.lure.clone().sub(pos).setY(0);
@@ -2838,7 +2848,10 @@ export class Session {
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
         const sz = cfg.size * (ev ? tuning.evolve.scale : 1);
-        const give = ev?.rigid ? 1 - 0.7 * ev.rigid : 1; // a bony beest hardly squashes or sways
+        // a bony beest hardly squashes or sways; a spongy one squashes all the more
+        const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
+        // staring into the mirror: its head tilts slowly one way, then the other
+        parts.head.rotation.x += ((beest.staring ? 0.35 * Math.sin((beest.stareSec ?? 0) * 0.9) : 0) - parts.head.rotation.x) * Math.min(1, dt * 4);
         mesh.scale.set(sz * (1 + 0.15 * beest.squash * give), sz * (1 - 0.18 * beest.squash * give), sz * (1 + 0.15 * beest.squash * give));
 
         // lying on its side when fallen, weak or dead; leaning to its short leg when limping
@@ -3358,8 +3371,9 @@ export class Session {
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -held.height);
     const hit = new THREE.Vector3();
     if (ray.ray.intersectPlane(plane, hit)) {
-      hit.x = Math.max(-0.9, Math.min(0.9, hit.x));
-      hit.z = Math.max(-1.0, Math.min(1.25, hit.z));
+      const b = this.light.bounds;
+      hit.x = Math.max(b.xMin + 0.1, Math.min(b.xMax - 0.1, hit.x));
+      hit.z = Math.max(b.zMin + 0.1, Math.min(b.zMax - 0.1, hit.z));
       held.target.copy(hit);
       // Carried just above whatever is below it, lifted over a standing wall when
       // crossing into or out of the box.
@@ -3491,6 +3505,7 @@ export class Session {
     if (!this.visit?.blocking) this.horde?.update(realDt, dt); // the skeletons keep still while he's here
     updateWares(this, realDt, dt);
     this.fire.update(realDt, dt);
+    this.light.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     this.lock.update(realDt);
@@ -3509,6 +3524,13 @@ export class Session {
 
     if (this.stranger) this.updateStranger(realDt);
 
+    // the yard view pulls back to take in a candle's light out past the box
+    if (this.yardView) {
+      const f = this.light.framing(CAMERA_POSES.yard);
+      this.camGoal = { pos: f.pos, look: f.look, fov: 58, rate: 1.2 };
+      this.scene.fog.near = 3.2 * f.k;
+      this.scene.fog.far = 8 * f.k;
+    }
     if (this.camGoal) {
       const k = 1 - Math.exp(-this.camGoal.rate * realDt);
       this.camera.position.lerp(this.camGoal.pos, k);

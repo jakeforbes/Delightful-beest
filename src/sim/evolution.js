@@ -38,9 +38,13 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
   const insectShare = belly.meals ? insects / belly.meals : 0;
   const frog = insectShare > cfg.frogShare ? insectShare : 0;
 
+  // Mushrooms: pale and spongy.
+  const spongy = clamp((belly.eaten?.mushroom ?? 0) * cfg.spongyPerMushroom);
+
   const evo = {
     health,
     share,
+    spongy, // pale, puffy, pitted with pores, squashing like a sponge
     frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
     // straw keeps it a bird, and more so (less so the more of a frog it is)
     bird: share.plant >= 0.35 && share.plant * (1 - frog) >= 0.2 ? share.plant * (1 - frog) : 0,
@@ -66,6 +70,7 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
 function describe(e) {
   const words = [];
   if (e.bloom) words.push('blooming');
+  if (e.spongy) words.push(e.spongy > 0.6 ? 'pale, spongy' : 'spongy');
   if (e.frog) words.push(e.frog > 0.75 ? 'warty, frog-tongued' : 'frog-tongued');
   if (e.rigid) words.push('bony');
   if (e.bestial) words.push(e.bestial > 0.6 ? 'beastly' : 'half-beastly');

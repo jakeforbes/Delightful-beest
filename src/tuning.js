@@ -189,6 +189,7 @@ export const tuning = {
     flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
     bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
+    mushroom: { hunger: 0.25, plant: 0.3 }, // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -260,6 +261,20 @@ export const tuning = {
     strawReach: 0.12, // m: how near straw the candle must stand
     mothAfterSec: 15, // game time a lit candle stands before a moth comes
     mothEverySec: 30, // and again after one is gone
+  },
+
+  light: {
+    maxReach: 1.9, // m: how far out a candle can push the edges of the play space
+  },
+
+  mirror: {
+    hiddenAt: 1.45, // m from the box, out in the dark, until a candle lights it
+    stareReach: 0.3, // m: the beest this near the mirror stares into it
+  },
+
+  mushroom: {
+    growSec: 40, // game time a poop must lie untouched in the dark before a mushroom comes up
+    sproutSec: 12, // game time it takes to grow
   },
 
   fire: {
@@ -339,6 +354,7 @@ export const tuning = {
     songEverySec: [8, 16], // real time, for beests that sing
     huntRange: 0.7, // flies this close draw a hunter
     snapReach: 0.13, // a fly this close to its beak is snapped up
+    spongyPerMushroom: 0.5, // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
     tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
     tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue

@@ -1336,6 +1336,31 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     notes.tongue = tongue;
   }
 
+  // Mushrooms eaten: pale and spongy. Its skin blanches to a mushroom's off-white, its body puffs
+  // up soft, and its hide is pitted all over with pores; it squashes like a sponge (in the session).
+  if (evo.spongy) {
+    const a = evo.spongy;
+    p.skin.color.lerp(new THREE.Color(0xe6dccb), 0.55 * a);
+    p.shin.color.lerp(new THREE.Color(0xd0c4b0), 0.45 * a);
+    p.torso.userData.baseY = (p.torso.userData.baseY ?? p.torso.scale.y) * (1 + 0.12 * a);
+    p.torso.scale.x *= 1 + 0.15 * a;
+    p.torso.scale.z *= 1 + 0.15 * a;
+    p.skull.scale.multiplyScalar(1 + 0.08 * a);
+    const pore = ps1Basic({ color: 0x8a7a62 });
+    const pit = (parent, n, rad) => {
+      for (let i = 0; i < n; i++) {
+        const u = r() * Math.PI * 2;
+        const v = (r() - 0.3) * 1.4;
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.0035 + r() * 0.003, 4, 3), pore);
+        d.position.set(Math.cos(u) * Math.cos(v) * rad, Math.sin(v) * rad, Math.sin(u) * Math.cos(v) * rad);
+        d.scale.set(1, 1, 0.5);
+        parent.add(d);
+      }
+    };
+    pit(p.torso, Math.round(14 + 14 * a), 0.055);
+    pit(p.skull, Math.round(4 + 5 * a), 0.034);
+  }
+
   // Calcium stiffens it: bony spines down its back, knobbly joints, a hard, angular hide.
   if (evo.rigid) {
     const spines = 2 + Math.round(evo.rigid * 6);
@@ -1720,6 +1745,76 @@ export function makeFlame() {
   const outer = glow(flameTexture(), 0xff5a10, 0.9, 0.036, 0.075, 0.024, false);
   const inner = glow(flameTexture(), 0xffc030, 0.95, 0.022, 0.046, 0.016, false);
   g.userData = { core, inner, outer, halo };
+  return g;
+}
+
+/**
+ * A small hand mirror: a round glass in a dark bronze rim with a short handle, lying face up.
+ * userData.glint: a star of light that flashes on the glass.
+ */
+export function makeMirror() {
+  const g = new THREE.Group();
+  const bronze = ps1Phong({ color: 0x6a4a20, specular: 0xd0a060, shininess: 40 });
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 12), bronze);
+  g.add(rim);
+  const glass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.03, 12),
+    ps1Phong({ color: 0x9ab0c0, specular: 0xffffff, shininess: 120, emissive: new THREE.Color(0x1a2430) }),
+  );
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.y = 0.0045;
+  g.add(glass);
+  // a pale reflected sky, and a darker smudge of age
+  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.012, 6), ps1Basic({ color: 0xd8e4ec, transparent: true, opacity: 0.6 }));
+  sheen.rotation.x = -Math.PI / 2;
+  sheen.position.set(-0.01, 0.005, -0.008);
+  sheen.scale.set(1.4, 0.6, 1);
+  g.add(sheen);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.045), bronze);
+  handle.position.z = 0.055;
+  g.add(handle);
+  const glint = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: flameTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  glint.position.set(0.008, 0.02, -0.006);
+  glint.visible = false;
+  g.add(glint);
+  g.userData.glint = glint;
+  return g;
+}
+
+/**
+ * A mushroom risen from a poop in the dark: a pale, lumpy cap, speckled brown, on a crooked
+ * stalk, with a faint cold glow. Origin at the foot of the stalk.
+ */
+export function makeMushroom(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const pale = ps1Lambert({ color: 0xe0d6bc, emissive: new THREE.Color(0x1c2214), flatShading: false });
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.013, 0.05, 6), pale);
+  stalk.position.y = 0.025;
+  stalk.rotation.z = (r() - 0.5) * 0.4;
+  g.add(stalk);
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.034, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    ps1Lambert({ color: 0xd8c8a0, emissive: new THREE.Color(0x1a1e10) }),
+  );
+  cap.position.y = 0.048;
+  cap.scale.set(1, 0.65 + r() * 0.2, 1);
+  cap.rotation.z = (r() - 0.5) * 0.3;
+  g.add(cap);
+  const gills = new THREE.Mesh(new THREE.CircleGeometry(0.033, 9), ps1Basic({ color: 0x5a4a38, side: THREE.DoubleSide }));
+  gills.rotation.x = Math.PI / 2;
+  gills.position.y = 0.047;
+  g.add(gills);
+  const spot = ps1Basic({ color: 0x7a5a38 });
+  for (let i = 0; i < 6; i++) {
+    const a = r() * Math.PI * 2;
+    const v = 0.3 + r() * 0.8;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.004 + r() * 0.003, 4, 3), spot);
+    d.position.set(Math.cos(a) * Math.cos(v) * 0.033, Math.sin(v) * 0.033, Math.sin(a) * Math.cos(v) * 0.033);
+    cap.add(d);
+  }
   return g;
 }
 

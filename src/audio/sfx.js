@@ -1020,6 +1020,14 @@ export function fizzle(strength = 1) {
   noise(t, 0.12, { type: 'bandpass', freq: 1200, q: 2, gain: 0.15 * strength });
 }
 
+/** A mushroom pulled up: a soft, fibrous tug and a pop. */
+export function pluck() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.08, { type: 'bandpass', freq: 700, q: 2, gain: 0.25, attack: 0.03 });
+  tone(t + 0.08, 0.06, { freq: 600, endFreq: 1100, gain: 0.2 });
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

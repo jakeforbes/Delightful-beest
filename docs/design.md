@@ -361,6 +361,29 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
   (plant, animal, iron, calcium, and how much poop) will decide its evolution.
 
+#### Light and dark: the candle's reach, and what lies in the dark
+
+- **The play space grows with the light.** A candle set down out toward the edge of the light
+  pushes the edges of the play space out round its own light (up to `light.maxReach` from the
+  box): the invisible walls that keep loose things in view move out, things can be carried
+  further, and the yard view pulls back to take it all in (the fog pulls back with it). Carry
+  the candle out step by step and the space follows. Taken back in, the edges close in again.
+- **Hidden in shadow:** out in the dark lie things you can't see or touch until a candle's
+  light falls on them; then they appear with a soft chime. To begin with, one:
+  - **A small mirror** (`mirror.hiddenAt` from the box, in a random direction): round glass in
+    a dark bronze rim with a handle. It glints now and then in the light. It can be nudged,
+    tapped, picked up and carried. Lying within `mirror.stareReach` of the beest (and the beest
+    not hungry), the beest stares into it: still, facing it, its head tilting slowly one way and
+    the other, with a soft chirp or peep now and then.
+- **Mushrooms:** a poop left untouched in the dark (out past the light round the box, in no
+  candle's light) for `mushroom.growSec` sprouts a mushroom, which grows over
+  `mushroom.sproutSec`: a pale, lumpy, brown-speckled cap on a crooked stalk, with a faint cold
+  glow; the poop is rooted where it lies from then on. Tap the ripe mushroom to pluck it, or
+  press and hold to pick it up; it's food (`food.mushroom`). Each one eaten makes the next
+  evolution paler and spongier (5.7).
+- The shadowy hands keep away from a beest in a candle's light, and so does the warning at the
+  edge.
+
 #### Fire in the straw
 
 - **The candle's flame** is a small live fire: a blue root, a white core, a yellow and orange
@@ -393,6 +416,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
+| **Mushroom** | Grown from a poop left in the dark (5.5, light and dark); pluck it | A little plant; makes the next evolution pale and spongy | One per poop left in the dark |
 | **Dead moth** | Tap the moth that comes to the candle (5.7b) | A little more animal than a fly | One at a time, while there's a candle |
 | **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
 | **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
@@ -459,6 +483,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     tongues dead flies and moths lying about too, and an idle one flicks its tongue now and then
     (`evolve.tongueFlickEverySec`). Flies' nourishment is mostly animal, but a fly-eater grows
     frog traits instead of beastly ones, and fewer feathers.
+  - **Mushrooms eaten** (each one `evolve.spongyPerMushroom`, up to 1): pale and spongy. Its
+    skin blanches toward a mushroom's off-white, its body puffs up soft, its hide is pitted all
+    over with pores, and it squashes like a sponge when it lands.
   - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
     frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
 - **What the new form can do:**
@@ -710,6 +737,11 @@ in `src/tuning.js`.
 | `evolve.songEverySec` | 8–16 | Real time |
 | `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
 | `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
+| `light.maxReach` | 1.9 | m from the box |
+| `mirror.hiddenAt` / `.stareReach` | 1.45 / 0.3 | m |
+| `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
+| `food.mushroom` | hunger 0.25, plant 0.3 | |
+| `evolve.spongyPerMushroom` | 0.5 | |
 | `candle.sparkChancePerSec` | 0.08 | Game time |
 | `candle.strawReach` | 0.12 | m |
 | `fire.smoulderSec` | 5 | Game time to tap it out |

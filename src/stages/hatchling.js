@@ -19,10 +19,14 @@ export const hatchling = {
     const s = game.session;
     const anyDown = Object.values(s.openSides).some(Boolean);
     s.setCamera(anyDown ? 'yard' : 'hatchling', opts.keepSession ? 2 : 0);
+    s.yardView = anyDown; // the yard view follows the lit space out
     game.gestures.enabled = true;
     this.onDead = (ev) => game.goto('death', { how: ev.how });
     // Once a wall is down, pull back to show the dark around the box.
-    this.onWall = () => s.setCamera('yard', 2.5);
+    this.onWall = () => {
+      s.setCamera('yard', 2.5);
+      s.yardView = true;
+    };
     s.events.addEventListener('beestDead', this.onDead);
     s.events.addEventListener('wallFalling', this.onWall);
   },
@@ -36,6 +40,7 @@ export const hatchling = {
     if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true });
   },
   exit(game) {
+    game.session.yardView = false;
     game.session.events.removeEventListener('beestDead', this.onDead);
     game.session.events.removeEventListener('wallFalling', this.onWall);
   },
@@ -65,6 +70,11 @@ export const hatchling = {
       ...(s.thimble ? { thimble: 'on' } : {}),
       ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
       ...s.fire.meters(),
+      ...(s.light.extended > 0.01 ? { 'lit space': `+${(s.light.extended * 100).toFixed(0)}%` } : {}),
+      mirror: s.light.mirror ? (s.light.mirror.hiddenNow ? 'hidden in the dark' : b?.staring ? 'stared into' : 'found') : '-',
+      ...([...(s.poops ?? [])].some((p) => p.darkSec > 0 || p.sprout)
+        ? { mushroom: [...s.poops].map((p) => (p.sprout ? (p.sprout.ripe ? 'ripe' : 'growing') : p.darkSec > 0 ? `${(tuning.mushroom.growSec - p.darkSec).toFixed(0)}s` : null)).filter(Boolean).join(', ') }
+        : {}),
       ...(b?.scorch ? { scorch: b.scorch.toFixed(1) } : {}),
       ...(b?.ember ? { skin: `ember (belch in ${b.ember.belchIn.toFixed(0)}s)` } : {}),
       ...describeTraits(s.traits),
