@@ -192,6 +192,7 @@ export const tuning = {
     fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
     flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
     bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
+    skull: { hunger: 0.3, calcium: 1.2 }, // a broken skeleton's skull
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     mushroom: { hunger: 0.25, plant: 0.3 },
     cog: { hunger: 0.05, iron: 0.5 },
@@ -281,6 +282,20 @@ export const tuning = {
     nextSec: 2.5, // before the next pattern (or another try)
     retrySec: 20, // after giving up, or three wrong answers in a row
     failsBeforeRest: 3,
+  },
+
+  shrine: {
+    stackReach: 0.07, // m: a skull dropped this near another (or a stack) goes on top of it
+    skullsForAltar: 3, // a stack this tall becomes a mausoleum altar
+    gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
+    absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
+    poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
+    pickReach: 0.06, // m: a skeleton this near a poop picks it up
+    deliverReach: 0.18, // m: and this near the shrine tips it in
+    workSpeed: 1.3, // times the skeletons' walk speed, fetching and carrying
+    flagReach: 0.2, // m: the banner dropped this near the altar is planted on it
+    crew: 3, // with the banner planted, at least this many skeletons keep the shrine
+    recruitSec: 8, // game time between new skeletons rising to make up the crew
   },
 
   roach: {

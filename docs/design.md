@@ -486,8 +486,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     knocked back from the beest, swaying. When it comes round it sneaks away, glancing back over
     its shoulder, for `skeleton.fleeSec`, then creeps back again.
   - Tap a stunned one `skeleton.tapsToBreak` more times, or press and hold to pick
-    one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
-    flick, it's just dazed.
+    one up and fling it, and it falls apart into `skeleton.bones` loose bones and its **skull**.
+    Dropped without a flick, it's just dazed.
 - **The bannerman:** once `skeleton.banner.afterSpawns` skeletons have come, any new one may
   (`skeleton.banner.chance`, one at a time) be a bannerman, as in Bruegel's Triumph of Death: a
   skeleton in a dented iron kettle-hat, holding up a tattered dark red banner on a long pole.
@@ -497,6 +497,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   him out of the dark. He takes `skeleton.banner.tapsToStun` taps to stun and
   `skeleton.banner.tapsToBreak` more to scatter (halved with the thimble), `skeleton.banner.hp`
   of the beest's blows, more than one fall, and won't be charmed (a song only makes him reel).
+  **Tap his banner** (the cloth or the pole, not him) and it's torn from his grip with a snap of
+  old cloth: he's stunned, and just a skeleton now (no more rallying), and the banner falls
+  loose. It can be picked up and carried (see the shrine, below).
 - **Cherubs** (after the beest's second evolution, 5.7): `cherub.firstAfterSec` after it, and
   then every `cherub.everySec` (`cherub.maxAlive` at a time), a cherub flutters down out of the
   dark: a plump, pink, curly-haired infant with small white wings and a white sash, cooing. It
@@ -512,6 +515,35 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
     and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
     (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **Skulls and the shrine:**
+  - **Skulls:** every smashed skeleton leaves its skull, which pops off and rolls. It's a loose
+    thing: tap it and it hops with a clack; press and hold to pick it up. The beest can eat it
+    (`food.skull`, calcium, with a bony crunch).
+  - **Stacking:** dropped within `shrine.stackReach` of another skull, or of a stack, a skull
+    goes on top of it, grinning out at the viewer. Picking any skull off a stack brings it down.
+  - **The mausoleum altar:** a stack of `shrine.skullsForAltar` grinds up out of the ground,
+    shuddering and raising dust, as a little stone mausoleum: a tomb chest on a plinth with a
+    pitched-roofed tomb-house on top and a dark arched door, the three skulls set in a row on the
+    ledge in front. It's solid. Only one can be raised. From then on the skeletons are drawn to
+    it, not to the beest: any clinging to the beest let go, and they creep to it and kneel round
+    it (`shrine.gatherRadius`), bowing with their arms raised; a bannerman stands by it holding
+    his banner high.
+  - **The sewage shrine:** a poop dropped, thrown or lying within `shrine.absorbReach` of the
+    altar slides into it with a glug and is gone (no flies). After `shrine.poopsForShrine`, it
+    becomes a sewage shrine: brown sludge brims out of the door and slops down over the skulls,
+    green streaks run down the stone, which goes a sour green, and a brown pool spreads round
+    its foot, bubbling and gurgling now and then. It draws no flies.
+  - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
+    is fetching (not one an apple pip is growing in), creeps to it at `shrine.workSpeed` times
+    its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
+    nothing to fetch they kneel round the shrine. Knocked about while carrying (stunned, picked
+    up, flung, smashed), a skeleton drops the poop where it stands.
+  - **The banner:** dropped (or thrown) within `shrine.flagReach` of the altar or shrine, the
+    torn banner is planted on its roof, stirring in the wind. Once it's a sewage shrine with the
+    banner planted, it always has a crew: while fewer than `shrine.crew` skeletons are about, a
+    new one claws up out of the ground beside it every `shrine.recruitSec`.
+  - Skeletons kneeling or at work can still be tapped, flung and smashed by the player, and
+    fought by the beest, as before.
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
   heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
   itself together and stands up again.
@@ -764,7 +796,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -967,6 +999,17 @@ in `src/tuning.js`.
 | `skeleton.fleeSec` | 2.5–4 | Real time |
 | `traits.dabsForFullSpots` | 6 | |
 | `food.bone.hunger` | 0.25 | Calcium |
+| `food.skull.hunger` / `.calcium` | 0.3 / 1.2 | |
+| `shrine.stackReach` | 0.07 | m |
+| `shrine.skullsForAltar` | 3 | |
+| `shrine.gatherRadius` | 0.24 | m |
+| `shrine.absorbReach` | 0.16 | m |
+| `shrine.poopsForShrine` | 2 | |
+| `shrine.pickReach` / `.deliverReach` | 0.06 / 0.18 | m |
+| `shrine.workSpeed` | 1.3 | Times `skeleton.walkSpeed` |
+| `shrine.flagReach` | 0.2 | m |
+| `shrine.crew` | 3 | |
+| `shrine.recruitSec` | 8 | Game time |
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
 | `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |

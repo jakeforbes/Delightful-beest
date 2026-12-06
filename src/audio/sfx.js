@@ -436,6 +436,9 @@ export function chew(kind = 'straw') {
   if (kind === 'shell') {
     noise(t, 0.04, { type: 'highpass', freq: 2200, gain: 0.25 });
     noise(t + 0.02, 0.03, { freq: 1500, q: 3, gain: 0.2 });
+  } else if (kind === 'skull' || kind === 'bone') {
+    noise(t, 0.05, { type: 'highpass', freq: 1600, gain: 0.3 });
+    noise(t + 0.03, 0.04, { freq: 900, q: 2, gain: 0.25 });
   } else if (kind === 'straw') {
     noise(t, 0.07, { type: 'highpass', freq: 3000, gain: 0.14, attack: 0.01 });
   } else {
@@ -1191,4 +1194,32 @@ export function sigh() {
   const t = ctx.currentTime;
   tone(t, 0.35, { freq: 1500, endFreq: 1050, type: 'triangle', gain: 0.06, attack: 0.05 });
   noise(t, 0.35, { type: 'bandpass', freq: 2200, q: 1, gain: 0.04, attack: 0.08 });
+}
+
+/** Stone grinding up out of the ground: a long low scrape with a deep thud at the end. */
+export function grind(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) noise(t + i * 0.18, 0.22, { freq: 140 + Math.random() * 120, q: 2, gain: 0.3 * strength, attack: 0.05 });
+  noise(t, 1.2, { type: 'lowpass', freq: 90, gain: 0.4 * strength, attack: 0.3 });
+  tone(t + 1.1, 0.4, { freq: 70, endFreq: 38, gain: 0.5 * strength });
+}
+
+/** Something sliding down into sludge: a thick, sucking glug. */
+export function glug(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const f = 120 + Math.random() * 60;
+    tone(t + i * 0.09, 0.12, { freq: f, endFreq: f * 0.55, gain: 0.25 * strength });
+  }
+  noise(t, 0.12, { type: 'lowpass', freq: 500, gain: 0.2 * strength });
+}
+
+/** A stiff old banner torn from its bearer: cloth snapping and a rattle of the pole. */
+export function bannerTear() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) noise(t + i * 0.035, 0.03, { type: 'highpass', freq: 2400 + i * 300, gain: 0.3 });
+  noise(t + 0.15, 0.08, { freq: 700, q: 3, gain: 0.2 });
 }

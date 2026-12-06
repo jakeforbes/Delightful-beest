@@ -5,6 +5,8 @@
 // fed to the beest; a heap left lying stands up again.
 //
 // Skeletons are animated by hand, not by physics; their bones are physics objects.
+// Smashed, each leaves its skull too; once there's a mausoleum altar of skulls they kneel to it
+// instead, and once it's a sewage shrine they fetch poops to it (src/world/shrine.js).
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -114,6 +116,14 @@ export class SkeletonHorde {
     mesh.traverse((o) => (o.userData.entity = sk));
     // keep the parts reachable: traverse put the entity on the root's userData too
     sk.parts = { ...mesh.userData };
+    if (kind === 'banner') {
+      // a tap on the banner itself tears it from his grip
+      const flagGrab = { name: 'banner', pickPriority: true, onTap: () => this.takeFlag(sk) };
+      const cloth = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+      cloth.position.set(0.1, -0.07, 0);
+      sk.parts.banner.add(cloth);
+      sk.parts.pole.traverse((o) => (o.userData.entity = flagGrab));
+    }
     this.s.pickables.push(mesh);
     this.list.push(sk);
     this.spawned++;
@@ -157,6 +167,22 @@ export class SkeletonHorde {
       sk.pokedAt = sk.t;
       sfx.chatter();
     }
+  }
+
+  /** The banner torn out of a bannerman's hand: he's just a skeleton now, and it lies loose. */
+  takeFlag(sk) {
+    const p = sk.parts;
+    if (!p.pole || !this.list.includes(sk)) return;
+    const at = p.banner.getWorldPosition(new THREE.Vector3());
+    p.pole.removeFromParent();
+    p.pole = null;
+    p.banner = null;
+    sk.kind = 'common';
+    sk.name = 'skeleton';
+    sfx.bannerTear();
+    sfx.chatter();
+    this.stun(sk);
+    this.s.shrine?.spawnFlag(at);
   }
 
   flick(sk, e) {
@@ -229,7 +255,9 @@ export class SkeletonHorde {
     sk.t += dt;
     sk.phase += dt;
     let speed = 0; // how fast it's moving this frame (drives the gait)
-    let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle
+    let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle | worship | carry
+    // knocked about (stunned, picked up, thrown, charmed) while carrying a poop: dropped
+    if (sk.carrying && sk.state !== 'walk') this.s.shrine?.dropCarried(sk);
 
     if (sk.state === 'rising') {
       const k = Math.min(1, sk.t / 1.6);
@@ -249,7 +277,12 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      if (beestOk) {
+      const duty = this.s.shrine?.drive(sk, dt);
+      if (duty) {
+        // the altar (or the shrine's work) comes before the beest
+        speed = duty.speed;
+        mood = duty.mood;
+      } else if (beestOk) {
         const to = b.pos.clone().sub(sk.pos).setY(0);
         const d = to.length();
         const close = d < 0.35; // close in, it stops pausing and goes for it
@@ -385,7 +418,7 @@ export class SkeletonHorde {
     sk.step = (sk.step ?? 0) + dt * speed * 55; // stride rate follows speed
     const step = sk.step;
     const moving = speed > 0;
-    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95 }[mood];
+    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95, worship: 1.05, carry: 0.6 }[mood];
     sk.crouch = (sk.crouch ?? crouch) + (crouch - (sk.crouch ?? crouch)) * Math.min(1, dt * 6);
     const c = sk.crouch;
     sk.yank = Math.max(0, (sk.yank ?? 0) - dt * 3);
@@ -418,10 +451,10 @@ export class SkeletonHorde {
     m.rotation.y += turn * Math.min(1, dt * (mood === 'flee' ? 10 : 5));
 
     // body: hunched forward, hips swaying side to side as it steps
-    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05 }[mood];
+    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05, worship: 0.7, carry: 0.3 }[mood];
     sk.jolt = Math.max(0, (sk.jolt ?? 0) - dt * 3);
     if (sk.pokes && sk.t - (sk.pokedAt ?? 0) > tuning.skeleton.stunSec) sk.pokes = 0; // the poke is forgotten
-    p.body.rotation.z = -lean - 0.3 * sk.yank + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
+    p.body.rotation.z = -lean - 0.3 * sk.yank - (mood === 'worship' ? 0.45 * (0.5 + 0.5 * Math.sin(sk.phase * 2.2 + sk.id)) : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
     p.body.rotation.x =
       (moving ? Math.sin(step) * 0.14 : 0) +
       (mood === 'stunned' && !sk.frozen ? Math.sin(sk.phase * 7) * 0.25 : 0) +
@@ -462,6 +495,14 @@ export class SkeletonHorde {
         // arms up and swaying, rapt
         sh.rotation.z = 2.4 + 0.4 * Math.sin(sk.phase * 3 + i * Math.PI);
         el.rotation.z = 0.6 + 0.3 * Math.sin(sk.phase * 3 + i);
+      } else if (mood === 'worship') {
+        // arms raised to it, bowing and rising
+        sh.rotation.z = 2.3 + 0.25 * Math.sin(sk.phase * 2.2 + sk.id);
+        el.rotation.z = 0.35 + 0.15 * wiggle;
+      } else if (mood === 'carry') {
+        // the poop held out in front, at arm's length
+        sh.rotation.z = 1.35 + 0.05 * wiggle;
+        el.rotation.z = 0.55;
       } else if (mood === 'rally') {
         // the banner held high in one hand, the other beckoning
         sh.rotation.z = i === 1 ? 2.6 : 1.2 + 0.5 * Math.sin(sk.phase * 4);
@@ -514,6 +555,9 @@ export class SkeletonHorde {
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
   breakApart(sk, charred = false) {
     this.release(sk);
+    this.s.shrine?.dropCarried(sk);
+    // its skull comes off whole, and rolls away
+    this.s.shrine?.dropSkull(sk.pos.clone());
     sfx.crunch();
     sfx.clatter(1.2);
     const heap = sk.id;
@@ -620,6 +664,7 @@ export class SkeletonHorde {
 
   remove(sk) {
     this.release(sk);
+    this.s.shrine?.dropCarried(sk);
     sk.mesh.removeFromParent();
     this.s.pickables = this.s.pickables.filter((x) => x !== sk.mesh);
     this.list = this.list.filter((x) => x !== sk);

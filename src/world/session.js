@@ -61,6 +61,7 @@ import { BoxDecay } from './decay.js';
 import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addBugTraits, makeKettle } from './models.js';
+import { Shrine } from './shrine.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -148,6 +149,7 @@ export class Session {
     this.buildLock();
     this.buildNest();
     this.roaches = new Roaches(this); // under the straw
+    this.shrine = new Shrine(this); // skulls, and what they can be stacked into
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -3846,6 +3848,7 @@ export class Session {
     updateWares2(this, realDt, dt);
     this.decay.update(dt);
     this.roaches.update(realDt, dt);
+    this.shrine.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

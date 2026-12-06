@@ -1308,9 +1308,24 @@ export function makeBannerman() {
   p.skull.add(hat);
   // the pole, in the right hand, standing up
   const hand = p.elbows[1];
-  const pole = new THREE.Group();
+  const { pole, banner } = makeBannerStaff();
   pole.position.set(0, -0.09, 0);
   hand.add(pole);
+  // held upright whatever the arm does
+  pole.userData.upright = true;
+  p.banner = banner;
+  p.pole = pole;
+  return g;
+}
+
+/**
+ * The bannerman's banner on its pole: a ragged swallow-tailed cloth, dark red with a pale disc,
+ * at the top of a long staff with an iron tip. The pole's origin is at the hand, 0.15 below the
+ * staff's middle; the staff runs up +y. Returns { pole, banner } (the cloth, to sway).
+ */
+export function makeBannerStaff() {
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  const pole = new THREE.Group();
   const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.6, 5), ps1Lambert({ color: 0x3a2a1a }));
   staff.position.y = 0.15;
   pole.add(staff);
@@ -1335,11 +1350,147 @@ export function makeBannerman() {
   disc.position.set(0.07, -0.06, 0.002);
   banner.add(disc);
   pole.add(banner);
-  // held upright whatever the arm does
-  pole.userData.upright = true;
-  p.banner = banner;
-  p.pole = pole;
+  return { pole, banner };
+}
+
+/** The banner, torn from its bearer and lying loose: origin at the staff's middle, along y. */
+export function makeLooseBanner() {
+  const g = new THREE.Group();
+  const { pole, banner } = makeBannerStaff();
+  pole.position.y = -0.15;
+  g.add(pole);
+  g.userData = { banner };
   return g;
+}
+
+/** A skull, loose: the skeleton's cranium with its upper teeth and no jaw. Facing +x, origin at its middle. */
+export function makeLooseSkull() {
+  const { bone, dark } = boneMat();
+  const g = new THREE.Group();
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.034, 7, 5), bone);
+  cranium.scale.set(1.05, 0.95, 0.9);
+  g.add(cranium);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.026, 0.04), bone);
+  face.position.set(0.024, -0.016, 0);
+  g.add(face);
+  for (const s of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 3), dark);
+    socket.position.set(0.029, 0.002, s * 0.013);
+    g.add(socket);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.007, 4, 3), bone);
+    cheek.position.set(0.028, -0.012, s * 0.019);
+    g.add(cheek);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.01, 3), dark);
+  nose.position.set(0.035, -0.011, 0);
+  nose.rotation.z = Math.PI;
+  g.add(nose);
+  for (let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.008, 0.005), bone);
+    tooth.position.set(0.034, -0.03, -0.012 + i * 0.006);
+    g.add(tooth);
+  }
+  g.position.y = 0;
+  return g;
+}
+
+/**
+ * A mausoleum altar of three skulls: a little stone tomb-house with a pitched roof and a dark
+ * arched door on a plinth, the three skulls set in a row on the ledge in front. Front faces +z
+ * (toward the viewer), feet at y = 0, about 0.29 tall. userData: stones (materials to stain),
+ * top (where offerings go in, in local space), door.
+ */
+export function makeMausoleum() {
+  const stone = ps1Lambert({ color: 0x77726a });
+  const dark = ps1Lambert({ color: 0x5c5850 });
+  const black = ps1Basic({ color: 0x080605 });
+  const g = new THREE.Group();
+  const box = (w, h, d, y, mat = stone, z = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(0, y, z);
+    g.add(m);
+    return m;
+  };
+  box(0.24, 0.03, 0.2, 0.015, dark); // plinth
+  box(0.18, 0.09, 0.12, 0.075, stone, -0.02); // tomb chest
+  box(0.21, 0.018, 0.15, 0.129, dark, -0.02); // lid slab
+  box(0.12, 0.06, 0.08, 0.168, stone, -0.02); // the little house on top
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 3), dark);
+  roof.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  roof.position.set(0, 0.228, -0.02);
+  g.add(roof);
+  // the arched door, dark as a grave
+  const door = new THREE.Group();
+  door.position.set(0, 0.158, 0.021);
+  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.034), black);
+  door.add(doorway);
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(0.017, 8, 0, Math.PI), black);
+  arch.position.y = 0.017;
+  door.add(arch);
+  g.add(door);
+  // a carved band round the chest, and a little iron finial
+  box(0.185, 0.008, 0.125, 0.1, dark, -0.02);
+  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.04, 4), ps1Lambert({ color: 0x3e3a36 }));
+  finial.position.set(0, 0.3, -0.02);
+  g.add(finial);
+  // the three skulls, in a row on the ledge, staring out
+  for (const x of [-0.065, 0, 0.065]) {
+    const sk = makeLooseSkull();
+    sk.rotation.y = -Math.PI / 2;
+    sk.position.set(x, 0.062, 0.06);
+    g.add(sk);
+  }
+  g.userData = { stones: [stone, dark], top: new THREE.Vector3(0, 0.2, 0.03), door };
+  return g;
+}
+
+/**
+ * Turn a mausoleum altar into a sewage shrine: sludge brims out of the door and slops down the
+ * front over the skulls, streaks run down its sides, the stone goes a sour green, and a brown
+ * pool spreads round its foot. userData.pool (the pool) and bubbles (to rise and pop).
+ */
+export function addSewage(g) {
+  const sludge = ps1Phong({ color: 0x4a3a1c, specular: 0x403820, shininess: 40 });
+  const green = ps1Phong({ color: 0x3e4a1c, specular: 0x303818, shininess: 30 });
+  for (const m of g.userData.stones) m.color.lerp(new THREE.Color(0x56603a), 0.45);
+  // out of the door, over the lid, down the front
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.05), sludge);
+  tongue.position.set(0, 0.141, 0.04);
+  g.add(tongue);
+  const fall = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.1, 0.006), sludge);
+  fall.position.set(0, 0.09, 0.056);
+  g.add(fall);
+  // streaks down the chest and the plinth
+  for (const [x, z, h] of [[-0.07, 0.042, 0.08], [0.05, 0.042, 0.06], [-0.092, -0.03, 0.07], [0.092, 0.0, 0.05]]) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(z) > 0.04 ? 0.01 : 0.004, h, Math.abs(z) > 0.04 ? 0.004 : 0.01), green);
+    st.position.set(x, 0.12 - h / 2, z);
+    g.add(st);
+  }
+  // the pool round its foot
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.17, 10), sludge);
+  pool.rotation.x = -Math.PI / 2;
+  pool.scale.set(1.15, 0.85, 1);
+  pool.position.set(0, 0.032, 0.06);
+  g.add(pool);
+  const bubbles = [];
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), green);
+    b.visible = false;
+    g.add(b);
+    bubbles.push(b);
+  }
+  g.userData.pool = pool;
+  g.userData.bubbles = bubbles;
+  return g;
+}
+
+/** The banner planted on the shrine's roof. Returns the cloth, to sway. */
+export function plantBanner(g) {
+  const { pole, banner } = makeBannerStaff();
+  pole.position.set(0.075, 0.03, -0.06);
+  pole.scale.setScalar(0.9);
+  g.add(pole);
+  return banner;
 }
 
 /** A brass cog, from inside the broken lock. Lying flat, origin at its centre. */
