@@ -645,7 +645,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     The last line stays up while it waits, the skin trembling in its hands. The player answers:
     - **Yes:** pull the skin up (drag it upward), or tap away from it (anywhere but the skeleton
       or the skin). It hauls the skin on, over the ribs, the face over the skull, and stands a
-      pale naked man, arms up, glad: *"Wel mote oure newe skyn plese the beest."*
+      pale naked figure, arms up, glad: *"Wel mote oure newe skyn plese the beest."*
     - **No:** pull the skin down (drag it downward), or poke the skeleton's head. The skin
       slides down round its ankles and it looks down at it: *"Nakede bones. As yow list."*
 
