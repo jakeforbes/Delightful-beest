@@ -588,8 +588,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - **The Fountain of Life:** with the unicorn about and `fountain.gardenArea` of garden grown
     (the cherubs' and the unicorn's together), the floor of the box gives way, over
     `fountain.riseSec`: the straw sinks away (loose tufts in the box with it), water wells up to
-    fill the box, and out of it rises the Fountain of Life of Bosch's Paradise panel: a slender
-    rose-pink spire, Gothic and half grown, in tiers ringed and set with spiny crockets, on a
+    fill the box, and out of it rises the Fountain of Life of Bosch's Paradise panel, towering
+    over the box (`fountain.scale` times the size of its first model; the yard view pulls back by
+    `fountain.zoomOut` to take in its top): a slender rose-pink spire, Gothic and half grown, in tiers ringed and set with spiny crockets, on a
     dark blue rock; at its foot a hollow pink globe with a dark round hole, an owl looking out
     of it (it blinks, and turns its head); from its top, curling budding branches round a
     crescent moon. Water jets from four spouts and arcs into the pool, which ripples, with a
@@ -1236,6 +1237,7 @@ in `src/tuning.js`.
 | `unicorn.wanderChance` | 0.6 | |
 | `fountain.gardenArea` | 0.9 | m² |
 | `fountain.riseSec` | 5 | Real time |
+| `fountain.scale` / `.zoomOut` | 3 / 0.2 | The spire, rock and globe; the pool fills the box |
 | `fountain.heals` / `.calms` | 0.03 / 0.02 | Per second, game time |
 | `frog.summonAt` | 5 | Flies |
 | `frog.smallSize` / `.size` / `.nunSize` | 0.9 / 1.6 / 1.85 | |
