@@ -1,0 +1,3402 @@
+// Low-poly meshes for the box, lock, egg, straw and the stranger.
+// Sizes are in metres-ish world units. The box sits on the ground at the origin.
+
+import * as THREE from 'three';
+import { ps1Lambert, ps1Basic, ps1Phong } from '../render/ps1.js';
+import {
+  woodTexture,
+  innerWoodTexture,
+  rustTexture,
+  eggTexture,
+  strawTexture,
+  crackedEggTexture,
+  yolkTexture,
+  gooTexture,
+  bandageTexture,
+  robeTexture,
+  handTexture,
+  faceTexture,
+  flameTexture,
+  puffTexture,
+  rng,
+} from '../render/textures.js';
+
+/** The straw bed is a shallow bowl: this high in the middle, rising by `rise` at the walls. */
+export const NEST = { centre: 0.09, rise: 0.045 };
+
+export const BOX = {
+  w: 1.2, // x
+  d: 0.8, // z
+  h: 0.5, // y, top of the walls
+  wall: 0.05,
+  lid: 0.07, // lid thickness
+};
+
+const mat = {};
+function materials() {
+  if (mat.wood) return mat;
+  mat.wood = ps1Lambert({ map: woodTexture() });
+  mat.inner = ps1Lambert({ map: innerWoodTexture() });
+  mat.rust = ps1Phong({ map: rustTexture(), specular: 0x4a545e, shininess: 22 }); // iron, with a cold glint
+  mat.egg = ps1Lambert({ map: eggTexture(), flatShading: false, emissive: new THREE.Color(0x000000) });
+  mat.straw = ps1Lambert({ map: strawTexture(), side: THREE.DoubleSide });
+  mat.strand = ps1Lambert({ color: 0xffffff });
+  mat.robe = ps1Lambert({ map: robeTexture() });
+  mat.face = ps1Lambert({ map: faceTexture(), flatShading: false });
+  // (the face texture is projected flat onto the front of the head: see makeBoschHeadGeometry)
+  mat.hat = ps1Lambert({ color: 0x1c1614 });
+  mat.cap = ps1Lambert({ color: 0xd2cabe }); // pale, like the cap in the portrait
+  mat.hand = ps1Lambert({ map: handTexture(), color: 0xffffff, flatShading: false });
+  mat.button = ps1Lambert({ color: 0xc8beac });
+  mat.seam = ps1Basic({ color: 0x120a0c });
+  mat.cuff = ps1Lambert({ map: robeTexture(), color: 0x8a7a78, side: THREE.DoubleSide });
+  mat.hair = ps1Lambert({ color: 0x6e6862 });
+  mat.shadow = ps1Basic({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
+  return mat;
+}
+
+function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  return m;
+}
+
+/**
+ * The box without its lid. Returns { base, walls }: the base (bottom, inner floor,
+ * shadow) and four wall groups, each built around its own centre so it can fall.
+ * The iron corner bands belong to the front and back walls; the staple to the front.
+ */
+export function makeBoxBody() {
+  const m = materials();
+  const { w, d, h, wall } = BOX;
+  const base = new THREE.Group();
+  base.add(box(w, wall, d, m.wood, 0, wall / 2, 0)); // bottom
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * wall, d - 2 * wall), m.inner);
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.y = wall + 0.002;
+  base.add(inner);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), m.shadow);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(1, 0.72, 1);
+  shadow.position.y = 0.004;
+  base.add(shadow);
+
+  const wallGroup = (name, size, centre) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(...centre);
+    g.add(box(...size, m.wood));
+    g.userData.size = size;
+    return g;
+  };
+  const walls = {
+    front: wallGroup('front', [w, h, wall], [0, h / 2, d / 2 - wall / 2]),
+    back: wallGroup('back', [w, h, wall], [0, h / 2, -d / 2 + wall / 2]),
+    left: wallGroup('left', [wall, h, d - 2 * wall], [-w / 2 + wall / 2, h / 2, 0]),
+    right: wallGroup('right', [wall, h, d - 2 * wall], [w / 2 - wall / 2, h / 2, 0]),
+  };
+  for (const g of [walls.front, walls.back]) {
+    for (const sx of [-1, 1]) g.add(box(0.07, h + 0.01, 0.07, m.rust, sx * (w / 2 - 0.025), 0.005, 0));
+  }
+  walls.front.add(box(0.05, 0.05, 0.03, m.rust, 0, h / 2 - 0.04, wall / 2 + 0.012)); // staple for the lock
+  return { base, walls };
+}
+
+/** The lid, built around its own centre, with the hasp strap at the front. */
+export function makeLid() {
+  const m = materials();
+  const { w, d, lid } = BOX;
+  const g = new THREE.Group();
+  g.add(box(w + 0.02, lid, d + 0.02, m.wood));
+  g.add(box(w + 0.03, lid + 0.01, 0.06, m.rust, 0, 0, d / 2 - 0.05)); // front iron band
+  g.add(box(w + 0.03, lid + 0.01, 0.06, m.rust, 0, 0, -d / 2 + 0.05)); // back iron band
+  g.add(box(0.07, 0.13, 0.012, m.rust, 0, -0.05, d / 2 + 0.018)); // hasp strap
+  return g;
+}
+
+/** A padlock. Origin at the centre of its body. */
+export function makeLock() {
+  const m = materials();
+  const g = new THREE.Group();
+  g.add(box(0.13, 0.12, 0.05, m.rust));
+  const keyhole = box(0.016, 0.035, 0.01, ps1Basic({ color: 0x0a0604 }), 0, -0.015, 0.026);
+  g.add(keyhole);
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 4, 8, Math.PI), m.rust);
+  shackle.position.y = 0.055;
+  g.add(shackle);
+  g.userData.shackle = shackle;
+  return g;
+}
+
+/** The egg, long axis along x, origin at its centre. */
+export function makeEgg() {
+  const m = materials();
+  const L = 0.17; // half length
+  const R = 0.12; // max radius
+  const pts = [];
+  const n = 9;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const y = -L + 2 * L * t;
+    const u = y / L;
+    const r = R * Math.sqrt(Math.max(0, 1 - u * u)) * (1 - 0.13 * u);
+    pts.push(new THREE.Vector2(Math.max(0.0001, r), y));
+  }
+  const geo = new THREE.LatheGeometry(pts, 10);
+  geo.rotateZ(Math.PI / 2);
+  const egg = new THREE.Mesh(geo, m.egg);
+  egg.userData.radius = R;
+  return egg;
+}
+
+/** The straw bed: a bowl-shaped mat plus loose strands. Returns a group. */
+export function makeStraw() {
+  const m = materials();
+  const { w, d, wall } = BOX;
+  const g = new THREE.Group();
+  const iw = w - 2 * wall - 0.01;
+  const id = d - 2 * wall - 0.01;
+
+  const bed = new THREE.PlaneGeometry(iw, id, 8, 6);
+  bed.rotateX(-Math.PI / 2);
+  const p = bed.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / (iw / 2);
+    const z = p.getZ(i) / (id / 2);
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    p.setY(i, NEST.centre + NEST.rise * edge * edge);
+  }
+  bed.computeVertexNormals();
+  g.add(new THREE.Mesh(bed, m.straw));
+  g.userData.bed = bed; // also the physics shape of the nest
+
+  // loose strands as thin instanced sticks
+  const count = 90; // the lining; most of the straw is loose tufts (makeTuft)
+  const stick = new THREE.BoxGeometry(0.012, 0.006, 0.16);
+  const strands = new THREE.InstancedMesh(stick, m.strand, count);
+  const r = rng(31);
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const shades = [0xc9a44a, 0xa8842f, 0xe0c06a, 0x8a6a26, 0xb89540];
+  for (let i = 0; i < count; i++) {
+    // more strands near the walls, a hollow in the middle for the egg
+    let x;
+    let z;
+    do {
+      x = (r() * 2 - 1) * (iw / 2 - 0.04);
+      z = (r() * 2 - 1) * (id / 2 - 0.04);
+    } while (Math.hypot(x / 0.24, z / 0.18) < 1 && r() > 0.15);
+    const edge = Math.max(Math.abs(x / (iw / 2)), Math.abs(z / (id / 2)));
+    dummy.position.set(x, NEST.centre + 0.01 + NEST.rise * edge * edge + r() * 0.04, z);
+    dummy.rotation.set((r() - 0.5) * 0.9, r() * Math.PI, (r() - 0.5) * 0.5);
+    dummy.updateMatrix();
+    strands.setMatrixAt(i, dummy.matrix);
+    strands.setColorAt(i, color.setHex(shades[Math.floor(r() * shades.length)]));
+  }
+  g.add(strands);
+  return g;
+}
+
+/** The stranger: a robed, hatted figure. Origin at his feet. */
+export function makeStranger() {
+  const m = materials();
+  const g = new THREE.Group();
+  // a long coat, turned on a lathe from hem to collar: wide skirts, a narrow waist,
+  // a full chest and sloping shoulders, flattened front to back
+  const profile = [
+    [0.42, 0.0],
+    [0.4, 0.15],
+    [0.34, 0.45],
+    [0.27, 0.8],
+    [0.215, 1.0],
+    [0.225, 1.12],
+    [0.245, 1.24],
+    [0.24, 1.32],
+    [0.19, 1.39],
+    [0.11, 1.43],
+    [0.075, 1.45],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const coat = new THREE.Mesh(new THREE.LatheGeometry(profile, 16), m.robe);
+  coat.scale.set(1.05, 1, 0.74);
+  g.add(coat);
+  // rounded shoulders
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), m.robe);
+    shoulder.position.set(sx * 0.225, 1.31, 0);
+    shoulder.scale.set(1, 0.8, 0.95);
+    g.add(shoulder);
+  }
+  // the coat buttons down the front, like the portrait's, with a dark seam
+  const radiusAt = (y) => {
+    for (let i = 1; i < profile.length; i++) {
+      if (y <= profile[i].y) {
+        const a = profile[i - 1];
+        const b = profile[i];
+        return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+      }
+    }
+    return profile[profile.length - 1].x;
+  };
+  for (let i = 0; i < 7; i++) {
+    const y = 1.38 - i * 0.07;
+    const button = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), m.button);
+    button.position.set(0, y, radiusAt(y) * 0.74 + 0.006);
+    g.add(button);
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 1.0, 0.004), m.seam);
+  seam.position.set(0.018, 0.92, 0.0);
+  seam.rotation.x = 0; // placed on the surface below
+  g.add(seam);
+  seam.userData.follow = radiusAt;
+  // a sculpted head wearing the face from the Recueil d'Arras portrait of Bosch
+  const head = new THREE.Mesh(makeBoschHeadGeometry(), m.face);
+  head.position.y = 1.63;
+  g.add(head);
+  // grey hair to the collar, in soft waves at the sides and back
+  for (const [x, y, z, sc] of [
+    [-0.115, 1.58, -0.01, 0.06],
+    [0.115, 1.58, -0.01, 0.06],
+    [-0.1, 1.51, -0.03, 0.055],
+    [0.1, 1.51, -0.03, 0.055],
+    [-0.06, 1.55, -0.1, 0.07],
+    [0.06, 1.55, -0.1, 0.07],
+    [0, 1.6, -0.11, 0.08],
+  ]) {
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), m.hair);
+    lock.position.set(x, y, z);
+    lock.scale.set(sc * 0.8, sc * 1.3, sc);
+    g.add(lock);
+  }
+  // a neck and a high, stand-up collar like the portrait's coat
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 6), m.hand);
+  neck.position.y = 1.47;
+  g.add(neck);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.07, 8, 1, true), m.robe);
+  collar.position.y = 1.45;
+  g.add(collar);
+  // his soft cap: fitted to the head, a little nub on top, the brim rolled up at the sides
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.cap);
+  cap.scale.set(0.95, 0.85, 0.98);
+  cap.position.y = 1.755;
+  cap.rotation.z = 0.06;
+  g.add(cap);
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 4, 12), m.cap);
+  brim.rotation.x = Math.PI / 2;
+  brim.scale.set(1, 1.05, 1);
+  brim.position.y = 1.757;
+  g.add(brim);
+  const nub = new THREE.Mesh(new THREE.SphereGeometry(0.011, 4, 3), m.cap);
+  nub.position.set(0.008, 1.88, 0);
+  g.add(nub);
+  for (const sx of [-1, 1]) {
+    const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.06, 5), m.cap);
+    tab.rotation.z = Math.PI / 2 + sx * 0.25;
+    tab.position.set(sx * 0.15, 1.77 + (sx > 0 ? -0.008 : 0.01), 0.04);
+    g.add(tab);
+  }
+  // arms held out in front, palms up, offering: sleeves bend at the elbow and widen
+  // into turned-back cuffs, and old, bony hands come out of them
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Vector3(sx * 0.24, 1.3, 0.0);
+    const elbow = new THREE.Vector3(sx * 0.28, 1.04, 0.1);
+    const wrist = new THREE.Vector3(sx * 0.17, 0.99, 0.36);
+    g.add(limb(shoulder, elbow, 0.065, 0.06, m.robe));
+    g.add(limb(elbow, wrist, 0.06, 0.07, m.robe));
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), m.robe);
+    elbowJoint.position.copy(elbow);
+    g.add(elbowJoint);
+    const cuffEnd = wrist.clone().add(wrist.clone().sub(elbow).setLength(0.04));
+    g.add(limb(wrist, cuffEnd, 0.078, 0.08, m.cuff, true));
+    const hand = makeHand(sx);
+    hand.scale.setScalar(1.25);
+    hand.position.copy(cuffEnd);
+    hand.lookAt(cuffEnd.clone().add(wrist.clone().sub(elbow)));
+    hand.rotateZ(sx * -0.15);
+    g.add(hand);
+  }
+  // put the front seam on the coat's surface
+  seam.position.z = radiusAt(0.92) * 0.74 + 0.003;
+  return g;
+}
+
+/** A cylinder from a to b, radius ra at a and rb at b. */
+function limb(a, b, ra, rb, mat, open = false) {
+  const len = a.distanceTo(b);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, len, 8, 1, open), mat);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return mesh;
+}
+
+/**
+ * An old, bony hand, palm up and fingers loosely curled, as if offering something.
+ * Points along +z (the way the forearm points); `side` is -1 left, 1 right.
+ */
+export function makeHand(side) {
+  const m = materials();
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.075), m.hand);
+  palm.position.z = 0.04;
+  g.add(palm);
+  // knuckles: little bumps along the back of the hand
+  for (let i = 0; i < 4; i++) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), m.hand);
+    k.position.set(-0.026 + i * 0.0175, -0.008, 0.077);
+    g.add(k);
+  }
+  // four fingers of three joints each, long and thin, curling up
+  for (let i = 0; i < 4; i++) {
+    let parent = g;
+    const lengths = [0.032, 0.024, 0.018].map((l) => l * (i === 0 || i === 3 ? 0.85 : 1));
+    lengths.forEach((len, k) => {
+      const joint = new THREE.Group();
+      if (k === 0) joint.position.set(-0.026 + i * 0.0175, 0.002, 0.077);
+      else joint.position.z = lengths[k - 1];
+      joint.rotation.x = -(0.25 + 0.18 * k); // curl upward, the palm facing the sky
+      joint.rotation.y = (i - 1.5) * 0.06;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0065, len, 5), m.hand);
+      seg.rotation.x = Math.PI / 2;
+      seg.position.z = len / 2;
+      joint.add(seg);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 4, 3), m.hand);
+      joint.add(knuckle);
+      parent.add(joint);
+      parent = joint;
+    });
+  }
+  // the thumb, on the inner side, angled in across the palm
+  let parent = g;
+  [0.03, 0.022].forEach((len, k) => {
+    const joint = new THREE.Group();
+    if (k === 0) {
+      joint.position.set(-side * 0.036, 0.004, 0.025);
+      joint.rotation.y = -side * 0.7;
+    } else joint.position.z = 0.03;
+    joint.rotation.x = -0.3;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.0085, len, 5), m.hand);
+    seg.rotation.x = Math.PI / 2;
+    seg.position.z = len / 2;
+    joint.add(seg);
+    parent.add(joint);
+    parent = joint;
+  });
+  // the wrist, bony, going back into the cuff
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.04, 6), m.hand);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.z = -0.005;
+  g.add(wrist);
+  return g;
+}
+
+export function eggMaterial() {
+  return materials().egg;
+}
+
+/** Undo charring and browning left on the shared materials by a previous run. */
+export function resetMaterials() {
+  const m = materials();
+  m.straw.color.setRGB(1, 1, 1);
+  m.strand.color.setRGB(1, 1, 1);
+  m.egg.color.setRGB(1, 1, 1);
+  m.egg.emissive.setRGB(0, 0, 0);
+  if (m.eggCracked) {
+    m.eggCracked.color.setRGB(1, 1, 1);
+    m.eggCracked.emissive.setRGB(0, 0, 0);
+  }
+}
+
+/** Material for the egg once its shell has hairline cracks. */
+export function crackedEggMaterial() {
+  const m = materials();
+  if (!m.eggCracked) m.eggCracked = ps1Lambert({ map: crackedEggTexture(), flatShading: false, emissive: new THREE.Color(0x000000) });
+  return m.eggCracked;
+}
+
+/** A curved piece of broken shell. */
+export function makeShellShard(r) {
+  const m = materials();
+  const geo = new THREE.SphereGeometry(0.12, 4, 3, 0, 0.9 + r() * 0.8, 0, 0.8 + r() * 0.7);
+  geo.center(); // the piece sits on its own centre, where its physics body is
+  const mat = m.shellInside ?? (m.shellInside = ps1Lambert({ map: eggTexture(), side: THREE.DoubleSide }));
+  return new THREE.Mesh(geo, mat);
+}
+
+/** The dead, unborn creature: a curled, glistening lump with an outsized head. */
+export function makeFetus() {
+  const skin = ps1Lambert({ color: 0xb08a80, flatShading: false });
+  const dark = ps1Basic({ color: 0x1e0e10 });
+  const vein = ps1Lambert({ color: 0x8a3a40 });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), skin);
+  body.scale.set(1.4, 0.8, 1);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), skin);
+  head.position.set(0.065, 0.012, 0.005);
+  g.add(head);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 4), dark);
+  eye.position.set(0.082, 0.03, 0.03);
+  g.add(eye);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.035, 4), vein);
+  beak.position.set(0.11, 0.0, 0.01);
+  beak.rotation.z = -Math.PI / 2 - 0.4;
+  g.add(beak);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.07, 4), skin);
+  tail.position.set(-0.08, -0.005, -0.01);
+  tail.rotation.z = Math.PI / 2 + 0.5;
+  g.add(tail);
+  for (const [x, z] of [
+    [0.02, 0.04],
+    [-0.025, 0.04],
+  ]) {
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.04, 4), skin);
+    limb.position.set(x, -0.025, z);
+    limb.rotation.x = 1.1;
+    g.add(limb);
+  }
+  return g;
+}
+
+/** A puddle of bloody yolk, flat on the straw. */
+export function makeYolkPuddle() {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.16, 10),
+    ps1Lambert({ map: yolkTexture(), transparent: true, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/** Charred straw texture swap: darkens every straw material toward ash. */
+export function charStraw(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.08, 0.06, 0.05), amount);
+  m.straw.color.copy(c);
+  m.strand.color.copy(c);
+}
+
+/** The box's wood going to rot: 0 sound … 1 dark, damp and mossy. */
+export function rotWood(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.38, 0.42, 0.28), amount);
+  m.wood.color.copy(c);
+  m.inner.color.copy(c);
+}
+
+/** The bedding straw greening over, as grass comes up through it. */
+export function greenStraw(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.45, 0.75, 0.3), amount);
+  m.straw.color.copy(c);
+  m.strand.color.copy(c);
+}
+
+/** A patch of moss: a few soft green blobs, lying flat in its own xy plane (face along +z). */
+export function makeMoss(seed = 1, size = 0.06) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const greens = [0x4a6a24, 0x5a7a2c, 0x3a5a1e];
+  for (let i = 0; i < 4; i++) {
+    const blob = new THREE.Mesh(
+      new THREE.CircleGeometry(size * (0.35 + r() * 0.4), 6),
+      ps1Lambert({ color: greens[i % 3], side: THREE.DoubleSide }),
+    );
+    blob.position.set((r() - 0.5) * size, (r() - 0.5) * size, 0.001 * i);
+    blob.scale.set(1, 0.6 + r() * 0.5, 1);
+    g.add(blob);
+  }
+  return g;
+}
+
+/** What a rotted board leaves: a low mound under moss and grass, the length of the board along x. */
+export function makeMossMound(seed = 1, length = 0.5, width = 0.1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), ps1Lambert({ color: 0x4a6a28 }));
+  mound.scale.set(length, 0.05, width * 1.4);
+  g.add(mound);
+  const grass = ps1Lambert({ color: 0x6a9a3a });
+  for (let i = 0; i < Math.round(length * 40); i++) {
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.03 + r() * 0.03, 3), grass);
+    blade.position.set((r() - 0.5) * length, 0.02, (r() - 0.5) * width * 1.2);
+    blade.rotation.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
+    g.add(blade);
+  }
+  const rot = ps1Lambert({ color: 0x3a2e1c });
+  for (let i = 0; i < 3; i++) {
+    const stub = new THREE.Mesh(new THREE.BoxGeometry(0.05 + r() * 0.06, 0.01, 0.02), rot);
+    stub.position.set((r() - 0.5) * length * 0.8, 0.015, (r() - 0.5) * width);
+    stub.rotation.y = r() * 3;
+    g.add(stub);
+  }
+  return g;
+}
+
+/** A loose tuft of straw: a clump of strands. Origin at its centre. */
+export function makeTuft(seed) {
+  const m = materials();
+  const r = rng(seed);
+  const count = 34;
+  const stick = new THREE.BoxGeometry(0.012, 0.007, 0.17);
+  const tuft = new THREE.InstancedMesh(stick, m.strand, count);
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const shades = [0xe8c860, 0xd8b450, 0xf4d878, 0xc09a3a, 0xe0bc58]; // fresher than the lining
+  for (let i = 0; i < count; i++) {
+    dummy.position.set((r() - 0.5) * 0.11, (r() - 0.5) * 0.05, (r() - 0.5) * 0.09);
+    dummy.rotation.set((r() - 0.5) * 0.8, r() * Math.PI, (r() - 0.5) * 0.6);
+    dummy.updateMatrix();
+    tuft.setMatrixAt(i, dummy.matrix);
+    tuft.setColorAt(i, color.setHex(shades[Math.floor(r() * shades.length)]));
+  }
+  // Instanced meshes need a bounding sphere that covers every strand for picking.
+  tuft.computeBoundingSphere();
+  return tuft;
+}
+
+/** A jagged hole in the shell, with something pale glinting inside. Faces +z. */
+export function makeEggHole() {
+  const r = rng(71);
+  const shape = new THREE.Shape();
+  const n = 9;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = 0.03 + r() * 0.022;
+    const x = Math.cos(a) * rad;
+    const y = Math.sin(a) * rad * 0.85;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0x0c0605 })));
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.008, 5), ps1Basic({ color: 0xd8c8a8 }));
+  glint.position.set(0.008, 0.004, 0.002);
+  g.add(glint);
+  g.userData.glint = glint;
+  return g;
+}
+
+/** Charred egg shell, for the burned egg cracking open. */
+export function charredShellMaterial() {
+  const m = materials();
+  if (!m.charShell) m.charShell = ps1Lambert({ color: 0x1c1714, side: THREE.DoubleSide });
+  return m.charShell;
+}
+
+/** Blackened little bones: a beaked skull and a few long bones. Returns an array of meshes. */
+export function makeCharredBones(seed = 81) {
+  const r = rng(seed);
+  const bone = ps1Lambert({ color: 0x5a5048, emissive: new THREE.Color(0x1a0602) });
+  const ash = ps1Lambert({ color: 0xb0a898 });
+  const parts = [];
+  const skull = new THREE.Group();
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 4), bone);
+  skull.add(cranium);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.06, 4), bone);
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.x = 0.045;
+  skull.add(beak);
+  const socket = new THREE.Mesh(new THREE.SphereGeometry(0.009, 4, 3), ps1Basic({ color: 0x050302 }));
+  socket.position.set(0.016, 0.01, 0.018);
+  skull.add(socket);
+  parts.push(skull);
+  for (let i = 0; i < 6; i++) {
+    const len = 0.035 + r() * 0.04;
+    const b = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, len, 4), r() > 0.7 ? ash : bone);
+    shaft.rotation.z = Math.PI / 2;
+    b.add(shaft);
+    for (const s of [-1, 1]) {
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 4, 3), bone);
+      knob.position.x = (s * len) / 2;
+      b.add(knob);
+    }
+    b.userData.length = len;
+    parts.push(b);
+  }
+  return parts;
+}
+
+/** A puddle of red and white goo. */
+export function makeGooPuddle() {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.13, 10),
+    ps1Lambert({ map: gooTexture(), transparent: true, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * The first beest: a small, naked, bird-headed imp after the hybrids in Bosch's
+ * Garden of Earthly Delights. Long dark beak, round staring eyes, pale bare body,
+ * thin legs with bird feet, stubby wings. Faces +x, feet at y = 0. Its parts are in
+ * userData for animation.
+ */
+export function makeBeest() {
+  const skin = ps1Lambert({ color: 0xd8b4a0, flatShading: false });
+  const shin = ps1Lambert({ color: 0xc08c78 });
+  const horn = ps1Lambert({ color: 0x3e2f22 });
+  const white = ps1Basic({ color: 0xece4d4 });
+  const black = ps1Basic({ color: 0x0a0605 });
+  const g = new THREE.Group();
+
+  const body = new THREE.Group();
+  body.position.y = 0.1;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), skin);
+  torso.scale.set(1.15, 0.95, 0.9);
+  body.add(torso);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 4), skin);
+  tail.rotation.z = Math.PI / 2 + 0.5;
+  tail.position.set(-0.07, 0.015, 0);
+  body.add(tail);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.006, 0.025), skin);
+    wing.position.set(-0.01, 0.01, s * 0.05);
+    wing.rotation.set(s * 0.6, 0, -0.35);
+    body.add(wing);
+    wings.push(wing);
+  }
+
+  const head = new THREE.Group();
+  head.position.set(0.05, 0.065, 0);
+  body.add(head);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.04, 5), skin);
+  neck.position.set(-0.012, -0.02, 0);
+  neck.rotation.z = -0.5;
+  head.add(neck);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), skin);
+  head.add(skull);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 5), horn);
+  beak.rotation.z = -Math.PI / 2 - 0.25;
+  beak.position.set(0.07, -0.012, 0);
+  head.add(beak);
+  // the lower half of the beak, hinged so it can open (whimpering, chewing)
+  const jaw = new THREE.Group();
+  jaw.position.set(0.028, -0.02, 0);
+  const lower = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.07, 4), horn);
+  lower.rotation.z = -Math.PI / 2 - 0.3;
+  lower.position.set(0.034, -0.008, 0);
+  jaw.add(lower);
+  head.add(jaw);
+  const eyes = [];
+  const pupils = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(0.016, 0.012, s * 0.026);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), white);
+    eye.add(ball);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 5, 3), black);
+    pupil.position.set(0.004, 0.001, s * 0.008);
+    pupil.userData.home = pupil.position.clone();
+    eye.add(pupil);
+    pupils.push(pupil);
+    head.add(eye);
+    eyes.push(eye);
+  }
+
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(0.005, 0.07, s * 0.022);
+    g.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.066, 4), shin);
+    leg.position.y = -0.033;
+    hip.add(leg);
+    for (const a of [-0.5, 0, 0.5]) {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.005), shin);
+      toe.position.set(0.01, -0.066, 0);
+      toe.rotation.y = a;
+      toe.position.x += Math.cos(a) * 0.006;
+      toe.position.z += -Math.sin(a) * 0.006;
+      hip.add(toe);
+    }
+    legs.push(hip);
+  }
+
+  g.userData = { body, torso, tail, wings, head, skull, beak, jaw, eyes, pupils, legs, skin, shin };
+  return g;
+}
+
+const BASE_SKIN = new THREE.Color(0xd8b4a0);
+const SICKLY_SKIN = new THREE.Color(0xb4b894);
+const FLUSHED_SKIN = new THREE.Color(0xe0806c);
+const COOKED_SKIN = new THREE.Color(0x8a5a3a);
+const BLUE_SKIN = new THREE.Color(0x4f72d8);
+const RED_SKIN = new THREE.Color(0xc8321e);
+const LIGHT_SKIN = new THREE.Color(0xf6efe4);
+const DARK_SKIN = new THREE.Color(0x261a16);
+
+/** The colour shifts from how the egg was rolled: hue −1 red … +1 blue, lightness −1 dark … +1 light. */
+export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
+  if (lightness) color.lerp(lightness > 0 ? LIGHT_SKIN : DARK_SKIN, Math.abs(lightness) * 0.55 * amount);
+  if (hue) {
+    // the hue itself is lightened or darkened too, so a dark red stays dark and a pale blue pale
+    const target = (hue > 0 ? BLUE_SKIN : RED_SKIN).clone();
+    if (lightness > 0) target.lerp(LIGHT_SKIN, 0.25 * lightness * amount);
+    else target.multiplyScalar(1 - 0.6 * -lightness * amount);
+    color.lerp(target, Math.abs(hue) * 0.65 * amount);
+  }
+  return color;
+}
+
+const COLD_SKIN = new THREE.Color(0xc4ccd4);
+
+/** Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked, tinted by rolling. */
+export function shapeBeestSkin(mesh, t) {
+  const p = mesh.userData;
+  const skin = BASE_SKIN.clone()
+    .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
+    .lerp(FLUSHED_SKIN, t.mania * 0.45)
+    .lerp(COOKED_SKIN, t.cooked * 0.65);
+  if (t.cold) skin.lerp(COLD_SKIN, 0.6); // never warmed: pale, grey-blue, bloodless
+  rollTint(skin, t.hue, t.lightness);
+  p.skin.color.copy(skin);
+  p.shin.color.copy(skin).multiplyScalar(0.88);
+}
+
+/**
+ * Give a beest the look its traits call for (5.4): sickly, flushed or cooked skin,
+ * malformation, and eyes that show its wits and mania. Pass `dead` for a stillbirth.
+ * Returns per-part rest values that the animation builds on.
+ */
+export function shapeBeest(mesh, t, seed = 1) {
+  const p = mesh.userData;
+  const r = rng(seed);
+  const side = r() < 0.5 ? -1 : 1; // which side the malformation favours
+
+  shapeBeestSkin(mesh, t);
+
+  // Malformation: everything a little wrong, and on one side more than the other.
+  const m = 1 - t.symmetry;
+  p.torso.scale.set(1.15 * (1 + 0.15 * m * r()), 0.95 * (1 - 0.1 * m), 0.9 * (1 + 0.35 * m));
+  p.torso.position.z = side * 0.012 * m;
+  p.torso.userData.baseY = p.torso.scale.y;
+  p.head.rotation.x = side * 0.45 * m;
+  p.beak.rotation.y = side * 0.5 * m;
+  p.beak.scale.set(1, 1 - 0.3 * m * r(), 1);
+  const [eyeA, eyeB] = side < 0 ? p.eyes : [...p.eyes].reverse();
+  eyeA.scale.setScalar(1 + 0.7 * m);
+  eyeB.scale.setScalar(1 - 0.35 * m);
+  eyeB.position.y -= 0.01 * m;
+  const [wingA, wingB] = side < 0 ? p.wings : [...p.wings].reverse();
+  wingA.scale.set(1 - 0.9 * m, 1, 1 - 0.6 * m); // shrivelled stub
+  wingB.scale.set(1 + 0.3 * m, 1, 1);
+  const [legA] = side < 0 ? p.legs : [...p.legs].reverse();
+  legA.scale.y = 1 - 0.35 * m; // one short leg: it limps
+  p.tail.rotation.y = side * 0.8 * m;
+
+  // Eyes: manic ones are wide with pinprick pupils; witless ones wander apart.
+  for (const pupil of p.pupils) pupil.scale.setScalar(1 - 0.5 * t.mania);
+  const daft = Math.max(0, 0.6 - t.wit) / 0.6;
+  p.pupils.forEach((pupil, i) => {
+    const s = i === 0 ? 1 : -1;
+    pupil.position.copy(pupil.userData.home);
+    pupil.position.y += s * 0.008 * daft;
+    pupil.position.x -= 0.004 * daft;
+  });
+  // ...and it holds its head at a vacant tilt, with heavy lids.
+  p.head.rotation.x += -side * 0.4 * daft;
+  const lids = 1 - 0.35 * daft;
+  eyeA.scale.y *= lids;
+  eyeB.scale.y *= lids;
+  // A crooked, drooping beak on a malformed one.
+  p.beak.rotation.z += 0.35 * m;
+
+  // Spots, from blood dabbed on the egg: dark red-brown blotches over body and head.
+  const spotCount = Math.round((t.spots ?? 0) * 16);
+  const spotMat = ps1Lambert({ color: 0x5a1410, flatShading: false });
+  for (let i = 0; i < spotCount; i++) {
+    const onHead = i % 4 === 3;
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.006 + r() * 0.006, 5, 3), spotMat);
+    const d = new THREE.Vector3(r() - 0.5, onHead ? r() * 0.8 : r() - 0.3, r() - 0.5).normalize();
+    spot.position.copy(d.clone().multiplyScalar(onHead ? 0.034 : 0.055));
+    spot.scale.set(1, 0.35, 1);
+    spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    (onHead ? p.skull : p.torso).add(spot);
+  }
+
+  return {
+    side,
+    malformed: m,
+    legScale: legA.scale.y,
+    eyeOpen: [eyeA.scale.y, eyeB.scale.y],
+    eyeScale: [eyeA.scale.x, eyeB.scale.x],
+    eyeRefs: [eyeA, eyeB],
+  };
+}
+
+/** A gaunt shadow hand, rising from the dark. Fingers point up (+y) and curl toward +z. */
+export function makeShadowHand(seed = 1) {
+  const r = rng(seed);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000 }); // pure black, against the dim dark
+  const g = new THREE.Group();
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat);
+  arm.position.y = -0.16;
+  g.add(arm);
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 0.014), mat);
+  palm.position.y = 0.0;
+  g.add(palm);
+  const fingers = [];
+  for (let i = 0; i < 5; i++) {
+    const thumb = i === 4;
+    const root = new THREE.Group();
+    root.position.set(thumb ? 0.034 : -0.021 + i * 0.014, thumb ? 0.0 : 0.03, 0);
+    if (thumb) root.rotation.z = -0.9;
+    g.add(root);
+    let parent = root;
+    const segs = [];
+    for (let k = 0; k < (thumb ? 2 : 3); k++) {
+      const len = (thumb ? 0.025 : 0.03 + r() * 0.012) * (k === 2 ? 0.8 : 1);
+      const joint = new THREE.Group();
+      if (k > 0) joint.position.y = segs[k - 1].userData.len;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0055, len, 4), mat);
+      seg.position.y = len / 2;
+      joint.add(seg);
+      joint.userData.len = len;
+      parent.add(joint);
+      parent = joint;
+      segs.push(joint);
+    }
+    fingers.push(segs);
+  }
+  g.userData.fingers = fingers;
+  return g;
+}
+
+/**
+ * A dropping. quality 1 is a firm brown log; toward 0 it's a runny, greenish-brown mess.
+ * Origin at its centre, lying along x.
+ */
+export function makePoop(quality, seed = 1) {
+  const r = rng(seed);
+  // dark and glossy, so it stands out from straw and wood: chocolate-brown when healthy,
+  // a bilious olive green when not
+  const healthy = new THREE.Color(0x2e180a);
+  const sickly = new THREE.Color(0x5a6a14);
+  const colour = sickly.clone().lerp(healthy, quality);
+  const mat = ps1Phong({ color: colour, flatShading: false, specular: 0x8a7a50, shininess: 50 });
+  const g = new THREE.Group();
+  // a log of a few lumps, curving; sicklier ones slump flat and spread
+  const lumps = 3 + Math.floor(r() * 2);
+  const slump = 1 - quality;
+  for (let i = 0; i < lumps; i++) {
+    const f = i / (lumps - 1) - 0.5;
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(0.025 + 0.005 * r(), 6, 4), mat);
+    lump.position.set(f * 0.095 * (1 + slump * 0.6), 0, Math.sin(f * 3) * 0.016);
+    lump.scale.set(1.3 + slump * 0.8, 1 - slump * 0.6, 1 + slump * 0.9);
+    g.add(lump);
+  }
+  if (slump > 0.4) {
+    // a wet sheen of runny edge
+    const edge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), ps1Phong({ color: colour.clone().multiplyScalar(1.25), specular: 0x9a9a60, shininess: 60, transparent: true, opacity: 0.85, depthWrite: false }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.y = -0.012;
+    edge.scale.set(1.3, 1, 1);
+    g.add(edge);
+  }
+  return g;
+}
+
+/** A bead of blood. */
+export function makeBloodDrop() {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), ps1Lambert({ color: 0x9a0a0e, emissive: new THREE.Color(0x2a0002), flatShading: false }));
+  mesh.scale.set(1, 0.8, 1);
+  return mesh;
+}
+
+/** A pool of blood left by a bleeding finger held down: an irregular dark puddle, lying flat. */
+export function makeBloodPool(seed = 1, radius = 0.045) {
+  const r = rng(seed);
+  const shape = new THREE.Shape();
+  const n = 11;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = radius * (0.75 + r() * 0.35);
+    const x = Math.cos(a) * rad;
+    const y = Math.sin(a) * rad;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const g = new THREE.Group();
+  const pool = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    ps1Lambert({ color: 0x7a0508, emissive: new THREE.Color(0x1a0002), transparent: true, opacity: 0.95, depthWrite: false }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  g.add(pool);
+  // a wet shine on it
+  const shine = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.22, 5), ps1Basic({ color: 0xc04040, transparent: true, opacity: 0.6, depthWrite: false }));
+  shine.rotation.x = -Math.PI / 2;
+  shine.position.set(-radius * 0.25, 0.0005, -radius * 0.2);
+  shine.scale.set(1.4, 0.7, 1);
+  g.add(shine);
+  return g;
+}
+
+/** A small splash of blood on the ground. */
+export function makeBloodSplat() {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(0.02, 6), ps1Lambert({ color: 0x6a0608, transparent: true, opacity: 0.9, depthWrite: false }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * The torn iron left when the fallen lock is broken: a long, thin, blade-like
+ * spike with jagged teeth around its root, the torn edges showing bright metal.
+ * Points along +y; its tip is in userData.tip.
+ */
+export function makeLockSpike() {
+  const m = materials();
+  const bright = ps1Basic({ color: 0xd8d0c4 });
+  const g = new THREE.Group();
+  // the main blade: a long cone flattened into a sliver
+  const blade = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.11, 4), m.rust);
+  blade.scale.z = 0.3;
+  blade.position.y = 0.055;
+  g.add(blade);
+  // its bright cutting edge
+  const edge = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.07, 3), bright);
+  edge.scale.z = 0.4;
+  edge.position.set(0.006, 0.075, 0);
+  edge.rotation.z = -0.06;
+  g.add(edge);
+  // jagged teeth around the root, torn every which way
+  for (const [x, z, tilt, len] of [
+    [-0.02, 0.006, 0.7, 0.04],
+    [0.022, -0.004, -0.6, 0.035],
+    [-0.008, -0.01, 0.25, 0.03],
+    [0.012, 0.01, -0.35, 0.028],
+  ]) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.007, len, 3), m.rust);
+    tooth.position.set(x, len / 2, z);
+    tooth.rotation.z = tilt;
+    g.add(tooth);
+    const glint = new THREE.Mesh(new THREE.ConeGeometry(0.002, len * 0.4, 3), bright);
+    glint.position.set(x - Math.sin(tilt) * len * 0.45, len * 0.85, z);
+    glint.rotation.z = tilt;
+    g.add(glint);
+  }
+  g.userData.tip = new THREE.Vector3(0.002, 0.11, 0);
+  return g;
+}
+
+/**
+ * A low-poly head shaped to the Recueil d'Arras portrait: long and gaunt, with a
+ * long nose, a heavy brow, deep-set eyes, hollow cheeks and a narrow jaw. The face
+ * texture is projected flat from the front so the drawing sits undistorted on the
+ * features; the sides and back take the grey hair at the texture's edge.
+ * Centred on the middle of the head; the face looks along +z.
+ */
+export function makeBoschHeadGeometry() {
+  const geo = new THREE.SphereGeometry(1, 28, 22);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const R = { x: 0.125, y: 0.19, z: 0.13 };
+  // where the features are in the face texture, turned into head space
+  const HW = 0.13; // half-width the texture covers
+  const TOP = 0.16; // y at the texture's top edge
+  const SPAN = 0.36; // height the texture covers
+  const bump = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i) * R.x;
+    const y = pos.getY(i) * R.y;
+    let z = pos.getZ(i) * R.z;
+    // a narrower jaw and chin
+    if (y < -0.04) x *= 1 - 0.32 * Math.min(1, (-0.04 - y) / 0.15);
+    const front = Math.max(0, z / R.z);
+    if (front > 0) {
+      let d = 0;
+      d += 0.05 * bump(x, y, -0.006, -0.01, 0.014, 0.03); // the long nose
+      d += 0.015 * bump(x, y, -0.006, -0.035, 0.02, 0.012); // its fleshy tip
+      d += 0.01 * bump(x, y, 0, 0.088, 0.07, 0.012); // heavy brow
+      d -= 0.016 * bump(x, y, -0.055, 0.055, 0.02, 0.016); // deep-set eyes
+      d -= 0.016 * bump(x, y, 0.052, 0.055, 0.02, 0.016);
+      d -= 0.012 * bump(x, y, -0.072, -0.035, 0.02, 0.03); // hollow cheeks
+      d -= 0.012 * bump(x, y, 0.072, -0.035, 0.02, 0.03);
+      d += 0.006 * bump(x, y, 0, -0.066, 0.03, 0.01); // lips
+      d += 0.012 * bump(x, y, 0, -0.13, 0.035, 0.02); // chin
+      z += d * front;
+    }
+    pos.setXYZ(i, x, y, z);
+    // flat projection from the front; the back of the head takes the hair colour
+    if (front > 0.15) {
+      const u = 0.5 + x / (2 * HW);
+      const v = (TOP - y) / SPAN;
+      uv.setXY(i, Math.min(1, Math.max(0, u)), 1 - Math.min(1, Math.max(0, v)));
+    } else {
+      uv.setXY(i, 0.02, 0.5);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A small smear of blood, facing +z, for things touched with a bleeding finger. */
+export function makeBloodSmear(seed = 1) {
+  const r = rng(seed);
+  const shape = new THREE.Shape();
+  const n = 7;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rad = 0.006 + r() * 0.006;
+    const x = Math.cos(a) * rad * 1.5; // a fingertip's smear, longer than wide
+    const y = Math.sin(a) * rad;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const mat = ps1Basic({ color: 0x7a0a0c, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+  mesh.rotation.z = r() * Math.PI;
+  return mesh;
+}
+
+/** A fly: a fat black body, a red-brown head and two glassy wings (in userData.wings). */
+/**
+ * A great warty toad of a frog, of the sort Bosch sets squatting in his marshes and hells:
+ * squat and broad, mud-brown and olive, a wide flat head with a lipped gape, bulging gold eyes
+ * with black slits on top, folded hind legs with webbed feet, little front legs, warts all
+ * over, a pale throat that swells as it croaks. Facing +x, sitting with its belly at y ≈ 0.01,
+ * about 0.15 long. userData: body, head, jaw, throat, eyes[2], hind [{ thigh, shin }], front[2], tongue.
+ */
+export function makeFrog(seed = 5) {
+  const r = rng(seed);
+  const skin = ps1Lambert({ color: 0x5a5a30 });
+  const back = ps1Lambert({ color: 0x46482a });
+  const belly = ps1Lambert({ color: 0xc8b884 });
+  const wart = ps1Lambert({ color: 0x6e5a30 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.04;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), skin);
+  torso.scale.set(0.06, 0.036, 0.052);
+  torso.rotation.z = 0.22;
+  body.add(torso);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), back);
+  hump.scale.set(0.045, 0.022, 0.04);
+  hump.position.set(-0.012, 0.022, 0);
+  body.add(hump);
+  const under = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), belly);
+  under.scale.set(0.05, 0.022, 0.044);
+  under.position.set(0.004, -0.016, 0);
+  body.add(under);
+  for (let i = 0; i < 16; i++) {
+    const a = r() * Math.PI * 2;
+    const w = new THREE.Mesh(new THREE.SphereGeometry(0.0045 + r() * 0.004, 4, 3), wart);
+    w.position.set(-0.04 + r() * 0.08, 0.014 + r() * 0.018, Math.cos(a) * 0.04);
+    body.add(w);
+  }
+  // the wide flat head and its gape
+  const head = new THREE.Group();
+  head.position.set(0.05, 0.012, 0);
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 5), skin);
+  skull.scale.set(0.036, 0.02, 0.046);
+  head.add(skull);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.003, 3, 10, Math.PI), ps1Lambert({ color: 0x8a7a48 }));
+  lip.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
+  lip.scale.set(1, 0.75, 1);
+  lip.position.set(0.002, -0.004, 0);
+  head.add(lip);
+  // the lower jaw and the pale throat, which swells as it croaks
+  const jaw = new THREE.Group();
+  jaw.position.set(-0.01, -0.006, 0);
+  head.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), belly);
+  jawMesh.scale.set(0.042, 0.012, 0.044);
+  jawMesh.position.x = 0.012;
+  jaw.add(jawMesh);
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), ps1Lambert({ color: 0xd8c898 }));
+  throat.scale.set(0.022, 0.012, 0.026);
+  throat.position.set(0.0, -0.012, 0);
+  jaw.add(throat);
+  // a pink tongue, rolled up in the mouth (stretched out to catch)
+  const tongue = new THREE.Group();
+  tongue.position.set(0.02, -0.004, 0);
+  head.add(tongue);
+  const tongueMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 5), ps1Lambert({ color: 0xd06070 }));
+  tongueMesh.rotation.z = -Math.PI / 2;
+  tongueMesh.position.x = 0.5;
+  tongue.add(tongueMesh);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), ps1Lambert({ color: 0xe07080 }));
+  tip.position.x = 1;
+  tongue.add(tip);
+  tongue.scale.set(0.001, 1, 1);
+  tongue.visible = false;
+  tongue.userData = { tip };
+  // bulging gold eyes on top, black slits
+  const eyes = [];
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(0.004, 0.018, sd * 0.024);
+    head.add(eye);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.013, 7, 5), skin);
+    eye.add(lid);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.011, 7, 5), ps1Phong({ color: 0xc8a020, specular: 0xffffff, shininess: 60 }));
+    ball.position.set(0.004, 0.003, sd * 0.002);
+    eye.add(ball);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.004, 0.012), ps1Basic({ color: 0x050403 }));
+    slit.position.set(0.0145, 0.003, sd * 0.002);
+    eye.add(slit);
+    eyes.push(eye);
+  }
+  // folded hind legs with long webbed feet
+  const hind = [];
+  for (const sd of [-1, 1]) {
+    const thigh = new THREE.Group();
+    thigh.position.set(-0.04, 0.03, sd * 0.04);
+    g.add(thigh);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), skin);
+    t.scale.set(0.034, 0.016, 0.016);
+    t.position.x = 0.026;
+    thigh.add(t);
+    const shin = new THREE.Group();
+    shin.position.set(0.05, 0, 0);
+    thigh.add(shin);
+    const sm = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), skin);
+    sm.scale.set(0.03, 0.01, 0.01);
+    sm.position.x = -0.026;
+    shin.add(sm);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.003, 0.026), back);
+    foot.position.set(-0.04, -0.012, sd * 0.006);
+    shin.add(foot);
+    thigh.rotation.z = -0.35;
+    shin.rotation.z = 0.0;
+    hind.push({ thigh, shin, foot });
+  }
+  // small front legs, splayed
+  const front = [];
+  for (const sd of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(0.04, 0.03, sd * 0.032);
+    g.add(leg);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.032, 5), skin);
+    m.position.y = -0.016;
+    leg.add(m);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.003, 0.016), back);
+    hand.position.set(0.004, -0.032, 0);
+    leg.add(hand);
+    leg.rotation.x = sd * 0.35;
+    leg.rotation.z = -0.25;
+    front.push(leg);
+  }
+  g.userData = { body, head, jaw, throat, eyes, hind, front, tongue };
+  return g;
+}
+
+/**
+ * Dress a frog in a nun's habit, after the pig in a nun's veil in the bottom right corner of the
+ * Hell panel of Bosch's Garden of Earthly Delights: a black veil over the back of its head,
+ * falling down its back, a stiff white wimple framing its wide face and gathered under its chin,
+ * a white band across its brow, and a string of wooden beads round its neck.
+ */
+export function addNunHabit(frog) {
+  const p = frog.userData;
+  const black = ps1Lambert({ color: 0x1a1618, side: THREE.DoubleSide });
+  const white = ps1Lambert({ color: 0xe8e4d8, side: THREE.DoubleSide });
+  const habit = new THREE.Group();
+  p.head.add(habit);
+  // the veil: a hood over the back of its head, behind the eyes, and a long fall down its back
+  // (phi from −π/2 to π/2 is the −x half: the back of its head)
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.043, 9, 6, -Math.PI / 2, Math.PI, 0, Math.PI * 0.62), black);
+  hood.scale.set(1, 0.72, 1.12);
+  hood.position.set(-0.004, 0.006, 0);
+  habit.add(hood);
+  const fall = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.075, 9, 1, true, Math.PI, Math.PI), black);
+  fall.position.set(-0.04, -0.02, 0);
+  fall.rotation.z = 0.95;
+  habit.add(fall);
+  // the white band across the brow, under the veil's edge
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.006, 3, 12, Math.PI), white);
+  band.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  band.scale.set(1, 1, 0.5);
+  band.position.set(-0.004, 0.012, 0);
+  habit.add(band);
+  // the wimple: stiff white linen round the face and gathered under the chin
+  const wimple = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 4, 12), white);
+  wimple.rotation.set(0, Math.PI / 2, 0);
+  wimple.scale.set(1, 0.75, 1);
+  wimple.position.set(-0.002, -0.006, 0);
+  habit.add(wimple);
+  const bib = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), white);
+  bib.scale.set(0.9, 0.7, 1.2);
+  bib.position.set(0.004, -0.018, 0);
+  p.jaw.add(bib);
+  // beads round its neck
+  const wood = ps1Lambert({ color: 0x5a3a1c });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI + Math.PI / 2;
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), wood);
+    bead.position.set(0.05 + Math.cos(a) * 0.012, -0.004 - Math.abs(Math.sin(a)) * 0.012, Math.sin(a) * 0.04);
+    p.body.add(bead);
+  }
+  frog.userData.habit = habit;
+  return frog;
+}
+
+export function makeFly() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x14141a }));
+  body.scale.set(1.5, 0.9, 1);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), ps1Lambert({ color: 0x5a1a12 }));
+  head.position.x = 0.01;
+  g.add(head);
+  const wingMat = ps1Basic({ color: 0xb8c0c8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.006), wingMat);
+    wing.position.set(-0.002, 0.006, s * 0.006);
+    wing.rotation.x = Math.PI / 2;
+    g.add(wing);
+    wings.push(wing);
+  }
+  g.userData.wings = wings;
+  return g;
+}
+
+/** A small welt raised by a fly bite. */
+export function makeWelt() {
+  return new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), ps1Lambert({ color: 0xc84a4a, flatShading: false }));
+}
+
+/** A smear of runny dung stuck to the beest. */
+export function makeDirtSpot(seed = 1) {
+  const r = rng(seed);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.012 + r() * 0.008, 5, 3), ps1Lambert({ color: 0x5a5222 }));
+  mesh.scale.set(1.4, 0.5, 1.1);
+  return mesh;
+}
+
+/** The hidden seed: a glossy dark husk with a pale stripe. Origin at its centre. */
+export function makeSeed() {
+  const g = new THREE.Group();
+  const husk = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 4), ps1Lambert({ color: 0x3a2412, flatShading: false }));
+  husk.scale.set(1.6, 0.9, 1);
+  g.add(husk);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.0115, 0.0025, 3, 8), ps1Basic({ color: 0xe8d8a0 }));
+  stripe.rotation.y = Math.PI / 2;
+  stripe.scale.set(1, 0.9, 1);
+  g.add(stripe);
+  return g;
+}
+
+/**
+ * The plant that grows from a seed in dung: a seedling with two leaves, and later a
+ * strange flower in the manner of the Garden of Earthly Delights: a swollen pink pod on
+ * a tall stem, splitting into spiky petals around a glossy red-black heart.
+ * Returns { group, seedling, flower, head }: show seedling or flower by growth.
+ */
+export function makePlant() {
+  const green = ps1Lambert({ color: 0x5a7a2a });
+  const dark = ps1Lambert({ color: 0x3a5a1a });
+  const pink = ps1Lambert({ color: 0xe08a9a, flatShading: false });
+  const deep = ps1Lambert({ color: 0x6a0a1a, emissive: new THREE.Color(0x200004), flatShading: false });
+  const group = new THREE.Group();
+
+  const seedling = new THREE.Group();
+  const shoot = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.05, 4), green);
+  shoot.position.y = 0.025;
+  seedling.add(shoot);
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 3), green);
+    leaf.scale.set(1.6, 0.25, 0.8);
+    leaf.position.set(s * 0.014, 0.05, 0);
+    leaf.rotation.z = s * 0.4;
+    seedling.add(leaf);
+  }
+  group.add(seedling);
+
+  const flower = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.14, 5), green);
+  stem.position.y = 0.07;
+  stem.rotation.z = 0.08;
+  flower.add(stem);
+  for (const [s, y] of [
+    [-1, 0.04],
+    [1, 0.07],
+  ]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 3), dark);
+    leaf.scale.set(1.8, 0.2, 0.7);
+    leaf.position.set(s * 0.02, y, 0);
+    leaf.rotation.z = s * 0.5;
+    flower.add(leaf);
+  }
+  const head = new THREE.Group();
+  head.position.set(0.008, 0.145, 0);
+  const pod = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pink);
+  pod.scale.set(1, 1.2, 1);
+  head.add(pod);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.04, 4), pink);
+    petal.position.set(Math.cos(a) * 0.018, 0.018, Math.sin(a) * 0.018);
+    petal.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+    head.add(petal);
+  }
+  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), deep);
+  heart.position.y = 0.02;
+  head.add(heart);
+  flower.add(head);
+  flower.visible = false;
+  group.add(flower);
+  return { group, seedling, flower, head };
+}
+
+// ------------------------------------------------------------------ skeletons
+
+const boneMats = {};
+function boneMat() {
+  if (!boneMats.bone) {
+    boneMats.bone = ps1Lambert({ color: 0xd2c4a4 });
+    boneMats.dark = ps1Basic({ color: 0x0c0806 });
+  }
+  return boneMats;
+}
+
+/** A bone from a to b: a shaft with knobbly ends. */
+function boneBetween(a, b, r, mat) {
+  const g = new THREE.Group();
+  const len = a.distanceTo(b);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.7, len, 5), mat);
+  g.add(shaft);
+  for (const s of [-1, 1]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 5, 3), mat);
+    knob.position.y = (s * len) / 2;
+    g.add(knob);
+  }
+  g.position.copy(a).add(b).multiplyScalar(0.5);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return g;
+}
+
+/**
+ * A small skeleton pest, after the hordes in Bruegel's Triumph of Death: a grinning
+ * skull with a hanging jaw, a bent spine, a cage of ribs, a pelvis, and long bony arms
+ * and legs. About 0.42 tall, feet at y = 0, facing +x. Limbs are pivot groups in
+ * userData for the walk: hips[2], knees[2], shoulders[2], elbows[2], plus skull and jaw.
+ */
+export function makeSkeleton() {
+  const { bone, dark } = boneMat();
+  const g = new THREE.Group();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const body = new THREE.Group(); // everything above the hips; leans and bobs
+  body.position.y = 0.2;
+  g.add(body);
+  const pelvis = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.009, 4, 8, Math.PI), bone);
+  pelvis.rotation.x = Math.PI / 2;
+  pelvis.rotation.z = Math.PI / 2;
+  body.add(pelvis);
+  // spine: a stack of vertebrae, curved forward
+  for (let i = 0; i < 7; i++) {
+    const v = new THREE.Mesh(new THREE.SphereGeometry(0.011, 4, 3), bone);
+    v.position.set(-0.004 + i * 0.002, 0.014 + i * 0.022, 0);
+    v.scale.set(1, 0.7, 1);
+    body.add(v);
+  }
+  // ribs: arcs round the chest
+  for (let i = 0; i < 4; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.032 - i * 0.002, 0.004, 3, 8, Math.PI * 1.2), bone);
+    rib.position.set(0.008, 0.08 + i * 0.022, 0);
+    rib.rotation.set(Math.PI / 2, 0, -Math.PI * 0.1 - Math.PI / 2);
+    body.add(rib);
+  }
+  // collarbones
+  body.add(boneBetween(V(0.01, 0.165, -0.045), V(0.01, 0.165, 0.045), 0.005, bone));
+  // skull and grinning jaw
+  const skull = new THREE.Group();
+  skull.position.set(0.02, 0.2, 0);
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.034, 7, 5), bone);
+  cranium.scale.set(1.05, 1, 0.9);
+  skull.add(cranium);
+  for (const s of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 3), dark);
+    socket.position.set(0.028, 0.004, s * 0.013);
+    skull.add(socket);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.01, 3), dark);
+  nose.position.set(0.033, -0.01, 0);
+  nose.rotation.z = Math.PI;
+  skull.add(nose);
+  const jaw = new THREE.Group();
+  jaw.position.set(0.0, -0.02, 0);
+  const jawBone = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.038), bone);
+  jawBone.position.set(0.016, -0.006, 0);
+  jaw.add(jawBone);
+  for (let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.007, 0.004), bone);
+    tooth.position.set(0.03, 0.002, -0.012 + i * 0.006);
+    jaw.add(tooth);
+  }
+  skull.add(jaw);
+  body.add(skull);
+
+  const limb = (len1, len2, r) => {
+    const root = new THREE.Group();
+    const upper = boneBetween(V(0, 0, 0), V(0, -len1, 0), r, bone);
+    root.add(upper);
+    const joint = new THREE.Group();
+    joint.position.y = -len1;
+    joint.add(boneBetween(V(0, 0, 0), V(0, -len2, 0), r * 0.85, bone));
+    root.add(joint);
+    return { root, joint };
+  };
+  const hips = [];
+  const knees = [];
+  const shoulders = [];
+  const elbows = [];
+  for (const s of [-1, 1]) {
+    const leg = limb(0.1, 0.1, 0.007);
+    leg.root.position.set(0, 0.2, s * 0.022);
+    g.add(leg.root);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.007, 0.014), bone);
+    foot.position.set(0.012, -0.1, 0);
+    leg.joint.add(foot);
+    hips.push(leg.root);
+    knees.push(leg.joint);
+    const arm = limb(0.085, 0.085, 0.006);
+    arm.root.position.set(0.01, 0.165, s * 0.05);
+    body.add(arm.root);
+    // long bony fingers
+    for (let f = 0; f < 3; f++) {
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.003, 0.03, 3), bone);
+      finger.position.set(0.004 * (f - 1), -0.1, 0.004 * (f - 1));
+      arm.joint.add(finger);
+    }
+    shoulders.push(arm.root);
+    elbows.push(arm.joint);
+  }
+  g.userData = { body, skull, jaw, hips, knees, shoulders, elbows };
+  return g;
+}
+
+const SKIN_TONES = [0xf0d8c8, 0xe8c8b4, 0xf2dcd0, 0xe4c0a8];
+const HAIR_TONES = [0x5a3a20, 0xc8a050, 0x2a1a10, 0x8a4a20];
+
+/**
+ * Cover a skeleton in skin: one of the pale, slender naked folk of Bosch's Garden. Plain and
+ * smooth, like a mannequin, with a small head, dark eyes, a cap of hair (long, sometimes). The
+ * flesh hangs off the same joints as the bones (so every pose still works) and the bones beneath
+ * are hidden. Not for a bannerman (his hat and banner stay a skeleton's).
+ */
+export function dressInSkin(g, seed = 1) {
+  const r = rng(seed);
+  const p = g.userData;
+  const bones = [];
+  g.traverse((o) => o.isMesh && bones.push(o));
+  for (const b of bones) b.visible = false;
+  const skin = ps1Lambert({ color: SKIN_TONES[Math.floor(r() * SKIN_TONES.length)] });
+  const hairMat = ps1Lambert({ color: HAIR_TONES[Math.floor(r() * HAIR_TONES.length)] });
+  const dark = ps1Basic({ color: 0x1a1008 });
+  const cap = (parent, r0, len, y, x = 0) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r0, len, 3, 6), skin);
+    m.position.set(x, y, 0);
+    parent.add(m);
+    return m;
+  };
+  // the trunk: hips to shoulders, a little narrow in the waist
+  const trunk = cap(p.body, 0.03, 0.12, 0.09, 0.006);
+  trunk.scale.set(0.8, 1, 1.25);
+  const hipsMesh = new THREE.Mesh(new THREE.SphereGeometry(0.032, 7, 5), skin);
+  hipsMesh.scale.set(0.85, 0.7, 1.15);
+  hipsMesh.position.set(0.0, 0.01, 0);
+  p.body.add(hipsMesh);
+  const neck = cap(p.body, 0.011, 0.02, 0.18, 0.016);
+  void neck;
+  // the head, over the skull: a smooth face, dark eyes, a cap of hair
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), skin);
+  head.scale.set(1.05, 1.12, 0.92);
+  p.skull.add(head);
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), dark);
+    eye.position.set(0.031, 0.006, sd * 0.011);
+    p.skull.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.012, 4), skin);
+  nose.position.set(0.036, -0.004, 0);
+  nose.rotation.z = -Math.PI / 2 + 0.3;
+  p.skull.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.012), ps1Basic({ color: 0x8a4038 }));
+  mouth.position.set(0.032, -0.004, 0);
+  p.jaw.add(mouth);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.set(-0.004, 0.006, 0);
+  hair.rotation.z = 0.35;
+  p.skull.add(hair);
+  if (r() < 0.5) {
+    // long hair down the back
+    const long = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.08, 0.05), hairMat);
+    long.position.set(-0.03, -0.03, 0);
+    p.skull.add(long);
+  }
+  // arms and legs, segment by segment, with hands and feet
+  for (const sh of p.shoulders) cap(sh, 0.0105, 0.065, -0.042);
+  for (const el of p.elbows) {
+    cap(el, 0.0085, 0.065, -0.042);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.01, 5, 4), skin);
+    hand.scale.set(0.8, 1.3, 0.6);
+    hand.position.y = -0.092;
+    el.add(hand);
+  }
+  for (const h of p.hips) cap(h, 0.014, 0.07, -0.05);
+  for (const k of p.knees) {
+    cap(k, 0.0105, 0.07, -0.048);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.009, 0.016), skin);
+    foot.position.set(0.012, -0.1, 0);
+    k.add(foot);
+  }
+  g.userData.skinned = true;
+  return g;
+}
+
+/**
+ * A bannerman: a skeleton in a dented kettle-hat, a tattered banner on a long pole held up in
+ * its right hand, as in Bruegel's Triumph of Death. userData adds banner (the cloth, to sway).
+ */
+export function makeBannerman() {
+  const g = makeSkeleton();
+  const p = g.userData;
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  // the helmet: a wide-brimmed iron hat, knocked askew
+  const hat = new THREE.Group();
+  hat.position.set(0.0, 0.03, 0);
+  hat.rotation.z = 0.25;
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), iron);
+  hat.add(crown);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.004, 10), iron);
+  hat.add(brim);
+  p.skull.add(hat);
+  // the pole, in the right hand, standing up
+  const hand = p.elbows[1];
+  const { pole, banner } = makeBannerStaff();
+  pole.position.set(0, -0.09, 0);
+  hand.add(pole);
+  // held upright whatever the arm does
+  pole.userData.upright = true;
+  p.banner = banner;
+  p.pole = pole;
+  return g;
+}
+
+/**
+ * The bannerman's banner on its pole: a ragged swallow-tailed cloth, dark red with a pale disc,
+ * at the top of a long staff with an iron tip. The pole's origin is at the hand, 0.15 below the
+ * staff's middle; the staff runs up +y. Returns { pole, banner } (the cloth, to sway).
+ */
+export function makeBannerStaff() {
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  const pole = new THREE.Group();
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.6, 5), ps1Lambert({ color: 0x3a2a1a }));
+  staff.position.y = 0.15;
+  pole.add(staff);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.04, 4), iron);
+  tip.position.y = 0.47;
+  pole.add(tip);
+  // the banner: a ragged swallow-tailed cloth, dark red, a pale disc on it
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(0.2, 0.01);
+  shape.lineTo(0.15, -0.06);
+  shape.lineTo(0.21, -0.13);
+  shape.lineTo(0.12, -0.12);
+  shape.lineTo(0.06, -0.15);
+  shape.lineTo(0, -0.14);
+  shape.lineTo(0, 0);
+  const banner = new THREE.Group();
+  banner.position.y = 0.43;
+  const cloth = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Lambert({ color: 0x6a1410, side: THREE.DoubleSide }));
+  banner.add(cloth);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), ps1Lambert({ color: 0xc8b890, side: THREE.DoubleSide }));
+  disc.position.set(0.07, -0.06, 0.002);
+  banner.add(disc);
+  pole.add(banner);
+  return { pole, banner };
+}
+
+/** The banner, torn from its bearer and lying loose: origin at the staff's middle, along y. */
+export function makeLooseBanner() {
+  const g = new THREE.Group();
+  const { pole, banner } = makeBannerStaff();
+  pole.position.y = -0.15;
+  g.add(pole);
+  g.userData = { banner };
+  return g;
+}
+
+/** A skull, loose: the skeleton's cranium with its upper teeth and no jaw. Facing +x, origin at its middle. */
+export function makeLooseSkull() {
+  const { bone, dark } = boneMat();
+  const g = new THREE.Group();
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.034, 7, 5), bone);
+  cranium.scale.set(1.05, 0.95, 0.9);
+  g.add(cranium);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.026, 0.04), bone);
+  face.position.set(0.024, -0.016, 0);
+  g.add(face);
+  for (const s of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 3), dark);
+    socket.position.set(0.029, 0.002, s * 0.013);
+    g.add(socket);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.007, 4, 3), bone);
+    cheek.position.set(0.028, -0.012, s * 0.019);
+    g.add(cheek);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.01, 3), dark);
+  nose.position.set(0.035, -0.011, 0);
+  nose.rotation.z = Math.PI;
+  g.add(nose);
+  for (let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.008, 0.005), bone);
+    tooth.position.set(0.034, -0.03, -0.012 + i * 0.006);
+    g.add(tooth);
+  }
+  g.position.y = 0;
+  return g;
+}
+
+/**
+ * A mausoleum altar of three skulls: a little stone tomb-house with a pitched roof and a dark
+ * arched door on a plinth, the three skulls set in a row on the ledge in front. Front faces +z
+ * (toward the viewer), feet at y = 0, about 0.29 tall. userData: stones (materials to stain),
+ * top (where offerings go in, in local space), door.
+ */
+export function makeMausoleum() {
+  const stone = ps1Lambert({ color: 0x77726a });
+  const dark = ps1Lambert({ color: 0x5c5850 });
+  const black = ps1Basic({ color: 0x080605 });
+  const g = new THREE.Group();
+  const box = (w, h, d, y, mat = stone, z = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(0, y, z);
+    g.add(m);
+    return m;
+  };
+  box(0.24, 0.03, 0.2, 0.015, dark); // plinth
+  box(0.18, 0.09, 0.12, 0.075, stone, -0.02); // tomb chest
+  box(0.21, 0.018, 0.15, 0.129, dark, -0.02); // lid slab
+  box(0.12, 0.06, 0.08, 0.168, stone, -0.02); // the little house on top
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 3), dark);
+  roof.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  roof.position.set(0, 0.228, -0.02);
+  g.add(roof);
+  // the arched door, dark as a grave
+  const door = new THREE.Group();
+  door.position.set(0, 0.158, 0.021);
+  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.034), black);
+  door.add(doorway);
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(0.017, 8, 0, Math.PI), black);
+  arch.position.y = 0.017;
+  door.add(arch);
+  g.add(door);
+  // a carved band round the chest, and a little iron finial
+  box(0.185, 0.008, 0.125, 0.1, dark, -0.02);
+  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.04, 4), ps1Lambert({ color: 0x3e3a36 }));
+  finial.position.set(0, 0.3, -0.02);
+  g.add(finial);
+  // the three skulls, in a row on the ledge, staring out
+  for (const x of [-0.065, 0, 0.065]) {
+    const sk = makeLooseSkull();
+    sk.rotation.y = -Math.PI / 2;
+    sk.position.set(x, 0.062, 0.06);
+    g.add(sk);
+  }
+  g.userData = { stones: [stone, dark], top: new THREE.Vector3(0, 0.2, 0.03), door };
+  return g;
+}
+
+/**
+ * Turn a mausoleum altar into a sewage shrine: sludge brims out of the door and slops down the
+ * front over the skulls, streaks run down its sides, the stone goes a sour green, and a brown
+ * pool spreads round its foot. userData.pool (the pool) and bubbles (to rise and pop).
+ */
+export function addSewage(g) {
+  const sludge = ps1Phong({ color: 0x4a3a1c, specular: 0x403820, shininess: 40 });
+  const green = ps1Phong({ color: 0x3e4a1c, specular: 0x303818, shininess: 30 });
+  for (const m of g.userData.stones) m.color.lerp(new THREE.Color(0x56603a), 0.45);
+  // out of the door, over the lid, down the front
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.05), sludge);
+  tongue.position.set(0, 0.141, 0.04);
+  g.add(tongue);
+  const fall = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.1, 0.006), sludge);
+  fall.position.set(0, 0.09, 0.056);
+  g.add(fall);
+  // streaks down the chest and the plinth
+  for (const [x, z, h] of [[-0.07, 0.042, 0.08], [0.05, 0.042, 0.06], [-0.092, -0.03, 0.07], [0.092, 0.0, 0.05]]) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(z) > 0.04 ? 0.01 : 0.004, h, Math.abs(z) > 0.04 ? 0.004 : 0.01), green);
+    st.position.set(x, 0.12 - h / 2, z);
+    g.add(st);
+  }
+  // the pool round its foot
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.17, 10), sludge);
+  pool.rotation.x = -Math.PI / 2;
+  pool.scale.set(1.15, 0.85, 1);
+  pool.position.set(0, 0.032, 0.06);
+  g.add(pool);
+  const bubbles = [];
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), green);
+    b.visible = false;
+    g.add(b);
+    bubbles.push(b);
+  }
+  g.userData.pool = pool;
+  g.userData.bubbles = bubbles;
+  return g;
+}
+
+/** The banner planted on the shrine's roof. Returns the cloth, to sway. */
+export function plantBanner(g) {
+  const { pole, banner } = makeBannerStaff();
+  pole.position.set(0.075, 0.03, -0.06);
+  pole.scale.setScalar(0.9);
+  g.add(pole);
+  return banner;
+}
+
+/** A brass cog, from inside the broken lock. Lying flat, origin at its centre. */
+export function makeCog() {
+  const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 4, 12), brass);
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.008, 0.008), brass);
+    tooth.position.set(Math.cos(a) * 0.031, 0, Math.sin(a) * 0.031);
+    tooth.rotation.y = -a;
+    g.add(tooth);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.01, 6), brass);
+  g.add(hub);
+  for (let i = 0; i < 3; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.004), brass);
+    spoke.rotation.y = (i / 3) * Math.PI;
+    g.add(spoke);
+  }
+  return g;
+}
+
+/**
+ * A cherub: a plump, pink, curly-haired infant with small white wings, a white sash across it,
+ * rosy cheeks. About a third the beest's height. Origin under it; it faces +x.
+ * userData: body (bobs), wings[2] (beat; userData.s is the side).
+ */
+export function makeCherub() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const skin = ps1Lambert({ color: 0xf0c0a8, flatShading: false });
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), skin);
+  torso.position.y = 0.05;
+  torso.scale.set(1, 1.15, 1);
+  body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), skin);
+  head.position.y = 0.1;
+  body.add(head);
+  const gold = ps1Lambert({ color: 0xe8c060 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const curl = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), gold);
+    curl.position.set(Math.cos(a) * 0.018 - 0.004, 0.115 + Math.abs(Math.sin(a)) * 0.006, Math.sin(a) * 0.018);
+    body.add(curl);
+  }
+  const dark = ps1Basic({ color: 0x2a1a10 });
+  const rosy = ps1Basic({ color: 0xe88a90 });
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.003, 4, 3), dark);
+    eye.position.set(0.022, 0.104, s * 0.009);
+    body.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.005, 4, 3), rosy);
+    cheek.position.set(0.02, 0.095, s * 0.014);
+    cheek.scale.set(0.5, 0.7, 1);
+    body.add(cheek);
+    // stubby arms and legs
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.02, 2, 4), skin);
+    arm.position.set(0.012, 0.06, s * 0.03);
+    arm.rotation.x = s * 0.5;
+    body.add(arm);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.018, 2, 4), skin);
+    leg.position.set(0.006, 0.018, s * 0.012);
+    leg.rotation.z = 0.4;
+    body.add(leg);
+  }
+  // a white sash, over one shoulder and round the middle
+  const cloth = ps1Lambert({ color: 0xf4f0e8, side: THREE.DoubleSide });
+  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.007, 4, 10), cloth);
+  sash.position.y = 0.045;
+  sash.rotation.x = Math.PI / 2;
+  sash.scale.set(1, 1, 1.3);
+  body.add(sash);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 4, 10), cloth);
+  strap.position.y = 0.06;
+  strap.rotation.set(0, 0, 0.7);
+  body.add(strap);
+  // small white wings
+  const feather = ps1Lambert({ color: 0xffffff, side: THREE.DoubleSide });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Group();
+    wing.position.set(-0.02, 0.075, s * 0.012);
+    body.add(wing);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.quadraticCurveTo(-0.02, 0.04, -0.05, 0.035);
+    shape.lineTo(-0.04, 0.02);
+    shape.lineTo(-0.045, 0.008);
+    shape.lineTo(-0.03, 0.0);
+    shape.lineTo(0, 0);
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(shape), feather);
+    w.rotation.y = s * Math.PI / 2;
+    wing.add(w);
+    wing.userData.s = s;
+    wings.push(wing);
+  }
+  g.userData = { body, wings };
+  return g;
+}
+
+/** A little patch of garden: green turf, blades of grass, a few flowers. Lying flat, origin at its centre. */
+export function makeGarden(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const turf = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), ps1Lambert({ color: 0x4a7a2a }));
+  turf.rotation.x = -Math.PI / 2;
+  g.add(turf);
+  const grass = ps1Lambert({ color: 0x6a9a3a });
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 0.18;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.03 + r() * 0.025, 3), grass);
+    blade.position.set(Math.cos(a) * d, 0.015, Math.sin(a) * d);
+    blade.rotation.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
+    g.add(blade);
+  }
+  const petals = [0xf0e8f8, 0xf8d040, 0xe07080, 0xa0a0f0];
+  for (let i = 0; i < 7; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 0.16;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.04, 3), grass);
+    stem.position.set(Math.cos(a) * d, 0.02, Math.sin(a) * d);
+    g.add(stem);
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), ps1Basic({ color: petals[i % petals.length] }));
+    bloom.position.set(Math.cos(a) * d, 0.042, Math.sin(a) * d);
+    bloom.scale.set(1, 0.5, 1);
+    g.add(bloom);
+  }
+  return g;
+}
+
+// ------------------------------------------------------------------ the merchant's second wares
+
+/** A red apple with a stalk and a leaf. Origin at its centre. */
+export function makeApple() {
+  const g = new THREE.Group();
+  const skin = ps1Lambert({ color: 0xb02818, flatShading: false });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.03, 9, 7), skin);
+  body.scale.set(1, 0.9, 1);
+  g.add(body);
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 3), ps1Lambert({ color: 0xd8b040 }));
+  blush.position.set(0.02, 0.008, 0.012);
+  blush.scale.set(0.6, 1, 1);
+  g.add(blush);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.018, 3), ps1Lambert({ color: 0x4a3018 }));
+  stalk.position.y = 0.032;
+  stalk.rotation.z = 0.2;
+  g.add(stalk);
+  const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.009, 5), ps1Lambert({ color: 0x3a6a20, side: THREE.DoubleSide }));
+  leaf.position.set(0.008, 0.036, 0);
+  leaf.scale.set(1.6, 0.7, 1);
+  leaf.rotation.set(0.5, 0, 0.6);
+  g.add(leaf);
+  // bites, taken one by one: pale flesh scooped out of the side (hidden until bitten)
+  const flesh = ps1Lambert({ color: 0xf0e0b0 });
+  const pipMat = ps1Lambert({ color: 0x3a2008 });
+  const bites = [];
+  for (const [a, y] of [[0.3, 0.004], [-1.9, -0.004], [2.4, 0.006]]) {
+    const bite = new THREE.Group();
+    const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), flesh);
+    scoop.scale.set(0.45, 1.05, 1.05);
+    bite.add(scoop);
+    const pip = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 4, 3), pipMat);
+    pip.position.set(0.006, 0.002, 0.004);
+    bite.add(pip);
+    bite.position.set(Math.cos(a) * 0.027, y, -Math.sin(a) * 0.027);
+    bite.rotation.y = a;
+    bite.visible = false;
+    g.add(bite);
+    bites.push(bite);
+  }
+  g.userData = { body, blush, bites };
+  return g;
+}
+
+/**
+ * An apple core: what's left when the beest's eaten it all round: a pale waist of flesh,
+ * the red skin left at the top and the bottom, the stalk, and pips showing.
+ */
+export function makeAppleCore() {
+  const g = new THREE.Group();
+  const flesh = ps1Lambert({ color: 0xe8d4a0 });
+  const skin = ps1Lambert({ color: 0xa02818 });
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.036, 6), flesh);
+  g.add(waist);
+  for (const sd of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(sd > 0 ? 0.012 : 0.024, sd > 0 ? 0.024 : 0.012, 0.012, 8), flesh);
+    cap.position.y = sd * 0.022;
+    g.add(cap);
+    const rind = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 4, 0, Math.PI * 2, sd > 0 ? 0 : Math.PI * 0.62, Math.PI * 0.38), skin);
+    rind.position.y = sd * 0.006;
+    g.add(rind);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const pip = new THREE.Mesh(new THREE.SphereGeometry(0.003, 4, 3), ps1Phong({ color: 0x3a2008, specular: 0x806040, shininess: 30 }));
+    pip.scale.set(1, 1.6, 0.8);
+    pip.position.set(Math.cos(a) * 0.009, (i % 2 ? 0.004 : -0.004), Math.sin(a) * 0.009);
+    g.add(pip);
+  }
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.016, 3), ps1Lambert({ color: 0x4a3018 }));
+  stalk.position.y = 0.036;
+  stalk.rotation.z = 0.25;
+  g.add(stalk);
+  return g;
+}
+
+/** A sapling: a thin green stem with a few leaves, out of a little mound of dark earth. */
+export function makeSapling() {
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), ps1Lambert({ color: 0x5a4028 }));
+  mound.scale.y = 0.35;
+  g.add(mound);
+  const stemMat = ps1Lambert({ color: 0x5a6a2a });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.09, 4), stemMat);
+  stem.position.y = 0.045;
+  stem.rotation.z = 0.08;
+  g.add(stem);
+  const leaf = ps1Lambert({ color: 0x62b03a, side: THREE.DoubleSide });
+  for (let i = 0; i < 5; i++) {
+    const l = new THREE.Mesh(new THREE.CircleGeometry(0.012, 5), leaf);
+    l.scale.set(1.7, 0.7, 1);
+    const a = i * 2.4;
+    l.position.set(Math.cos(a) * 0.012, 0.04 + i * 0.012, Math.sin(a) * 0.012);
+    l.rotation.set(0.6, -a, 0.4);
+    g.add(l);
+  }
+  return g;
+}
+
+/** An apple pip: a small, glossy brown teardrop. */
+export function makeAppleSeed() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), ps1Phong({ color: 0x4a2a10, specular: 0xa08060, shininess: 40 }));
+  m.scale.set(1.5, 0.7, 0.9);
+  return m;
+}
+
+/** A small apple tree: a twisted trunk and a round green crown. grow 0 … 1 scales it up from a sprout. */
+export function makeAppleTree(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const bark = ps1Lambert({ color: 0x4a3420 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.22, 6), bark);
+  trunk.position.y = 0.11;
+  trunk.rotation.z = (r() - 0.5) * 0.2;
+  g.add(trunk);
+  for (const s of [-1, 1]) {
+    const bough = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.1, 5), bark);
+    bough.position.set(s * 0.03, 0.2, 0);
+    bough.rotation.z = -s * 0.7;
+    g.add(bough);
+  }
+  const leaves = ps1Lambert({ color: 0x3a6a24 });
+  const crown = new THREE.Group();
+  crown.position.y = 0.27;
+  g.add(crown);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const clump = new THREE.Mesh(new THREE.SphereGeometry(0.045 + r() * 0.02, 6, 5), leaves);
+    clump.position.set(Math.cos(a) * 0.05, (r() - 0.3) * 0.04, Math.sin(a) * 0.05);
+    crown.add(clump);
+  }
+  // (a top clump; Object3D.add returns the parent, so it's placed on its own line)
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), leaves);
+  top.position.y = 0.04;
+  crown.add(top);
+  g.userData.crown = crown;
+  return g;
+}
+
+/**
+ * An iron kettle (a cauldron) on three stubby legs, with a bail handle. userData.contents: a
+ * disc inside showing what's in it (hidden when empty), userData.bubbles for a boil.
+ */
+export function makeKettle() {
+  const iron = ps1Lambert({ color: 0x2a2826 });
+  const g = new THREE.Group();
+  const pts = [
+    [0.0, 0.0],
+    [0.04, 0.004],
+    [0.058, 0.025],
+    [0.062, 0.05],
+    [0.055, 0.075],
+    [0.06, 0.082],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), ps1Lambert({ color: 0x2a2826, side: THREE.DoubleSide }));
+  pot.position.y = 0.012;
+  g.add(pot);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.004, 0.016, 4), iron);
+    leg.position.set(Math.cos(a) * 0.03, 0.006, Math.sin(a) * 0.03);
+    g.add(leg);
+  }
+  const bail = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0025, 4, 12, Math.PI), iron);
+  bail.position.y = 0.094;
+  bail.rotation.y = Math.PI / 2;
+  bail.rotation.z = -0.4;
+  g.add(bail);
+  const contents = new THREE.Mesh(new THREE.CircleGeometry(0.052, 12), ps1Lambert({ color: 0x6a4a2a }));
+  contents.rotation.x = -Math.PI / 2;
+  contents.position.y = 0.07;
+  contents.visible = false;
+  g.add(contents);
+  const bubbles = new THREE.Group();
+  for (let i = 0; i < 5; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.006, 4, 3), ps1Lambert({ color: 0x8a6a40 }));
+    b.position.set((Math.random() - 0.5) * 0.06, 0.072, (Math.random() - 0.5) * 0.06);
+    bubbles.add(b);
+  }
+  bubbles.visible = false;
+  g.add(bubbles);
+  g.userData = { contents, bubbles };
+  return g;
+}
+
+/** A spade: a long ash handle with a crossbar grip and an iron blade. Lying along x, blade at +x. */
+export function makeShovel() {
+  const g = new THREE.Group();
+  const wood = ps1Lambert({ color: 0x8a6a40 });
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.24, 5), wood);
+  handle.rotation.z = Math.PI / 2;
+  g.add(handle);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.04, 4), wood);
+  grip.position.x = -0.12;
+  grip.rotation.x = Math.PI / 2;
+  g.add(grip);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.05), iron);
+  blade.position.x = 0.145;
+  g.add(blade);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.004, 8, 1, false, 0, Math.PI), iron);
+  tip.position.x = 0.175;
+  tip.rotation.y = Math.PI / 2;
+  g.add(tip);
+  return g;
+}
+
+/**
+ * A hole dug in the ground, down into the abyss: a black mouth in a wide spill of fresh, lighter
+ * earth and a ring of clods, and far below, a red glow. Lying flat, origin at its centre.
+ * userData: glow (shown once it's open).
+ */
+export function makeHole(radius = 0.13) {
+  const g = new THREE.Group();
+  const spill = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.9, 14), ps1Lambert({ color: 0x5a3e24 }));
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.y = 0.002;
+  g.add(spill);
+  const earth = ps1Lambert({ color: 0x7a5432 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.2;
+    const clod = new THREE.Mesh(new THREE.SphereGeometry(0.018 + Math.random() * 0.012, 5, 3), earth);
+    clod.position.set(Math.cos(a) * radius * 1.2, 0.01, Math.sin(a) * radius * 1.2);
+    clod.scale.set(1.4, 0.7, 1.1);
+    g.add(clod);
+  }
+  const pit = new THREE.Mesh(new THREE.CircleGeometry(radius, 16), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  pit.rotation.x = -Math.PI / 2;
+  pit.position.y = 0.004;
+  g.add(pit);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.55, 12), new THREE.MeshBasicMaterial({ color: 0x9a1a08, transparent: true, opacity: 0 }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.005;
+  g.add(glow);
+  g.userData = { pit, glow };
+  return g;
+}
+
+/** A small lizard: a long low body, a tapering tail, four splayed legs. Faces +x. userData.legs, tail. */
+export function makeLizard(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const skin = ps1Lambert({ color: new THREE.Color(0x5a6a2a).lerp(new THREE.Color(0x7a5a2a), r()) });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), skin);
+  body.scale.set(2.2, 0.6, 1);
+  body.position.y = 0.01;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), skin);
+  head.scale.set(1.6, 0.7, 1);
+  head.position.set(0.036, 0.011, 0);
+  g.add(head);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.002, 3, 2), ps1Basic({ color: 0xd8c040 }));
+    eye.position.set(0.04, 0.015, s * 0.005);
+    g.add(eye);
+  }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.06, 5), skin);
+  tail.rotation.z = Math.PI / 2;
+  tail.position.set(-0.058, 0.009, 0);
+  g.add(tail);
+  const legs = [];
+  for (const [x, s] of [
+    [0.018, -1],
+    [0.018, 1],
+    [-0.016, -1],
+    [-0.016, 1],
+  ]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.003, 0.018), skin);
+    leg.position.set(x, 0.004, s * 0.014);
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { legs, tail };
+  return g;
+}
+
+/**
+ * Reptile traits, from a lizard eaten: overlapping scales down its back, a frill of skin round its
+ * neck, slit pupils, a sallow-olive tinge. Returns nothing; done once.
+ */
+export function addReptileTraits(mesh, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  p.skin.color.lerp(new THREE.Color(0x7a7a40), 0.3);
+  const scale = ps1Lambert({ color: p.skin.color.clone().multiplyScalar(0.6) });
+  for (let i = 0; i < 12; i++) {
+    const f = i / 11 - 0.5;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.003, 0.02 + r() * 0.01), scale);
+    plate.position.set(f * 0.1, 0.053 - Math.abs(f) * 0.04, (r() - 0.5) * 0.01);
+    plate.rotation.set(0, r(), -f * 0.6);
+    p.torso.add(plate);
+  }
+  const frill = new THREE.Mesh(
+    new THREE.CircleGeometry(0.035, 10, Math.PI * 0.15, Math.PI * 1.7),
+    ps1Lambert({ color: 0xa06a30, side: THREE.DoubleSide }),
+  );
+  frill.position.set(-0.012, -0.01, 0);
+  frill.rotation.y = Math.PI / 2;
+  p.head.add(frill);
+  for (const pupil of p.pupils) pupil.scale.set(0.35, 1.3, 1);
+}
+
+/**
+ * A roach: a flat, glossy dark-brown oval with a paler shield behind its head, two long
+ * antennae and six spindly legs. Faces +x, belly at y = 0. userData: legs, antennae.
+ */
+export function makeRoach(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const shell = ps1Phong({ color: new THREE.Color(0x4a2a14).lerp(new THREE.Color(0x6a3a1a), r()), specular: 0x9a7050, shininess: 60 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 5), shell);
+  body.scale.set(1.9, 0.45, 1.15);
+  body.position.y = 0.006;
+  g.add(body);
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), ps1Phong({ color: 0x8a6030, specular: 0x9a7050, shininess: 40 }));
+  shield.scale.set(1, 0.4, 1.3);
+  shield.position.set(0.018, 0.007, 0);
+  g.add(shield);
+  const dark = ps1Basic({ color: 0x1a0e06 });
+  const antennae = [];
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(0.025, 0.007, s * 0.003);
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0008, 0.04, 3), dark);
+    strand.position.x = 0.02;
+    strand.rotation.z = -Math.PI / 2;
+    a.add(strand);
+    a.rotation.y = s * 0.35;
+    a.rotation.z = 0.25;
+    g.add(a);
+    antennae.push(a);
+  }
+  const legs = [];
+  for (let i = 0; i < 6; i++) {
+    const s = i % 2 ? 1 : -1;
+    const leg = new THREE.Group();
+    leg.position.set(0.012 - Math.floor(i / 2) * 0.011, 0.004, s * 0.008);
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.018, 3), dark);
+    seg.position.z = s * 0.008;
+    seg.rotation.x = Math.PI / 2;
+    leg.add(seg);
+    leg.rotation.y = (Math.floor(i / 2) - 1) * -0.5 * s;
+    leg.rotation.x = s * -0.3;
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { legs, antennae };
+  return g;
+}
+
+/**
+ * Bug traits, from roaches eaten: a glossy brown shell in plates over its back, long antennae
+ * from its brow, and a second pair of spindly legs under it. amount 0 … 1.
+ */
+export function addBugTraits(mesh, amount = 1, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const shell = ps1Phong({ color: 0x4a2a14, specular: 0x9a7050, shininess: 60 });
+  const plates = 3 + Math.round(3 * amount);
+  for (let i = 0; i < plates; i++) {
+    const f = plates === 1 ? 0 : i / (plates - 1) - 0.5;
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), shell);
+    plate.scale.set(0.7, 0.35, 1.25);
+    plate.position.set(f * 0.08, 0.035 - Math.abs(f) * 0.02, 0);
+    plate.rotation.z = -f * 0.6;
+    p.torso.add(plate);
+  }
+  const dark = ps1Basic({ color: 0x1a0e06 });
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(0.012, 0.028, s * 0.012);
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0016, 0.08 + 0.04 * amount, 3), dark);
+    strand.position.y = (0.08 + 0.04 * amount) / 2;
+    a.add(strand);
+    a.rotation.set(s * 0.4, 0, -0.6);
+    p.skull.add(a);
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.002, 0.07, 4), dark);
+      leg.position.set(-0.01 - i * 0.025, -0.04, s * 0.04);
+      leg.rotation.set(s * 0.5, 0, (r() - 0.5) * 0.4);
+      p.torso.add(leg);
+    }
+  }
+}
+
+/** One loose bone from a broken skeleton. Origin at its middle, lying along x. */
+export function makeLooseBone(seed = 1) {
+  const r = rng(seed);
+  const { bone } = boneMat();
+  const len = 0.05 + r() * 0.05;
+  const g = boneBetween(new THREE.Vector3(-len / 2, 0, 0), new THREE.Vector3(len / 2, 0, 0), 0.007, bone);
+  g.userData.length = len;
+  return g;
+}
+
+/**
+ * Change a beest's model into its evolved form (see src/sim/evolution.js). Works on
+ * the existing parts, so everything it was born with stays. Returns notes for the
+ * animation (e.g. a long weak neck to droop) and anything that fell off.
+ */
+export function evolveBeestModel(mesh, evo, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = { longNeck: false, beakFell: false };
+  const boneMat = ps1Lambert({ color: 0xd8cdb0 });
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+
+  // Straw keeps it a bird: a crest of quills, feathered wings, a fanned tail, a longer beak.
+  if (evo.bird) {
+    const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x6a3a1a), 0.55) });
+    for (let i = 0; i < 3; i++) add(p.skull, new THREE.ConeGeometry(0.006, 0.05 + 0.02 * evo.bird, 4), feather, [-0.01 - i * 0.012, 0.035, (i - 1) * 0.006], [0, 0, 0.5 + i * 0.25]);
+    // real feathered wings in place of the stubs, folded along its sides
+    notes.wings = [];
+    for (const [i, w] of p.wings.entries()) {
+      const s = i === 0 ? -1 : 1;
+      const fw = makeFeatherWing(s, feather.color, 0.5 + 0.3 * evo.bird);
+      fw.position.set(0.015, 0.025, s * 0.045);
+      p.torso.add(fw);
+      notes.wings.push(fw);
+      w.visible = false;
+    }
+    for (let i = 0; i < 3; i++) add(p.body, new THREE.ConeGeometry(0.006, 0.06, 3), feather, [-0.085, 0.02, (i - 1) * 0.014], [(i - 1) * 0.3, 0, Math.PI / 2 + 0.6]);
+    p.beak.scale.y *= 1 + 0.35 * evo.bird;
+  }
+
+  // Blood makes it less of a bird: the beak shrinks to a toothy snout, ears grow, the
+  // wings wither, the tail grows long and bare, the skin reddens.
+  if (evo.bestial) {
+    const a = evo.bestial;
+    p.beak.scale.y *= 1 - 0.6 * a;
+    p.beak.position.x -= 0.025 * a;
+    p.jaw.scale.multiplyScalar(1 - 0.4 * a);
+    const tooth = ps1Basic({ color: 0xf0e8d8 });
+    for (let i = 0; i < 6; i++) add(p.head, new THREE.ConeGeometry(0.0035, 0.012, 3), tooth, [0.045 - a * 0.02, -0.022, (i - 2.5) * 0.007], [Math.PI, 0, 0]);
+    for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.01, 0.035 * (0.6 + a), 4), p.skin, [-0.01, 0.03, s * 0.022], [s * 0.4, 0, 0.35]);
+    for (const wing of p.wings) wing.scale.multiplyScalar(1 - 0.75 * a);
+    for (const wing of notes.wings ?? []) wing.scale.multiplyScalar(1 - 0.5 * a);
+    p.tail.scale.set(0.7, 1 + 1.8 * a, 0.7);
+    p.skin.color.lerp(new THREE.Color(0xb85a48), 0.4 * a);
+  }
+
+  // Mostly flies: frog traits on the same odd little demon, not a frog. Its beak stays,
+  // but under it hangs a pale throat sac that swells and sags (notes.sac); its eyes bulge
+  // up out of its skull, one higher than the other; warts come up across its back in a
+  // sickly olive; its feet grow long webbed toes and its thighs thicken; and it keeps a long
+  // sticky tongue rolled up in its mouth (notes.tongue).
+  if (evo.frog) {
+    const a = evo.frog;
+    p.skull.scale.set(1.05, 0.9, 1.15); // a little broader and flatter
+    p.jaw.scale.z *= 1.6; // a wider gape under the beak
+    p.eyes.forEach((eye, i) => {
+      eye.position.y += i ? 0.02 : 0.011; // lopsided
+      eye.position.x -= 0.004;
+      add(p.head, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [eye.position.x - 0.002, eye.position.y - 0.007, eye.position.z], [0, 0, 0], [1, 0.7, 1]);
+    });
+    notes.eyeBulge = 1.2 + 0.15 * a;
+    const sacMat = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0xe8dcb0), 0.6), flatShading: false });
+    const sac = add(p.head, new THREE.SphereGeometry(0.02, 7, 5), sacMat, [0.022, -0.032, 0], [0, 0, 0], [1, 0.8, 1.1]);
+    notes.sac = sac;
+    const wart = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x5a6a2a), 0.65) });
+    const warts = 6 + Math.round(8 * a);
+    for (let i = 0; i < warts; i++) {
+      const u = r() * Math.PI * 2;
+      const v = 0.1 + r() * 1.1;
+      const w = 0.005 + r() * 0.006;
+      add(p.torso, new THREE.SphereGeometry(w, 4, 3), wart, [Math.cos(u) * 0.052 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)]);
+    }
+    for (let i = 0; i < 3; i++) add(p.skull, new THREE.SphereGeometry(0.004 + r() * 0.003, 4, 3), wart, [-0.01 + r() * 0.02, 0.03, (r() - 0.5) * 0.04]);
+    p.skin.color.lerp(new THREE.Color(0x8a8a5a), 0.2 * a); // only a sallow tinge
+    for (const leg of p.legs) {
+      add(leg, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [-0.003, -0.014, 0], [0, 0, 0], [1.2, 1.1, 1]); // a thick thigh
+      add(leg, new THREE.BoxGeometry(0.04, 0.002, 0.03), p.shin, [0.018, -0.066, 0]); // long webbed toes
+    }
+    notes.tongue = addTongue(p);
+  }
+
+  // Mushrooms eaten: pale and spongy. Its skin blanches to a mushroom's off-white, its body puffs
+  // up soft, and its hide is pitted all over with pores; it squashes like a sponge (in the session).
+  if (evo.spongy) {
+    const a = evo.spongy;
+    p.skin.color.lerp(new THREE.Color(0xe6dccb), 0.55 * a);
+    p.shin.color.lerp(new THREE.Color(0xd0c4b0), 0.45 * a);
+    p.torso.userData.baseY = (p.torso.userData.baseY ?? p.torso.scale.y) * (1 + 0.12 * a);
+    p.torso.scale.x *= 1 + 0.15 * a;
+    p.torso.scale.z *= 1 + 0.15 * a;
+    p.skull.scale.multiplyScalar(1 + 0.08 * a);
+    const pore = ps1Basic({ color: 0x8a7a62 });
+    const pit = (parent, n, rad) => {
+      for (let i = 0; i < n; i++) {
+        const u = r() * Math.PI * 2;
+        const v = (r() - 0.3) * 1.4;
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.0035 + r() * 0.003, 4, 3), pore);
+        d.position.set(Math.cos(u) * Math.cos(v) * rad, Math.sin(v) * rad, Math.sin(u) * Math.cos(v) * rad);
+        d.scale.set(1, 1, 0.5);
+        parent.add(d);
+      }
+    };
+    pit(p.torso, Math.round(14 + 14 * a), 0.055);
+    pit(p.skull, Math.round(4 + 5 * a), 0.034);
+  }
+
+  // A cog eaten: clockwork. A brass wind-up key in its back that turns as it goes, a cog
+  // turning in a window in its side, rivets (notes.key, notes.cogs: the session turns them).
+  if (evo.clockwork) {
+    const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+    const key = new THREE.Group();
+    key.position.set(-0.02, 0.06, 0);
+    p.torso.add(key);
+    add(key, new THREE.CylinderGeometry(0.004, 0.004, 0.03, 5), brass, [0, 0.015, 0]);
+    for (const s of [-1, 1]) add(key, new THREE.TorusGeometry(0.011, 0.003, 4, 8), brass, [0, 0.036, s * 0.012], [0, Math.PI / 2, 0]);
+    notes.key = key;
+    const cogs = [];
+    for (const s of [-1, 1]) {
+      const cog = makeCog();
+      cog.scale.setScalar(0.7);
+      cog.position.set(0, -0.005, s * 0.05);
+      cog.rotation.x = Math.PI / 2;
+      p.torso.add(cog);
+      add(p.torso, new THREE.CircleGeometry(0.024, 10), ps1Basic({ color: 0x140c06, side: THREE.DoubleSide }), [0, -0.005, s * 0.049]);
+      cogs.push(cog);
+    }
+    notes.cogs = cogs;
+    for (let i = 0; i < 8; i++) {
+      const a = r() * Math.PI * 2;
+      add(p.torso, new THREE.SphereGeometry(0.003, 4, 3), brass, [Math.cos(a) * 0.05, (r() - 0.5) * 0.06, Math.sin(a) * 0.05]);
+    }
+  }
+
+  // Calcium stiffens it: bony spines down its back, knobbly joints, a hard, angular hide.
+  if (evo.rigid) {
+    const spines = 2 + Math.round(evo.rigid * 6);
+    for (let i = 0; i < spines; i++) {
+      const f = i / (spines - 1) - 0.5;
+      add(p.torso, new THREE.ConeGeometry(0.008, 0.03 + 0.015 * evo.rigid, 4), boneMat, [f * 0.08, 0.052 - Math.abs(f) * 0.03, 0], [0, 0, -f * 0.6]);
+    }
+    for (const leg of p.legs) add(leg, new THREE.SphereGeometry(0.012, 5, 3), boneMat, [0, -0.03, 0]);
+    p.skin.flatShading = true;
+    p.skin.needsUpdate = true;
+  }
+
+  // Poor health: some parts grow and others don't.
+  for (const wrong of evo.uneven) {
+    if (wrong === 'distended limb') {
+      if (r() < 0.6) {
+        const leg = p.legs[Math.floor(r() * 2)];
+        leg.scale.set(2, 1.5, 2); // a swollen, overlong leg
+      } else {
+        const ws = notes.wings ?? p.wings;
+        ws[Math.floor(r() * 2)].scale.multiplyScalar(notes.wings ? 1.8 : 2.8); // one huge, useless wing
+      }
+    } else if (wrong === 'weak long neck') {
+      const neck = p.head.children[0];
+      neck.scale.y *= 3.2;
+      neck.position.y -= 0.04;
+      notes.longNeck = true;
+    } else if (wrong === 'beak falls off') {
+      p.beak.visible = false;
+      p.jaw.visible = false;
+      notes.beakFell = true;
+    }
+  }
+
+  // A flower eaten: it blooms. A great pink pod bursts from its back, a frill of petals
+  // rings its neck, and its skin takes a lilac sheen.
+  if (evo.bloom) {
+    const pink = ps1Lambert({ color: 0xe08a9a, flatShading: false });
+    const deep = ps1Lambert({ color: 0x6a0a1a, emissive: new THREE.Color(0x300008), flatShading: false });
+    const pod = new THREE.Group();
+    pod.position.set(-0.01, 0.06, 0);
+    p.torso.add(pod);
+    add(pod, new THREE.SphereGeometry(0.03, 8, 6), pink, [0, 0.02, 0], [0, 0, 0], [1, 1.3, 1]);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      add(pod, new THREE.ConeGeometry(0.01, 0.055, 4), pink, [Math.cos(a) * 0.026, 0.05, Math.sin(a) * 0.026], [Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8]);
+    }
+    add(pod, new THREE.SphereGeometry(0.016, 6, 4), deep, [0, 0.05, 0]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      add(p.head, new THREE.ConeGeometry(0.006, 0.03, 3), pink, [-0.02 + Math.cos(a) * 0.022, -0.02, Math.sin(a) * 0.022], [Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2]);
+    }
+    p.skin.color.lerp(new THREE.Color(0xc8a0d8), 0.35);
+    notes.pod = pod;
+  }
+  return notes;
+}
+
+/** A long sticky tongue rolled up in the beest's mouth: a pink shaft (scaled along x to its length) and a tip. */
+function addTongue(p) {
+  const pink = ps1Lambert({ color: 0xd86a7a, flatShading: false });
+  const tongue = new THREE.Group();
+  tongue.position.set(0.035, -0.02, 0);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 1, 5), pink);
+  shaft.geometry.rotateZ(-Math.PI / 2);
+  shaft.geometry.translate(0.5, 0, 0);
+  tongue.add(shaft);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), ps1Lambert({ color: 0xe88a98, emissive: new THREE.Color(0x200508), flatShading: false }));
+  tongue.add(tip);
+  tongue.visible = false;
+  tongue.userData = { shaft, tip };
+  p.head.add(tongue);
+  return tongue;
+}
+
+/** One long feather: a tapering vane along +y, from its quill at the origin. */
+export function featherShape(length, width) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.quadraticCurveTo(width, length * 0.35, width * 0.35, length * 0.85);
+  s.lineTo(0, length);
+  s.lineTo(-width * 0.3, length * 0.8);
+  s.quadraticCurveTo(-width * 0.7, length * 0.35, 0, 0);
+  return new THREE.ShapeGeometry(s);
+}
+
+/**
+ * A bird's wing made of feathers, at the shoulder (the origin): long flight feathers with dark
+ * tips, shorter coverts over them. Folded, it lies back along the body; userData.spread (0 … 1,
+ * set each frame) raises it and fans the feathers. userData: s (side), feathers.
+ */
+export function makeFeatherWing(side, colour, size = 1) {
+  const g = new THREE.Group();
+  const flight = ps1Lambert({ color: colour, side: THREE.DoubleSide });
+  const tip = ps1Lambert({ color: colour.clone().multiplyScalar(0.45), side: THREE.DoubleSide });
+  const covert = ps1Lambert({ color: colour.clone().lerp(new THREE.Color(0xe8d8c0), 0.25), side: THREE.DoubleSide });
+  const feathers = [];
+  // the flight feathers, longest at the front
+  for (let i = 0; i < 6; i++) {
+    const len = (0.13 - i * 0.012) * size;
+    const f = new THREE.Group();
+    const vane = new THREE.Mesh(featherShape(len, 0.016 * size), flight);
+    f.add(vane);
+    const end = new THREE.Mesh(featherShape(len * 0.3, 0.012 * size), tip);
+    end.position.y = len * 0.7;
+    end.position.z = side * 0.001;
+    f.add(end);
+    f.position.x = -i * 0.008 * size;
+    f.userData.i = i;
+    g.add(f);
+    feathers.push(f);
+  }
+  // the coverts, short and pale, over the roots
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Mesh(featherShape(0.045 * size, 0.014 * size), covert);
+    c.position.set(-i * 0.012 * size, 0, side * 0.002);
+    c.rotation.z = Math.PI / 2 + 0.2 + i * 0.15;
+    g.add(c);
+  }
+  g.userData = { s: side, feathers, spread: 0 };
+  poseFeatherWing(g, 0);
+  return g;
+}
+
+/** Fold (0) or spread (1) a feathered wing. */
+export function poseFeatherWing(wing, spread) {
+  const { s, feathers } = wing.userData;
+  wing.userData.spread = spread;
+  // the wing's plane: along the body's side when folded, raised up and out when spread
+  wing.rotation.x = s * (0.15 + 1.25 * spread);
+  for (const f of feathers) {
+    // pointing back along the body, fanning wider (up and back) as it spreads
+    f.rotation.z = Math.PI / 2 + 0.1 + f.userData.i * (0.06 + 0.2 * spread) - spread * 0.6;
+  }
+}
+
+/**
+ * The second evolution (5.7, round two): one path, the strongest thing in its life so far,
+ * shapes it again, bigger. Layered on top of whatever it already is.
+ * Returns notes for the session: parts to animate (flames, gears, pipes, wings, brackets).
+ */
+export function evolveBeestModel2(mesh, evo2, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = {};
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+  const along = (n, fn) => {
+    for (let i = 0; i < n; i++) fn(n === 1 ? 0 : i / (n - 1) - 0.5, i);
+  };
+  switch (evo2.path) {
+    case 'fire': {
+      // an ember fiend: black horns, a crest of living flame down its back, burning eyes
+      p.skin.color.lerp(new THREE.Color(0x2a1410), 0.5);
+      const horn = ps1Lambert({ color: 0x140c0a });
+      for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.009, 0.05, 5), horn, [-0.01, 0.03, s * 0.02], [s * 0.3, 0, 0.5]);
+      notes.flames = [];
+      along(4, (f) => {
+        const fl = makeFlame();
+        fl.scale.setScalar(1.6 - Math.abs(f) * 0.8);
+        fl.position.set(f * 0.08, 0.05 - Math.abs(f) * 0.02, 0);
+        p.torso.add(fl);
+        notes.flames.push(fl);
+      });
+      for (const pupil of p.pupils) pupil.material = ps1Basic({ color: 0xff8020 });
+      break;
+    }
+    case 'ice': {
+      // frost-bitten: pale blue skin, a crown and ridge of icicles, frost on its brow
+      p.skin.color.lerp(new THREE.Color(0xb8d4ec), 0.5);
+      const ice = ps1Phong({ color: 0xc8e8ff, specular: 0xffffff, shininess: 80, transparent: true, opacity: 0.85 });
+      along(5, (f) => add(p.torso, new THREE.ConeGeometry(0.008, 0.05 + r() * 0.03, 4), ice, [f * 0.09, 0.05 - Math.abs(f) * 0.03, (r() - 0.5) * 0.02], [0, 0, -f * 0.5]));
+      along(3, (f) => add(p.skull, new THREE.ConeGeometry(0.005, 0.03, 4), ice, [-0.005, 0.03, f * 0.03], [f * 0.6, 0, 0.2]));
+      p.beak.material = ice;
+      notes.frost = true;
+      break;
+    }
+    case 'flight': {
+      // a high-flier: two great feathered wings, folded along its sides (spread as it leaps), and
+      // a long fanned tail; its old stubby wings are hidden under them
+      const base = p.skin.color.clone().lerp(new THREE.Color(0x5a3a1e), 0.55);
+      notes.wings = [];
+      for (const s of [-1, 1]) {
+        const wing = makeFeatherWing(s, base, 1.0);
+        wing.position.set(0.02, 0.035, s * 0.05);
+        p.torso.add(wing);
+        notes.wings.push(wing);
+      }
+      for (const w of p.wings) w.visible = false;
+      const tail = new THREE.Group();
+      tail.position.set(-0.06, 0.01, 0);
+      p.torso.add(tail);
+      const tailMat = ps1Lambert({ color: base.clone().multiplyScalar(0.8), side: THREE.DoubleSide });
+      along(5, (f) => {
+        const fe = new THREE.Mesh(featherShape(0.11 - Math.abs(f) * 0.04, 0.014), tailMat);
+        fe.rotation.set(Math.PI / 2, 0, Math.PI / 2 + 0.25 + f * 0.7); // lying flat, fanned out behind
+        tail.add(fe);
+      });
+      break;
+    }
+    case 'flies': {
+      // a toad-tongue: its throat sac swells huge, warts crowd its back, its eyes bulge further
+      p.skin.color.lerp(new THREE.Color(0x7a8a4a), 0.3);
+      const wart = ps1Lambert({ color: 0x4a5a2a });
+      for (let i = 0; i < 14; i++) {
+        const u = r() * Math.PI * 2;
+        const v = r() * 1.2;
+        add(p.torso, new THREE.SphereGeometry(0.006 + r() * 0.007, 4, 3), wart, [Math.cos(u) * 0.055 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)]);
+      }
+      notes.bigSac = true;
+      if (!evo2.hasTongue) notes.tongue = addTongue(p); // the tongue, if it hadn't one yet
+      break;
+    }
+    case 'mushroom': {
+      // fungal: shelves of bracket fungus up its flanks, a pale cap on its head
+      const shelf = ps1Lambert({ color: 0xd8c8a0, emissive: new THREE.Color(0x1a1e10), side: THREE.DoubleSide });
+      for (let i = 0; i < 6; i++) {
+        const s = i % 2 ? 1 : -1;
+        add(p.torso, new THREE.CircleGeometry(0.025 + r() * 0.012, 8, 0, Math.PI), shelf, [-0.03 + r() * 0.05, -0.01 + r() * 0.04, s * 0.05], [Math.PI / 2, 0, s > 0 ? 0 : Math.PI]);
+      }
+      const cap = makeMushroom(seed);
+      cap.scale.setScalar(0.55);
+      cap.position.set(-0.01, 0.025, 0);
+      cap.rotation.z = 0.3;
+      p.skull.add(cap);
+      notes.spores = true;
+      break;
+    }
+    case 'blood': {
+      // a gnasher: tusks, a hump of muscle, raw red skin, hooked claws
+      p.skin.color.lerp(new THREE.Color(0x9a3020), 0.45);
+      const tusk = ps1Lambert({ color: 0xe8dcc0 });
+      for (const s of [-1, 1]) add(p.head, new THREE.ConeGeometry(0.006, 0.04, 5), tusk, [0.04, -0.02, s * 0.015], [s * 0.3, 0, -1.9]);
+      add(p.torso, new THREE.SphereGeometry(0.04, 7, 5), p.skin, [-0.01, 0.04, 0], [0, 0, 0], [1.1, 0.7, 0.9]);
+      for (const leg of p.legs) for (const a of [-0.5, 0, 0.5]) add(leg, new THREE.ConeGeometry(0.003, 0.016, 3), tusk, [0.03 + Math.cos(a) * 0.006, -0.066, -Math.sin(a) * 0.006], [0, a, -Math.PI / 2]);
+      break;
+    }
+    case 'music': {
+      // a choir-beest: a row of brass organ pipes risen from its back, a gold sheen
+      const brass = ps1Phong({ color: 0xc8a048, specular: 0xfff0c0, shininess: 60 });
+      notes.pipes = [];
+      along(5, (f, i) => {
+        const h = 0.07 - Math.abs(f) * 0.06;
+        const pipe = add(p.torso, new THREE.CylinderGeometry(0.006, 0.006, h, 6), brass, [-0.02, 0.05 + h / 2, f * 0.06]);
+        add(pipe, new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6), ps1Basic({ color: 0x1a1008 }), [0, h / 2, 0]);
+        notes.pipes.push(pipe);
+      });
+      p.skin.color.lerp(new THREE.Color(0xf0d8a0), 0.25);
+      break;
+    }
+    case 'clockwork': {
+      // more machine than beest: brass plates, gears turning on its flanks and back, a key
+      const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+      for (let i = 0; i < 5; i++) {
+        const u = r() * Math.PI * 2;
+        add(p.torso, new THREE.BoxGeometry(0.03, 0.002, 0.025), brass, [Math.cos(u) * 0.05, 0.02 + r() * 0.02, Math.sin(u) * 0.05], [r(), u, r()]);
+      }
+      notes.gears = [];
+      for (const [x, y, z, s] of [
+        [-0.02, 0.055, 0, 0.9],
+        [0.02, 0.01, 0.055, 0.6],
+        [0.02, 0.01, -0.055, 0.6],
+      ]) {
+        const cog = makeCog();
+        cog.scale.setScalar(s);
+        cog.position.set(x, y, z);
+        if (z) cog.rotation.x = Math.PI / 2;
+        p.torso.add(cog);
+        notes.gears.push(cog);
+      }
+      p.skin.color.lerp(new THREE.Color(0x8a7050), 0.35);
+      break;
+    }
+    case 'poop': {
+      // a dung beest: crusted with it, a cloud of flies about it
+      const dung = ps1Lambert({ color: 0x4a3418 });
+      for (let i = 0; i < 9; i++) {
+        const u = r() * Math.PI * 2;
+        const v = r() * 1.0 - 0.2;
+        add(p.torso, new THREE.SphereGeometry(0.01 + r() * 0.01, 5, 3), dung, [Math.cos(u) * 0.055 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)], [0, 0, 0], [1, 0.6, 1]);
+      }
+      p.skin.color.lerp(new THREE.Color(0x6a5a30), 0.35);
+      notes.stink = true;
+      notes.orbiters = [];
+      for (let i = 0; i < 3; i++) {
+        const f = makeFly();
+        f.scale.setScalar(0.6);
+        mesh.add(f);
+        notes.orbiters.push(f);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return notes;
+}
+
+// ------------------------------------------------------------------ the merchant
+
+/**
+ * The merchant: a red devil wound in dirty bandages, so only glimpses of him show: red
+ * skin through the gaps, two burning eyes in a slit, a mouthful of sharp teeth, horns
+ * poking through. Hunched, long-armed, about as tall as the stranger. Feet at y = 0,
+ * facing +z. userData: head, jaw, eyes, arms[2], tails (loose bandage ends).
+ */
+export function makeMerchant() {
+  const bandage = ps1Lambert({ map: bandageTexture(), flatShading: false });
+  const red = ps1Lambert({ color: 0xa8140c, flatShading: false });
+  const dark = ps1Basic({ color: 0x140404 });
+  const ember = ps1Basic({ color: 0xffb020 });
+  const horn = ps1Lambert({ color: 0x4a3a2c });
+  const tooth = ps1Basic({ color: 0xeee6d2 });
+  const g = new THREE.Group();
+
+  // a hunched, wrapped body
+  const body = new THREE.Group();
+  g.add(body);
+  const profile = [
+    [0.3, 0.0],
+    [0.27, 0.3],
+    [0.22, 0.7],
+    [0.2, 0.95],
+    [0.24, 1.15],
+    [0.26, 1.28],
+    [0.2, 1.36],
+    [0.1, 1.42],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(profile, 14), bandage);
+  torso.scale.set(1.05, 1, 0.8);
+  body.add(torso);
+  body.rotation.x = 0.18; // hunched toward you
+  // glimpses of red: a bare patch on the chest and one at the waist
+  const patch = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), red);
+  patch.position.set(0.07, 1.18, 0.2);
+  patch.scale.set(1, 0.6, 0.3);
+  body.add(patch);
+  const patch2 = patch.clone();
+  patch2.position.set(-0.1, 0.8, 0.17);
+  patch2.scale.set(1.3, 0.4, 0.3);
+  body.add(patch2);
+
+  // the head: long-chinned, wound tight
+  const head = new THREE.Group();
+  head.position.set(0, 1.58, 0.08);
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), bandage);
+  skull.scale.set(0.9, 1.12, 0.95);
+  head.add(skull);
+  const chin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.12, 8), bandage);
+  chin.position.set(0, -0.13, 0.03);
+  chin.rotation.x = Math.PI + 0.25;
+  head.add(chin);
+  // the eye slit: a gap in the wrappings with two burning eyes
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.05), dark);
+  slit.position.set(0, 0.03, 0.105);
+  head.add(slit);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), ember);
+    eye.position.set(s * 0.045, 0.03, 0.125);
+    eye.scale.set(1.3, 0.7, 0.6);
+    head.add(eye);
+    eyes.push(eye);
+    const skin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 3), red); // red skin round the eye
+    skin.position.set(s * 0.045, 0.03, 0.112);
+    skin.scale.set(1.6, 0.9, 0.4);
+    head.add(skin);
+  }
+  // the mouth gap: red lips, sharp teeth
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.06, 0.1);
+  head.add(jaw);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.04), dark);
+  jaw.add(mouth);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.012, 0.045), red);
+  lip.position.y = -0.018;
+  jaw.add(lip);
+  for (let i = 0; i < 7; i++) {
+    const up = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 3), tooth);
+    up.position.set(-0.045 + i * 0.015, 0.008, 0.02);
+    up.rotation.x = Math.PI;
+    jaw.add(up);
+    const down = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 3), tooth);
+    down.position.set(-0.04 + i * 0.014, -0.01, 0.02);
+    jaw.add(down);
+  }
+  // horns poking through the bandages
+  for (const s of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.17, 6), horn);
+    h.position.set(s * 0.075, 0.15, 0.0);
+    h.rotation.set(-0.2, 0, -s * 0.45);
+    head.add(h);
+    // red skin where the horn breaks through the wrappings
+    const sore = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 4), red);
+    sore.position.set(s * 0.066, 0.095, 0.0);
+    sore.scale.set(1, 0.45, 1);
+    sore.rotation.z = -s * 0.45;
+    head.add(sore);
+  }
+  // loose ends of bandage hanging from the head and arms
+  const tails = [];
+  const strip = ps1Lambert({ map: bandageTexture(), side: THREE.DoubleSide });
+  for (const [x, y, z, len] of [
+    [0.08, 0.08, -0.08, 0.22],
+    [-0.1, 0.02, -0.06, 0.3],
+  ]) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(0.035, len), strip);
+    t.geometry.translate(0, -len / 2, 0);
+    t.position.set(x, y, z);
+    head.add(t);
+    tails.push(t);
+  }
+
+  // long wrapped arms, red clawed fingertips showing
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.25, 1.3, 0.02);
+    body.add(shoulder);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.38, 7), bandage);
+    upper.position.y = -0.19;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.38;
+    shoulder.add(elbow);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.36, 7), bandage);
+    fore.position.y = -0.18;
+    elbow.add(fore);
+    for (let f = 0; f < 4; f++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.07, 4), f % 2 ? red : horn);
+      claw.position.set(-0.02 + f * 0.013, -0.39, 0.01);
+      claw.rotation.x = Math.PI;
+      elbow.add(claw);
+    }
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.2), strip);
+    tail.geometry.translate(0, -0.1, 0);
+    tail.position.set(0, -0.25, -0.03);
+    elbow.add(tail);
+    tails.push(tail);
+    shoulder.rotation.x = -0.5; // arms held forward, as if presenting
+    elbow.rotation.x = -0.6;
+    arms.push({ shoulder, elbow });
+  }
+  g.userData = { body, head, jaw, eyes, arms, tails };
+  return g;
+}
+
+/** Old iron shears, open. Pivot at the origin, blades along -z (pointing away). userData: blades[2]. */
+export function makeScissors() {
+  const iron = ps1Phong({ color: 0x6a7078, specular: 0x9aa4ae, shininess: 40 });
+  const g = new THREE.Group();
+  const blades = [];
+  for (const s of [-1, 1]) {
+    const half = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.13, 3), iron);
+    blade.rotation.x = -Math.PI / 2;
+    blade.position.z = -0.065;
+    blade.scale.set(1, 1, 0.35);
+    half.add(blade);
+    const shank = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.05), iron);
+    shank.position.z = 0.025;
+    half.add(shank);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), iron);
+    loop.position.set(s * 0.012, 0, 0.062);
+    loop.rotation.x = Math.PI / 2;
+    half.add(loop);
+    half.rotation.y = s * 0.3; // open
+    g.add(half);
+    blades.push(half);
+  }
+  const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.005, 4, 3), iron);
+  g.add(rivet);
+  g.userData.blades = blades;
+  return g;
+}
+
+/**
+ * The player's own hand, reaching out palm down: four fingers and a thumb along -z.
+ * userData.fingers: [index, middle, ring, little], each { root, tip } (tip can come off).
+ */
+export function makePlayerHand() {
+  const skin = ps1Lambert({ color: 0xd8a888, flatShading: false });
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.09), skin);
+  g.add(palm);
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.12, 7), skin);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.z = 0.1;
+  g.add(wrist);
+  const fingers = [];
+  const lengths = [0.075, 0.085, 0.078, 0.06];
+  for (let i = 0; i < 4; i++) {
+    const root = new THREE.Group();
+    root.position.set(-0.03 + i * 0.02, 0, -0.045);
+    root.rotation.y = (i - 1.5) * 0.08;
+    g.add(root);
+    const len = lengths[i];
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, len * 0.55, 6), skin);
+    base.rotation.x = Math.PI / 2;
+    base.position.z = -len * 0.275;
+    root.add(base);
+    const tip = new THREE.Group(); // the part beyond the middle knuckle
+    tip.position.z = -len * 0.55;
+    root.add(tip);
+    const end = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, len * 0.45, 6), skin);
+    end.rotation.x = Math.PI / 2;
+    end.position.z = -len * 0.225;
+    tip.add(end);
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.003, 0.012), ps1Lambert({ color: 0xe8c8b8 }));
+    nail.position.set(0, 0.007, -len * 0.38);
+    tip.add(nail);
+    fingers.push({ root, tip });
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.06, 6), skin);
+  thumb.rotation.set(Math.PI / 2, 0, 0);
+  thumb.rotation.y = -0.6;
+  thumb.position.set(-0.052, -0.004, -0.01);
+  g.add(thumb);
+  g.userData.fingers = fingers;
+  return g;
+}
+
+// ------------------------------------------------------------------ wares
+
+/** A bronze hand bell with a wooden grip and a clapper. Mouth down, origin at its centre. userData.clapper */
+export function makeBell() {
+  const bronze = ps1Phong({ color: 0xa87a30, specular: 0xffe0a0, shininess: 50, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+  const pts = [
+    [0.045, -0.04],
+    [0.04, -0.03],
+    [0.028, 0.0],
+    [0.022, 0.025],
+    [0.012, 0.035],
+    [0.0, 0.037],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 10), bronze));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.05, 6), ps1Lambert({ map: woodTexture() }));
+  grip.position.y = 0.06;
+  g.add(grip);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), bronze);
+  clapper.position.y = -0.032;
+  g.add(clapper);
+  g.userData.clapper = clapper;
+  return g;
+}
+
+/** A dimpled brass thimble. Origin at its centre. */
+export function makeThimble() {
+  const brass = ps1Phong({ color: 0xc8a048, specular: 0xfff0c0, shininess: 60, flatShading: false });
+  const g = new THREE.Group();
+  const pts = [
+    [0.016, -0.02],
+    [0.016, 0.01],
+    [0.013, 0.02],
+    [0.0, 0.024],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 10), brass));
+  const dimple = ps1Basic({ color: 0x5a4018 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.002, 3, 2), dimple);
+    d.position.set(Math.cos(a) * 0.0162, 0.0 + (i % 2) * 0.008, Math.sin(a) * 0.0162);
+    g.add(d);
+  }
+  return g;
+}
+
+/** A stub of tallow candle on an iron dish, with a flame (userData.flame). Origin at the dish. */
+export function makeCandle() {
+  const m = materials();
+  const g = new THREE.Group();
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.008, 10), m.rust);
+  g.add(dish);
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.07, 8), ps1Lambert({ color: 0xe8dcc0, flatShading: false }));
+  wax.position.y = 0.039;
+  g.add(wax);
+  const drip = new THREE.Mesh(new THREE.SphereGeometry(0.006, 4, 3), ps1Lambert({ color: 0xe8dcc0 }));
+  drip.position.set(0.013, 0.06, 0.004);
+  drip.scale.set(0.8, 2, 0.8);
+  g.add(drip);
+  const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.01, 3), ps1Basic({ color: 0x1a1008 }));
+  wick.position.y = 0.079;
+  g.add(wick);
+  g.userData.flame = makeFlame();
+  g.userData.flame.position.y = 0.086;
+  g.add(g.userData.flame);
+  return g;
+}
+
+/**
+ * A small live flame: a blue root, a white-hot core, a glowing teardrop of yellow inside one of
+ * orange, and a soft halo of light round it. Origin at the root; it rises along +y.
+ * userData: core, inner, outer, halo (to flicker).
+ */
+export function makeFlame() {
+  const g = new THREE.Group();
+  const glow = (tex, color, opacity, sx, sy, y, additive = true) => {
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex,
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      }),
+    );
+    s.scale.set(sx, sy, 1);
+    s.position.y = y;
+    g.add(s);
+    return s;
+  };
+  const root = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 5, 3), ps1Basic({ color: 0x2a48c8 }));
+  root.scale.set(1, 0.6, 1);
+  g.add(root);
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.018, 5), ps1Basic({ color: 0xfffae8 }));
+  core.position.y = 0.009;
+  g.add(core);
+  const halo = glow(puffTexture(), 0xff7020, 0.4, 0.11, 0.11, 0.014);
+  // the body of the flame is drawn solid, not added, so it stays orange against bright straw
+  const outer = glow(flameTexture(), 0xff5a10, 0.9, 0.036, 0.075, 0.024, false);
+  const inner = glow(flameTexture(), 0xffc030, 0.95, 0.022, 0.046, 0.016, false);
+  g.userData = { core, inner, outer, halo };
+  return g;
+}
+
+/**
+ * A hound of Hell, after the lean hunting dogs that turn on the damned in the Hell panel of
+ * Bosch's Garden of Earthly Delights: gaunt, deep-chested and tuck-bellied, a long narrow
+ * muzzle full of teeth, tall pointed ears, a whip of a tail, a spiked iron collar, ribs
+ * showing through a mottled hide. colour: 'grey' or 'green'. Facing +x, feet at y = 0, about
+ * 0.36 long and 0.17 to the shoulder. userData: body, neck, head, jaw, ears[2], eyes (material),
+ * legs [{ hip, knee }] (front left, front right, back left, back right), tail [segments],
+ * hackles (to bristle).
+ */
+export function makeHellhound(colour = 'grey', seed = 1) {
+  const r = rng(seed);
+  const hide = colour === 'green' ? 0x5c6a4a : 0x77756c;
+  const shade = colour === 'green' ? 0x2e3a26 : 0x3e3c38;
+  const skin = ps1Lambert({ color: hide });
+  const dark = ps1Lambert({ color: shade });
+  const mottle = ps1Lambert({ color: new THREE.Color(hide).lerp(new THREE.Color(shade), 0.45) });
+  const mouth = ps1Basic({ color: 0x3a0a08 });
+  const tooth = ps1Lambert({ color: 0xd8ccb0 });
+  const iron = ps1Lambert({ color: 0x2c2a28 });
+  const eyes = ps1Basic({ color: 0xd8c860 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.15;
+  g.add(body);
+  const blob = (parent, mat, x, y, z, sx, sy, sz, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.z = rz;
+    parent.add(m);
+    return m;
+  };
+  // a deep chest that drops low, a thin waist tucked up high, narrow haunches
+  blob(body, skin, 0.06, -0.014, 0, 0.066, 0.07, 0.046, 0.25);
+  blob(body, skin, -0.03, 0.014, 0, 0.065, 0.03, 0.03, 0.1);
+  blob(body, skin, -0.09, 0.008, 0, 0.048, 0.046, 0.038, -0.2);
+  // ribs showing through the hide, and a faint mottling
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05 - i * 0.008, 0.003), mottle);
+      rib.position.set(0.062 - i * 0.02, -0.012 + i * 0.006, sd * (0.044 - i * 0.004));
+      rib.rotation.z = -0.25;
+      body.add(rib);
+    }
+    for (let i = 0; i < 3; i++) blob(body, mottle, -0.1 + r() * 0.17, 0.012 + r() * 0.02, sd * (0.03 + r() * 0.005), 0.012 + r() * 0.008, 0.008, 0.006);
+  }
+  // hackles: a ridge of bristles down the spine, raised when it's angry
+  const hackles = new THREE.Group();
+  hackles.position.y = 0.04;
+  body.add(hackles);
+  for (let i = 0; i < 9; i++) {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 3), dark);
+    h.position.set(0.08 - i * 0.02, 0.012 + (i < 4 ? 0.012 : 0), 0);
+    h.rotation.z = 0.5;
+    hackles.add(h);
+  }
+  // the neck reaches up and forward from the chest
+  const neck = new THREE.Group();
+  neck.position.set(0.1, 0.02, 0);
+  body.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.085, 6), skin);
+  neckMesh.position.set(0.018, 0.034, 0);
+  neckMesh.rotation.z = -0.5;
+  neck.add(neckMesh);
+  // a spiked iron collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.006, 4, 10), iron);
+  collar.position.set(0.012, 0.018, 0);
+  collar.rotation.set(0, Math.PI / 2, -0.7);
+  neck.add(collar);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.016, 3), iron);
+    const out = new THREE.Vector3(Math.sin(a) * 0.4, Math.cos(a), Math.sin(a)).normalize();
+    sp.position.set(0.012 + out.x * 0.03, 0.018 + out.y * 0.03 * 0.75, out.z * 0.03);
+    sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+    neck.add(sp);
+  }
+  // the head: a narrow skull and a long, lean muzzle
+  const head = new THREE.Group();
+  head.position.set(0.04, 0.074, 0);
+  neck.add(head);
+  blob(head, skin, 0, 0, 0, 0.034, 0.03, 0.03);
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.026), skin);
+  muzzle.position.set(0.05, -0.006, 0);
+  muzzle.rotation.z = -0.12;
+  head.add(muzzle);
+  const nose = blob(head, ps1Basic({ color: 0x141010 }), 0.088, -0.009, 0, 0.008, 0.007, 0.009);
+  nose.name = 'nose';
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.05), dark);
+  brow.position.set(0.012, 0.018, 0);
+  brow.rotation.z = -0.25;
+  head.add(brow);
+  for (const sd of [-1, 1]) {
+    const eye = blob(head, eyes, 0.024, 0.008, sd * 0.019, 0.006, 0.005, 0.005);
+    eye.name = 'eye';
+    // upper fangs along the muzzle
+    for (let i = 0; i < 3; i++) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.012, 3), tooth);
+      fang.position.set(0.035 + i * 0.016, -0.02, sd * 0.01);
+      fang.rotation.z = Math.PI;
+      head.add(fang);
+    }
+  }
+  // tall, pointed ears
+  const ears = [];
+  for (const sd of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(-0.01, 0.022, sd * 0.016);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.052, 4), skin);
+    cone.position.y = 0.024;
+    cone.scale.z = 0.4;
+    ear.add(cone);
+    ear.rotation.x = sd * 0.25;
+    ear.rotation.z = 0.2;
+    head.add(ear);
+    ears.push(ear);
+  }
+  // the lower jaw, hinged, with its own teeth and a dark wet mouth
+  const jaw = new THREE.Group();
+  jaw.position.set(0.012, -0.016, 0);
+  head.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.022), skin);
+  jawMesh.position.set(0.035, -0.006, 0);
+  jaw.add(jawMesh);
+  const gullet = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.016), mouth);
+  gullet.position.set(0.035, 0.001, 0);
+  jaw.add(gullet);
+  for (let i = 0; i < 4; i++) {
+    for (const sd of [-1, 1]) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.0028, 0.01, 3), tooth);
+      t.position.set(0.018 + i * 0.015, 0.004, sd * 0.009);
+      jaw.add(t);
+    }
+  }
+  // long thin legs: thigh and shin, with dark paws and claws
+  const legs = [];
+  for (const [x, sd] of [[0.075, -1], [0.075, 1], [-0.095, -1], [-0.095, 1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.13, sd * 0.03);
+    g.add(hip);
+    const front = x > 0;
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(front ? 0.011 : 0.016, 0.008, 0.075, 5), skin);
+    thigh.position.y = -0.036;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.072;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.005, 0.065, 5), skin);
+    shin.position.y = -0.03;
+    knee.add(shin);
+    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.014), dark);
+    paw.position.set(0.006, -0.062, 0);
+    knee.add(paw);
+    legs.push({ hip, knee, front });
+  }
+  // a long whip of a tail
+  const tail = [];
+  let parent = body;
+  let at = new THREE.Vector3(-0.13, 0.01, 0);
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Group();
+    seg.position.copy(at);
+    parent.add(seg);
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.004 - i * 0.0005, 0.006 - i * 0.0007, 0.04, 4), i === 4 ? dark : skin);
+    bone.rotation.z = Math.PI / 2;
+    bone.position.x = -0.02;
+    seg.add(bone);
+    seg.rotation.z = i === 0 ? 0.5 : 0.12;
+    tail.push(seg);
+    parent = seg;
+    at = new THREE.Vector3(-0.04, 0, 0);
+  }
+  g.userData = { body, neck, head, jaw, ears, eyes, legs, tail, hackles };
+  return g;
+}
+
+/** A rift into Hell: a jagged black crack in the ground, glowing red-hot at its edges. */
+export function makeRift() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = (i % 2 ? 0.09 : 0.14) * (0.85 + 0.3 * Math.abs(Math.sin(i * 2.3)));
+    const p = [Math.cos(a) * r * 1.3, Math.sin(a) * r];
+    if (i === 0) shape.moveTo(...p);
+    else shape.lineTo(...p);
+  }
+  const glow = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0xff4a10, transparent: true, opacity: 1 }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.scale.setScalar(1.25);
+  g.add(glow);
+  const pit = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0x0a0202 }));
+  pit.rotation.x = -Math.PI / 2;
+  pit.position.y = 0.002;
+  g.add(pit);
+  g.userData = { glow, pit };
+  return g;
+}
+
+/**
+ * A skeleton's torch: a crooked stick with a head of pitch-soaked rags, burning. Origin at the
+ * grip (a third of the way up), the stick rising along +y. userData: flame (to flicker), head.
+ */
+export function makeTorch() {
+  const g = new THREE.Group();
+  const wood = ps1Lambert({ color: 0x3a2614 });
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.17, 5), wood);
+  stick.position.y = 0.03;
+  stick.rotation.z = 0.06;
+  g.add(stick);
+  const head = new THREE.Group();
+  head.position.y = 0.12;
+  const rags = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.009, 0.034, 6), ps1Lambert({ color: 0x241810 }));
+  head.add(rags);
+  for (const y of [-0.01, 0.006]) {
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 3, 7), ps1Lambert({ color: 0x4a3420 }));
+    wrap.rotation.x = Math.PI / 2;
+    wrap.position.y = y;
+    head.add(wrap);
+  }
+  const embers = new THREE.Mesh(new THREE.SphereGeometry(0.011, 5, 3), ps1Basic({ color: 0xff7018 }));
+  embers.position.y = 0.016;
+  embers.scale.set(1, 0.5, 1);
+  head.add(embers);
+  g.add(head);
+  const flame = makeFlame();
+  flame.scale.setScalar(2.4);
+  flame.position.y = 0.135;
+  g.add(flame);
+  g.userData = { flame, head, embers };
+  return g;
+}
+
+/**
+ * A small hand mirror: a round glass in a dark bronze rim with a short handle, lying face up.
+ * userData.glint: a star of light that flashes on the glass.
+ */
+export function makeMirror() {
+  const g = new THREE.Group();
+  const bronze = ps1Phong({ color: 0x6a4a20, specular: 0xd0a060, shininess: 40 });
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 12), bronze);
+  g.add(rim);
+  const glass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.03, 12),
+    ps1Phong({ color: 0x9ab0c0, specular: 0xffffff, shininess: 120, emissive: new THREE.Color(0x1a2430) }),
+  );
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.y = 0.0045;
+  g.add(glass);
+  // a pale reflected sky, and a darker smudge of age
+  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.012, 6), ps1Basic({ color: 0xd8e4ec, transparent: true, opacity: 0.6 }));
+  sheen.rotation.x = -Math.PI / 2;
+  sheen.position.set(-0.01, 0.005, -0.008);
+  sheen.scale.set(1.4, 0.6, 1);
+  g.add(sheen);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.045), bronze);
+  handle.position.z = 0.055;
+  g.add(handle);
+  const glint = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: flameTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  glint.position.set(0.008, 0.02, -0.006);
+  glint.visible = false;
+  g.add(glint);
+  g.userData.glint = glint;
+  return g;
+}
+
+/**
+ * A mushroom risen from a poop in the dark: a thick cream stem, a broad brown dome of a cap
+ * overhanging dark gills, pale flecks on it, and a faint cold glow. Origin at the foot of the stem.
+ */
+export function makeMushroom(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const cream = ps1Lambert({ color: 0xe8dcc0, emissive: new THREE.Color(0x1c2214), flatShading: false });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.07, 8), cream);
+  stem.position.y = 0.035;
+  stem.rotation.z = (r() - 0.5) * 0.3;
+  g.add(stem);
+  // a ring (the skirt) round the stem below the cap
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.006, 8), cream);
+  ring.position.y = 0.055;
+  g.add(ring);
+  const capMat = ps1Lambert({ color: new THREE.Color(0xa87840).lerp(new THREE.Color(0x8a5a30), r()), emissive: new THREE.Color(0x16140c) });
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.position.y = 0.066;
+  cap.scale.set(1, 0.68 + r() * 0.15, 1);
+  cap.rotation.z = (r() - 0.5) * 0.25;
+  g.add(cap);
+  // the dark gills underneath, and the rim of the cap
+  const gills = new THREE.Mesh(new THREE.CircleGeometry(0.049, 12), ps1Basic({ color: 0x3a2a1c, side: THREE.DoubleSide }));
+  gills.rotation.x = Math.PI / 2;
+  gills.position.y = 0.0655;
+  g.add(gills);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.004, 4, 14), capMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.066;
+  g.add(rim);
+  const fleck = ps1Basic({ color: 0xf0e6d0 });
+  for (let i = 0; i < 7; i++) {
+    const a = r() * Math.PI * 2;
+    const v = 0.35 + r() * 0.9;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.005 + r() * 0.003, 4, 3), fleck);
+    d.position.set(Math.cos(a) * Math.cos(v) * 0.05, Math.sin(v) * 0.05, Math.sin(a) * Math.cos(v) * 0.05);
+    d.scale.set(1, 0.4, 1);
+    cap.add(d);
+  }
+  return g;
+}
+
+/** A pale, dusty moth: a furry body and two broad wings (userData.wings: [{ wing, s }]). */
+export function makeMoth() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), ps1Lambert({ color: 0x9a8a6a }));
+  body.scale.set(1.8, 0.9, 0.9);
+  g.add(body);
+  const wingMat = ps1Lambert({ color: 0xd8ccb0, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.CircleGeometry(0.022, 5), wingMat);
+    wing.geometry.translate(0, 0.02, 0); // hinged at the body: rotation.x = side * angle spreads it
+    wing.position.set(0.002, 0.004, 0);
+    wing.scale.set(1, 0.8, 1);
+    wing.rotation.x = s * 1.2;
+    g.add(wing);
+    wings.push({ wing, s });
+  }
+  g.userData.wings = wings;
+  return g;
+}
+
+/** A splinter of broken board. */
+export function makeSplinter(seed = 1) {
+  const r = rng(seed);
+  const m = materials();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.02 + r() * 0.05, 0.008, 0.012 + r() * 0.02), m.wood);
+  return mesh;
+}
