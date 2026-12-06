@@ -1028,6 +1028,87 @@ export function pluck() {
   tone(t + 0.08, 0.06, { freq: 600, endFreq: 1100, gain: 0.2 });
 }
 
+/**
+ * One sung note, answering the bell: a pure, bell-pitched tone; a long one swells and trembles.
+ * choir: sung by the heavenly choir instead.
+ */
+export function note(long = false, choir = false) {
+  if (!ready()) return;
+  if (choir) return choirChord(long ? 0.8 : 0.22, 1);
+  const t = ctx.currentTime;
+  const dur = long ? 0.8 : 0.18;
+  const f = 1240 / 2; // an octave under the bell
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * 0.98, t);
+  o.frequency.linearRampToValueAtTime(f, t + 0.04);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 6;
+  const vg = ctx.createGain();
+  vg.gain.value = long ? f * 0.012 : 0;
+  vib.connect(vg).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.14, t + (long ? 0.12 : 0.02));
+  g.gain.setValueAtTime(0.14, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + dur + 0.05);
+  vib.stop(t + dur + 0.05);
+}
+
+function choirChord(seconds, strength) {
+  const t = ctx.currentTime;
+  const root = 311; // E flat
+  // a major chord spread over two octaves, each voice two slightly detuned singers
+  for (const semis of [0, 4, 7, 12, 16, 19]) {
+    const f = root * Math.pow(2, semis / 12);
+    for (const detune of [-6, 7]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = detune;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 4.5 + Math.random();
+      const vg = ctx.createGain();
+      vg.gain.value = f * 0.006;
+      vib.connect(vg).connect(o.frequency);
+      // an "ah" vowel: two formants
+      const f1 = ctx.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.frequency.value = 800;
+      f1.Q.value = 3;
+      const f2 = ctx.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.frequency.value = 1150;
+      f2.Q.value = 4;
+      const g = ctx.createGain();
+      const peak = 0.035 * strength;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + Math.min(0.4, seconds * 0.4));
+      g.gain.setValueAtTime(peak, t + seconds * 0.75);
+      g.gain.linearRampToValueAtTime(0.0001, t + seconds + 0.3);
+      o.connect(f1).connect(g);
+      o.connect(f2).connect(g);
+      g.connect(master);
+      o.start(t);
+      vib.start(t);
+      o.stop(t + seconds + 0.4);
+      vib.stop(t + seconds + 0.4);
+    }
+  }
+  // and a shimmer above it
+  for (let i = 0; i < 6; i++) tone(t + i * (seconds / 6), 0.5, { freq: 2490 * (1 + (i % 3) * 0.25), gain: 0.02 });
+}
+
+/** The heavenly choir: many voices swelling into a chord. */
+export function choir(seconds = 2) {
+  if (!ready()) return;
+  choirChord(seconds, 1.2);
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

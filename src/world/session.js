@@ -52,6 +52,7 @@ import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.j
 import { StrawFire } from './fire.js';
 import { LitSpace } from './light.js';
 import { tendPoop } from './mushrooms.js';
+import { BellSong } from './song.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -139,6 +140,7 @@ export class Session {
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
+    this.song = new BellSong(this);
     if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
@@ -2149,6 +2151,18 @@ export class Session {
         t.form = t.form ? `ember-skinned ${t.form}` : 'ember-skinned';
         this.events.dispatchEvent({ type: 'ember' });
       },
+      /** The heavenly choir: a ring of pale gold light floats over its head. */
+      giveHalo: () => {
+        if (beest.halo) return;
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(0.03, 0.004, 4, 16),
+          new THREE.MeshBasicMaterial({ color: 0xffe8a0, transparent: true, opacity: 0.9 }),
+        );
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(-0.005, 0.06, 0);
+        parts.skull.add(halo);
+        beest.halo = halo;
+      },
       /** Out goes the sticky tongue at prey: { live } a flying thing, { food } a dead one, or a flick. */
       shootTongue: (prey) => {
         const tg = beest.evolved?.tongue;
@@ -2636,13 +2650,18 @@ export class Session {
             beest.peck = 1;
             sfx.bonk(0.5);
           }
-          // an evolved singer lifts its head now and then and warbles
-          if (beest.evolved?.sings && beest.singing <= 0) {
+          // playing the bell's game: it stays put, facing you
+          if (['singing', 'waiting'].includes(this.song.state)) beest.hopIn = Math.max(beest.hopIn, 0.5);
+          // an evolved singer (or one with the heavenly choir) lifts its head now and then and sings
+          if ((beest.evolved?.sings || t.choir) && beest.singing <= 0 && this.song.state !== 'singing') {
             beest.songIn = (beest.songIn ?? 4) - dt;
             if (beest.songIn <= 0) {
               const r = tuning.evolve.songEverySec;
               beest.songIn = r[0] + Math.random() * (r[1] - r[0]);
-              beest.singing = sfx.warble(beest.evolved.bloom) ?? 1.2;
+              if (t.choir) {
+                sfx.choir(2);
+                beest.singing = 2;
+              } else beest.singing = sfx.warble(beest.evolved.bloom) ?? 1.2;
               beest.lookAt = beest.singing;
             }
           }
@@ -2910,6 +2929,10 @@ export class Session {
             const fwd = new THREE.Vector3(Math.cos(beest.heading), 0, -Math.sin(beest.heading));
             this.fire.throwEmber(m, fwd.multiplyScalar(0.35 + Math.random() * 0.2).add(new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.5, 0)));
           }
+        }
+        if (beest.halo) {
+          beest.halo.position.y = 0.06 + 0.005 * Math.sin(beest.t * 1.7);
+          beest.halo.material.opacity = 0.7 + 0.25 * Math.sin(beest.t * 2.3);
         }
         // a frog-tongued beest's throat sac: it breathes in and out, and now and then swells
         // up for a croak
@@ -3268,6 +3291,7 @@ export class Session {
   callBeest(at) {
     const b = this.beest;
     if (!b || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    if (['singing', 'waiting'].includes(this.song.state)) return; // busy with the game
     b.called = { at: at.clone(), left: tuning.bell.callSec };
     b.lookAt = 0.6;
   }
@@ -3506,6 +3530,7 @@ export class Session {
     updateWares(this, realDt, dt);
     this.fire.update(realDt, dt);
     this.light.update(realDt, dt);
+    this.song.update();
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     this.lock.update(realDt);

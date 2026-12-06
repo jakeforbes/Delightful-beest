@@ -250,6 +250,24 @@ export const tuning = {
     callSec: 5, // game time the beest keeps heading for where the bell rang
   },
 
+  song: {
+    // The bell's secret game (real time: it's a rhythm). See 5.7b.
+    ringsToStart: 5, // rings it must hear before it starts the game
+    musicalPerRing: 0.1, // each ring heard makes it this much more musical (to 1)
+    shortSec: 0.18, // its short note
+    longSec: 0.8, // its long note
+    gapSec: 0.25, // between notes in a group
+    pauseSec: 0.9, // between groups
+    burstGapSec: 0.3, // the player's rings closer than this are one note
+    longRingSec: 0.4, // a note rung (jiggled) this long or longer is a long one
+    pauseHeardSec: 0.7, // quiet this long between the player's notes is a pause
+    answerEndSec: 1.8, // quiet this long and the answer is over
+    waitSec: 10, // no answer in this long: it gives up for now
+    nextSec: 2.5, // before the next pattern (or another try)
+    retrySec: 20, // after giving up, or three wrong answers in a row
+    failsBeforeRest: 3,
+  },
+
   thimble: {
     tapsToSplinter: 3, // taps on a board of the box that break it into splinters
   },

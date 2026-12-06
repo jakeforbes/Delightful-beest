@@ -567,6 +567,32 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
   air like a fly. More on light later.
 
+#### The bell's song (a secret)
+
+- Every ring of the bell the beest hears makes it a little more **musical** (trait, by
+  `song.musicalPerRing`, up to 1); once it's a little musical, it sings a note back after a
+  ring.
+- After `song.ringsToStart` rings, when it's idle and not hungry, it starts a game of copying:
+  it faces you and sings a pattern of short and long notes (golden motes rising from its beak),
+  then looks up at you, waiting. Answer with the bell:
+  - a **short ring** is one strike (a tap on the bell);
+  - a **long ring** is the held bell jiggled for at least `song.longRingSec` (strikes closer
+    than `song.burstGapSec` run together into one note);
+  - a **pause** is the bell quiet for `song.pauseHeardSec` or more between notes; and when it's
+    been quiet for `song.answerEndSec`, the answer is over.
+- The three patterns, in order:
+  1. short
+  2. long, pause, short
+  3. long, pause, short short, pause, long
+- Right: a happy double chirp and a bounce, and after `song.nextSec` the next pattern. Wrong: a
+  puzzled squawk and a shake of the head, and it sings the same one again; after
+  `song.failsBeforeRest` wrong answers in a row, or no answer within `song.waitSec`, it rests
+  for `song.retrySec`.
+- All three answered: it gains the **heavenly choir**. A pale gold halo floats over its head,
+  shimmering, and from then on, every `evolve.songEverySec`, it lifts its head and a choir of
+  voices sings through it, swelling into a chord. Its game notes are sung by the choir too.
+- The beest doesn't wander off, or come to the bell's ring, while it's playing.
+
 ### 5.8 Death
 
 On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
@@ -738,6 +764,10 @@ in `src/tuning.js`.
 | `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
 | `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
 | `light.maxReach` | 1.9 | m from the box |
+| `song.ringsToStart` / `.musicalPerRing` | 5 / 0.1 | |
+| `song.shortSec` / `.longSec` / `.gapSec` / `.pauseSec` | 0.18 / 0.8 / 0.25 / 0.9 | Real time: its singing |
+| `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
+| `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
 | `mirror.hiddenAt` / `.stareReach` | 1.45 / 0.3 | m |
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
 | `food.mushroom` | hunger 0.25, plant 0.3 | |

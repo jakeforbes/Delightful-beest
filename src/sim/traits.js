@@ -91,5 +91,7 @@ export function describeTraits(t) {
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
     ...(t.fireproof ? { fireproof: 'yes' } : {}),
     ...(t.cold ? { cold: 'yes' } : {}),
+    ...(t.musical ? { musical: f(t.musical) } : {}),
+    ...(t.choir ? { 'heavenly choir': 'yes' } : {}),
   };
 }

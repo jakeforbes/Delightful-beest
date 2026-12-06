@@ -58,13 +58,15 @@ function spawnBell(s, at) {
     swing: 0,
     lastRing: -Infinity,
     prevVel: new THREE.Vector3(),
-    ring: (strength) => {
+    /** played: struck on purpose (a tap, a jiggle), not just knocked about or picked up. */
+    ring: (strength, played = true) => {
       if (s.time - bell.lastRing < 0.15) return;
       bell.lastRing = s.time;
       bell.swing = Math.min(1, bell.swing + strength);
       sfx.bell(strength);
       const p = body.translation();
       s.callBeest(new THREE.Vector3(p.x, 0, p.z));
+      s.song?.onRing(played);
     },
     onTap: () => {
       const m = body.mass();
@@ -73,14 +75,14 @@ function spawnBell(s, at) {
       bell.ring(0.8);
     },
     onRollMove: (e) => s.nudge(bell, e, 0.9, 1.2),
-    onPick: () => bell.ring(0.25),
+    onPick: () => bell.ring(0.25, false),
     // held up and jiggled, it rings
     onCarry: (e) => {
       const speed = Math.hypot(e.dx, e.dy) / e.cssHeight / (e.dtMs / 1000);
       if (speed > tuning.bell.jiggleRing) bell.ring(Math.min(1, speed / (tuning.bell.jiggleRing * 3)));
     },
     update: (dt) => {
-      s.impactSound(bell, (v) => v > 0.35 && bell.ring(v * 0.5));
+      s.impactSound(bell, (v) => v > 0.35 && bell.ring(v * 0.5, false));
       bell.swing = Math.max(0, bell.swing - dt * 1.5);
       clapper.position.x = Math.sin(s.time * 28) * 0.012 * bell.swing;
     },
