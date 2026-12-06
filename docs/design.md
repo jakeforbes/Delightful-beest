@@ -622,14 +622,14 @@ Then he holds his shears out toward the player, snicking them open and shut, and
 #### The merchant again (5.7c)
 
 `merchant.secondAfterSec` (game time) after the beest's second evolution, once it's calm, the
-merchant comes back. The same bargain, the same lines, though this time he skips asking about
-the beest (he knows it):
+merchant comes back, with another bargain:
 
-> I can selle yow thynges to make it thryve.
-> I axe but a smal prys...
-> A fynger.
+> Ywis, the beest wexeth wel and faire.
+> Peraventure ye wolde chaffare with me?
+> A yifte of greet merveille, in eschaunge for but oon fynger that ye nede nat.
 
-then *Be we acorded?*, and so on as before. If the player agrees, the shears take another
+then *Be we acorded?*, and so on as before (the same lines for the deal, the farewell and the
+curse). If the player agrees, the shears take another
 finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
 before. Poked in the face, he curses and goes, as before. His wares this time:
 

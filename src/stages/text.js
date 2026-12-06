@@ -25,6 +25,13 @@ export const MERCHANT_GREETING = [
   'Be we acorded?',
 ];
 
+// His second visit, after the beest's second evolution (then "Be we acorded?", as before).
+export const MERCHANT_GREETING_2 = [
+  'Ywis, the beest wexeth wel and faire.',
+  'Peraventure ye wolde chaffare with me?',
+  'A yifte of greet merveille, in eschaunge for but oon fynger that ye nede nat.',
+];
+
 export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of my ware.'];
 
 export const MERCHANT_FAREWELL = ['God yeve yow good day.'];

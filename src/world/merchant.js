@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { MERCHANT_GREETING, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
+import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
 import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel } from './models.js';
 
 const WARES = [
@@ -333,8 +333,7 @@ export class MerchantVisit {
         m.position.z = Math.min(this.stopZ, m.position.z + realDt * 1.3);
         if (m.position.z >= this.stopZ) {
           this.setPhase('talk');
-          // the second time he skips asking about the beest: he knows it
-          this.say(this.round === 2 ? MERCHANT_GREETING.slice(1, 4) : MERCHANT_GREETING.slice(0, 5), () => this.offer());
+          this.say(this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
         }
         break;
       case 'offer': {
