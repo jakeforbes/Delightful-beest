@@ -481,7 +481,25 @@ export const tuning = {
     gardenArea: 0.9, // m² of garden grown (cherubs' and the unicorn's), with a unicorn about,
     // and the floor of the box becomes the Fountain of Life
     riseSec: 5, // real time it takes to rise
-    scale: 3, // the spire, its rock and its globe (the pool fills the box floor whatever the scale)
+    scale: 3, // the spire, its rock and its globe, full grown (the pool fills the box floor whatever)
+    // It comes up simple and grows more elaborate as holy things happen (the garden's things:
+    // cherubs, the unicorn, chimes, fruit; never skeletons): at each of these holiness totals,
+    // a stage: 0 a plain stump on its rock; 1 a second tier, ringed; 2 a third, the owl in its
+    // globe and four spouts; 3 a fourth, spiny crockets; 4 a fifth, curling budding branches
+    // from its top; 5 the crescent moon. Its size at each stage (of scale):
+    stageAt: [0, 3, 7, 12, 18, 25],
+    stageSize: [0.4, 0.52, 0.64, 0.76, 0.9, 1],
+    stageTiers: [1, 2, 3, 4, 5, 5],
+    holyCherub: 1, // a cherub comes
+    holyGarden: 2, // a cherub's garden grown
+    holyUnicorn: 0.5, // the unicorn settles to graze
+    holyPatch: 0.3, // a patch of garden in the unicorn's hoofprints
+    holyChime: 0.5, // the bell rung
+    holyFruit: 1, // an apple eaten to the core, or falling from a tree
+    holyTree: 2, // an apple tree sprouting
+    holySong: 1, // the beest singing
+    holyWadeSec: 0.1, // each second (game time) the beest wades in its pool
+    holyChoir: 3, // the beest gaining the heavenly choir
     zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
     heals: 0.03, // injury healed a second (game time), standing in its pool
     calms: 0.02, // and toward content

@@ -596,9 +596,27 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - **The Fountain of Life:** with the unicorn about and `fountain.gardenArea` of garden grown
     (the cherubs' and the unicorn's together), the floor of the box gives way, over
     `fountain.riseSec`: the straw sinks away (loose tufts in the box with it), water wells up to
-    fill the box, and out of it rises the Fountain of Life of Bosch's Paradise panel, towering
-    over the box (`fountain.scale` times the size of its first model; the yard view pulls back by
-    `fountain.zoomOut` to take in its top): a slender rose-pink spire, Gothic and half grown, in tiers ringed and set with spiny crockets, on a
+    fill the box, and out of it rises the Fountain of Life of Bosch's Paradise panel.
+  - **It grows with holiness.** It comes up simple, a plain rose stump on its dark rock with a
+    smooth globe at its foot and a little water trickling over its top, and grows more
+    elaborate as holy things happen: the garden's things (cherubs, the unicorn, chimes, fruit;
+    never skeletons). Each adds holiness: a cherub coming (`fountain.holyCherub`), a cherub's
+    garden grown (`.holyGarden`), the unicorn settling to graze (`.holyUnicorn`), each patch in
+    its hoofprints (`.holyPatch`), the bell rung (`.holyChime`), an apple eaten to the core or
+    falling from a tree (`.holyFruit`), an apple tree sprouting (`.holyTree`), the beest singing
+    (`.holySong`), wading in the pool (`.holyWadeSec` a second), gaining the heavenly choir
+    (`.holyChoir`). At each total in `fountain.stageAt` it grows a stage, with two chimes and a
+    shimmer of pale light (and the choir, at the last), swelling to `fountain.stageSize` of
+    its full size (`fountain.scale` times its first model; the yard view pulls back up to
+    `fountain.zoomOut` to take in its top, as tall as it's grown), its shaft `fountain.stageTiers`
+    tiers high:
+    0. a plain stump on its rock, water trickling over its top;
+    1. a second tier, and carved rings round them;
+    2. a third, the dark round hole in its globe with the owl looking out, and four spouts;
+    3. a fourth, and spiny crockets up the shaft;
+    4. a fifth, and curling budding branches from its top;
+    5. the crescent moon among them.
+  - Full grown, it's a slender rose-pink spire, Gothic and half grown, in tiers ringed and set with spiny crockets, on a
     dark blue rock; at its foot a hollow pink globe with a dark round hole, an owl looking out
     of it (it blinks, and turns its head); from its top, curling budding branches round a
     crescent moon. Water jets from four spouts and arcs into the pool, which ripples, with a
@@ -992,7 +1010,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1247,7 +1265,13 @@ in `src/tuning.js`.
 | `unicorn.wanderChance` | 0.6 | |
 | `fountain.gardenArea` | 0.9 | m² |
 | `fountain.riseSec` | 5 | Real time |
-| `fountain.scale` / `.zoomOut` | 3 / 0.2 | The spire, rock and globe; the pool fills the box |
+| `fountain.scale` / `.zoomOut` | 3 / 0.2 | Full grown: the spire, rock and globe; the pool fills the box |
+| `fountain.stageAt` | 0, 3, 7, 12, 18, 25 | Holiness |
+| `fountain.stageSize` | 0.4, 0.52, 0.64, 0.76, 0.9, 1 | Of `fountain.scale` |
+| `fountain.stageTiers` | 1, 2, 3, 4, 5, 5 | |
+| `fountain.holyCherub` / `.holyGarden` / `.holyUnicorn` / `.holyPatch` | 1 / 2 / 0.5 / 0.3 | |
+| `fountain.holyChime` / `.holyFruit` / `.holyTree` | 0.5 / 1 / 2 | |
+| `fountain.holySong` / `.holyWadeSec` / `.holyChoir` | 1 / 0.1 / 3 | Wading per second, game time |
 | `fountain.heals` / `.calms` | 0.03 / 0.02 | Per second, game time |
 | `frog.summonAt` | 5 | Flies |
 | `frog.smallSize` / `.size` / `.nunSize` | 0.9 / 1.6 / 1.85 | |

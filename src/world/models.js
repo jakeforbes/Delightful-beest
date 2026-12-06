@@ -3122,16 +3122,20 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
   base.scale.set(1.2, 0.5, 1);
   base.position.y = level - 0.005;
   g.add(base);
+  base.userData.grow = { stage: 0 };
   // the hollow globe, and the owl in its hole
   const globe = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 9), pink);
   globe.position.y = level + 0.085;
   g.add(globe);
+  globe.userData.grow = { stage: 0 };
   const hole = new THREE.Mesh(new THREE.CircleGeometry(0.034, 12), ps1Basic({ color: 0x0c0606 }));
   hole.position.set(0, level + 0.08, 0.0745);
   g.add(hole);
+  hole.userData.grow = { stage: 2 };
   const owl = new THREE.Group();
   owl.position.set(0, level + 0.075, 0.06);
   g.add(owl);
+  owl.userData.grow = { stage: 2 };
   const owlBody = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 5), ps1Lambert({ color: 0x6a5038 }));
   owlBody.scale.set(1, 1.15, 0.8);
   owl.add(owlBody);
@@ -3162,21 +3166,25 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
     [0.01, 0.065],
   ];
   const spouts = [];
+  const tierTops = []; // the top of each tier (before scaling, about the water)
   for (const [i, [r, h]] of tiers.entries()) {
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, h, 6), i % 2 ? deep : pink);
     seg.position.y = y + h / 2;
     seg.rotation.y = i * 0.4;
     g.add(seg);
+    seg.userData.grow = { stage: 0, tier: i };
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.05, 0.004, 3, 8), deep);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = y + h;
     g.add(ring);
+    ring.userData.grow = { stage: 1, tier: i };
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + i * 0.6;
       const crocket = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 3), pink);
       crocket.position.set(Math.cos(a) * r, y + h * 0.6, Math.sin(a) * r);
       crocket.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
       g.add(crocket);
+      crocket.userData.grow = { stage: 3, tier: i };
     }
     // little spouts at the second tier, where the water jets out
     if (i === 1) {
@@ -3186,10 +3194,12 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
         spout.position.set(Math.cos(a) * (r + 0.008), y + h * 0.5, Math.sin(a) * (r + 0.008));
         spout.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
         g.add(spout);
+        spout.userData.grow = { stage: 2, tier: i };
         spouts.push({ at: new THREE.Vector3(Math.cos(a) * (r + 0.02), y + h * 0.5, Math.sin(a) * (r + 0.02)), dir: new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)) });
       }
     }
     y += h;
+    tierTops.push(y - level);
   }
   // from its top, curling branches, budding, round a crescent moon
   for (let k = 0; k < 5; k++) {
@@ -3204,6 +3214,7 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
       b.position.copy(mid);
       b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       parent.add(b);
+      b.userData.grow = { stage: 4 };
       at = at.clone().addScaledVector(dir, len);
       // curling outward and down
       dir = new THREE.Vector3(dir.x * 1.25, dir.y - 0.35, dir.z * 1.25).normalize();
@@ -3211,11 +3222,13 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
     const bud = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x9ac070 }));
     bud.position.copy(at);
     g.add(bud);
+    bud.userData.grow = { stage: 4 };
   }
   const moon = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0045, 4, 10, Math.PI * 1.2), ps1Phong({ color: 0xe8d070, specular: 0xffffff, shininess: 60 }));
   moon.position.y = y + 0.03;
   moon.rotation.z = Math.PI * 0.9;
   g.add(moon);
+  moon.userData.grow = { stage: 5 };
   // all but the pool and its rim scaled up together, about the water's surface
   const spire = new THREE.Group();
   spire.position.y = level;
@@ -3228,12 +3241,8 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
     spire.add(c);
   }
   g.add(spire);
-  for (const sp of spouts) {
-    sp.at.y -= level;
-    sp.at.multiplyScalar(scale);
-    sp.at.y += level;
-  }
-  g.userData = { spouts, owlEyes, owl, pool, top: level + (y - level) * scale, scale };
+  for (const sp of spouts) sp.at.y -= level; // (in the spire's own frame, which grows)
+  g.userData = { spouts, owlEyes, owl, pool, top: level + (y - level) * scale, scale, spire, tierTops };
   return g;
 }
 

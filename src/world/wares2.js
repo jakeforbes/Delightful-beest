@@ -77,7 +77,10 @@ export function spawnApple(s, at) {
       return true;
     },
     // the last bite: the core is left lying where the apple was
-    afterEaten: () => s.afterDelay(0.4, () => spawnCore(s, apple.lastAt ?? s.beest.mouth())),
+    afterEaten: () => {
+      s.fountain?.bless(tuning.fountain.holyFruit); // fruit: holy (5.6, the fountain)
+      s.afterDelay(0.4, () => spawnCore(s, apple.lastAt ?? s.beest.mouth()));
+    },
     update: () => {},
   };
   s.holdable(apple, 0.12);
@@ -165,6 +168,7 @@ function plantTree(s, at) {
   sapling.scale.setScalar(0.5);
   s.scene.add(sapling);
   s.wares2.trees.push({ mesh, sapling, at, t: 0, appleIn: tuning.apple.fruitEverySec });
+  s.fountain?.bless(tuning.fountain.holyTree);
   s.dustPuff(new THREE.Vector3(at.x, y + 0.02, at.z), false, 5);
   sfx.chime(0.4);
 }
@@ -197,6 +201,7 @@ function updateTrees(s, dt, gameDt) {
       const a = Math.random() * Math.PI * 2;
       spawnApple(s, new THREE.Vector3(tree.at.x + Math.cos(a) * 0.06, 0.3, tree.at.z + Math.sin(a) * 0.06));
       sfx.rustle(0.6);
+      s.fountain?.bless(tuning.fountain.holyFruit);
     }
   }
 }

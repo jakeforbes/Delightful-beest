@@ -65,6 +65,7 @@ function spawnBell(s, at) {
       bell.lastRing = s.time;
       bell.swing = Math.min(1, bell.swing + strength);
       sfx.bell(strength);
+      if (played) s.fountain?.bless(tuning.fountain.holyChime); // a chime: holy (5.6, the fountain)
       const p = body.translation();
       s.callBeest(new THREE.Vector3(p.x, 0, p.z));
       s.song?.onRing(played);
