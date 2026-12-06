@@ -1,0 +1,32 @@
+// Bosch's lines. Keep them exactly as written in docs/design.md.
+
+export const GIFT_LINES = [
+  'Be nat aferd.',
+  'This boxe conteyneth a thyng of greet merveille.',
+  '‘Tis a litel beest for thee to kepe.',
+  'Cherisse it with love, and it wol love thee ayeyn.',
+  'Wel mote thou be a bettre maister than I.',
+];
+
+export const DEATH_LINES = [
+  'The beest is deed by thyn hond.',
+  'Bettre mote it fare in that other world.',
+  'God yeve thee good day.',
+];
+
+// The merchant's lines. Keep them exactly as written in docs/design.md.
+
+export const MERCHANT_GREETING = [
+  'Is that a beest that ye han?',
+  'I can selle yow thynges to make it thryve.',
+  'I axe but a smal prys...',
+  'A fynger.',
+  'Ye nede but oon. So manye ye han to spare.',
+  'Be we acorded?',
+];
+
+export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of my ware.'];
+
+export const MERCHANT_FAREWELL = ['God yeve yow good day.'];
+
+export const MERCHANT_CURSE = ['Thou horeson! The devel fecche thy beest!'];
