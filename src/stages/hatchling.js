@@ -1,0 +1,103 @@
+// Stage 4: the hatchling. See 5.4 and 5.5 in docs/design.md.
+//
+// The beest's look and behaviour come from its traits, worked out from the egg
+// (src/sim/traits.js). A beest too weak to walk, or a stillbirth, ends the run.
+// Hunger, feeding, skeletons and evolution; after the first evolution the merchant
+// comes (src/stages/merchant.js).
+
+import { TRAIT_PRESETS, describeTraits } from '../sim/traits.js';
+import { tuning } from '../tuning.js';
+
+export const hatchling = {
+  enter(game, opts = {}) {
+    if (!opts.keepSession) {
+      const preset = new URLSearchParams(location.search).get('traits');
+      const traits = opts.traits ?? TRAIT_PRESETS[preset] ?? TRAIT_PRESETS.healthy;
+      game.newSession('opened');
+      game.session.hatchAtOnce(traits);
+    }
+    const s = game.session;
+    const anyDown = Object.values(s.openSides).some(Boolean);
+    s.setCamera(anyDown ? 'yard' : 'hatchling', opts.keepSession ? 2 : 0);
+    s.yardView = anyDown; // the yard view follows the lit space out
+    game.gestures.enabled = true;
+    this.onDead = (ev) => game.goto('death', { how: ev.how });
+    // Once a wall is down, pull back to show the dark around the box.
+    this.onWall = () => {
+      s.setCamera('yard', 2.5);
+      s.yardView = true;
+    };
+    s.events.addEventListener('beestDead', this.onDead);
+    s.events.addEventListener('wallFalling', this.onWall);
+  },
+  /** The merchant comes once, a little while after the beest first evolves (5.7b). */
+  update(game, dt) {
+    const s = game.session;
+    const b = s.beest;
+    if (!b?.evolved || b.state === 'evolving') return;
+    const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
+    if (!s.merchantCame) {
+      s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
+      if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true, round: 1 });
+      return;
+    }
+    // and again, about a minute after the second evolution
+    if (b.evolved2 && !s.merchantCame2) {
+      s.sinceEvolved2 = (s.sinceEvolved2 ?? 0) + dt;
+      if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
+    }
+  },
+  exit(game) {
+    game.session.yardView = false;
+    game.session.events.removeEventListener('beestDead', this.onDead);
+    game.session.events.removeEventListener('wallFalling', this.onWall);
+  },
+  meters(game) {
+    const s = game.session;
+    const b = s.beest;
+    return {
+      beest: b ? (b.hop ? 'hopping' : b.state) : s.traits?.stillborn ? 'stillborn' : '-',
+      ...(b?.evolved2 ? { 'form 2': `${b.evolved2.name} (${b.evolved2.path}, fights: ${b.evolved2.fights})` } : b?.evolved ? { 'meals to evolve again': Math.max(0, tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals - b.belly.meals) } : {}),
+      ...(b?.evolved ? { form: b.evolved.name, 'evo health': b.evolved.health.toFixed(2), ...(b.evolved.uneven.length ? { misgrowth: b.evolved.uneven.join(', ') } : {}) } : b ? { 'meals to evolve': Math.max(0, tuning.evolve.afterMeals - b.belly.meals) } : {}),
+      'in the dark': b ? `${b.darkness.toFixed(1)}s` : '-',
+      walls: Object.entries(s.walls)
+        .map(([k, w]) => `${k[0]}${w.fallen ? '_' : w.taps}`)
+        .join(' '),
+      ...(b ? b.belly.meters() : {}),
+      ...(b?.eating ? { eating: b.eating.kind } : {}),
+      ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
+      flies: s.flies?.length ?? 0,
+      ...(s.horde ? s.horde.meters() : {}),
+      ...(b?.injury ? { injury: b.injury.toFixed(2) } : {}),
+      seed: s.secret.found ? (s.seed?.gone ? 'planted' : 'found') : s.flattened ? `hidden (${s.secret.rubs}/${tuning.seed.rubsToFind})` : 'hidden',
+      ...([...(s.poops ?? [])].some((p) => p.planted) ? { plant: [...s.poops].filter((p) => p.planted).map((p) => p.planted.stage).join(', ') } : {}),
+      ...(b?.welts ? { welts: b.welts } : {}),
+      ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
+      ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),
+      merchant: s.merchantDeal ?? (b?.evolved ? `in ${Math.max(0, tuning.merchant.afterEvolveSec - (s.sinceEvolved ?? 0)).toFixed(0)}s` : 'after evolving'),
+      ...(s.fingersLost ? { 'fingers lost': s.fingersLost } : {}),
+      ...(s.thimble ? { thimble: 'on' } : {}),
+      ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
+      ...s.fire.meters(),
+      ...s.song.meters(),
+      ...s.cherubs.meters(),
+      ...s.decay.meters(),
+      ...s.roaches.meters(),
+      ...s.shrine.meters(),
+      ...(s.wares2.holes.length ? { holes: s.wares2.holes.map((h) => (h.open ? 'open' : `${h.digs}/${tuning.shovel.digsToOpen}`)).join(', ') } : {}),
+      ...(s.wares2.lizards.length ? { lizards: s.wares2.lizards.length } : {}),
+      ...(s.wares2.trees.length ? { 'apple trees': s.wares2.trees.length } : {}),
+      ...((s.wares ?? []).some((w) => w.kind === 'kettle') ? { kettle: (() => { const k = s.wares.find((w) => w.kind === 'kettle'); return `${k.raw.length} raw, ${k.stew} stew, heat ${k.heat.toFixed(1)}`; })() } : {}),
+      ...(b?.growth ? { grown: `+${Math.round(b.growth * 100)}%${b.hat ? ', kettle hat' : ''}` } : {}),
+      ...(b?.traits?.reptile ? { reptile: 'yes' } : {}),
+      ...(s.light.extended > 0.01 ? { 'lit space': `+${(s.light.extended * 100).toFixed(0)}%` } : {}),
+      mirror: s.light.mirror ? (s.light.mirror.hiddenNow ? 'hidden in the dark' : b?.staring ? 'stared into' : 'found') : '-',
+      ...([...(s.poops ?? [])].some((p) => p.darkSec > 0 || p.sprout)
+        ? { mushroom: [...s.poops].map((p) => (p.sprout ? (p.sprout.ripe ? 'ripe' : 'growing') : p.darkSec > 0 ? `${(tuning.mushroom.growSec - p.darkSec).toFixed(0)}s` : null)).filter(Boolean).join(', ') }
+        : {}),
+      ...(b?.scorch ? { scorch: b.scorch.toFixed(1) } : {}),
+      ...(b?.ember ? { skin: `ember (belch in ${b.ember.belchIn.toFixed(0)}s)` } : {}),
+      ...describeTraits(s.traits),
+    };
+  },
+};
