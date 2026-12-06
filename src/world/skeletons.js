@@ -319,7 +319,7 @@ export class SkeletonHorde {
             speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
             sk.pos.addScaledVector(to.normalize(), Math.min(d, speed * dt));
           } else mood = 'pause';
-        } else if (!b.grabbedBy.has(sk)) {
+        } else if (!b.grabbedBy.has(sk) && b.state !== 'held') {
           sk.state = 'grab';
           sk.grabbing = true;
           b.grabbedBy.add(sk);

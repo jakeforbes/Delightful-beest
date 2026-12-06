@@ -191,6 +191,22 @@ export const tuning = {
     huffEverySec: [3, 6], // real time
   },
 
+  handle: {
+    // Handling the hatched beest (4, 5.5): petting, swiping, picking up
+    swipePxPerSec: 1000, // a stroke along it faster than this (CSS px/s) is a swipe: it's knocked flat
+    soothePerPx: 0.0003, // each px of a gentle stroke (petting) soothes it this much
+    leanPerPx: 0.004, // and it leans into the finger
+    purrEverySec: 1.3, // real time: petted, it purrs this often
+    perSwat: 0.25, // knocked flat, it's this much crosser
+    swatShove: 0.05, // m it's shoved along the swipe
+    swatFallTimes: 1.3, // it lies this many times as long as a fall from a bad landing
+    liftHeight: 0.12, // m it's lifted, picked up
+    throwPerPx: 1 / 700, // flicked as it's let go: m/s per px/s of the flick
+    throwMax: 1.4, // m/s at most
+    throwUp: 1.0, // m/s up as it leaves the finger
+    perThrow: 0.3, // thrown, it's this much crosser
+  },
+
   hunger: {
     firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
     starveSec: 60, // hungry this long without food and it dies

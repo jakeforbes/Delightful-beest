@@ -2567,23 +2567,110 @@ export class Session {
           beest.startHop(pos.clone().addScaledVector(away, 0.07), 0.8);
         }
       },
-      /** Strokes nudge it along the ground (back toward the light, say). */
+      /**
+       * A stroke along it: slow, it's petting (it leans into the finger, eyes half shut, and
+       * purrs); a swift swipe knocks it flat.
+       */
       onRollMove: (e) => {
-        if (beest.state === 'dead' || beest.state === 'taken' || !e.prevNdc) return;
-        const y = pos.y + 0.08;
-        const a = this.groundPoint(e.prevNdc, y);
-        const b = this.groundPoint(e.ndc, y);
-        if (!a || !b) return;
-        const move = b.sub(a).setY(0).multiplyScalar(0.9);
-        if (move.length() > 0.06) move.setLength(0.06);
+        if (['dead', 'taken', 'evolving', 'held'].includes(beest.state) || beest.drop) return;
+        const hc = tuning.handle;
+        if (e.speed >= hc.swipePxPerSec) {
+          if (!beest.swatted) beest.swat(e);
+          return;
+        }
+        if (beest.swatted) return; // (the rest of a swipe that's knocked it down)
+        beest.pet(Math.hypot(e.dx, e.dy));
+      },
+      onRollEnd: () => {
+        beest.swatted = false;
+      },
+      onRubEnd: () => {
+        beest.swatted = false;
+      },
+      /** Petted: soothed by every bit of the stroke, and purring now and then as it goes. */
+      pet: (px) => {
+        const hc = tuning.handle;
+        beest.temper = Math.max(-1, beest.temper - hc.soothePerPx * px);
+        beest.lean = Math.min(1, beest.lean + hc.leanPerPx * px);
+        beest.pleased = 1;
+        if (beest.state === 'weak') {
+          if (Math.random() < 0.02) sfx.peep(0.4);
+          return;
+        }
+        beest.purr = Math.max(beest.purr ?? 0, 0.8);
+        if (this.time - (beest.lastPurr ?? -9) > hc.purrEverySec) {
+          beest.lastPurr = this.time;
+          sfx.contentPurr(0.9);
+          if (Math.random() < 0.3) this.afterDelay(0.5, () => beest.state !== 'dead' && sfx.chirp(0.4));
+        }
+      },
+      /** Swiped hard: bowled over onto its side, squawking, and cross about it. */
+      swat: (e) => {
+        const hc = tuning.handle;
+        beest.swatted = true;
+        sfx.squawk(1);
+        sfx.thud?.(0.5);
+        sfx.buzz(20);
+        beest.temper = Math.min(1, beest.temper + hc.perSwat);
+        if (beest.state === 'weak') return;
         beest.hop = null;
-        const next = clampTo(pos.clone().add(move));
-        pos.x = next.x;
-        pos.z = next.z;
-        if (move.length() > 0.004) beest.heading = Math.atan2(move.z, -move.x); // shoved, it faces back at you
-        beest.lean = Math.min(1, beest.lean + 0.1);
-        if (Math.random() < 0.05) sfx.squawk(0.4);
-        sfx.rustle(0.3);
+        beest.eating = null;
+        // shoved a little along the swipe, falling away from it
+        const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+        const fwd = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 2).setY(0).normalize();
+        const dir = right.multiplyScalar(e.dx).add(fwd.multiplyScalar(e.dy));
+        if (dir.lengthSq() > 0) {
+          const next = clampTo(pos.clone().add(dir.setLength(hc.swatShove)));
+          pos.x = next.x;
+          pos.z = next.z;
+        }
+        beest.state = 'fallen';
+        beest.fallen = rand(tuning.beest.fallSec) * hc.swatFallTimes;
+        beest.fallSide = e.dx >= 0 ? 1 : -1;
+        beest.startle = 1;
+        this.dustPuff(pos.clone().add(new THREE.Vector3(0, 0.02, 0)), false, 4);
+        sfx.rustle(0.8);
+      },
+      /** Press and hold to pick it up (not when it's dying, gone, or changing). */
+      holdToPick: () => ['idle', 'wobble', 'fallen'].includes(beest.state) && !beest.abyss && !beest.drop,
+      onDragStart: (e) => {
+        if (!beest.holdToPick()) return;
+        const hc = tuning.handle;
+        beest.state = 'held';
+        beest.hop = null;
+        beest.eating = null;
+        beest.swatted = false;
+        beest.held = { target: pos.clone(), height: pos.y + hc.liftHeight, lift: hc.liftHeight };
+        this.dragTarget(e.ndc, beest.held, pos);
+        // whatever was clinging to it lets go
+        for (const sk of [...beest.grabbedBy]) {
+          this.horde?.release(sk);
+          if (sk.state === 'grab') sk.state = 'walk';
+        }
+        sfx.squawk(beest.temper > 0 ? 0.8 : 0.35);
+        beest.startle = Math.max(beest.startle, 0.5);
+      },
+      onDragMove: (e) => {
+        if (beest.held) this.dragTarget(e.ndc, beest.held, pos);
+      },
+      onDragEnd: (e) => {
+        if (!beest.held) return;
+        const hc = tuning.handle;
+        const y = pos.y;
+        beest.held = null;
+        beest.state = 'idle';
+        beest.hopIn = Math.max(beest.hopIn, 1.5);
+        if (e.flick) {
+          // thrown: it sails off along the flick, lands in a heap, and doesn't forgive it soon
+          const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+          const fwd = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 2).setY(0).normalize();
+          const vel = right.multiplyScalar(e.velocity.x * hc.throwPerPx).add(fwd.multiplyScalar(e.velocity.y * hc.throwPerPx));
+          if (vel.length() > hc.throwMax) vel.setLength(hc.throwMax);
+          beest.drop = { y, vy: hc.throwUp, vel, thrown: true };
+          beest.temper = Math.min(1, beest.temper + hc.perThrow);
+          sfx.squawk(1);
+          sfx.zip?.();
+        } else beest.drop = { y, vy: 0, vel: new THREE.Vector3(), thrown: false };
       },
       onRubReversal: (e) => {
         if (beest.state === 'dead' || beest.state === 'taken') return;
@@ -2713,7 +2800,8 @@ export class Session {
         if (beest.state === 'dead') return false;
         // held by skeletons, it's theirs, not the dark's
         // a candle's circle of light keeps the hands off too
-        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > this.lightRadius && !litByCandle(this, pos);
+        // (and in the player's hand, it's safe)
+        const inDark = !beest.grabbedBy.size && beest.state !== 'held' && Math.hypot(pos.x, pos.z) > this.lightRadius && !litByCandle(this, pos);
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -3201,7 +3289,37 @@ export class Session {
           }
           if (hop.t >= 1) beest.land();
         }
-        if (beest.abyss) {
+        if (beest.held) {
+          // carried: it follows the finger, dangling
+          const h = beest.held;
+          pos.x += (h.target.x - pos.x) * Math.min(1, dt * 14);
+          pos.z += (h.target.z - pos.z) * Math.min(1, dt * 14);
+          pos.y += (h.height - pos.y) * Math.min(1, dt * 14);
+          // held, a cross one squawks and struggles now and then; a content one hangs quiet
+          if (beest.temper > 0 && Math.random() < dt * (0.4 + beest.temper)) sfx.squawk(0.4);
+        } else if (beest.drop) {
+          // let go: it drops to the ground (or, thrown, sails off and lands in a heap)
+          const d = beest.drop;
+          d.vy -= 9.8 * dt;
+          d.y += d.vy * dt;
+          const next = clampTo(pos.clone().addScaledVector(d.vel, dt));
+          pos.x = next.x;
+          pos.z = next.z;
+          const ground = this.groundHeight(pos.x, pos.z);
+          pos.y = Math.max(ground, d.y);
+          if (d.y <= ground) {
+            beest.drop = null;
+            beest.squash = 1;
+            sfx.rustle(0.6);
+            if (d.thrown) {
+              beest.state = 'fallen';
+              beest.fallen = rand(cfg.fallSec) * tuning.handle.swatFallTimes;
+              beest.fallSide = Math.random() < 0.5 ? -1 : 1;
+              sfx.squawk(0.8);
+              this.dustPuff(pos.clone().add(new THREE.Vector3(0, 0.02, 0)), false, 5);
+            } else sfx.chirp(0.3);
+          }
+        } else if (beest.abyss) {
           // tumbling down the hole, smaller and smaller
           const ab = beest.abyss;
           ab.t += dt;
@@ -3370,7 +3488,13 @@ export class Session {
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         const hop = beest.hop;
         parts.legs.forEach((leg, i) => {
-          const kick = beest.state === 'fallen' ? Math.sin(beest.t * 18 + i * 2) * 0.6 : 0;
+          // legs kicking when it's down; held up, they dangle (and kick, if it's cross)
+          const kick =
+            beest.state === 'fallen'
+              ? Math.sin(beest.t * 18 + i * 2) * 0.6
+              : beest.state === 'held'
+                ? 0.5 + Math.sin(beest.t * (6 + 14 * Math.max(0, beest.temper)) + i * 2) * (0.1 + 0.5 * Math.max(0, beest.temper))
+                : 0;
           let a = Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
           let bend = 0;
           if (hop?.walk) {

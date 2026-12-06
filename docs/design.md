@@ -62,10 +62,11 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | Gesture | How the game recognises it | Used on |
 |---|---|---|
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
-| **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
-| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
+| **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection), beest (petting) |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the dead creature; petting the beest |
+| **Swipe** | A stroke moving faster than `handle.swipePxPerSec` | The beest: knocks it flat |
 | **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
-| **Pick up** | Press and hold still for `input.holdMs`, then move (a firm poop needs no hold: press on it and move): the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
+| **Pick up** | Press and hold still for `input.holdMs`, then move (a firm poop needs no hold: press on it and move): the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones, the beest |
 | **Hold down** | Press and hold still on something that can't be picked up | With a bleeding finger, on flat wood or the ground: a pool of blood (5.5) |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
@@ -271,8 +272,23 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 
 - Just out of the egg it trembles for `beest.wobbleSec`, then hops and pecks about the nest like
   a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
-- So far: a tap startles it (a squawk, wide eyes, a hop back); a rub makes it lean into the finger
-  with its eyes half closed, chirping; a stroke nudges it along the ground.
+- **Handling it:**
+  - **Tap: a poke, a prod.** It startles (a squawk, wide eyes, a hop back), and it's crosser.
+  - **Stroke it gently: petting.** A slow stroke along it (one way, or back and forth) is petting,
+    never a shove: it doesn't move it. It leans into the finger, eyes half shut, and purrs
+    affectionately (every `handle.purrEverySec` while it's petted), with now and then a chirp.
+    Every bit of the stroke soothes it (`handle.soothePerPx` a px).
+  - **Swipe it swiftly: knocked down.** A stroke faster than `handle.swipePxPerSec` bowls it
+    over onto its side, away from the swipe, shoved `handle.swatShove` along it, with a squawk
+    and a puff of dust. It lies kicking `handle.swatFallTimes` as long as after a bad landing,
+    and it's crosser (`handle.perSwat`). The rest of that swipe does nothing more.
+  - **Press and hold: picked up.** Held still for `input.holdMs`, it's lifted
+    (`handle.liftHeight`) and follows the finger, over the walls if need be, legs dangling: a
+    content one hangs quiet; a cross one kicks and squawks. Anything clinging to it lets go, and
+    in your hand the dark can't take it. Let go, it drops to the ground on its feet. Flicked as
+    it's let go, it's thrown (`handle.throwPerPx` m/s a px/s, up to `handle.throwMax`, up at
+    `handle.throwUp`): it lands in a heap, knocked down, and it's crosser (`handle.perThrow`).
+    It can't be picked up while it's weak, dying, changing, or in the dark's hands.
 
 #### The secret seed
 
@@ -373,9 +389,9 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   heading, fingers curling as if feeling for it; nearer still, a second. There's a faint stir out
   in the dark, and the beest trembles. Back toward the box, they sink away.
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
-  back to the light (on its own, or nudged there with strokes) they sink away again.
+  back to the light (on its own, or carried there) they sink away again.
 - With the hands rising round it (after `dark.fleeAfterSec` in the dark), any beest, clever or
-  not, scrambles back toward the light, squawking; the player can help it with strokes.
+  not, scrambles back toward the light, squawking; the player can pick it up and carry it back.
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
   is heard off screen, echoing, then a crunch (fail: taken by the dark).
 - Once a wall is down the camera pulls back to show the dark around the box.
@@ -392,13 +408,14 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   - **ring your own bell**: the lure is drowned out, the hand sinks, and the beest comes to
     your bell instead;
   - **bring a candle** (or a torch): its light drives the hand off;
-  - or stroke the beest back into the light.
+  - or pick the beest up and carry it back into the light.
 - **Temper: rubbed and poked.** The hatched beest keeps a hidden temper, from −1 (content and
   docile) to +1 (cross and fierce), settling back toward nothing over `temper.settleSec`.
-  - **Rub it gently:** it leans into your finger, half-closes its eyes, chirps, and now and
-    then purrs. Each back-and-forth soothes it (`temper.perRub`). Rubbed back and forth too fast
+  - **Pet it** (stroke it gently, see "Handling it" above), and it's soothed. A gentle rub
+    soothes it too: each back-and-forth (`temper.perRub`). Rubbed back and forth too fast
     (quicker than `temper.roughSec` a turn) it's rough handling: it squawks, and it annoys it a
     little (`temper.perRough`) instead.
+  - **Swiped flat or thrown,** it's crosser still (`handle.perSwat`, `handle.perThrow`).
   - **Poke it** (a tap): a squawk and a startled hop, as before, and it annoys it
     (`temper.perPoke`). Cross past `temper.huffAbove`, it nips at the poking finger, and now and
     then snorts a puff of breath (embers, for an ember-skinned beest).
@@ -1095,6 +1112,13 @@ in `src/tuning.js`.
 | `lure.ringSec` / `.ringEverySec` | 12 / 0.9 | Game time / real time |
 | `lure.heedChance` / `.contentResists` | 0.85 / 0.75 | |
 | `lure.pastEdge` / `.grabReach` | 0.16 / 0.13 | m |
+| `handle.swipePxPerSec` | 1000 | CSS px/s: a faster stroke along the beest is a swipe |
+| `handle.soothePerPx` / `.leanPerPx` | 0.0003 / 0.004 | Per px of a gentle stroke |
+| `handle.purrEverySec` | 1.3 | Real time |
+| `handle.perSwat` / `.perThrow` | 0.25 / 0.3 | Temper |
+| `handle.swatShove` / `.swatFallTimes` | 0.05 m / 1.3 | |
+| `handle.liftHeight` | 0.12 | m |
+| `handle.throwPerPx` / `.throwMax` / `.throwUp` | 1/700 / 1.4 / 1.0 | m/s per px/s / m/s / m/s |
 | `temper.perRub` / `.perRough` / `.perPoke` | 0.05 / 0.03 / 0.18 | |
 | `temper.roughSec` | 0.09 | Real time |
 | `temper.settleSec` | 90 | Game time |

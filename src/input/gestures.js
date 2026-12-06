@@ -7,6 +7,7 @@
 //   holdToPick (true, or a function returning it)    drag only after press-and-hold: picking up.
 //                                                    Moving sooner strokes it instead (onRollMove).
 //   onRollMove(e) / onRollEnd(e)                     one-way strokes, finger lifted between
+//                                                    (e.speed: how fast the finger's moving, px/s)
 //   onRubReversal(e)                                 each change of direction once a stroke is a rub
 // Scene-wide hooks: onTapAt(ndc, hit) can claim a tap; onHoldAt(ndc, hit) can claim a press and
 // hold on something that isn't picked up (or on nothing), and onHoldEnd() hears when it lifts.
@@ -69,6 +70,7 @@ export class Gestures {
       point: a.hit?.point,
       normal: a.hit?.normal, // world-space normal of the surface first touched
       cssHeight: this.el.getBoundingClientRect().height,
+      speed: Math.hypot(...Object.values(this.velocity(a))), // CSS px/s over the last ~100 ms
       ...extra,
     };
   }
