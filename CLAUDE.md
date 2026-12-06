@@ -31,9 +31,10 @@ and play-tests on a phone through preview links.
 - `src/input/gestures.js`: gesture recognition (tap, drag/flick, rub, roll). Objects accept a
   gesture by having its handler (`onTap`, `onDragStart`…, `onRollMove`, `onRubReversal`).
 - `src/render/`: PS1-style renderer (`ps1.js`) and procedural placeholder textures
-- `src/world/`: the `Session` (scene, camera, physics, objects) and low-poly models
-- `src/stages/`: one file per stage (title, cutscene, box, egg, death; hatchling and evolution to come)
-- `src/sim/`: hidden meters, traits, hunger, diet, skeleton behaviour (from the egg milestone on)
+- `src/world/`: the `Session` (scene, camera, physics, objects), low-poly models, `skeletons.js` (the skeleton pests),
+  `merchant.js` (the merchant's visit), `wares.js` (bell, thimble, candle and moth) and `groups.js` (collision groups)
+- `src/stages/`: one file per stage (title, cutscene, box, egg, hatchling, merchant, death)
+- `src/sim/`: game logic without rendering: the egg's meters (`egg.js`), traits (`traits.js`), the belly (`belly.js`), evolution (`evolution.js`)
 - `src/audio/sfx.js`: procedural Web Audio sound effects
 - `src/ui/overlay.js`: title, text box and death overlays
 - `src/debug/`: overlay, time-speed control, reset, stage jumps
