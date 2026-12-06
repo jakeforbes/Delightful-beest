@@ -1,0 +1,210 @@
+// The lit space and what lies out in the dark. See 5.5 (light and dark) in docs/design.md.
+//
+// The play space is the pool of light round the box. A candle set down out past it pushes the
+// edges out: the invisible walls that keep loose things in view move out round its light, and
+// the camera pulls back to take it in. Out in the dark lie things hidden in shadow (for now, a
+// small mirror): unseen and untouchable until a candle's light falls on them.
+
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { tuning } from '../tuning.js';
+import * as sfx from '../audio/sfx.js';
+import { makeMirror } from './models.js';
+import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
+
+// The play space with no candle out: where the invisible walls stand (before the beest evolves;
+// each evolution spreads the light, and these, by the session's lightScale).
+const BASE = { xMin: -1.0, xMax: 1.0, zMin: -1.1, zMax: 1.35 };
+const scaled = (k) => ({ xMin: BASE.xMin * k, xMax: BASE.xMax * k, zMin: BASE.zMin * k, zMax: BASE.zMax * k });
+
+export class LitSpace {
+  /** @param {import('./session.js').Session} session */
+  constructor(session) {
+    this.s = session;
+    this.bounds = { ...BASE };
+    this.extended = 0; // 0 … 1: how far a candle has pushed the edges out
+    // the invisible walls, one kinematic body each, so they can move out
+    this.walls = {};
+    const w = session.world;
+    for (const [side, hx, hz] of [
+      ['xMin', 0.05, 3],
+      ['xMax', 0.05, 3],
+      ['zMin', 3, 0.05],
+      ['zMax', 3, 0.05],
+    ]) {
+      const body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+      w.createCollider(RAPIER.ColliderDesc.cuboid(hx, 2, hz).setCollisionGroups(groups(G_WORLD, G_LOOSE)), body);
+      this.walls[side] = body;
+    }
+    this.placeWalls();
+    this.hidden = [];
+  }
+
+  placeWalls() {
+    const b = this.bounds;
+    this.walls.xMin.setNextKinematicTranslation({ x: b.xMin, y: 1, z: 0 });
+    this.walls.xMax.setNextKinematicTranslation({ x: b.xMax, y: 1, z: 0 });
+    this.walls.zMin.setNextKinematicTranslation({ x: 0, y: 1, z: b.zMin });
+    this.walls.zMax.setNextKinematicTranslation({ x: 0, y: 1, z: b.zMax });
+  }
+
+  /** The lit candles lying (or carried) about. */
+  candles() {
+    return (this.s.wares ?? []).filter((w) => w.kind === 'candle' && !w.gone);
+  }
+
+  /** Every light out past the box: candles, and the cherubs' gardens. [{ x, z, r }] */
+  lights() {
+    const out = [];
+    for (const c of this.candles()) {
+      const p = c.body.translation();
+      out.push({ x: p.x, z: p.z, r: tuning.candle.radius });
+    }
+    for (const t of this.s.torches?.burning() ?? []) {
+      const p = t.body.translation();
+      out.push({ x: p.x, z: p.z, r: tuning.torch.radius });
+    }
+    for (const g of this.s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
+    return out;
+  }
+
+  /** Is this point in a candle's (or a garden's) light? `extra` widens the circle. */
+  candleLit(at, extra = 0) {
+    for (const l of this.lights()) if (Math.hypot(l.x - at.x, l.z - at.z) < l.r + extra) return true;
+    return false;
+  }
+
+  /** Dark here: out past the light round the box, and in no candle's light. */
+  isDark(at) {
+    return Math.hypot(at.x, at.z) > this.s.lightRadius && !this.candleLit(at);
+  }
+
+  /** Hide something out in the dark: unseen and untouchable until a candle lights it. */
+  hide(thing) {
+    thing.mesh.visible = false;
+    thing.pickable = false;
+    this.hidden.push(thing);
+  }
+
+  /** A small hand mirror, lying somewhere out in the dark, waiting for a candle. */
+  placeMirror() {
+    const s = this.s;
+    const a = Math.random() * Math.PI * 2;
+    const r = tuning.mirror.hiddenAt;
+    const at = new THREE.Vector3(Math.cos(a) * r, 0.05, Math.sin(a) * r);
+    const mesh = makeMirror();
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5).setAngularDamping(2),
+    );
+    s.world.createCollider(
+      // (it lies out past the invisible walls, so they mustn't sweep it away as they move out)
+      RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.055).setDensity(400).setCollisionGroups(groups(G_THROWN, G_WORLD | G_LOOSE | G_GROUND)),
+      body,
+    );
+    s.synced.push({ body, object: mesh });
+    const mirror = {
+      name: 'mirror',
+      kind: 'mirror',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      glintIn: 1,
+      pickPriority: true,
+      onTap: () => {
+        const m = body.mass();
+        body.applyImpulse({ x: 0, y: 0.6 * m, z: 0 }, true);
+        sfx.tink(0.6);
+        mirror.glintIn = 0;
+      },
+      onRollMove: (e) => s.nudge(mirror, e, 0.9, 1.2),
+      onPick: () => sfx.tink(0.4),
+      update: (dt) => {
+        s.impactSound(mirror, (v) => sfx.tink(0.2 + 0.4 * v));
+        // it glints when the light catches it
+        const glint = mesh.userData.glint;
+        mirror.glintIn -= dt;
+        if (mirror.glintIn <= 0) {
+          mirror.glintIn = 1.5 + Math.random() * 2.5;
+          mirror.flash = 1;
+          if (!mirror.hiddenNow) sfx.glint();
+        }
+        mirror.flash = Math.max(0, (mirror.flash ?? 0) - dt * 2.5);
+        glint.visible = mirror.flash > 0;
+        glint.scale.setScalar(0.03 + 0.09 * Math.sin(Math.PI * mirror.flash));
+        glint.material.rotation = s.time * 2;
+      },
+    };
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    mesh.traverse((o) => (o.userData.entity = mirror));
+    s.pickables.push(mesh);
+    s.holdable(mirror, 0.12);
+    s.nudgeables.add(mirror);
+    s.wares ??= [];
+    s.wares.push(mirror);
+    mirror.hiddenNow = true;
+    this.hide(mirror);
+    this.mirror = mirror;
+    return mirror;
+  }
+
+  /** realDt for the movement, gameDt for anything timed. */
+  update(dt) {
+    const s = this.s;
+    const cfg = tuning.candle;
+
+    // the edges move out to take in each candle's light (and back in when it's gone)
+    const base = scaled(s.lightScale);
+    const goal = { ...base };
+    const limit = Math.max(tuning.light.maxReach, base.xMax + 0.2);
+    for (const l of this.lights()) {
+      const r = l.r * 0.85;
+      goal.xMin = Math.max(-limit, Math.min(goal.xMin, l.x - r));
+      goal.xMax = Math.min(limit, Math.max(goal.xMax, l.x + r));
+      goal.zMin = Math.max(-limit, Math.min(goal.zMin, l.z - r));
+      goal.zMax = Math.min(limit + 0.35, Math.max(goal.zMax, l.z + r));
+    }
+    const k = Math.min(1, dt * 2);
+    for (const key of Object.keys(goal)) this.bounds[key] += (goal[key] - this.bounds[key]) * k;
+    this.placeWalls();
+    const b = this.bounds;
+    this.extended = Math.max(
+      0,
+      Math.min(1, Math.max(b.xMax - base.xMax, base.xMin - b.xMin, b.zMax - base.zMax, base.zMin - b.zMin) / (limit - base.xMax)),
+    );
+
+    // hidden things come to light
+    for (const thing of [...this.hidden]) {
+      const p = thing.body.translation();
+      // in a candle's light, or in the spreading light round the box
+      if (!this.candleLit(p, 0.1) && Math.hypot(p.x, p.z) > s.lightRadius - 0.05) continue;
+      this.hidden = this.hidden.filter((x) => x !== thing);
+      thing.mesh.visible = true;
+      thing.pickable = true;
+      thing.hiddenNow = false;
+      thing.flash = 1;
+      sfx.chime(0.4);
+      sfx.glint();
+    }
+  }
+
+  /**
+   * A camera that takes in the whole lit space (the yard view, pulled back as far as a
+   * candle has pushed the edges out). Fog pulls back with it.
+   */
+  framing(base) {
+    const cam = this.s.camera;
+    const tanH = Math.tan(((58 / 2) * Math.PI) / 180) * cam.aspect;
+    const need = (b) => Math.max((Math.max(-b.xMin, b.xMax) + 0.05) / tanH, (b.zMax - b.zMin) * 1.45);
+    // pulled back a little for each evolution, and further for a candle out past the light
+    const base0 = scaled(this.s.lightScale);
+    const k = this.s.evolveZoom * Math.max(1, need(this.bounds) / need(base0));
+    const b = this.bounds;
+    const shift = (b.zMin + b.zMax) / 2 - (BASE.zMin + BASE.zMax) / 2;
+    const look = new THREE.Vector3(base.look[0], base.look[1], base.look[2] + shift);
+    const dir = new THREE.Vector3(...base.pos).sub(new THREE.Vector3(...base.look));
+    const pos = look.clone().addScaledVector(dir, k);
+    return { pos, look, k };
+  }
+}
