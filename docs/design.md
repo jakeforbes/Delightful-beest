@@ -454,7 +454,15 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     a dark bronze rim with a handle. It glints now and then in the light. It can be nudged,
     tapped, picked up and carried. Lying within `mirror.stareReach` of the beest (and the beest
     not hungry), the beest stares into it: still, facing it, its head tilting slowly one way and
-    the other, with a soft chirp or peep now and then.
+    the other, with a soft chirp or peep now and then. **It wants to stand as its reflection
+    stands:** as it stares it rises up on its legs, body tipped up, and every second of staring
+    builds a hidden bipedal urge (`mirror.bipedPerSec`, up to 1; shown in the debug meter as
+    "upright urge"). At its next evolution (5.7) an urge of `evolve.bipedFrom` or more makes it
+    less of a bird and more of an upright thing: its birdiness is cut by the urge (a straw-fed
+    beest that stared long enough grows no feathers at all), and it stands up: legs up to
+    0.7 longer on flat feet instead of bird's toes, its body tipped upright with its head held
+    level on top, and (past 0.35) little bare arms with three-fingered hands in place of its
+    wings. It walks rather than hops. Its name gains "half-upright" or "upright".
 - **Mushrooms:** a poop left untouched in the dark (out past the light round the box, in no
   candle's light) for `mushroom.growSec` sprouts a mushroom, which grows over
   `mushroom.sproutSec`: a clear mushroom shape, a thick cream stem with a skirt, a broad brown
@@ -1197,6 +1205,8 @@ in `src/tuning.js`.
 | `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
 | `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
 | `mirror.hiddenAt` / `.stareReach` | 1.45 / 0.3 | m |
+| `mirror.bipedPerSec` | 0.012 | Per second of staring, game time |
+| `evolve.bipedFrom` | 0.15 | |
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
 | `food.mushroom` | hunger 0.25, plant 0.3 | |
 | `evolve.spongyPerMushroom` | 0.5 | |

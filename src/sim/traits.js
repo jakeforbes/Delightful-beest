@@ -93,5 +93,6 @@ export function describeTraits(t) {
     ...(t.cold ? { cold: 'yes' } : {}),
     ...(t.musical ? { musical: f(t.musical) } : {}),
     ...(t.choir ? { 'heavenly choir': 'yes' } : {}),
+    ...(t.biped ? { 'upright urge': t.biped.toFixed(2) } : {}),
   };
 }

@@ -2305,6 +2305,35 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     return m;
   };
 
+  // Staring into the mirror: it stands up like its reflection. Longer, straighter legs on flat
+  // feet, the body tipped upright, and little bare arms with hands in place of its wings.
+  if (evo.biped) {
+    const b = evo.biped;
+    const k = 1 + 0.7 * b;
+    for (const hip of p.legs) {
+      hip.scale.y = k;
+      hip.position.y = 0.066 * k + 0.004;
+      if (b > 0.45) {
+        hip.children.forEach((c, i) => i > 0 && (c.visible = false)); // (the bird's toes)
+        add(hip, new THREE.BoxGeometry(0.034, 0.005 / k, 0.016), p.shin, [0.01, -0.066, 0]);
+      }
+    }
+    notes.standUp = 0.066 * (k - 1);
+    notes.upright = 0.65 * b;
+    if (b > 0.35) {
+      for (const w of p.wings) w.visible = false;
+      for (const s of [-1, 1]) {
+        const arm = new THREE.Group();
+        arm.position.set(0.02, 0.02, s * 0.048);
+        arm.rotation.set(s * 0.25, 0, -0.35);
+        p.torso.add(arm);
+        add(arm, new THREE.CylinderGeometry(0.005, 0.004, 0.045, 4), p.skin, [0, -0.022, 0]);
+        add(arm, new THREE.SphereGeometry(0.007, 5, 4), p.skin, [0.003, -0.047, 0], [0, 0, 0], [1, 1.3, 0.7]);
+        for (let f = 0; f < 3; f++) add(arm, new THREE.CylinderGeometry(0.0015, 0.0012, 0.012, 3), p.skin, [0.006, -0.055, (f - 1) * 0.004], [0, 0, 0.3]);
+      }
+    }
+  }
+
   // Straw keeps it a bird: a crest of quills, feathered wings, a fanned tail, a longer beak.
   if (evo.bird) {
     const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x6a3a1a), 0.55) });

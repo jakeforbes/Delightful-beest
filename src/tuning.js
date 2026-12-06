@@ -522,6 +522,7 @@ export const tuning = {
   mirror: {
     hiddenAt: 1.45, // m from the box, out in the dark, until a candle lights it
     stareReach: 0.3, // m: the beest this near the mirror stares into it
+    bipedPerSec: 0.012, // game time: each second it stares builds its urge to stand upright (to 1)
   },
 
   mushroom: {
@@ -623,7 +624,8 @@ export const tuning = {
     secondAfterMeals: 6, // meals after the first evolution before the second
     scale2: 1.2, // how much bigger again the second form is
     spongyPerMushroom: 0.5,
-    bugPerRoach: 0.5, // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
+    bugPerRoach: 0.5,
+    bipedFrom: 0.15, // a bipedal urge below this leaves no mark on its evolution // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
     tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
     tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue

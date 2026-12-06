@@ -3120,6 +3120,8 @@ export class Session {
               beest.heading = Math.atan2(-dir.z, dir.x);
               beest.hopIn = Math.max(beest.hopIn, 0.5);
               beest.stareSec = (beest.stareSec ?? 0) + dt;
+              // it wants to stand as its reflection stands: the urge builds (5.5, the mirror)
+              t.biped = Math.min(1, (t.biped ?? 0) + tuning.mirror.bipedPerSec * gameDt);
               if (Math.random() < dt * 0.25) (Math.random() < 0.5 ? sfx.chirp : sfx.peep)(0.35);
             }
           }
@@ -3272,7 +3274,10 @@ export class Session {
 
         const struggle = beest.grabbedBy.size ? Math.sin(beest.t * 23) * 0.25 : 0;
         const mad = t.mania * (0.02 * Math.sin(beest.t * 47)) + struggle; // manic jitter, or struggling
-        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad;
+        // upright (evolved so, from the mirror), or rising up on its legs as it stares into it
+        beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
+        const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
+        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
         // sickly and weak beests let their heads hang; clever ones look up at you
         const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
@@ -3284,7 +3289,8 @@ export class Session {
           0.35 * begging -
           (beest.eating?.lap ? 0.6 : 0) +
           0.45 * Math.sin(Math.PI * beest.burp) -
-          0.15 * purring;
+          0.15 * purring -
+          upright; // (it holds its head level as it stands up)
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
         if (ev?.longNeck) {
           // a long neck too weak to hold the head up: it hangs, nearly to the ground
@@ -3354,7 +3360,7 @@ export class Session {
             opacity: 0.9,
           });
         }
-        parts.body.position.y = 0.1 - 0.03 * Math.sin(Math.PI * beest.squat);
+        parts.body.position.y = 0.1 + (beest.evolved?.standUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat);
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         const hop = beest.hop;
         parts.legs.forEach((leg, i) => {
@@ -3373,7 +3379,7 @@ export class Session {
             }
           }
           leg.rotation.z = a;
-          leg.position.y = 0.07 - 0.02 * bend;
+          leg.position.y = 0.07 + (beest.evolved?.standUp ?? 0) - 0.02 * bend; // (longer legs, upright)
         });
         if (hop && hop.t < 0) beest.squash = Math.max(beest.squash, 0.6 * ((hop.t + 0.3) / 0.3)); // wind-up
 
