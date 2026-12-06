@@ -454,12 +454,17 @@ export const tuning = {
   },
 
   frog: {
-    summonAt: 10, // with this many flies about, a frog hops in out of the dark to eat them
-    size: 1.6,
-    tongueReach: 0.45, // m from its mouth
-    reachHeight: 0.6, // m: flies and cherubs higher than this are out of its reach
+    summonAt: 5, // with this many flies about, a small frog hops in out of the dark to eat them
+    smallSize: 0.9, // it comes small
+    size: 1.6, // grown, after growAfterFlies flies
+    nunSize: 1.85, // and in its habit, after evolveAfterCherubs cherubs
+    growAfterFlies: 10, // flies eaten before it grows (only grown can it reach for cherubs)
+    evolveAfterCherubs: 3, // cherubs eaten before it takes the veil
+    tongueReach: 0.45, // m from its mouth (grown; it scales with its size)
+    reachHeight: 0.6, // m: flies and cherubs higher than this are out of its reach (grown; scales too)
     catchEverySec: 1.1, // game time between snatches
     cherubChance: 0.5, // chance its tongue gets a cherub (a miss sends it flitting off)
+    nunCherubChance: 0.8, // in its habit, it seldom misses
     hopEverySec: 1.6, // game time between hops after flies out of reach
     hopDistance: 0.16, // m
     hopSec: 0.35, // real time in the air

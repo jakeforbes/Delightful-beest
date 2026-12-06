@@ -323,7 +323,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - Tap a fly and it zips off for `flies.scaredSec`, then comes back. Tap it again and it drops
   dead, legs up: a dead fly can be picked up and fed to the beest.
 - Flies whose poop is gone or eaten drift off into the dark.
-- **The frog:** with `frog.summonAt` flies about, a great warty frog hops in out of the dark
+- **The frog:** with `frog.summonAt` flies about, a small warty frog hops in out of the dark
   (toward the front or the sides) to eat them, after the toads Bosch sets squatting in his
   marshes and hells: squat and broad, mud-brown and olive, warts all over, a wide lipped gape,
   bulging gold eyes with black slits, folded hind legs, a pale throat that swells as it breathes
@@ -332,12 +332,21 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     `frog.reachHeight`, within `frog.tongueReach` of its mouth) with a long pink tongue,
     stuck fast the moment it's aimed at, reeled in and gulped. Flies out of reach, it hops after
     (`frog.hopDistance` a hop, every `frog.hopEverySec`).
-  - It goes for cherubs too: a low cherub in reach gets the tongue, caught `frog.cherubChance`
-    of the time (it bursts; the frog's kills don't count toward a hound of Hell), otherwise
-    startled off. With no flies about, it hops after a low cherub now and then.
+  - **It grows:** it comes small (`frog.smallSize`), its tongue's reach and its hops scaled to
+    it. After `frog.growAfterFlies` flies it swells, croaking, to its full size (`frog.size`).
+  - **Grown, it goes for cherubs too** (small, it can't): a low cherub in reach gets the tongue,
+    caught `frog.cherubChance` of the time (it bursts; the frog's kills don't count toward a
+    hound of Hell), otherwise startled off. With no flies about, it hops after a low cherub now
+    and then.
+  - **It takes the veil:** after `frog.evolveAfterCherubs` cherubs, in a puff of dark smoke and
+    two tolls of a little bell, it comes out in a nun's habit, after the pig in a nun's veil in
+    the bottom right corner of the Hell panel of Bosch's Garden: a black veil over the back of
+    its head and falling down its back, a white band across its brow, a stiff white wimple
+    framing its wide face and gathered under its chin, wooden beads round its neck. It's bigger
+    still (`frog.nunSize`) and seldom misses a cherub (`frog.nunCherubChance`).
   - Poked, it croaks and hops aside; `frog.tapsToShoo` quick pokes (within `frog.tapWindowSec`)
     and it hops off into the dark. With no flies about for `frog.leaveAfterSec`, it leaves. It
-    comes back when the flies do.
+    comes back when the flies do, as it was (small, grown or veiled).
 
 #### The dark
 
@@ -1179,8 +1188,11 @@ in `src/tuning.js`.
 | `shrine.growAt` | 3, 5, 8, 13, 21, 34, 55, 89 | Skulls (Fibonacci) |
 | `shrine.growPerSize` | 0.22 | |
 | `shrine.skinsAtTier` / `.skinsAfterSec` | 5 / 2 | Tier 5 is 21 skulls; game time |
-| `frog.summonAt` / `.size` | 10 / 1.6 | |
-| `frog.tongueReach` / `.reachHeight` / `.hopDistance` | 0.45 / 0.6 / 0.16 | m |
+| `frog.summonAt` | 5 | Flies |
+| `frog.smallSize` / `.size` / `.nunSize` | 0.9 / 1.6 / 1.85 | |
+| `frog.growAfterFlies` / `.evolveAfterCherubs` | 10 / 3 | |
+| `frog.nunCherubChance` | 0.8 | |
+| `frog.tongueReach` / `.reachHeight` / `.hopDistance` | 0.45 / 0.6 / 0.16 | m, grown (scaled to its size) |
 | `frog.catchEverySec` / `.hopEverySec` / `.leaveAfterSec` | 1.1 / 1.6 / 90 | Game time |
 | `frog.hopSec` / `.tapWindowSec` | 0.35 / 3 | Real time |
 | `frog.cherubChance` / `.tapsToShoo` | 0.5 / 4 | |

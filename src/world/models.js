@@ -1186,6 +1186,56 @@ export function makeFrog(seed = 5) {
   return g;
 }
 
+/**
+ * Dress a frog in a nun's habit, after the pig in a nun's veil in the bottom right corner of the
+ * Hell panel of Bosch's Garden of Earthly Delights: a black veil over the back of its head,
+ * falling down its back, a stiff white wimple framing its wide face and gathered under its chin,
+ * a white band across its brow, and a string of wooden beads round its neck.
+ */
+export function addNunHabit(frog) {
+  const p = frog.userData;
+  const black = ps1Lambert({ color: 0x1a1618, side: THREE.DoubleSide });
+  const white = ps1Lambert({ color: 0xe8e4d8, side: THREE.DoubleSide });
+  const habit = new THREE.Group();
+  p.head.add(habit);
+  // the veil: a hood over the back of its head, behind the eyes, and a long fall down its back
+  // (phi from −π/2 to π/2 is the −x half: the back of its head)
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.043, 9, 6, -Math.PI / 2, Math.PI, 0, Math.PI * 0.62), black);
+  hood.scale.set(1, 0.72, 1.12);
+  hood.position.set(-0.004, 0.006, 0);
+  habit.add(hood);
+  const fall = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.075, 9, 1, true, Math.PI, Math.PI), black);
+  fall.position.set(-0.04, -0.02, 0);
+  fall.rotation.z = 0.95;
+  habit.add(fall);
+  // the white band across the brow, under the veil's edge
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.006, 3, 12, Math.PI), white);
+  band.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  band.scale.set(1, 1, 0.5);
+  band.position.set(-0.004, 0.012, 0);
+  habit.add(band);
+  // the wimple: stiff white linen round the face and gathered under the chin
+  const wimple = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 4, 12), white);
+  wimple.rotation.set(0, Math.PI / 2, 0);
+  wimple.scale.set(1, 0.75, 1);
+  wimple.position.set(-0.002, -0.006, 0);
+  habit.add(wimple);
+  const bib = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), white);
+  bib.scale.set(0.9, 0.7, 1.2);
+  bib.position.set(0.004, -0.018, 0);
+  p.jaw.add(bib);
+  // beads round its neck
+  const wood = ps1Lambert({ color: 0x5a3a1c });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI + Math.PI / 2;
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), wood);
+    bead.position.set(0.05 + Math.cos(a) * 0.012, -0.004 - Math.abs(Math.sin(a)) * 0.012, Math.sin(a) * 0.04);
+    p.body.add(bead);
+  }
+  frog.userData.habit = habit;
+  return frog;
+}
+
 export function makeFly() {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x14141a }));

@@ -1,15 +1,17 @@
 // The frog. See 5.5 (flies) in docs/design.md.
 //
-// When the flies get out of hand (`frog.summonAt` of them about), a great warty frog hops in
-// out of the dark and sets to work: it sits, eyes them, and snatches them out of the air with a
-// long sticky tongue, hopping after them when they're out of reach. It goes for cherubs too
-// (a low one in reach), though it doesn't always get them. Poked enough it hops off; and when
-// there have been no flies for a good while, it leaves.
+// When the flies gather (`frog.summonAt` of them about), a small warty frog hops in out of the
+// dark and sets to work: it sits, eyes them, and snatches them out of the air with a long
+// sticky tongue, hopping after them when they're out of reach. Fed on flies it grows; grown,
+// it goes for cherubs too (a low one in reach), though it doesn't always get them; and when
+// it's eaten enough cherubs it takes the veil, like the pig in a nun's habit in Bosch's Hell.
+// Poked enough it hops off; and when there have been no flies for a good while, it leaves (and
+// comes back as it was, when they gather again).
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeFrog } from './models.js';
+import { makeFrog, addNunHabit } from './models.js';
 
 export class Frogs {
   /** @param {import('./session.js').Session} session */
@@ -17,6 +19,18 @@ export class Frogs {
     this.s = session;
     this.frog = null;
     this.eaten = { fly: 0, cherub: 0 };
+    this.stage = 'small'; // small | grown | nun (it keeps it between visits)
+  }
+
+  /** Its size for what it's become. */
+  sizeFor(stage = this.stage) {
+    const cfg = tuning.frog;
+    return { small: cfg.smallSize, grown: cfg.size, nun: cfg.nunSize }[stage];
+  }
+
+  /** How far its reach goes, at its size (the tuning's figures are for a grown frog). */
+  reach(x) {
+    return (x * (this.frog?.mesh.scale.x ?? this.sizeFor())) / tuning.frog.size;
   }
 
   liveFlies() {
@@ -28,7 +42,8 @@ export class Frogs {
     const s = this.s;
     const cfg = tuning.frog;
     const mesh = makeFrog(Math.floor(Math.random() * 1000));
-    mesh.scale.setScalar(cfg.size);
+    if (this.stage === 'nun') addNunHabit(mesh);
+    mesh.scale.setScalar(this.sizeFor());
     s.scene.add(mesh);
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     target.position.set(0, 0.04, 0);
@@ -68,7 +83,7 @@ export class Frogs {
     const cfg = tuning.frog;
     const b = this.s.light.bounds;
     const dir = to.clone().sub(f.pos).setY(0);
-    const d = Math.min(dir.length(), cfg.hopDistance * (big ? 1.6 : 1));
+    const d = Math.min(dir.length(), this.reach(cfg.hopDistance) * (big ? 1.6 : 1));
     if (d < 0.01) return;
     const goal = f.pos.clone().add(dir.setLength(d));
     goal.x = Math.min(b.xMax - 0.05, Math.max(b.xMin + 0.05, goal.x));
@@ -107,18 +122,19 @@ export class Frogs {
     const cfg = tuning.frog;
     const mouth = f.parts.head.getWorldPosition(new THREE.Vector3());
     let best = null;
-    let bestD = cfg.tongueReach;
+    let bestD = this.reach(cfg.tongueReach);
+    const high = this.reach(cfg.reachHeight);
     for (const fly of this.liveFlies()) {
       const d = fly.pos.distanceTo(mouth);
-      if (d < bestD && fly.pos.y < cfg.reachHeight) {
+      if (d < bestD && fly.pos.y < high) {
         bestD = d;
         best = { kind: 'fly', it: fly, at: () => fly.pos.clone() };
       }
     }
-    if (best) return best;
+    if (best || this.stage === 'small') return best; // (too small yet for cherubs)
     for (const c of this.s.cherubs?.preys ?? []) {
       const d = c.pos.distanceTo(mouth);
-      if (d < cfg.tongueReach && c.pos.y < cfg.reachHeight) return { kind: 'cherub', it: c, at: () => c.pos.clone().add(new THREE.Vector3(0, 0.03, 0)) };
+      if (d < this.reach(cfg.tongueReach) && c.pos.y < high) return { kind: 'cherub', it: c, at: () => c.pos.clone().add(new THREE.Vector3(0, 0.03, 0)) };
     }
     return null;
   }
@@ -137,7 +153,7 @@ export class Frogs {
       fly.caught = true;
       s.removeFly?.(fly);
     } else {
-      f.lick.got = Math.random() < cfg.cherubChance;
+      f.lick.got = Math.random() < (this.stage === 'nun' ? cfg.nunCherubChance : cfg.cherubChance);
     }
     sfx.tongue();
   }
@@ -203,8 +219,8 @@ export class Frogs {
         f.hopIn = cfg.hopEverySec * (0.7 + Math.random() * 0.6);
         let near = flies[0];
         for (const fly of flies) if (fly.pos.distanceToSquared(f.pos) < near.pos.distanceToSquared(f.pos)) near = fly;
-        if (Math.hypot(near.pos.x - f.pos.x, near.pos.z - f.pos.z) > cfg.tongueReach * 0.6) this.hopTo(f, near.pos.clone().setY(0));
-      } else if (f.hopIn <= 0) {
+        if (Math.hypot(near.pos.x - f.pos.x, near.pos.z - f.pos.z) > this.reach(cfg.tongueReach) * 0.6) this.hopTo(f, near.pos.clone().setY(0));
+      } else if (f.hopIn <= 0 && this.stage !== 'small') {
         // a low cherub, out of reach: it goes after that too
         const c = (s.cherubs?.preys ?? []).find((q) => q.pos.y < cfg.reachHeight);
         f.hopIn = cfg.hopEverySec * (1 + Math.random());
@@ -249,11 +265,13 @@ export class Frogs {
           m.position.set(0, 0, 0);
           m.scale.setScalar(tuning.flies.size / f.mesh.scale.x); // (the tip undoes the tongue's stretch)
           this.eaten.fly++;
+          if (this.stage === 'small' && this.eaten.fly >= tuning.frog.growAfterFlies) this.grow(f);
         } else if (L.got && s.cherubs.preys.includes(L.prey.it)) {
           L.prey.it.byWild = true; // (the frog's kill summons no hounds)
           s.cherubs.burst(L.prey.it);
           this.eaten.cherub++;
           sfx.croak();
+          if (this.stage === 'grown' && this.eaten.cherub >= tuning.frog.evolveAfterCherubs) s.afterDelay(0.8, () => this.takeVeil(f));
         } else {
           s.cherubs.startle(L.prey.it); // a miss: it squeaks and flits away
         }
@@ -273,10 +291,49 @@ export class Frogs {
     }
   }
 
+  /** Fed on enough flies: it swells up to its full size. */
+  grow(f) {
+    this.stage = 'grown';
+    sfx.croak();
+    this.s.afterDelay(0.3, () => sfx.croak());
+    f.croak = 1;
+  }
+
+  /**
+   * Fed on enough cherubs: in a puff of dark smoke and a toll of a little bell, it comes out of
+   * it in a nun's veil and wimple, bigger still.
+   */
+  takeVeil(f) {
+    if (this.stage === 'nun' || this.frog !== f) return;
+    const s = this.s;
+    this.stage = 'nun';
+    for (let i = 0; i < 10; i++) {
+      s.smoke.spawn({
+        pos: f.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.03 + Math.random() * 0.1, (Math.random() - 0.5) * 0.15)),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.12, (Math.random() - 0.5) * 0.1),
+        life: 1.4,
+        size: 0.05,
+        grow: 1.5,
+        colors: [new THREE.Color(0x3a3036), new THREE.Color(0x141014)],
+        opacity: 0.7,
+      });
+    }
+    addNunHabit(f.mesh);
+    f.mesh.traverse((o) => (o.userData.entity = f));
+    f.parts = { ...f.mesh.userData };
+    sfx.handbell(0.7);
+    s.afterDelay(0.5, () => sfx.handbell(0.5));
+    s.afterDelay(0.9, () => sfx.croak());
+    f.croak = 1;
+  }
+
   pose(f, dt) {
     const p = f.parts;
     const m = f.mesh;
     m.position.copy(f.pos);
+    // it grows (or swells into its habit) over a moment
+    const goal = this.sizeFor();
+    if (Math.abs(m.scale.x - goal) > 1e-3) m.scale.setScalar(m.scale.x + (goal - m.scale.x) * Math.min(1, dt * 1.8));
     let turn = f.heading - m.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     m.rotation.y += turn * Math.min(1, dt * 10);
@@ -299,6 +356,8 @@ export class Frogs {
   meters() {
     const f = this.frog;
     if (!f && !this.eaten.fly && !this.eaten.cherub) return {};
-    return { frog: `${f ? f.state : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs` };
+    const cfg = tuning.frog;
+    const next = this.stage === 'small' ? `grows at ${cfg.growAfterFlies} flies` : this.stage === 'grown' ? `takes the veil at ${cfg.evolveAfterCherubs} cherubs` : 'in its habit';
+    return { frog: `${this.stage} (${next}), ${f ? f.state : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs` };
   }
 }
