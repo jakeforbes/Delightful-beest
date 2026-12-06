@@ -79,6 +79,12 @@ export class Cherubs {
     c.taps++;
     sfx.buzz(12);
     if (c.taps >= tuning.cherub.tapsToKill) return this.burst(c);
+    this.startle(c);
+  }
+
+  /** Startled: it squeaks and flits off to another spot (its half-grown garden withers). */
+  startle(c) {
+    if (!this.list.includes(c) || c.state === 'leave') return;
     sfx.squeak();
     c.state = 'startled';
     c.tend = 0;
@@ -94,8 +100,8 @@ export class Cherubs {
   /** It bursts into feathers and petals. */
   burst(c, quiet = false) {
     const s = this.s;
-    // killed by a tap or the beest (not a hound's kill): every third summons a hound of Hell
-    if (!c.byHound && this.list.includes(c)) s.hounds?.cherubKilled();
+    // killed by a tap or the beest (not by a hound or the frog): every third summons a hound of Hell
+    if (!c.byWild && this.list.includes(c)) s.hounds?.cherubKilled();
     if (!quiet) {
       sfx.featherPop();
       sfx.coo(true);

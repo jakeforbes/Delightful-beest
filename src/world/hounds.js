@@ -208,7 +208,7 @@ export class Hounds {
     s.afterDelay(0.15, () => sfx.growl(0.5, 0.5));
     if (prey.kind === 'skeleton') s.horde.breakApart(prey.it);
     else if (prey.kind === 'cherub') {
-      prey.it.byHound = true; // (a hound's kill summons no more hounds)
+      prey.it.byWild = true; // (a hound's kill summons no more hounds)
       s.cherubs.burst(prey.it);
     } else prey.it.onTap?.(); // a lizard: left dead where it was caught
     h.state = 'kill';

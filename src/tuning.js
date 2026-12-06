@@ -303,6 +303,9 @@ export const tuning = {
     stackReach: 0.07, // m: a skull dropped this near another (or a stack) goes on top of it
     skullsForAltar: 3, // a stack this tall (or this many lying together) becomes a mausoleum altar
     clusterReach: 0.13, // m: skulls lying still this near one another count as together
+    skullReach: 0.32, // m (times the altar's size): a skull lying this near the altar joins it
+    growAt: [3, 5, 8, 13, 21, 34, 55, 89], // skulls in it at which the altar grows a size (Fibonacci)
+    growPerSize: 0.22, // each size, it's this much bigger (of its first size)
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
     absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
     poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
@@ -446,6 +449,21 @@ export const tuning = {
     contentResists: 0.75, // a fully content beest is this much less likely to heed it
     pastEdge: 0.16, // m: how far out past the edge of the light it rises
     grabReach: 0.13, // m: the beest this near it, out in the dark, is taken
+  },
+
+  frog: {
+    summonAt: 10, // with this many flies about, a frog hops in out of the dark to eat them
+    size: 1.6,
+    tongueReach: 0.45, // m from its mouth
+    reachHeight: 0.6, // m: flies and cherubs higher than this are out of its reach
+    catchEverySec: 1.1, // game time between snatches
+    cherubChance: 0.5, // chance its tongue gets a cherub (a miss sends it flitting off)
+    hopEverySec: 1.6, // game time between hops after flies out of reach
+    hopDistance: 0.16, // m
+    hopSec: 0.35, // real time in the air
+    tapsToShoo: 4, // quick pokes (within tapWindowSec) that send it off
+    tapWindowSec: 3, // real time
+    leaveAfterSec: 90, // game time with no flies about before it leaves
   },
 
   torch: {

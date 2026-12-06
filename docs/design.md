@@ -322,6 +322,21 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - Tap a fly and it zips off for `flies.scaredSec`, then comes back. Tap it again and it drops
   dead, legs up: a dead fly can be picked up and fed to the beest.
 - Flies whose poop is gone or eaten drift off into the dark.
+- **The frog:** with `frog.summonAt` flies about, a great warty frog hops in out of the dark
+  (toward the front or the sides) to eat them, after the toads Bosch sets squatting in his
+  marshes and hells: squat and broad, mud-brown and olive, warts all over, a wide lipped gape,
+  bulging gold eyes with black slits, folded hind legs, a pale throat that swells as it breathes
+  and balloons as it croaks.
+  - It sits and watches, and every `frog.catchEverySec` snatches a fly (lower than
+    `frog.reachHeight`, within `frog.tongueReach` of its mouth) with a long pink tongue,
+    stuck fast the moment it's aimed at, reeled in and gulped. Flies out of reach, it hops after
+    (`frog.hopDistance` a hop, every `frog.hopEverySec`).
+  - It goes for cherubs too: a low cherub in reach gets the tongue, caught `frog.cherubChance`
+    of the time (it bursts; the frog's kills don't count toward a hound of Hell), otherwise
+    startled off. With no flies about, it hops after a low cherub now and then.
+  - Poked, it croaks and hops aside; `frog.tapsToShoo` quick pokes (within `frog.tapWindowSec`)
+    and it hops off into the dark. With no flies about for `frog.leaveAfterSec`, it leaves. It
+    comes back when the flies do.
 
 #### The dark
 
@@ -609,6 +624,12 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     becomes a sewage shrine: brown sludge brims out of the door and slops down over the skulls,
     green streaks run down the stone, which goes a sour green, and a brown pool spreads round
     its foot, bubbling and gurgling now and then. It draws no flies.
+  - **It grows with skulls, by the Fibonacci sequence:** a skull lying still within
+    `shrine.skullReach` of the altar (times its size) rolls to it and is set in the ground round
+    its foot, grinning outward: each one turned on from the last by the golden angle, out along a
+    sunflower's spiral. When the skulls in it come to the next number of `shrine.growAt` (3, 5, 8,
+    13, 21, 34, 55, 89) it grinds and grows a size: `shrine.growPerSize` bigger each time (and
+    its reach, and the ring the skeletons kneel in, with it).
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
     is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
@@ -1121,6 +1142,14 @@ in `src/tuning.js`.
 | `shrine.stackReach` | 0.07 | m |
 | `shrine.skullsForAltar` | 3 | |
 | `shrine.clusterReach` | 0.13 | m |
+| `shrine.skullReach` | 0.32 | m, times the altar's size |
+| `shrine.growAt` | 3, 5, 8, 13, 21, 34, 55, 89 | Skulls (Fibonacci) |
+| `shrine.growPerSize` | 0.22 | |
+| `frog.summonAt` / `.size` | 10 / 1.6 | |
+| `frog.tongueReach` / `.reachHeight` / `.hopDistance` | 0.45 / 0.6 / 0.16 | m |
+| `frog.catchEverySec` / `.hopEverySec` / `.leaveAfterSec` | 1.1 / 1.6 / 90 | Game time |
+| `frog.hopSec` / `.tapWindowSec` | 0.35 / 3 | Real time |
+| `frog.cherubChance` / `.tapsToShoo` | 0.5 / 4 | |
 | `shrine.gatherRadius` | 0.24 | m |
 | `shrine.absorbReach` | 0.16 | m |
 | `shrine.poopsForShrine` | 2 | |

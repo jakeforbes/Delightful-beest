@@ -65,6 +65,7 @@ import { Shrine } from './shrine.js';
 import { Torches } from './torches.js';
 import { Hounds } from './hounds.js';
 import { LureHand } from './lure.js';
+import { Frogs } from './frog.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -156,6 +157,7 @@ export class Session {
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
+    this.frogs = new Frogs(this); // comes when the flies get out of hand
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -1813,6 +1815,14 @@ export class Session {
     fly.target = target;
     this.flies = this.flies ?? [];
     this.flies.push(fly);
+  }
+
+  /** Snatched (by the frog): gone, no body left behind (its mesh is the snatcher's to carry off). */
+  removeFly(fly) {
+    fly.state = 'dead';
+    if (fly.home) fly.home.flies--;
+    this.pickables = this.pickables.filter((x) => x !== fly.target);
+    this.flies = this.flies.filter((f) => f !== fly);
   }
 
   /** A second tap: the fly drops dead, and can be eaten. */
@@ -3926,6 +3936,7 @@ export class Session {
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);
     this.lure.update(realDt, dt);
+    this.frogs.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

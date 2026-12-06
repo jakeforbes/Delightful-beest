@@ -1053,6 +1053,139 @@ export function makeBloodSmear(seed = 1) {
 }
 
 /** A fly: a fat black body, a red-brown head and two glassy wings (in userData.wings). */
+/**
+ * A great warty toad of a frog, of the sort Bosch sets squatting in his marshes and hells:
+ * squat and broad, mud-brown and olive, a wide flat head with a lipped gape, bulging gold eyes
+ * with black slits on top, folded hind legs with webbed feet, little front legs, warts all
+ * over, a pale throat that swells as it croaks. Facing +x, sitting with its belly at y ≈ 0.01,
+ * about 0.15 long. userData: body, head, jaw, throat, eyes[2], hind [{ thigh, shin }], front[2], tongue.
+ */
+export function makeFrog(seed = 5) {
+  const r = rng(seed);
+  const skin = ps1Lambert({ color: 0x5a5a30 });
+  const back = ps1Lambert({ color: 0x46482a });
+  const belly = ps1Lambert({ color: 0xc8b884 });
+  const wart = ps1Lambert({ color: 0x6e5a30 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.04;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), skin);
+  torso.scale.set(0.06, 0.036, 0.052);
+  torso.rotation.z = 0.22;
+  body.add(torso);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), back);
+  hump.scale.set(0.045, 0.022, 0.04);
+  hump.position.set(-0.012, 0.022, 0);
+  body.add(hump);
+  const under = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), belly);
+  under.scale.set(0.05, 0.022, 0.044);
+  under.position.set(0.004, -0.016, 0);
+  body.add(under);
+  for (let i = 0; i < 16; i++) {
+    const a = r() * Math.PI * 2;
+    const w = new THREE.Mesh(new THREE.SphereGeometry(0.0045 + r() * 0.004, 4, 3), wart);
+    w.position.set(-0.04 + r() * 0.08, 0.014 + r() * 0.018, Math.cos(a) * 0.04);
+    body.add(w);
+  }
+  // the wide flat head and its gape
+  const head = new THREE.Group();
+  head.position.set(0.05, 0.012, 0);
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 5), skin);
+  skull.scale.set(0.036, 0.02, 0.046);
+  head.add(skull);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.003, 3, 10, Math.PI), ps1Lambert({ color: 0x8a7a48 }));
+  lip.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
+  lip.scale.set(1, 0.75, 1);
+  lip.position.set(0.002, -0.004, 0);
+  head.add(lip);
+  // the lower jaw and the pale throat, which swells as it croaks
+  const jaw = new THREE.Group();
+  jaw.position.set(-0.01, -0.006, 0);
+  head.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), belly);
+  jawMesh.scale.set(0.042, 0.012, 0.044);
+  jawMesh.position.x = 0.012;
+  jaw.add(jawMesh);
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), ps1Lambert({ color: 0xd8c898 }));
+  throat.scale.set(0.022, 0.012, 0.026);
+  throat.position.set(0.0, -0.012, 0);
+  jaw.add(throat);
+  // a pink tongue, rolled up in the mouth (stretched out to catch)
+  const tongue = new THREE.Group();
+  tongue.position.set(0.02, -0.004, 0);
+  head.add(tongue);
+  const tongueMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 5), ps1Lambert({ color: 0xd06070 }));
+  tongueMesh.rotation.z = -Math.PI / 2;
+  tongueMesh.position.x = 0.5;
+  tongue.add(tongueMesh);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), ps1Lambert({ color: 0xe07080 }));
+  tip.position.x = 1;
+  tongue.add(tip);
+  tongue.scale.set(0.001, 1, 1);
+  tongue.visible = false;
+  tongue.userData = { tip };
+  // bulging gold eyes on top, black slits
+  const eyes = [];
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(0.004, 0.018, sd * 0.024);
+    head.add(eye);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.013, 7, 5), skin);
+    eye.add(lid);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.011, 7, 5), ps1Phong({ color: 0xc8a020, specular: 0xffffff, shininess: 60 }));
+    ball.position.set(0.004, 0.003, sd * 0.002);
+    eye.add(ball);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.004, 0.012), ps1Basic({ color: 0x050403 }));
+    slit.position.set(0.0145, 0.003, sd * 0.002);
+    eye.add(slit);
+    eyes.push(eye);
+  }
+  // folded hind legs with long webbed feet
+  const hind = [];
+  for (const sd of [-1, 1]) {
+    const thigh = new THREE.Group();
+    thigh.position.set(-0.04, 0.03, sd * 0.04);
+    g.add(thigh);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), skin);
+    t.scale.set(0.034, 0.016, 0.016);
+    t.position.x = 0.026;
+    thigh.add(t);
+    const shin = new THREE.Group();
+    shin.position.set(0.05, 0, 0);
+    thigh.add(shin);
+    const sm = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), skin);
+    sm.scale.set(0.03, 0.01, 0.01);
+    sm.position.x = -0.026;
+    shin.add(sm);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.003, 0.026), back);
+    foot.position.set(-0.04, -0.012, sd * 0.006);
+    shin.add(foot);
+    thigh.rotation.z = -0.35;
+    shin.rotation.z = 0.0;
+    hind.push({ thigh, shin, foot });
+  }
+  // small front legs, splayed
+  const front = [];
+  for (const sd of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(0.04, 0.03, sd * 0.032);
+    g.add(leg);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.032, 5), skin);
+    m.position.y = -0.016;
+    leg.add(m);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.003, 0.016), back);
+    hand.position.set(0.004, -0.032, 0);
+    leg.add(hand);
+    leg.rotation.x = sd * 0.35;
+    leg.rotation.z = -0.25;
+    front.push(leg);
+  }
+  g.userData = { body, head, jaw, throat, eyes, hind, front, tongue };
+  return g;
+}
+
 export function makeFly() {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x14141a }));

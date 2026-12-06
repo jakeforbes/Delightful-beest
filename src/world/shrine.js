@@ -211,7 +211,7 @@ export class Shrine {
     const entity = { name: 'mausoleum altar', onTap: () => sfx.knock(0.4) };
     mesh.traverse((o) => (o.userData.entity = entity));
     s.pickables.push(mesh);
-    this.altar = { pos, mesh, body, entity, rise: 0 };
+    this.altar = { pos, mesh, body, entity, rise: 0, skulls: 3, size: 0, scale: 1, collider: body.collider(0) };
     sfx.grind(1);
     sfx.darkStir(0.8);
     s.dustPuff(pos.clone().add(new THREE.Vector3(0, 0.05, 0)), false, 12);
@@ -220,6 +220,67 @@ export class Shrine {
       if (!sk.grabbing) continue;
       s.horde.release(sk);
       sk.state = 'walk';
+    }
+  }
+
+  /** A distance scaled to the altar's size. */
+  reach(x) {
+    return x * (this.altar?.scale ?? 1);
+  }
+
+  /**
+   * A skull lying near the altar rolls to it and is set in a ring round its foot: each one
+   * turned on from the last by the golden angle, out along a sunflower's spiral. And when the
+   * skulls in it come to the next number of the Fibonacci sequence, it grows a size.
+   */
+  joinAltar(skull) {
+    const s = this.s;
+    const altar = this.altar;
+    const cfg = tuning.shrine;
+    const p = skull.body.translation();
+    const from = new THREE.Vector3(p.x, p.y, p.z);
+    const m = skull.mesh;
+    s.removeLoose(skull);
+    this.skulls = this.skulls.filter((x) => x !== skull);
+    // its place in the spiral (in the altar's own frame, so it grows with it)
+    const n = altar.skulls - 3;
+    const a = n * 2.39996;
+    const r = 0.16 + 0.026 * Math.sqrt(n);
+    const slot = new THREE.Vector3(Math.cos(a) * r, 0.012, Math.sin(a) * r * 0.9);
+    const ornament = makeLooseSkull();
+    ornament.position.copy(slot);
+    ornament.rotation.set(0, -a, -0.25); // grinning outward, sunk a little, tipped back
+    ornament.visible = false;
+    altar.mesh.add(ornament);
+    s.scene.add(m);
+    m.position.copy(from);
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 0.5);
+      const to = altar.mesh.localToWorld(slot.clone());
+      m.position.lerpVectors(from, to, k);
+      m.position.y += Math.sin(Math.PI * k) * 0.06;
+      if (k < 1) return true;
+      m.removeFromParent();
+      ornament.visible = true;
+      sfx.clatter(0.5);
+      return false;
+    });
+    altar.skulls++;
+    const size = cfg.growAt.filter((x) => altar.skulls >= x).length - 1;
+    if (size > altar.size) {
+      altar.size = size;
+      s.afterDelay(0.6, () => {
+        sfx.grind(0.8);
+        s.dustPuff(altar.pos.clone().add(new THREE.Vector3(0, 0.05, 0)), false, 10);
+        // a bigger stone body to match
+        s.world.removeCollider(altar.collider, false);
+        const k2 = 1 + cfg.growPerSize * altar.size;
+        altar.collider = s.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(0.11 * k2, 0.1 * k2, 0.09 * k2).setTranslation(0, 0.1 * k2, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
+          altar.body,
+        );
+      });
     }
   }
 
@@ -283,8 +344,8 @@ export class Shrine {
     const home = this.altar.pos;
     if (this.sewage && sk.kind !== 'banner') {
       if (sk.carrying) {
-        const d = this.walk(sk, home, work, dt, cfg.deliverReach);
-        if (d > cfg.deliverReach) return { speed: work, mood: 'carry' };
+        const d = this.walk(sk, home, work, dt, this.reach(cfg.deliverReach));
+        if (d > this.reach(cfg.deliverReach)) return { speed: work, mood: 'carry' };
         this.deliver(sk);
         return { speed: 0, mood: 'worship' };
       }
@@ -303,7 +364,8 @@ export class Shrine {
     }
     // nothing to fetch: kneel round the altar, bowing to it
     const a = sk.id * 2.39996;
-    const slot = new THREE.Vector3(home.x + Math.cos(a) * cfg.gatherRadius, 0, home.z + Math.sin(a) * cfg.gatherRadius * 0.8);
+    const gr = this.reach(cfg.gatherRadius) + (this.altar.skulls > 3 ? 0.03 * Math.sqrt(this.altar.skulls - 3) * this.altar.scale : 0);
+    const slot = new THREE.Vector3(home.x + Math.cos(a) * gr, 0, home.z + Math.sin(a) * gr * 0.8);
     const d = this.walk(sk, slot, walk * 1.4, dt, 0.03);
     if (d > 0.03) return { speed: walk * 1.4, mood: 'creep' };
     sk.heading = Math.atan2(-(home.z - sk.pos.z), home.x - sk.pos.x);
@@ -423,7 +485,7 @@ export class Shrine {
     const f = this.flag;
     if (!f || f.gone || f.held || !this.altar || this.flagged) return;
     const p = f.body.translation();
-    if (Math.hypot(p.x - this.altar.pos.x, p.z - this.altar.pos.z) > tuning.shrine.flagReach) return;
+    if (Math.hypot(p.x - this.altar.pos.x, p.z - this.altar.pos.z) > this.reach(tuning.shrine.flagReach)) return;
     this.s.removeLoose(f);
     this.flag = null;
     this.flagged = true;
@@ -457,11 +519,29 @@ export class Shrine {
       altar.mesh.position.x = altar.pos.x + (altar.rise < 1 ? (Math.random() - 0.5) * 0.006 : 0);
       if (Math.random() < dt * 12 && altar.rise < 1) s.dustPuff(altar.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.24, 0.02, (Math.random() - 0.5) * 0.2)), false, 1);
     }
+    // it grows to its size (after a skull that makes the next Fibonacci number)
+    const goalScale = 1 + cfg.growPerSize * altar.size;
+    if (Math.abs(goalScale - altar.scale) > 1e-3) {
+      altar.scale += (goalScale - altar.scale) * Math.min(1, dt * 1.5);
+      altar.mesh.scale.setScalar(altar.scale);
+    }
+    // skulls lying by it join it
+    if (altar.rise >= 1) {
+      for (const sk of [...this.skulls]) {
+        if (sk.gone || sk.held) continue;
+        const q = sk.body.translation();
+        const v = sk.stack ? 0 : Math.hypot(...Object.values(sk.body.linvel()));
+        if (v < 0.3 && Math.hypot(q.x - altar.pos.x, q.z - altar.pos.z) < this.reach(cfg.skullReach)) {
+          if (sk.stack) this.unstack(sk.stack);
+          this.joinAltar(sk);
+        }
+      }
+    }
     // poops lying (or dropped) by it slide in
     for (const poop of s.poops ?? []) {
       if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
       const p = poop.body.translation();
-      if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < cfg.absorbReach) this.absorb(poop);
+      if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < this.reach(cfg.absorbReach)) this.absorb(poop);
     }
     if (this.flagBanner) this.flagBanner.rotation.y = Math.sin(s.time * 1.7) * 0.35;
     if (this.sewage) {
@@ -505,7 +585,8 @@ export class Shrine {
     if (loose) out.skulls = loose;
     if (this.stacks.length) out['skull stacks'] = this.stacks.map((st) => st.skulls.length).join(', ');
     if (this.altar) {
-      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
+      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
       const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;
       if (this.sewage) out['on duty'] = workers;
     }
