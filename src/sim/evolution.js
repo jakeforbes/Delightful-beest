@@ -33,11 +33,18 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     while (uneven.length < n) uneven.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
   }
 
+  // Mostly flies (and moths): something of a frog about it.
+  const insects = (belly.eaten?.fly ?? 0) + (belly.eaten?.moth ?? 0);
+  const insectShare = belly.meals ? insects / belly.meals : 0;
+  const frog = insectShare > cfg.frogShare ? insectShare : 0;
+
   const evo = {
     health,
     share,
-    bird: share.plant >= 0.35 ? share.plant : 0, // straw keeps it a bird, and more so
-    bestial: share.animal >= cfg.dietThreshold ? share.animal : 0, // blood makes it less of one
+    frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
+    // straw keeps it a bird, and more so (less so the more of a frog it is)
+    bird: share.plant >= 0.35 && share.plant * (1 - frog) >= 0.2 ? share.plant * (1 - frog) : 0,
+    bestial: !frog && share.animal >= cfg.dietThreshold ? share.animal : 0, // blood makes it less of one (flies make a frog instead)
     rigid: share.calcium >= cfg.dietThreshold ? share.calcium : 0, // calcium stiffens it
     uneven,
     bloom: !!traits.bloom, // a flower eaten: something more dramatic
@@ -47,9 +54,11 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
   // healthy ones, birdier or blooming ones especially, sing
   evo.sings = !beakless && health >= 0.6 && (evo.bird > 0 || evo.bloom || random() < 0.3);
   // beastly or clever ones hunt flies
-  evo.hunts = !beakless && (evo.bestial > 0 || (traits.wit > 0.7 && health > 0.5));
-  // healthy ones find their legs: they walk, not only hop
-  evo.walks = health >= cfg.walkHealth && !uneven.includes('distended limb');
+  evo.hunts = (!beakless && (evo.bestial > 0 || (traits.wit > 0.7 && health > 0.5))) || frog > 0;
+  // a froggish one catches them with its sticky tongue, from further off, beak or no beak
+  evo.tongue = frog > 0;
+  // healthy ones find their legs: they walk, not only hop (a froggish one hops, further)
+  evo.walks = health >= cfg.walkHealth && !uneven.includes('distended limb') && !frog;
   evo.name = describe(evo);
   return evo;
 }
@@ -57,6 +66,7 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
 function describe(e) {
   const words = [];
   if (e.bloom) words.push('blooming');
+  if (e.frog) words.push(e.frog > 0.75 ? 'warty, frog-tongued' : 'frog-tongued');
   if (e.rigid) words.push('bony');
   if (e.bestial) words.push(e.bestial > 0.6 ? 'beastly' : 'half-beastly');
   if (e.bird) words.push(e.bird > 0.6 ? 'feathered' : 'half-feathered');

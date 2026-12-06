@@ -1383,6 +1383,7 @@ export class Session {
       calcium: { calcium: 4, plant: 1 },
       sickly: { plant: 2, animal: 1, calcium: 1, poop: 3 },
       flower: { plant: 4, animal: 1 },
+      flies: { animal: 1, plant: 0.4 },
     };
     Object.assign(belly.diet, { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 }, diets[kind]);
     belly.meals = Math.max(belly.meals, tuning.evolve.afterMeals);
@@ -1391,6 +1392,7 @@ export class Session {
       belly.gut = 0.15;
     }
     if (kind === 'flower') this.traits.bloom = true;
+    if (kind === 'flies') belly.eaten = { fly: 4, straw: 1 };
     b.state = b.state === 'wobble' || b.state === 'fallen' ? 'idle' : b.state;
     b.evolutionDue = true;
   }
@@ -2070,6 +2072,7 @@ export class Session {
       finishEvolution: () => {
         const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
         const notes = evolveBeestModel(mesh, evo, Math.floor(Math.random() * 1e6));
+        if (notes.eyeBulge) look.eyeScale = look.eyeScale.map((s) => s * notes.eyeBulge);
         beest.evolved = { ...evo, ...notes };
         t.form = evo.name;
         beest.state = 'idle';
@@ -2089,6 +2092,64 @@ export class Session {
         }
         if (notes.beakFell) this.dropBeak(beest);
         this.events.dispatchEvent({ type: 'evolved', form: evo.name });
+      },
+      /** Out goes the sticky tongue at prey: { live } a flying thing, { food } a dead one, or a flick. */
+      shootTongue: (prey) => {
+        const tg = beest.evolved?.tongue;
+        if (!tg || beest.tongue) return;
+        const to = prey.at();
+        beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
+        beest.tongue = { prey, t: 0, caught: null, out: prey.flick ? 0.08 : 0.12, back: prey.flick ? 0.1 : 0.18 };
+        tg.visible = true;
+        sfx.tongue();
+      },
+      updateTongue: (dt) => {
+        const tg = beest.evolved.tongue;
+        const tt = beest.tongue;
+        tt.t += dt;
+        const { shaft, tip } = tg.userData;
+        // where it's reaching: the prey, until caught; then it reels in
+        const target = tt.caught ? null : tt.prey.at();
+        if (target) tt.last = target.clone();
+        mesh.updateMatrixWorld(true);
+        const base = tg.parent.localToWorld(tg.position.clone());
+        let k;
+        if (tt.t < tt.out) k = tt.t / tt.out;
+        else {
+          if (!tt.caught && !tt.prey.flick) {
+            // stuck to it
+            const p = tt.prey;
+            if (p.live && p.live.state !== 'dead' && p.live.state !== 'gone') tt.caught = p.live.kill ? p.live.kill() : this.killFly(p.live);
+            else if (p.food && !p.food.gone && !p.food.held) tt.caught = p.food;
+            if (tt.caught) {
+              sfx.tongue(true);
+              sfx.buzz(10);
+            } else tt.caught = 'missed';
+          }
+          k = Math.max(0, 1 - (tt.t - tt.out) / tt.back);
+        }
+        // aim the tongue, in the head's own frame, at the target
+        const local = tg.parent.worldToLocal(tt.last.clone()).sub(tg.position);
+        const len = local.length();
+        tg.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), local.normalize());
+        shaft.scale.set(Math.max(0.001, len * k), 1, 1);
+        tip.position.set(len * k, 0, 0);
+        // the catch comes back stuck to the tip
+        const c = tt.caught && tt.caught !== 'missed' ? tt.caught : null;
+        if (c && !c.gone) {
+          const at = base.clone().lerp(tt.last, k);
+          c.body.setTranslation(at, true);
+          c.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        }
+        if (tt.t >= tt.out + tt.back) {
+          tg.visible = false;
+          beest.tongue = null;
+          beest.snapJaw = 1;
+          if (c && !c.gone) {
+            if (belly.wantsFood) beest.eat(c);
+            else sfx.smack(); // not hungry: it spits it out where it is
+          }
+        }
       },
       die: (how) => {
         if (beest.state === 'dead') return;
@@ -2149,7 +2210,7 @@ export class Session {
         beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
       },
       chooseHop: () => {
-        const d = rand(cfg.hopDistance) * (0.6 + 0.4 * t.vigour) * (1 + 0.6 * t.mania);
+        const d = rand(cfg.hopDistance) * (0.6 + 0.4 * t.vigour) * (1 + 0.6 * t.mania) * (beest.evolved?.frog ? 1.5 : 1);
         let a;
         if (t.wit < 0.35) {
           a = Math.random() * Math.PI * 2; // anywhere, walls or not
@@ -2434,7 +2495,8 @@ export class Session {
             this.afterDelay(3, () => this.events.dispatchEvent({ type: 'beestDead', how: 'too weak' }));
           }
         }
-        if (beest.state === 'idle' && !beest.hop && !beest.eating && beest.squat <= 0 && !beest.grabbedBy.size) {
+        if (beest.tongue) beest.updateTongue(dt);
+        if (beest.state === 'idle' && !beest.hop && !beest.eating && !beest.tongue && beest.squat <= 0 && !beest.grabbedBy.size) {
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -2452,7 +2514,42 @@ export class Session {
           }
           // a hunter stalks flies, leaps and snaps them out of the air
           const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this)] : [];
-          if (beest.evolved?.hunts && !beest.hop && preys.length) {
+          if (beest.evolved?.tongue && !beest.hop) {
+            // a froggish beest: its sticky tongue shoots out at a fly (or a dead one lying
+            // about, if it's hungry), and reels it in
+            const m = beest.mouth();
+            let prey = null;
+            let best = tuning.evolve.tongueReach;
+            for (const f of preys) {
+              const d = f.pos.distanceTo(m);
+              if (d < best) {
+                best = d;
+                prey = { live: f, at: () => f.pos };
+              }
+            }
+            if (!prey && belly.hungry) {
+              for (const f of this.foods) {
+                if (f.gone || f.held || !['fly', 'moth'].includes(f.food.kind)) continue;
+                const q = f.body.translation();
+                const at = new THREE.Vector3(q.x, q.y, q.z);
+                const d = at.distanceTo(m);
+                if (d < best) {
+                  best = d;
+                  prey = { food: f, at: () => { const r = f.body.translation(); return new THREE.Vector3(r.x, r.y, r.z); } };
+                }
+              }
+            }
+            if (prey) beest.shootTongue(prey);
+            else {
+              beest.flickIn = (beest.flickIn ?? 4) - dt;
+              if (beest.flickIn <= 0) {
+                const r = tuning.evolve.tongueFlickEverySec;
+                beest.flickIn = r[0] + Math.random() * (r[1] - r[0]);
+                const ahead = m.clone().add(new THREE.Vector3(Math.cos(beest.heading) * 0.07, -0.01, -Math.sin(beest.heading) * 0.07));
+                beest.shootTongue({ at: () => ahead, flick: true });
+              }
+            }
+          } else if (beest.evolved?.hunts && !beest.hop && preys.length) {
             const m = beest.mouth();
             let prey = null;
             let best = tuning.evolve.huntRange;
@@ -2591,7 +2688,8 @@ export class Session {
           singingJaw +
           0.6 * Math.sin(Math.PI * beest.snapJaw) +
           0.6 * gape +
-          0.5 * Math.sin(Math.PI * beest.burp)
+          0.5 * Math.sin(Math.PI * beest.burp) +
+          (beest.tongue ? 0.45 : 0)
         );
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
@@ -2625,6 +2723,22 @@ export class Session {
           // a long neck too weak to hold the head up: it hangs, nearly to the ground
           parts.head.position.set(0.085, -0.03 + 0.01 * Math.sin(beest.t * 1.3), 0);
           parts.head.rotation.z = -1.1 + 0.08 * Math.sin(beest.t * 0.9) - 0.3 * Math.sin(Math.PI * beest.peck);
+        }
+        // a frog-tongued beest's throat sac: it breathes in and out, and now and then swells
+        // up for a croak
+        if (ev?.sac) {
+          if (beest.state === 'idle' && !beest.eating) {
+            beest.croakIn = (beest.croakIn ?? 3) - dt;
+            if (beest.croakIn <= 0) {
+              const r = tuning.evolve.croakEverySec;
+              beest.croakIn = r[0] + Math.random() * (r[1] - r[0]);
+              beest.croak = 1;
+              sfx.croak();
+            }
+          }
+          beest.croak = Math.max(0, (beest.croak ?? 0) - dt * 1.6);
+          const swell = 1 + 0.12 * Math.sin(beest.t * 3) + 1.1 * Math.sin(Math.PI * beest.croak);
+          ev.sac.scale.set(swell, 0.8 * swell, 1.1 * swell);
         }
         if (ev?.bloom && Math.random() < dt * 1.5) {
           // pollen drifting from the flower on its back

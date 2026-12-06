@@ -320,5 +320,9 @@ export const tuning = {
     songEverySec: [8, 16], // real time, for beests that sing
     huntRange: 0.7, // flies this close draw a hunter
     snapReach: 0.13, // a fly this close to its beak is snapped up
+    frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
+    tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
+    tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue
+    croakEverySec: [7, 14], // real time: and swells its throat sac and croaks
   },
 };

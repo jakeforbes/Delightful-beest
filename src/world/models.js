@@ -1283,6 +1283,54 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     p.skin.color.lerp(new THREE.Color(0xb85a48), 0.4 * a);
   }
 
+  // Mostly flies: frog traits on the same odd little demon, not a frog. Its beak stays,
+  // but under it hangs a pale throat sac that swells and sags (notes.sac); its eyes bulge
+  // up out of its skull, one higher than the other; warts come up across its back in a
+  // sickly olive; its feet grow long webbed toes and its thighs thicken; and it keeps a long
+  // sticky tongue rolled up in its mouth (notes.tongue).
+  if (evo.frog) {
+    const a = evo.frog;
+    p.skull.scale.set(1.05, 0.9, 1.15); // a little broader and flatter
+    p.jaw.scale.z *= 1.6; // a wider gape under the beak
+    p.eyes.forEach((eye, i) => {
+      eye.position.y += i ? 0.02 : 0.011; // lopsided
+      eye.position.x -= 0.004;
+      add(p.head, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [eye.position.x - 0.002, eye.position.y - 0.007, eye.position.z], [0, 0, 0], [1, 0.7, 1]);
+    });
+    notes.eyeBulge = 1.2 + 0.15 * a;
+    const sacMat = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0xe8dcb0), 0.6), flatShading: false });
+    const sac = add(p.head, new THREE.SphereGeometry(0.02, 7, 5), sacMat, [0.022, -0.032, 0], [0, 0, 0], [1, 0.8, 1.1]);
+    notes.sac = sac;
+    const wart = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x5a6a2a), 0.65) });
+    const warts = 6 + Math.round(8 * a);
+    for (let i = 0; i < warts; i++) {
+      const u = r() * Math.PI * 2;
+      const v = 0.1 + r() * 1.1;
+      const w = 0.005 + r() * 0.006;
+      add(p.torso, new THREE.SphereGeometry(w, 4, 3), wart, [Math.cos(u) * 0.052 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)]);
+    }
+    for (let i = 0; i < 3; i++) add(p.skull, new THREE.SphereGeometry(0.004 + r() * 0.003, 4, 3), wart, [-0.01 + r() * 0.02, 0.03, (r() - 0.5) * 0.04]);
+    p.skin.color.lerp(new THREE.Color(0x8a8a5a), 0.2 * a); // only a sallow tinge
+    for (const leg of p.legs) {
+      add(leg, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [-0.003, -0.014, 0], [0, 0, 0], [1.2, 1.1, 1]); // a thick thigh
+      add(leg, new THREE.BoxGeometry(0.04, 0.002, 0.03), p.shin, [0.018, -0.066, 0]); // long webbed toes
+    }
+    // the tongue: a pink shaft (scaled along x to its length) and a sticky tip
+    const pink = ps1Lambert({ color: 0xd86a7a, flatShading: false });
+    const tongue = new THREE.Group();
+    tongue.position.set(0.035, -0.02, 0);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 1, 5), pink);
+    shaft.geometry.rotateZ(-Math.PI / 2);
+    shaft.geometry.translate(0.5, 0, 0);
+    tongue.add(shaft);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), ps1Lambert({ color: 0xe88a98, emissive: new THREE.Color(0x200508), flatShading: false }));
+    tongue.add(tip);
+    tongue.visible = false;
+    tongue.userData = { shaft, tip };
+    p.head.add(tongue);
+    notes.tongue = tongue;
+  }
+
   // Calcium stiffens it: bony spines down its back, knobbly joints, a hard, angular hide.
   if (evo.rigid) {
     const spines = 2 + Math.round(evo.rigid * 6);

@@ -954,6 +954,64 @@ export function fart(wet = 0) {
   if (wet > 0.4) for (let i = 0; i < 3; i++) noise(t + 0.05 + i * 0.07, 0.05, { type: 'bandpass', freq: 600 + Math.random() * 500, q: 2, gain: 0.25 * wet });
 }
 
+/** A frog's tongue flicking out: a quick wet thwip. back: the sticky smack as it snaps home. */
+export function tongue(back = false) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (back) {
+    noise(t, 0.03, { freq: 1600, q: 3, gain: 0.3 });
+    tone(t, 0.06, { freq: 420, endFreq: 260, gain: 0.15 });
+    return;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(600, t);
+  f.frequency.exponentialRampToValueAtTime(3200, t + 0.08);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + 0.12);
+}
+
+/** A croak from a swelling throat sac: a low, rattling double pulse. */
+export function croak() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const at of [0, 0.22]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(240, t + at);
+    o.frequency.linearRampToValueAtTime(190, t + at + 0.16);
+    const lfo = ctx.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 45;
+    const lg = ctx.createGain();
+    lg.gain.value = 0.5;
+    const amp = ctx.createGain();
+    amp.gain.value = 0.5;
+    lfo.connect(lg).connect(amp.gain);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 650;
+    bp.Q.value = 2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t + at);
+    g.gain.linearRampToValueAtTime(0.3, t + at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.18);
+    o.connect(amp).connect(bp).connect(g).connect(master);
+    o.start(t + at);
+    lfo.start(t + at);
+    o.stop(t + at + 0.2);
+    lfo.stop(t + at + 0.2);
+  }
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

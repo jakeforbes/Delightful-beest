@@ -412,6 +412,17 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     `evolve.poorHealthBelow`): growth goes uneven, one to three of these: a distended limb (one
     swollen, overlong leg, or one huge useless wing); a long neck too weak to lift its head,
     which hangs nearly to the ground; or its beak falls off (and lies in the straw).
+  - **Mostly flies** (more than `evolve.frogShare` of its meals flies or moths): frog traits on
+    the same odd little demon, not a frog. Its beak stays, but a pale throat sac hangs under it,
+    breathing in and out and swelling for a rattling croak every `evolve.croakEverySec`; its
+    eyes bulge up out of its skull, one higher than the other; warts come up across its back in
+    a sickly olive, and its skin takes a sallow tinge; its thighs thicken and its toes grow long
+    and webbed; and it hops (further) rather than walks. It hunts with a **sticky tongue**: a
+    fly or moth within `evolve.tongueReach` gets the tongue shot out at it with a wet thwip, and
+    is reeled in stuck to the tip and eaten (or spat out if it isn't hungry). A hungry one
+    tongues dead flies and moths lying about too, and an idle one flicks its tongue now and then
+    (`evolve.tongueFlickEverySec`). Flies' nourishment is mostly animal, but a fly-eater grows
+    frog traits instead of beastly ones, and fewer feathers.
   - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
     frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
 - **What the new form can do:**
@@ -521,8 +532,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|death` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
-- **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly or
-  flower), five meals, and let it evolve at once.
+- **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
+  flower or flies), five meals, and let it evolve at once.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble or candle into the box.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
@@ -660,6 +671,10 @@ in `src/tuning.js`.
 | `evolve.walkSpeed` | 0.14 | m/s |
 | `evolve.songEverySec` | 8–16 | Real time |
 | `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
+| `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
+| `evolve.tongueReach` | 0.42 | m |
+| `evolve.tongueFlickEverySec` | 6–12 | Real time |
+| `evolve.croakEverySec` | 7–14 | Real time |
 | `skeleton.fleeSec` | 2.5–4 | Real time |
 | `traits.dabsForFullSpots` | 6 | |
 | `food.bone.hunger` | 0.25 | Calcium |

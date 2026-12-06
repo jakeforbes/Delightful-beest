@@ -18,6 +18,7 @@ export class Belly {
     this.diet = { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 };
     this.flowers = 0; // flowers eaten: each brings a new trait at evolution
     this.meals = 0;
+    this.eaten = {}; // meals of each kind: { straw: 3, fly: 2, … }
     this.digesting = []; // { kind, left } meals on their way through
     this.dead = false;
     this.listeners = {};
@@ -61,6 +62,7 @@ export class Belly {
       this.gut = clamp(this.gut + f.gutPerMeal);
     }
     this.meals++;
+    this.eaten[kind] = (this.eaten[kind] ?? 0) + 1;
     this.digesting.push({ kind, left: tuning.gut.digestSec });
   }
 
