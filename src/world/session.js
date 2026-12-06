@@ -108,6 +108,7 @@ export class Session {
     this.nudgeables = new Set(); // loose bodies moved by strokes (see nudge)
     this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
     this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
+    this.lightScale = 1; // each evolution spreads the light round the box further out
     this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
     this.smears = [];
     resetMaterials();
@@ -128,6 +129,7 @@ export class Session {
     spot.target.position.set(0, 0, 0.05);
     spot.angle = Math.atan((tuning.dark.lightRadius + 0.25) / spotPos.distanceTo(spot.target.position));
     this.scene.add(spot, spot.target);
+    this.spot = spot;
 
     this.camera = new THREE.PerspectiveCamera(58, game.ps1.aspect, 0.05, 30);
     this.camLook = new THREE.Vector3();
@@ -156,6 +158,31 @@ export class Session {
     if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
+  /** The radius of the pool of light round the box: it spreads with each evolution. */
+  get lightRadius() {
+    return tuning.dark.lightRadius * this.lightScale;
+  }
+
+  /** Spread the light toward its size for the beest's evolutions so far (real time). */
+  updateLightSpread(realDt) {
+    const b = this.beest;
+    const evolutions = (b?.evolved ? 1 : 0) + (b?.evolved2 ? 1 : 0);
+    if (b?.belly) b.belly.stage = evolutions; // an evolved gut makes fewer droppings
+    const goal = 1 + tuning.dark.growPerEvolution * evolutions;
+    if (Math.abs(goal - this.lightScale) < 1e-4) return;
+    this.lightScale += (goal - this.lightScale) * Math.min(1, realDt * (3 / tuning.dark.growSec));
+    if (Math.abs(goal - this.lightScale) < 1e-3) this.lightScale = goal;
+    const r = this.lightRadius;
+    this.spot.angle = Math.atan((r + 0.25) / this.spot.position.distanceTo(this.spot.target.position));
+    this.dusk.repeat.setScalar(1 / this.lightScale);
+  }
+
+  /** How far the yard view pulls back for the beest's evolutions (grows with the light). */
+  get evolveZoom() {
+    const grown = (this.lightScale - 1) / tuning.dark.growPerEvolution; // 0 … 2, easing with the light
+    return 1 + tuning.dark.zoomPerEvolution * grown;
+  }
+
   // ---------------------------------------------------------------- building
 
   buildGround() {
@@ -164,9 +191,13 @@ export class Session {
     // (an emissive glow, fading in from the light's edge), so black shadow hands show against
     // it, and a candle's light still falls on it.
     const r = tuning.dark.lightRadius;
+    const dusk = duskTexture((r * 1.0) / 15, (r * 1.45) / 15);
+    dusk.center.set(0.5, 0.5);
+    dusk.repeat.setScalar(1);
+    this.dusk = dusk;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(30, 30, 10, 10),
-      ps1Lambert({ map: tex, emissive: new THREE.Color(0x221b16), emissiveMap: duskTexture((r * 1.0) / 15, (r * 1.45) / 15) }),
+      ps1Lambert({ map: tex, emissive: new THREE.Color(0x221b16), emissiveMap: dusk }),
     );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
@@ -1691,7 +1722,7 @@ export class Session {
         // tossed away out of the light: gone (with a distant plop)
         if (!poop.runny && !poop.squished && !poop.held) {
           const p = body.translation();
-          if (Math.hypot(p.x, p.z) > cfg.goneBeyond || p.y < -1) {
+          if (Math.hypot(p.x, p.z) > cfg.goneBeyond * this.lightScale || p.y < -1) {
             sfx.plop(0);
             this.flies?.forEach((f) => f.home === poop && (f.home = null));
             this.removeLoose(poop);
@@ -1712,10 +1743,16 @@ export class Session {
       },
     };
     if (!runny) {
-      poop.onRollMove = (e) => this.nudge(poop, e, 0.9, 1.2);
       poop.onPick = () => sfx.squelch(0.3);
       poop.onDrop = () => sfx.squelch(0.2);
       this.holdable(poop, 0.12);
+      // easy to pick up: no need to hold still first; press on it and move, and it comes along
+      // (a tap still squishes). A generous invisible target round it, and it wins over the straw.
+      poop.holdToPick = false;
+      poop.pickPriority = true;
+      const grab = new THREE.Mesh(new THREE.SphereGeometry(cfg.grabRadius, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+      grab.userData.entity = poop;
+      mesh.add(grab);
       this.nudgeables.add(poop);
     } else {
       sfx.splurt(0.6);
@@ -2530,7 +2567,7 @@ export class Session {
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
-          const tooDark = Math.hypot(ahead.x, ahead.z) > dark.lightRadius * (0.55 + 0.35 * (1 - t.wit));
+          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit));
           if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
@@ -2596,7 +2633,7 @@ export class Session {
         if (beest.state === 'dead') return false;
         // held by skeletons, it's theirs, not the dark's
         // a candle's circle of light keeps the hands off too
-        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > dark.lightRadius && !litByCandle(this, pos);
+        const inDark = !beest.grabbedBy.size && Math.hypot(pos.x, pos.z) > this.lightRadius && !litByCandle(this, pos);
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -2658,7 +2695,7 @@ export class Session {
         const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
         const r = Math.hypot(pos.x, pos.z);
         // (not while a candle's light is round it)
-        const near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (dark.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        const near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
         const before = beest.lurk ?? 0;
         beest.lurk = before + (near - before) * Math.min(1, dt * 2);
         if (near > 0.3 && this.time - (beest.lurkSoundAt ?? -9) > 4) {
@@ -2690,7 +2727,7 @@ export class Session {
           // one at first; the second only when it's nearly at the edge
           const rise = Math.max(0, Math.min(1, i === 0 ? beest.lurk * 1.6 : beest.lurk * 2 - 1.1));
           const a = bearing + (i === 0 ? 0 : 0.22);
-          const R = dark.lightRadius + 0.08 + i * 0.06; // out in the shadow, past the edge
+          const R = this.lightRadius + 0.08 + i * 0.06; // out in the shadow, past the edge
           const hx = Math.cos(a) * R;
           const hz = Math.sin(a) * R;
           hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 + 0.38 * Math.sqrt(rise), hz);
@@ -3765,6 +3802,13 @@ export class Session {
 
   /** dt: game time (follows debug speed). realDt: wall-clock time, for physics and feel. */
   update(dt, realDt) {
+    // While the merchant bargains, the world holds still: only he moves, so there's time to
+    // read and choose. (The skeletons, flies, hunger and every other timer wait.)
+    if (this.visit?.blocking) {
+      this.visit.update(realDt, dt);
+      this.updateCamera(realDt);
+      return;
+    }
     this.time += realDt;
 
     // Physics runs at normal speed whatever the debug time-speed is.
@@ -3793,7 +3837,7 @@ export class Session {
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
     if (this.seed && !this.seed.gone) this.seed.update();
     this.updateFlies(realDt, dt);
-    if (!this.visit?.blocking) this.horde?.update(realDt, dt); // the skeletons keep still while he's here
+    this.horde?.update(realDt, dt);
     updateWares(this, realDt, dt);
     this.fire.update(realDt, dt);
     this.light.update(realDt, dt);
@@ -3820,6 +3864,11 @@ export class Session {
 
     if (this.stranger) this.updateStranger(realDt);
 
+    this.updateLightSpread(realDt);
+    this.updateCamera(realDt);
+  }
+
+  updateCamera(realDt) {
     // the yard view pulls back to take in a candle's light out past the box
     if (this.yardView) {
       const f = this.light.framing(CAMERA_POSES.yard);

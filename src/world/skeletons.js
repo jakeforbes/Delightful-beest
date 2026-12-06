@@ -76,7 +76,7 @@ export class SkeletonHorde {
    */
   spawn(mode, at = null, kind = 'common') {
     const a = Math.random() * Math.PI * 2;
-    const r = mode === 'rise' ? 0.75 + Math.random() * 0.2 : tuning.dark.lightRadius + 0.6;
+    const r = mode === 'rise' ? 0.75 + Math.random() * 0.2 : this.s.lightRadius + 0.6;
     const pos = at ? at.clone() : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
     const mesh = kind === 'banner' ? makeBannerman() : makeSkeleton();
     // bones are thin: give a fingertip something to hit

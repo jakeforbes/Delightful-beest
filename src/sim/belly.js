@@ -20,6 +20,8 @@ export class Belly {
     this.meals = 0;
     this.eaten = {}; // meals of each kind: { straw: 3, fly: 2, … }
     this.digesting = []; // { kind, left } meals on their way through
+    this.stage = 0; // evolutions so far: an evolved gut makes fewer droppings
+    this.poopOwed = 0; // share of a dropping built up from digested meals
     this.dead = false;
     this.listeners = {};
   }
@@ -84,7 +86,13 @@ export class Belly {
     for (const meal of this.digesting) meal.left -= dt;
     const done = this.digesting.filter((m) => m.left <= 0);
     this.digesting = this.digesting.filter((m) => m.left > 0);
-    for (const meal of done) this.emit('poop', { quality: this.gut, kind: meal.kind });
+    const share = tuning.gut.poopsPerMeal[Math.min(this.stage, tuning.gut.poopsPerMeal.length - 1)];
+    for (const meal of done) {
+      this.poopOwed += share;
+      if (this.poopOwed < 0.999) continue;
+      this.poopOwed -= 1;
+      this.emit('poop', { quality: this.gut, kind: meal.kind });
+    }
   }
 
   meters() {

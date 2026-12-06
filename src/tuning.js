@@ -56,6 +56,9 @@ export const tuning = {
     fleeAfterSec: 0.4, // in the dark this long, with the hands rising round it, it scrambles back toward the light
     snatchSec: 1.2, // the hands dragging it away
     warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
+    growPerEvolution: 0.25, // each evolution spreads the light (and the play space) this much further out
+    zoomPerEvolution: 0.2, // and the yard view pulls back this much further
+    growSec: 4, // real time the light takes to spread
   },
 
   lid: {
@@ -210,7 +213,8 @@ export const tuning = {
 
   poop: {
     tapsToSquish: 3, // taps that squish a firm poop flat
-    goneBeyond: 1.7, // a poop thrown further than this from the box is gone
+    goneBeyond: 1.7, // a poop thrown further than this from the box is gone (times the light's spread)
+    grabRadius: 0.085, // m: an invisible target round a firm poop, so a fingertip finds it
     fliesAfterSec: 30, // game time a poop lies before flies come
     fliesEverySec: 12, // then another fly this often
     maxFliesPerPoop: 2,
@@ -412,6 +416,7 @@ export const tuning = {
 
   gut: {
     digestSec: 25, // game time from a meal to the poop it becomes
+    poopsPerMeal: [1, 0.5, 0.34], // before evolving, after the first, after the second: bigger guts, fewer droppings
     gurgleEverySec: [3, 7], // real time, while digesting
     sicklyBelow: 0.5, // gut health under this gives runny, greenish poop
   },

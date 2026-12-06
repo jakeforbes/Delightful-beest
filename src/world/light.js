@@ -12,8 +12,10 @@ import * as sfx from '../audio/sfx.js';
 import { makeMirror } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 
-// The play space with no candle out: where the invisible walls stand.
+// The play space with no candle out: where the invisible walls stand (before the beest evolves;
+// each evolution spreads the light, and these, by the session's lightScale).
 const BASE = { xMin: -1.0, xMax: 1.0, zMin: -1.1, zMax: 1.35 };
+const scaled = (k) => ({ xMin: BASE.xMin * k, xMax: BASE.xMax * k, zMin: BASE.zMin * k, zMax: BASE.zMax * k });
 
 export class LitSpace {
   /** @param {import('./session.js').Session} session */
@@ -70,7 +72,7 @@ export class LitSpace {
 
   /** Dark here: out past the light round the box, and in no candle's light. */
   isDark(at) {
-    return Math.hypot(at.x, at.z) > tuning.dark.lightRadius && !this.candleLit(at);
+    return Math.hypot(at.x, at.z) > this.s.lightRadius && !this.candleLit(at);
   }
 
   /** Hide something out in the dark: unseen and untouchable until a candle lights it. */
@@ -149,8 +151,9 @@ export class LitSpace {
     const cfg = tuning.candle;
 
     // the edges move out to take in each candle's light (and back in when it's gone)
-    const goal = { ...BASE };
-    const limit = tuning.light.maxReach;
+    const base = scaled(s.lightScale);
+    const goal = { ...base };
+    const limit = Math.max(tuning.light.maxReach, base.xMax + 0.2);
     for (const l of this.lights()) {
       const r = l.r * 0.85;
       goal.xMin = Math.max(-limit, Math.min(goal.xMin, l.x - r));
@@ -164,13 +167,14 @@ export class LitSpace {
     const b = this.bounds;
     this.extended = Math.max(
       0,
-      Math.min(1, Math.max(b.xMax - BASE.xMax, BASE.xMin - b.xMin, b.zMax - BASE.zMax, BASE.zMin - b.zMin) / (limit - 1)),
+      Math.min(1, Math.max(b.xMax - base.xMax, base.xMin - b.xMin, b.zMax - base.zMax, base.zMin - b.zMin) / (limit - base.xMax)),
     );
 
     // hidden things come to light
     for (const thing of [...this.hidden]) {
       const p = thing.body.translation();
-      if (!this.candleLit(p, 0.1)) continue;
+      // in a candle's light, or in the spreading light round the box
+      if (!this.candleLit(p, 0.1) && Math.hypot(p.x, p.z) > s.lightRadius - 0.05) continue;
       this.hidden = this.hidden.filter((x) => x !== thing);
       thing.mesh.visible = true;
       thing.pickable = true;
@@ -189,7 +193,9 @@ export class LitSpace {
     const cam = this.s.camera;
     const tanH = Math.tan(((58 / 2) * Math.PI) / 180) * cam.aspect;
     const need = (b) => Math.max((Math.max(-b.xMin, b.xMax) + 0.05) / tanH, (b.zMax - b.zMin) * 1.45);
-    const k = Math.max(1, need(this.bounds) / need(BASE));
+    // pulled back a little for each evolution, and further for a candle out past the light
+    const base0 = scaled(this.s.lightScale);
+    const k = this.s.evolveZoom * Math.max(1, need(this.bounds) / need(base0));
     const b = this.bounds;
     const shift = (b.zMin + b.zMax) / 2 - (BASE.zMin + BASE.zMax) / 2;
     const look = new THREE.Vector3(base.look[0], base.look[1], base.look[2] + shift);

@@ -65,7 +65,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
 | **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
 | **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
-| **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
+| **Pick up** | Press and hold still for `input.holdMs`, then move (a firm poop needs no hold: press on it and move): the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
 | **Hold down** | Press and hold still on something that can't be picked up | With a bleeding finger, on flat wood or the ground: a pool of blood (5.5) |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
@@ -327,6 +327,11 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 
 - Only a pool of warm light around the box (radius `dark.lightRadius`) is safe. Beyond it is
   darkness, lit only by faint cold moonlight.
+- **The light spreads as the beest grows:** each evolution widens the pool of light (and the
+  dusk past it, the shadow hands' edge, and the play space's invisible walls) by
+  `dark.growPerEvolution` of its first size, spreading out over `dark.growSec`, and the yard view
+  pulls back by `dark.zoomPerEvolution`. Anything hidden in the dark (the mirror) that the
+  spreading light reaches comes to light, as under a candle.
 - While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
   A clever beest turns back before the dark; a witless or manic one doesn't.
 - **The dark isn't quite black:** past the edge of the light the ground has a dim dusk of its
@@ -367,8 +372,13 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   breaks wind (a dry toot from a healthy gut, a wet sputter from a sick one) and leaves a
   dropping behind it, then gives a small sigh of relief (and a chirp, if it's healthy): a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
   health falls below `gut.sicklyBelow`.
-- **Poop:** a firm log can be nudged, picked up, and thrown away: thrown out past
-  `poop.goneBeyond` it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
+- **An evolved gut is slower:** before it evolves every meal comes out as a dropping; after the
+  first evolution only every other meal does, after the second about one meal in three
+  (`gut.poopsPerMeal`).
+- **Poop:** a firm log can be picked up and thrown away. It's easy to grab: it has a generous
+  target round it (`poop.grabRadius`) that wins over the straw, and there's no need to hold
+  still first: press on it and move. Thrown out past `poop.goneBeyond` (times the light's spread)
+  it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
   it flat, and then it's stuck. A runny one is stuck from the start: taps only make a little
   splurt.
 - **Rolling in it:** if the beest lands in a runny or squished poop it topples into the mess.
@@ -585,10 +595,12 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 ### 5.7b The merchant
 
 `merchant.afterEvolveSec` (game time) after the beest first evolves, once it is calm (not
-eating, held, or in the dark), the skeletons keep still and a merchant shuffles out of the dark
+eating, held, or in the dark), a merchant shuffles out of the dark
 behind the box: a red devil wound in dirty bandages. His sharp teeth, red lips, burning eyes and
 horns show through the wrappings, and here and there a glimpse of red skin; the rest is
-covered. While he's here only he, his shears and his wares take touches.
+covered. While he's here only he, his shears and his wares take touches, and **the game pauses**:
+from his arrival until he turns to leave, nothing else moves and no timer runs (hunger,
+digestion, flies, skeletons, fire, growth), so there's time to read and choose.
 
 He says, a line at a time:
 
@@ -771,7 +783,9 @@ in `src/tuning.js`.
 | `lock.tapsToBreak` | 5 | |
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
 | `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
-| `dark.lightRadius` | 1.0 | Metres from the box's centre |
+| `dark.lightRadius` | 1.0 | Metres from the box's centre, before evolving |
+| `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
+| `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
 | `dark.fleeAfterSec` | 0.4 | Real time |
 | `dark.snatchSec` | 1.2 | Real time |
@@ -839,6 +853,7 @@ in `src/tuning.js`.
 | `food.reach` | 0.12 | |
 | `food.seekRange` | 0.45 | |
 | `gut.digestSec` | 25 | |
+| `gut.poopsPerMeal` | 1 / 0.5 / 0.34 | Before evolving / after the first / after the second |
 | `gut.gurgleEverySec` | 3–7 | Real time |
 | `gut.sicklyBelow` | 0.5 | Also: below this a dropping is runny |
 | `blood.bleedSec` | 25 | Real time |
@@ -848,7 +863,8 @@ in `src/tuning.js`.
 | `blood.poolStanchSec` | 6 | Of the bleeding, per full pool |
 | `blood.maxPools` | 4 | |
 | `poop.tapsToSquish` | 3 | |
-| `poop.goneBeyond` | 1.7 | Metres from the box |
+| `poop.goneBeyond` | 1.7 | Metres from the box, times the light's spread |
+| `poop.grabRadius` | 0.085 | m |
 | `poop.fliesAfterSec` | 30 | |
 | `poop.fliesEverySec` | 12 | |
 | `poop.maxFliesPerPoop` | 2 | |
