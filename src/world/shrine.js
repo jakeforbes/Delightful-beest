@@ -1,0 +1,596 @@
+// Skulls, the mausoleum altar and the sewage shrine. See 5.6 (skulls and the shrine) in
+// docs/design.md.
+//
+// A smashed skeleton leaves its skull. Skulls are loose things: food for the beest, or, dropped
+// one on another, they stack. A stack of three grinds up out of the ground as a mausoleum
+// altar, and from then on the skeletons kneel round it instead of going for the beest. Fed two
+// poops, the altar becomes a sewage shrine, and the skeletons go to work: they fetch every
+// poop lying about and tip it in. The banner torn from a bannerman, planted on it, keeps a
+// crew of three on sanitation duty.
+
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { tuning } from '../tuning.js';
+import * as sfx from '../audio/sfx.js';
+import { makeLooseSkull, makeLooseBanner, makeMausoleum, addSewage, plantBanner } from './models.js';
+import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
+
+const SKULL_R = 0.032;
+const SKULL_H = 0.058; // each skull up a stack
+
+export class Shrine {
+  /** @param {import('./session.js').Session} session */
+  constructor(session) {
+    this.s = session;
+    this.skulls = [];
+    this.stacks = []; // { pos, skulls[] }
+    this.altar = null; // { pos, mesh, body, entity, rise }
+    this.poopsIn = 0;
+    this.sewage = false;
+    this.flag = null; // the loose banner
+    this.flagged = false; // planted on the altar
+    this.flagBanner = null;
+    this.recruitIn = 2;
+    this.gurgleIn = 3;
+  }
+
+  // ------------------------------------------------------------- skulls
+
+  /** A smashed skeleton's skull pops off and lands near where it fell. */
+  dropSkull(at) {
+    const s = this.s;
+    const mesh = makeLooseSkull();
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    s.scene.add(mesh);
+    const start = at.clone().add(new THREE.Vector3(0, 0.22, 0));
+    const body = s.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(start.x, start.y, start.z)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * 6, 0)))
+        .setLinearDamping(0.8)
+        .setAngularDamping(1.2),
+    );
+    s.world.createCollider(
+      RAPIER.ColliderDesc.ball(SKULL_R).setDensity(350).setFriction(0.9).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
+      body,
+    );
+    const m = body.mass();
+    body.applyImpulse({ x: (Math.random() - 0.5) * 0.4 * m, y: 0.6 * m, z: (Math.random() - 0.5) * 0.4 * m }, true);
+    const skull = {
+      name: 'skull',
+      kind: 'skull',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'skull', amount: 1 },
+      stack: null,
+      onTap: () => {
+        sfx.clatter(0.5);
+        if (skull.stack) return;
+        const mm = body.mass();
+        body.applyImpulse({ x: 0, y: 0.5 * mm, z: 0 }, true);
+        body.applyTorqueImpulse({ x: 0, y: 0.00002, z: 0 }, true);
+      },
+      onRollMove: (e) => !skull.stack && s.nudge(skull, e, 0.9, 1.3),
+      onPick: () => {
+        if (skull.stack) this.unstack(skull.stack);
+        sfx.clatter(0.3);
+      },
+      onDrop: () => this.placed(skull),
+    };
+    s.holdable(skull, 0.12);
+    mesh.traverse((o) => (o.userData.entity = skull));
+    s.pickables.push(mesh);
+    s.synced.push({ body, object: mesh });
+    s.nudgeables.add(skull);
+    s.foods.add(skull);
+    this.skulls.push(skull);
+    sfx.clatter(0.8);
+    return skull;
+  }
+
+  /** Let go of: dropped on (or beside) another skull, it goes on top. */
+  placed(skull) {
+    if (skull.gone) return;
+    const cfg = tuning.shrine;
+    const p = skull.body.translation();
+    const near = (q) => Math.hypot(q.x - p.x, q.z - p.z) < cfg.stackReach;
+    // onto a stack, or onto a lone skull lying still
+    let stack = this.stacks.find((st) => near(st.pos) && st.skulls.length < cfg.skullsForAltar);
+    if (!stack) {
+      const other = this.skulls.find((o) => o !== skull && !o.gone && !o.held && !o.stack && near(o.body.translation()));
+      if (!other) return;
+      const q = other.body.translation();
+      stack = { pos: new THREE.Vector3(q.x, this.s.groundHeight(q.x, q.z), q.z), skulls: [] };
+      this.stacks.push(stack);
+      this.addToStack(stack, other);
+    }
+    this.addToStack(stack, skull);
+    sfx.clatter(0.9);
+    sfx.knock(0.3);
+    if (stack.skulls.length >= cfg.skullsForAltar && !this.altar) this.raiseAltar(stack);
+  }
+
+  /**
+   * Three skulls lying still together (loose, or a stack and a loose one beside it) come
+   * together: they hop into a stack, and the altar rises.
+   */
+  gatherSkulls() {
+    const cfg = tuning.shrine;
+    const still = (sk) => !sk.gone && !sk.held && !sk.stack && sk.body.linvel && Math.hypot(...Object.values(sk.body.linvel())) < 0.05;
+    const loose = this.skulls.filter(still);
+    // each place a group could gather round: a stack, or a loose skull
+    const centres = [
+      ...this.stacks.map((st) => ({ pos: st.pos, stack: st })),
+      ...loose.map((sk) => {
+        const p = sk.body.translation();
+        return { pos: new THREE.Vector3(p.x, 0, p.z), skull: sk };
+      }),
+    ];
+    for (const c of centres) {
+      if (c.stack?.gathering) continue;
+      const near = loose.filter((sk) => {
+        if (sk === c.skull) return false;
+        const p = sk.body.translation();
+        return Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < cfg.clusterReach;
+      });
+      const count = (c.stack ? c.stack.skulls.length : 1) + near.length;
+      if (count < cfg.skullsForAltar) continue;
+      let stack = c.stack;
+      if (!stack) {
+        const q = c.skull.body.translation();
+        stack = { pos: new THREE.Vector3(q.x, this.s.groundHeight(q.x, q.z), q.z), skulls: [] };
+        this.stacks.push(stack);
+        this.addToStack(stack, c.skull);
+      }
+      for (const sk of near) if (stack.skulls.length < cfg.skullsForAltar) this.addToStack(stack, sk);
+      stack.gathering = true;
+      sfx.clatter(1);
+      // a beat, stacked, then the ground gives
+      this.s.afterDelay(0.6, () => {
+        if (!this.altar && this.stacks.includes(stack) && stack.skulls.length >= cfg.skullsForAltar) this.raiseAltar(stack);
+      });
+      return;
+    }
+  }
+
+  addToStack(stack, skull) {
+    const s = this.s;
+    skull.stack = stack;
+    s.foods.delete(skull); // not food while it's part of something
+    s.nudgeables.delete(skull);
+    const body = skull.body;
+    body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    const i = stack.skulls.length;
+    stack.skulls.push(skull);
+    // each one grinning out toward the viewer, a little askew
+    const at = { x: stack.pos.x, y: stack.pos.y + SKULL_R + i * SKULL_H, z: stack.pos.z };
+    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2 + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.15));
+    body.setTranslation(at, true);
+    body.setRotation(rot, true);
+    body.setNextKinematicTranslation(at);
+    body.setNextKinematicRotation(rot);
+  }
+
+  /** One taken off the stack: the stack comes apart, the rest tumble loose. */
+  unstack(stack) {
+    const s = this.s;
+    this.stacks = this.stacks.filter((x) => x !== stack);
+    for (const sk of stack.skulls) {
+      sk.stack = null;
+      if (sk.gone) continue;
+      sk.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      s.foods.add(sk);
+      s.nudgeables.add(sk);
+    }
+  }
+
+  // ------------------------------------------------------------- the altar
+
+  /** Three skulls stacked: a mausoleum grinds up out of the ground where they stood. */
+  raiseAltar(stack) {
+    const s = this.s;
+    this.stacks = this.stacks.filter((x) => x !== stack);
+    for (const sk of stack.skulls) {
+      s.dustPuff(sk.body.translation(), false, 4);
+      s.removeLoose(sk);
+    }
+    this.skulls = this.skulls.filter((x) => !x.gone);
+    const pos = stack.pos.clone();
+    const mesh = makeMausoleum();
+    mesh.position.set(pos.x, pos.y - 0.32, pos.z);
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pos.x, pos.y, pos.z));
+    s.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.11, 0.1, 0.09).setTranslation(0, 0.1, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
+      body,
+    );
+    const entity = { name: 'mausoleum altar', onTap: () => sfx.knock(0.4) };
+    mesh.traverse((o) => (o.userData.entity = entity));
+    s.pickables.push(mesh);
+    this.altar = { pos, mesh, body, entity, rise: 0, skulls: 3, size: 0, scale: 1, collider: body.collider(0) };
+    sfx.grind(1);
+    sfx.darkStir(0.8);
+    s.dustPuff(pos.clone().add(new THREE.Vector3(0, 0.05, 0)), false, 12);
+    // whoever was clinging to the beest lets go: they have something better to attend to
+    for (const sk of s.horde?.list ?? []) {
+      if (!sk.grabbing) continue;
+      s.horde.release(sk);
+      sk.state = 'walk';
+    }
+  }
+
+  /** A distance scaled to the altar's size. */
+  reach(x) {
+    return x * (this.altar?.scale ?? 1);
+  }
+
+  /**
+   * A skull lying near the altar rolls to it and is set in a ring round its foot: each one
+   * turned on from the last by the golden angle, out along a sunflower's spiral. And when the
+   * skulls in it come to the next number of the Fibonacci sequence, it grows a size.
+   */
+  joinAltar(skull) {
+    const s = this.s;
+    const altar = this.altar;
+    const cfg = tuning.shrine;
+    const p = skull.body.translation();
+    const from = new THREE.Vector3(p.x, p.y, p.z);
+    const m = skull.mesh;
+    s.removeLoose(skull);
+    this.skulls = this.skulls.filter((x) => x !== skull);
+    // its place in the spiral (in the altar's own frame, so it grows with it)
+    const n = altar.skulls - 3;
+    const a = n * 2.39996;
+    const r = 0.16 + 0.026 * Math.sqrt(n);
+    const slot = new THREE.Vector3(Math.cos(a) * r, 0.012, Math.sin(a) * r * 0.9);
+    const ornament = makeLooseSkull();
+    ornament.position.copy(slot);
+    ornament.rotation.set(0, -a, -0.25); // grinning outward, sunk a little, tipped back
+    ornament.visible = false;
+    altar.mesh.add(ornament);
+    s.scene.add(m);
+    m.position.copy(from);
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 0.5);
+      const to = altar.mesh.localToWorld(slot.clone());
+      m.position.lerpVectors(from, to, k);
+      m.position.y += Math.sin(Math.PI * k) * 0.06;
+      if (k < 1) return true;
+      m.removeFromParent();
+      ornament.visible = true;
+      sfx.clatter(0.5);
+      return false;
+    });
+    altar.skulls++;
+    const size = cfg.growAt.filter((x) => altar.skulls >= x).length - 1;
+    if (size > altar.size) {
+      altar.size = size;
+      s.afterDelay(0.6, () => {
+        sfx.grind(0.8);
+        s.dustPuff(altar.pos.clone().add(new THREE.Vector3(0, 0.05, 0)), false, 10);
+        // a bigger stone body to match
+        s.world.removeCollider(altar.collider, false);
+        const k2 = 1 + cfg.growPerSize * altar.size;
+        altar.collider = s.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(0.11 * k2, 0.1 * k2, 0.09 * k2).setTranslation(0, 0.1 * k2, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
+          altar.body,
+        );
+      });
+    }
+  }
+
+  /** Where offerings go in, in the world. */
+  topOfAltar() {
+    return this.altar.mesh.localToWorld(this.altar.mesh.userData.top.clone());
+  }
+
+  /** A poop slides into the altar (it's taken in: gone, and no flies). */
+  takePoop(mesh, from) {
+    const s = this.s;
+    s.scene.add(mesh);
+    mesh.position.copy(from);
+    const to = this.topOfAltar();
+    const s0 = mesh.scale.clone();
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 0.6);
+      mesh.position.lerpVectors(from, to, k);
+      mesh.position.y += Math.sin(Math.PI * k) * 0.08;
+      mesh.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k * k));
+      if (k < 1) return true;
+      mesh.removeFromParent();
+      return false;
+    });
+    s.afterDelay(0.55, () => sfx.glug(this.sewage ? 0.8 : 0.6));
+    this.poopsIn++;
+    if (!this.sewage && this.poopsIn >= tuning.shrine.poopsForShrine) s.afterDelay(0.7, () => this.becomeShrine());
+  }
+
+  becomeShrine() {
+    if (this.sewage || !this.altar) return;
+    this.sewage = true;
+    addSewage(this.altar.mesh);
+    this.altar.entity.name = 'sewage shrine';
+    sfx.glug(1.3);
+    sfx.gurgle(1);
+    sfx.chatter();
+  }
+
+  /** A loose poop, lying or let go near the altar. */
+  absorb(poop) {
+    const p = poop.body.translation();
+    const from = new THREE.Vector3(p.x, p.y, p.z);
+    this.s.flies?.forEach((f) => f.home === poop && (f.home = null));
+    this.s.removeLoose(poop);
+    this.takePoop(poop.mesh, from);
+  }
+
+  // ------------------------------------------------------------- the skeletons' part
+
+  /**
+   * What a walking skeleton does once there's an altar (null: carry on as before, after the
+   * beest). Returns { speed, mood } for its pose. Called from SkeletonHorde.updateOne.
+   */
+  drive(sk, dt) {
+    if (!this.altar) return null;
+    const cfg = tuning.shrine;
+    const walk = tuning.skeleton.walkSpeed;
+    const work = walk * cfg.workSpeed;
+    const home = this.altar.pos;
+    if (this.sewage && sk.kind !== 'banner') {
+      if (sk.carrying) {
+        const d = this.walk(sk, home, work, dt, this.reach(cfg.deliverReach));
+        if (d > this.reach(cfg.deliverReach)) return { speed: work, mood: 'carry' };
+        this.deliver(sk);
+        return { speed: 0, mood: 'worship' };
+      }
+      let job = sk.job;
+      if (!job || job.gone || job.held || job.claimedBy !== sk) {
+        job = sk.job = this.findPoop(sk);
+        if (job) job.claimedBy = sk;
+      }
+      if (job) {
+        const p = job.body.translation();
+        const d = this.walk(sk, new THREE.Vector3(p.x, 0, p.z), work, dt, cfg.pickReach);
+        if (d > cfg.pickReach) return { speed: work, mood: 'creep' };
+        this.pickPoop(sk, job);
+        return { speed: 0, mood: 'pause' };
+      }
+    }
+    // nothing to fetch: kneel round the altar, bowing to it
+    const a = sk.id * 2.39996;
+    const gr = this.reach(cfg.gatherRadius) + (this.altar.skulls > 3 ? 0.03 * Math.sqrt(this.altar.skulls - 3) * this.altar.scale : 0);
+    const slot = new THREE.Vector3(home.x + Math.cos(a) * gr, 0, home.z + Math.sin(a) * gr * 0.8);
+    const d = this.walk(sk, slot, walk * 1.4, dt, 0.03);
+    if (d > 0.03) return { speed: walk * 1.4, mood: 'creep' };
+    sk.heading = Math.atan2(-(home.z - sk.pos.z), home.x - sk.pos.x);
+    return { speed: 0, mood: sk.kind === 'banner' ? 'rally' : 'worship' };
+  }
+
+  /** Step toward goal (on the ground), stopping `stop` short. Returns the distance before the step. */
+  walk(sk, goal, speed, dt, stop) {
+    const to = goal.clone().sub(sk.pos).setY(0);
+    const d = to.length();
+    if (d > stop) {
+      sk.heading = Math.atan2(-to.z, to.x);
+      sk.pos.addScaledVector(to.normalize(), Math.min(d - stop * 0.5, speed * dt));
+    }
+    return d;
+  }
+
+  /** The nearest poop nobody else is fetching (and not one an apple pip is growing in). */
+  findPoop(sk) {
+    const list = this.s.horde?.list ?? [];
+    let best = null;
+    let bestD = Infinity;
+    for (const poop of this.s.poops ?? []) {
+      if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
+      const c = poop.claimedBy;
+      if (c && c !== sk && list.includes(c) && c.job === poop) continue;
+      const p = poop.body.translation();
+      const d = Math.hypot(p.x - sk.pos.x, p.z - sk.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = poop;
+      }
+    }
+    return best;
+  }
+
+  /** Scooped up in its bony hands, held out in front, at arm's length. */
+  pickPoop(sk, poop) {
+    const s = this.s;
+    s.flies?.forEach((f) => f.home === poop && (f.home = null));
+    const quality = poop.quality;
+    s.removeLoose(poop);
+    const mesh = poop.mesh;
+    sk.parts.body.add(mesh);
+    mesh.position.set(0.085, 0.1, 0);
+    mesh.rotation.set(0, 0, 0);
+    sk.carrying = { mesh, quality };
+    sk.job = null;
+    sfx.squelch(0.3);
+    if (Math.random() < 0.5) sfx.chatter();
+  }
+
+  deliver(sk) {
+    const { mesh } = sk.carrying;
+    const from = mesh.getWorldPosition(new THREE.Vector3());
+    mesh.removeFromParent();
+    sk.carrying = null;
+    this.takePoop(mesh, from);
+  }
+
+  /** Knocked about while carrying one: it drops it where it stands. */
+  dropCarried(sk) {
+    if (!sk.carrying) return;
+    sk.carrying.mesh.removeFromParent();
+    this.s.spawnPoop(sk.pos.clone(), sk.carrying.quality);
+    sk.carrying = null;
+  }
+
+  // ------------------------------------------------------------- the banner
+
+  /** The banner, torn from a bannerman, falls loose. */
+  spawnFlag(at) {
+    const s = this.s;
+    const mesh = makeLooseBanner();
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.set(0, 0.2, 0);
+    mesh.add(target);
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(at.x, Math.max(at.y, 0.15), at.z)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, Math.random() * 6, Math.PI / 2)))
+        .setLinearDamping(1)
+        .setAngularDamping(2),
+    );
+    s.world.createCollider(
+      RAPIER.ColliderDesc.capsule(0.26, 0.015).setDensity(150).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
+      body,
+    );
+    const flag = {
+      name: 'banner',
+      kind: 'banner',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      onTap: () => {
+        sfx.flutter();
+        const m = body.mass();
+        body.applyImpulse({ x: 0, y: 0.3 * m, z: 0 }, true);
+      },
+      onPick: () => {
+        flag.handled = true; // (only the player plants it: it doesn't plant itself, falling by the altar)
+        sfx.flutter();
+      },
+      onDrop: () => this.tryPlant(),
+    };
+    s.holdable(flag, 0.15);
+    mesh.traverse((o) => (o.userData.entity = flag));
+    s.pickables.push(mesh);
+    s.synced.push({ body, object: mesh });
+    this.flag = flag;
+    return flag;
+  }
+
+  /** Dropped by the altar (or the shrine), the banner is planted on its roof. */
+  tryPlant() {
+    const f = this.flag;
+    if (!f || f.gone || f.held || !this.altar || this.flagged) return;
+    const p = f.body.translation();
+    if (Math.hypot(p.x - this.altar.pos.x, p.z - this.altar.pos.z) > this.reach(tuning.shrine.flagReach)) return;
+    this.s.removeLoose(f);
+    this.flag = null;
+    this.flagged = true;
+    this.flagBanner = plantBanner(this.altar.mesh);
+    this.recruitIn = 2;
+    sfx.flutter();
+    sfx.knock(0.6);
+    sfx.chatter();
+  }
+
+  // ------------------------------------------------------------- every frame
+
+  /** realDt for movement, gameDt for anything timed. */
+  update(dt, gameDt) {
+    const s = this.s;
+    const cfg = tuning.shrine;
+    this.skulls = this.skulls.filter((x) => !x.gone);
+    for (const sk of this.skulls) if (!sk.stack) s.impactSound(sk, (v) => sfx.clatter(0.3 * v));
+    if (this.flag && !this.flag.gone) {
+      s.impactSound(this.flag, (v) => sfx.knock(0.2 * v));
+      if (!this.flag.held && this.flag.handled) this.tryPlant(); // thrown onto it
+    }
+    if (!this.altar) this.gatherSkulls();
+    const altar = this.altar;
+    if (!altar) return;
+    // grinding up out of the ground, shuddering
+    if (altar.rise < 1) {
+      altar.rise = Math.min(1, altar.rise + dt / 1.5);
+      const k = 1 - Math.pow(1 - altar.rise, 3);
+      altar.mesh.position.y = altar.pos.y - 0.32 * (1 - k);
+      altar.mesh.position.x = altar.pos.x + (altar.rise < 1 ? (Math.random() - 0.5) * 0.006 : 0);
+      if (Math.random() < dt * 12 && altar.rise < 1) s.dustPuff(altar.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.24, 0.02, (Math.random() - 0.5) * 0.2)), false, 1);
+    }
+    // it grows to its size (after a skull that makes the next Fibonacci number)
+    const goalScale = 1 + cfg.growPerSize * altar.size;
+    if (Math.abs(goalScale - altar.scale) > 1e-3) {
+      altar.scale += (goalScale - altar.scale) * Math.min(1, dt * 1.5);
+      altar.mesh.scale.setScalar(altar.scale);
+    }
+    // skulls lying by it join it
+    if (altar.rise >= 1) {
+      for (const sk of [...this.skulls]) {
+        if (sk.gone || sk.held) continue;
+        const q = sk.body.translation();
+        const v = sk.stack ? 0 : Math.hypot(...Object.values(sk.body.linvel()));
+        if (v < 0.3 && Math.hypot(q.x - altar.pos.x, q.z - altar.pos.z) < this.reach(cfg.skullReach)) {
+          if (sk.stack) this.unstack(sk.stack);
+          this.joinAltar(sk);
+        }
+      }
+    }
+    // poops lying (or dropped) by it slide in
+    for (const poop of s.poops ?? []) {
+      if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
+      const p = poop.body.translation();
+      if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < this.reach(cfg.absorbReach)) this.absorb(poop);
+    }
+    if (this.flagBanner) this.flagBanner.rotation.y = Math.sin(s.time * 1.7) * 0.35;
+    if (this.sewage) {
+      // it bubbles and gurgles to itself
+      for (const [i, b] of altar.mesh.userData.bubbles.entries()) {
+        const ph = (s.time * 0.6 + i * 0.27) % 1;
+        b.visible = ph < 0.5;
+        const a = i * 1.9;
+        b.position.set(Math.cos(a) * 0.1, 0.034 + ph * 0.01, 0.06 + Math.sin(a) * 0.07);
+        b.scale.setScalar(0.4 + ph * 1.6);
+      }
+      this.gurgleIn -= gameDt;
+      if (this.gurgleIn <= 0) {
+        this.gurgleIn = 4 + Math.random() * 5;
+        sfx.gurgle(0.5);
+      }
+    }
+    // the banner planted: a crew of skeletons always keeps the shrine
+    const horde = s.horde;
+    if (this.flagged && this.sewage && horde) {
+      const crew = horde.list.filter((sk) => sk.kind !== 'banner').length;
+      if (crew < cfg.crew) {
+        this.recruitIn -= gameDt;
+        if (this.recruitIn <= 0) {
+          this.recruitIn = cfg.recruitSec;
+          const a = Math.random() * Math.PI * 2;
+          horde.spawn('rise', altar.pos.clone().add(new THREE.Vector3(Math.cos(a) * 0.35, 0, Math.sin(a) * 0.3)));
+        }
+      } else this.recruitIn = Math.min(this.recruitIn, cfg.recruitSec);
+    }
+  }
+
+  /** Debug: three skulls in a row in front of the box, to stack. */
+  debugSkulls() {
+    for (const x of [-0.18, 0, 0.18]) this.dropSkull(new THREE.Vector3(x, 0, 0.62));
+  }
+
+  meters() {
+    const out = {};
+    const loose = this.skulls.filter((x) => !x.stack).length;
+    if (loose) out.skulls = loose;
+    if (this.stacks.length) out['skull stacks'] = this.stacks.map((st) => st.skulls.length).join(', ');
+    if (this.altar) {
+      const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
+      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;
+      if (this.sewage) out['on duty'] = workers;
+    }
+    if (this.flag && !this.flag.gone) out.banner = 'loose';
+    return out;
+  }
+}
