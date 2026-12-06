@@ -7,6 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { makeBell, makeThimble, makeCandle, makeMoth, makeSplinter } from './models.js';
+import { spawnApple, spawnKettle, spawnShovel } from './wares2.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -36,7 +37,7 @@ function addTarget(s, mesh, entity, r, y = 0) {
 export function spawnWare(s, kind) {
   s.wares ??= [];
   const at = new THREE.Vector3(0.22, 0.45, -0.05);
-  const ware = { bell: spawnBell, thimble: spawnThimble, candle: spawnCandle }[kind](s, at);
+  const ware = { bell: spawnBell, thimble: spawnThimble, candle: spawnCandle, apple: spawnApple, kettle: spawnKettle, shovel: spawnShovel }[kind](s, at);
   ware.pickPriority = true; // small things by a wall: the finger means them, not the wall
   s.wares.push(ware);
   sfx.thud(0.3);

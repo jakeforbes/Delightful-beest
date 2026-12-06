@@ -51,8 +51,9 @@ export const tuning = {
 
   dark: {
     lightRadius: 1.0, // the pool of light around the box; beyond it is darkness
-    graceSec: 1.6, // time in the dark before the hands close (real time)
-    retreatPerSec: 1.5, // how fast the hands sink back if it returns to the light
+    graceSec: 3.2, // time in the dark before the hands close (real time)
+    retreatPerSec: 2, // how fast the hands sink back if it returns to the light
+    fleeAfterSec: 0.4, // in the dark this long, with the hands rising round it, it scrambles back toward the light
     snatchSec: 1.2, // the hands dragging it away
     warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
   },
@@ -191,7 +192,10 @@ export const tuning = {
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     mushroom: { hunger: 0.25, plant: 0.3 },
     cog: { hunger: 0.05, iron: 0.5 },
-    cherub: { hunger: 0.4, animal: 0.5 }, // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
+    cherub: { hunger: 0.4, animal: 0.5 },
+    apple: { hunger: 0.35, plant: 0.6 }, // leaves a pip
+    stew: { hunger: 0.5, plant: 0.2, animal: 0.2 }, // from the kettle: it grows
+    lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -245,6 +249,8 @@ export const tuning = {
   merchant: {
     afterEvolveSec: 20, // game time after the first evolution that the merchant comes
     snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
+    secondAfterSec: 60, // game time after the second evolution that he comes again
+    secondFinger: 3, // the finger he takes the second time
   },
 
   bell: {
@@ -284,6 +290,37 @@ export const tuning = {
     tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
     huntRange: 0.7, // a hungry or fierce beest goes after one this near
     snapReach: 0.17, // and snaps it up this near its beak
+  },
+
+  apple: {
+    rootSec: 20, // game time a pip must lie in a cherub's garden to take root
+    growSec: 60, // game time the tree takes to grow
+    fruitEverySec: 45, // then an apple falls from it this often
+  },
+
+  kettle: {
+    heatReach: 0.16, // m: a candle's flame (or a fiery beest) this near heats it
+    cookSec: 8, // game time heated, and what's in it is stew
+    mouthReach: 0.1, // m: dropped this near over its mouth, a thing goes in
+    growPerStew: 0.08, // each stew eaten, the beest grows this much bigger
+    maxGrowth: 0.4,
+    hatAtGrowth: 0.16, // grown this much, it puts the kettle on its head
+  },
+
+  shovel: {
+    digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
+    holeRadius: 0.09, // m
+    maxHoles: 2,
+  },
+
+  lizard: {
+    firstAfterSec: 15, // game time after a hole opens
+    everySec: 30, // then a chance of one crawling out this often
+    chance: 0.6,
+    maxOut: 2,
+    outSec: 40, // game time one stays out before it goes back down
+    speed: 0.35, // m/s
+    range: 0.6, // m from its hole
   },
 
   fight: {

@@ -57,6 +57,8 @@ import { tendPoop } from './mushrooms.js';
 import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
 import { Cherubs } from './cherubs.js';
+import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
+import { addReptileTraits, makeKettle } from './models.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -146,6 +148,7 @@ export class Session {
     this.fire = new StrawFire(this);
     this.song = new BellSong(this);
     this.cherubs = new Cherubs(this);
+    setupWares2(this);
     if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
@@ -1252,6 +1255,7 @@ export class Session {
     ent.onDragEnd = () => {
       if (!ent.held) return;
       ent.held = null;
+      if (dropped(this, ent)) return; // into the kettle
       ent.onDrop?.();
     };
     this.holdables.add(ent);
@@ -2070,6 +2074,45 @@ export class Session {
         beest.peck = 1;
         if (kind === 'poop') beest.jerk = 0.6;
         sfx.chew(kind);
+        f.afterEaten?.();
+      },
+      /** Stew: it grows; grown enough, it takes the kettle for a hat. */
+      growOnStew: () => {
+        const cfg = tuning.kettle;
+        beest.growth = Math.min(cfg.maxGrowth, (beest.growth ?? 0) + cfg.growPerStew);
+        beest.squash = 1;
+        sfx.bellow();
+        if (beest.growth >= cfg.hatAtGrowth && !beest.hat) {
+          const kettle = (this.wares ?? []).find((w) => w.kind === 'kettle' && !w.gone);
+          if (!kettle) return;
+          this.removeLoose(kettle);
+          this.wares = this.wares.filter((w) => w !== kettle);
+          // upside down on its head, like a helmet
+          const hat = makeKettle();
+          hat.scale.setScalar(0.62);
+          hat.rotation.x = Math.PI;
+          hat.position.set(-0.004, 0.065, 0);
+          parts.skull.add(hat);
+          beest.hat = hat;
+          sfx.knock(1);
+          sfx.tink(0.8);
+        }
+      },
+      /** A lizard eaten: reptile traits. */
+      becomeReptile: () => {
+        if (t.reptile) return;
+        t.reptile = true;
+        addReptileTraits(mesh, Math.floor(Math.random() * 1e6));
+        sfx.hiss();
+        beest.startle = 1;
+      },
+      /** Into a hole: down into the abyss. */
+      fallIntoAbyss: (at) => {
+        beest.abyss = { at: at.clone(), t: 0, y: pos.y };
+        beest.hop = null;
+        sfx.squawk(1.3);
+        this.afterDelay(0.4, () => sfx.deathCry());
+        beest.die('fell into the abyss');
       },
       /** The nearest food lying about, if it's close enough to go after. */
       nearestFood: () => {
@@ -2439,7 +2482,7 @@ export class Session {
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
           const tooDark = Math.hypot(ahead.x, ahead.z) > dark.lightRadius * (0.55 + 0.35 * (1 - t.wit));
-          if (blocked || tooDark) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
+          if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
         if (t.mania > 0.75 && Math.random() < (t.mania - 0.75) * 2) {
@@ -2516,6 +2559,13 @@ export class Session {
           if (before === 0 && inDark) sfx.darkStir(0.6);
         }
         beest.updateLurkers(dt, inDark);
+        // with the hands rising round it, any beest scrambles back toward the light
+        if (inDark && beest.darkness > dark.fleeAfterSec && !beest.hop && ['idle', 'wobble'].includes(beest.state) && !beest.grabbedBy.size) {
+          const home = new THREE.Vector3(-pos.x, 0, -pos.z).setLength(0.18);
+          beest.called = null;
+          beest.startHop(pos.clone().add(home), 1.1, false);
+          if (Math.random() < 0.5) sfx.squawk(0.7);
+        }
         if (beest.darkness >= dark.graceSec) {
           beest.state = 'taken';
           beest.taken = {
@@ -2798,24 +2848,26 @@ export class Session {
             }
           }
           // a hunter stalks flies, leaps and snaps them out of the air
-          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys] : [];
+          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this)] : [];
           // a hungry or fierce beest goes after a cherub (a hunter does anyway, below)
           const fierce = beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights);
           if (!beest.evolved?.hunts && (belly.hungry || fierce) && !beest.hop) {
             const m = beest.mouth();
             let ch = null;
             let best = tuning.cherub.huntRange;
-            for (const c of this.cherubs.preys) {
+            for (const c of [...this.cherubs.preys, ...lizards(this)]) {
               const d = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z);
               if (d < best) {
                 best = d;
                 ch = c;
               }
             }
-            if (ch && ch.pos.distanceTo(m) < tuning.cherub.snapReach) {
+            // (in reach of its beak across the ground, whatever its height)
+            if (ch && Math.hypot(ch.pos.x - m.x, ch.pos.z - m.z) < tuning.cherub.snapReach && Math.abs(ch.pos.y - m.y) < 0.35) {
               beest.peck = 1;
               beest.snapJaw = 1;
-              ch.kill();
+              const dead = ch.kill();
+              if (dead && belly.wantsFood) beest.eat(dead);
             } else if (ch && beest.hopIn <= 0.6) {
               const dir = new THREE.Vector3(ch.pos.x - pos.x, 0, ch.pos.z - pos.z);
               beest.startHop(pos.clone().add(dir.clampLength(0, Math.max(0, dir.length() - 0.08)).clampLength(0, 0.2)), 1.2, false);
@@ -2964,7 +3016,15 @@ export class Session {
           }
           if (hop.t >= 1) beest.land();
         }
-        pos.y = this.groundHeight(pos.x, pos.z);
+        if (beest.abyss) {
+          // tumbling down the hole, smaller and smaller
+          const ab = beest.abyss;
+          ab.t += dt;
+          pos.x += (ab.at.x - pos.x) * Math.min(1, dt * 6);
+          pos.z += (ab.at.z - pos.z) * Math.min(1, dt * 6);
+          pos.y = -0.8 * ab.t * ab.t;
+          mesh.visible = pos.y > -0.7;
+        } else pos.y = this.groundHeight(pos.x, pos.z);
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
         mesh.position.set(pos.x, pos.y + lift, pos.z);
         if (beest.updateDark(dt)) return;
@@ -3021,7 +3081,7 @@ export class Session {
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
-        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1);
+        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (1 + (beest.growth ?? 0));
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
         // staring into the mirror: its head tilts slowly one way, then the other
@@ -3687,6 +3747,7 @@ export class Session {
     this.light.update(realDt, dt);
     this.song.update();
     this.cherubs.update(realDt, dt);
+    updateWares2(this, realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

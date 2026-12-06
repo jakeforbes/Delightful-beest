@@ -1162,6 +1162,22 @@ export function featherPop() {
   noise(t, 0.15, { type: 'lowpass', freq: 1500, gain: 0.2 });
 }
 
+/** The hole breaks through into the abyss: a deep, hollow exhale from far below. */
+export function abyss() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 2, { type: 'lowpass', freq: 220, gain: 0.35, attack: 0.4 });
+  tone(t, 2, { freq: 55, endFreq: 40, gain: 0.25, attack: 0.3 });
+}
+
+/** Something falling down the hole: a fading whistle, and long after, a faint thud. */
+export function abyssFall() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 1.2, { freq: 900, endFreq: 200, type: 'triangle', gain: 0.05, attack: 0.05 });
+  tone(t + 2.2, 0.2, { freq: 90, endFreq: 50, gain: 0.08 });
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

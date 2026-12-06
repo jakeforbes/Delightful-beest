@@ -34,10 +34,18 @@ export const hatchling = {
   update(game, dt) {
     const s = game.session;
     const b = s.beest;
-    if (!b?.evolved || s.merchantCame || b.state === 'evolving') return;
-    s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
+    if (!b?.evolved || b.state === 'evolving') return;
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
-    if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true });
+    if (!s.merchantCame) {
+      s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
+      if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true, round: 1 });
+      return;
+    }
+    // and again, about a minute after the second evolution
+    if (b.evolved2 && !s.merchantCame2) {
+      s.sinceEvolved2 = (s.sinceEvolved2 ?? 0) + dt;
+      if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
+    }
   },
   exit(game) {
     game.session.yardView = false;
@@ -73,6 +81,12 @@ export const hatchling = {
       ...s.fire.meters(),
       ...s.song.meters(),
       ...s.cherubs.meters(),
+      ...(s.wares2.holes.length ? { holes: s.wares2.holes.map((h) => (h.open ? 'open' : `${h.digs}/${tuning.shovel.digsToOpen}`)).join(', ') } : {}),
+      ...(s.wares2.lizards.length ? { lizards: s.wares2.lizards.length } : {}),
+      ...(s.wares2.trees.length ? { 'apple trees': s.wares2.trees.length } : {}),
+      ...((s.wares ?? []).some((w) => w.kind === 'kettle') ? { kettle: (() => { const k = s.wares.find((w) => w.kind === 'kettle'); return `${k.raw.length} raw, ${k.stew} stew, heat ${k.heat.toFixed(1)}`; })() } : {}),
+      ...(b?.growth ? { grown: `+${Math.round(b.growth * 100)}%${b.hat ? ', kettle hat' : ''}` } : {}),
+      ...(b?.traits?.reptile ? { reptile: 'yes' } : {}),
       ...(s.light.extended > 0.01 ? { 'lit space': `+${(s.light.extended * 100).toFixed(0)}%` } : {}),
       mirror: s.light.mirror ? (s.light.mirror.hiddenNow ? 'hidden in the dark' : b?.staring ? 'stared into' : 'found') : '-',
       ...([...(s.poops ?? [])].some((p) => p.darkSec > 0 || p.sprout)

@@ -12,12 +12,19 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { MERCHANT_GREETING, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
-import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle } from './models.js';
+import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel } from './models.js';
 
 const WARES = [
   { kind: 'bell', make: makeBell, scale: 0.62, y: 0.0 },
   { kind: 'thimble', make: makeThimble, scale: 1.35, y: -0.012 },
   { kind: 'candle', make: makeCandle, scale: 0.8, y: -0.042 },
+];
+
+// His second visit's wares (after the beest's second evolution).
+const WARES_2 = [
+  { kind: 'apple', make: makeApple, scale: 0.85, y: 0.0 },
+  { kind: 'kettle', make: makeKettle, scale: 0.42, y: -0.03 },
+  { kind: 'shovel', make: makeShovel, scale: 0.28, y: 0.0, turn: true },
 ];
 
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -33,10 +40,13 @@ export class MerchantVisit {
   /**
    * @param {import('./session.js').Session} session
    * @param {import('../ui/overlay.js').Overlay} overlay
-   * @param {{ onDone:(choice:string|null)=>void }} opts  onDone: the visit is over (he's leaving)
+   * @param {{ onDone:(choice:string|null)=>void, round?:number }} opts  onDone: the visit is over (he's
+   *   leaving). round 2: his second visit, after the beest's second evolution: other wares, and
+   *   another finger.
    */
-  constructor(session, overlay, { onDone }) {
+  constructor(session, overlay, { onDone, round = 1 }) {
     this.s = session;
+    this.round = round;
     this.overlay = overlay;
     this.onDone = onDone;
     this.phase = 'arrive';
@@ -115,7 +125,7 @@ export class MerchantVisit {
   /** Done talking: he holds out his shears. "Be we acorded?" */
   offer() {
     this.setPhase('offer');
-    passiveLine(this.overlay, MERCHANT_GREETING[5]);
+    passiveLine(this.overlay, MERCHANT_GREETING[5]); // Be we acorded?
     this.talk = 1;
     const sc = makeScissors();
     sc.scale.setScalar(0.62);
@@ -165,8 +175,19 @@ export class MerchantVisit {
     hand.position.copy(pose.pos);
     hand.quaternion.copy(pose.quat);
     // which finger the shears take (never the pointer: you still need it)
-    const finger = hand.userData.fingers[Math.max(1, Math.min(3, tuning.merchant.snipFinger))];
+    const which = this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
+    const finger = hand.userData.fingers[Math.max(1, Math.min(3, which))];
     this.finger = finger;
+    this.which = which;
+    // the fingers he has had already are gone from it
+    for (const gone of this.s.fingersCut ?? []) {
+      const f = hand.userData.fingers[gone];
+      if (!f || f === finger) continue;
+      f.tip.visible = false;
+      const healed = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 6, 4), new THREE.MeshLambertMaterial({ color: 0xb07060 }));
+      healed.position.z = f.root.children[0].position.z * 2;
+      f.root.add(healed);
+    }
     this.s.camera.updateMatrixWorld(true);
     const along = new THREE.Vector3(0, 0, -1).applyQuaternion(pose.quat);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(pose.quat);
@@ -206,6 +227,7 @@ export class MerchantVisit {
     this.finger.root.add(bead);
     this.bead = bead;
     this.s.fingersLost = (this.s.fingersLost ?? 0) + 1;
+    (this.s.fingersCut ??= []).push(this.which);
   }
 
   /** The hand and the shears are gone: the bargain is made. */
@@ -238,7 +260,7 @@ export class MerchantVisit {
     cloth.position.set(0, -0.06, -dist);
     this.rig.add(cloth);
     this.cloth = cloth;
-    this.wares = WARES.map((w, i) => {
+    this.wares = (this.round === 2 ? WARES_2 : WARES).map((w, i) => {
       const holder = new THREE.Group();
       const x = (i - 1) * hw * 0.64;
       holder.userData.home = new THREE.Vector3(x, -0.035, -dist);
@@ -246,6 +268,7 @@ export class MerchantVisit {
       const obj = w.make();
       obj.scale.setScalar(w.scale);
       obj.position.y = w.y;
+      if (w.turn) obj.rotation.z = 0.9; // the shovel, propped up so it fits
       holder.add(obj);
       const target = new THREE.Mesh(new THREE.SphereGeometry(hw * 0.3, 6, 4), invisible());
       holder.add(target);
@@ -310,7 +333,8 @@ export class MerchantVisit {
         m.position.z = Math.min(this.stopZ, m.position.z + realDt * 1.3);
         if (m.position.z >= this.stopZ) {
           this.setPhase('talk');
-          this.say(MERCHANT_GREETING.slice(0, 5), () => this.offer());
+          // the second time he skips asking about the beest: he knows it
+          this.say(this.round === 2 ? MERCHANT_GREETING.slice(1, 4) : MERCHANT_GREETING.slice(0, 5), () => this.offer());
         }
         break;
       case 'offer': {

@@ -55,7 +55,7 @@ export class Debug {
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <select data-ware>
-            ${['bell', 'thimble', 'candle'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['bell', 'thimble', 'candle', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-give>give</button>
           <button data-spark>spark</button>
@@ -92,7 +92,7 @@ export class Debug {
     });
     // the merchant comes at once, to this beest (or a fresh, evolving one)
     root.querySelector('[data-merchant]').addEventListener('click', () =>
-      game.goto('merchant', { keepSession: game.stageName === 'hatchling' }),
+      game.goto('merchant', { keepSession: game.stageName === 'hatchling', round: game.session?.beest?.evolved2 ? 2 : 1 }),
     );
     const wareSel = root.querySelector('[data-ware]');
     // a spark in the straw beside the beest

@@ -323,6 +323,8 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   in the dark, and the beest trembles. Back toward the box, they sink away.
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
   back to the light (on its own, or nudged there with strokes) they sink away again.
+- With the hands rising round it (after `dark.fleeAfterSec` in the dark), any beest, clever or
+  not, scrambles back toward the light, squawking; the player can help it with strokes.
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
   is heard off screen, echoing, then a crunch (fail: taken by the dark).
 - Once a wall is down the camera pulls back to show the dark around the box.
@@ -617,6 +619,48 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
   air like a fly. More on light later.
 
+#### The merchant again (5.7c)
+
+`merchant.secondAfterSec` (game time) after the beest's second evolution, once it's calm, the
+merchant comes back. The same bargain, the same lines, though this time he skips asking about
+the beest (he knows it):
+
+> I can selle yow thynges to make it thryve.
+> I axe but a smal prys...
+> A fynger.
+
+then *Be we acorded?*, and so on as before. If the player agrees, the shears take another
+finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
+before. Poked in the face, he curses and goes, as before. His wares this time:
+
+- **Apple:** a red apple, food (`food.apple`). Eaten, it leaves a **pip** behind, a little
+  loose thing. A pip left lying in a cherub's garden for `apple.rootSec` takes root and grows,
+  over `apple.growSec`, into a small apple tree; grown, it lets an apple fall every
+  `apple.fruitEverySec`, and each apple leaves a pip of its own.
+- **Kettle:** an iron kettle on three legs. Drop things into its mouth (anything carried, let go
+  over it) and they go in. Heated (a candle's flame within `kettle.heatReach`, a fire in the
+  straw or a smouldering spot under it, or a fiery beest sitting by it) for `kettle.cookSec`,
+  what's in it cooks into stew, one portion for each thing: it steams and bubbles. Press and hold
+  on it with stew in it and a portion is pulled out on your finger; feed it to the beest
+  (`food.stew`) and it grows `kettle.growPerStew` bigger (up to `kettle.maxGrowth`). Grown
+  `kettle.hatAtGrowth`, it takes the kettle and wears it upside down on its head, as a hat. With
+  no stew in it, press and hold picks the kettle up.
+- **Shovel:** lying on bare ground (not the box, not a fallen wall), each tap digs where its
+  blade is: a pit of turned earth; after `shovel.digsToOpen` taps it breaks through into the
+  **abyss**, with a hollow exhale from far below and a faint red glow deep down (up to
+  `shovel.maxHoles` holes).
+  - Anything loose left lying over the hole falls in, tumbling and shrinking away, with a long
+    fading whistle and, long after, a faint thud: gone for good. A skeleton that walks onto it,
+    too.
+  - **The beest** falls in if it steps on it (fail: fell into the abyss). A clever one sees it
+    and turns away.
+  - **Lizards:** `lizard.firstAfterSec` after it opens, and then every `lizard.everySec`
+    (`lizard.chance`, up to `lizard.maxOut`), a lizard crawls out: it scuttles about near the
+    hole in darts and stops, and after `lizard.outSec` goes back down. A tap kills it, belly up,
+    and it's food (`food.lizard`); a hungry or fierce beest catches it like a cherub. Eaten, a
+    lizard gives the beest **reptile traits** at once: overlapping scales down its back, a frill
+    of skin round its neck, slit pupils, an olive tinge.
+
 #### The bell's song (a secret)
 
 - Every ring of the bell the beest hears makes it a little more **musical** (trait, by
@@ -657,7 +701,8 @@ Then the view fades to black over `death.fadeOutSec`, and the new run fades in f
 `death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, taken by the dark, starved, dragged away by skeletons, burned in the straw.
+hatchling, taken by the dark, starved, dragged away by skeletons, burned in the straw, fell
+into the abyss.
 
 ## 6. Debug tools
 
@@ -676,7 +721,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
   (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
-  thimble or candle into the box.
+  thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
+  now** brings his second visit.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
   `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
   `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
@@ -693,7 +739,8 @@ in `src/tuning.js`.
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
 | `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
 | `dark.lightRadius` | 1.0 | Metres from the box's centre |
-| `dark.graceSec` | 1.6 | Real time |
+| `dark.graceSec` | 3.2 | Real time |
+| `dark.fleeAfterSec` | 0.4 | Real time |
 | `dark.snatchSec` | 1.2 | Real time |
 | `lid.openAngle` | 100° | |
 | `warmth.perReversal` | 0.08 | |
@@ -803,6 +850,13 @@ in `src/tuning.js`.
 | `cherub.gardenStartSec` / `.gardenSec` / `.gardenRadius` | 4 / 14 / 0.2 | |
 | `cherub.tapsToKill` / `.huntRange` / `.snapReach` | 3 / 0.7 / 0.17 | |
 | `food.cherub` | hunger 0.4, animal 0.5 | |
+| `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
+| `food.apple` / `.stew` / `.lizard` | hunger 0.35, plant 0.6 / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
+| `apple.rootSec` / `.growSec` / `.fruitEverySec` | 20 / 60 / 45 | Game time |
+| `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
+| `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
+| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.09 m / 2 | |
+| `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time |
 | `fight.everySec` | 2.2 | Game time |
 | `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
 | `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |
