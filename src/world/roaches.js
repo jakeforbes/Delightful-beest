@@ -2,7 +2,9 @@
 // and it scurries off to another hiding place. Tapped twice it plays dead for a while; five or
 // more quick taps squish it. Still (playing dead or squished) it can be picked up and fed to the
 // beest, and eaten, it gives the beest's next evolution bug traits. Once the box is open and a
-// wall is down, a disturbed roach may run off into the dark. See 5.2 (roaches) in docs/design.md.
+// wall is down, a disturbed roach may run off into the dark. And more keep coming: every so often,
+// until the box's floor is gone (the Fountain of Life rises through it), a new one crawls up out
+// of the straw and scurries off to hide. See 5.2 (roaches) in docs/design.md.
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -17,6 +19,18 @@ export class Roaches {
     this.s = session;
     this.list = [];
     for (let i = 0; i < tuning.roach.count; i++) this.spawn();
+    this.nextIn = this.breedWait();
+  }
+
+  /** Game time until the next one comes up out of the straw. */
+  breedWait() {
+    const [a, b] = tuning.roach.breedEverySec;
+    return a + Math.random() * (b - a);
+  }
+
+  /** The box's floor is still there (with straw on it)? */
+  get floor() {
+    return !this.s.fountain?.f;
   }
 
   /** A hiding place in the bedding. */
@@ -139,6 +153,22 @@ export class Roaches {
   update(dt, gameDt) {
     const s = this.s;
     const cfg = tuning.roach;
+    // another crawls up out of the straw now and then (while there's straw, and not too many)
+    if (this.floor) {
+      this.nextIn -= gameDt;
+      if (this.nextIn <= 0) {
+        this.nextIn = this.breedWait();
+        if (this.list.filter((r) => r.state !== 'squished').length < cfg.maxAlive) {
+          const r = this.spawn();
+          // it comes up out of the straw and runs to a hiding place, so it's seen (it doesn't
+          // flee into the dark straight off)
+          r.goal = this.spot();
+          r.state = 'scurry';
+          sfx.skitter();
+          sfx.rustle(0.4);
+        }
+      }
+    }
     for (const r of [...this.list]) {
       r.t += dt;
       const { legs, antennae } = r.mesh.userData;

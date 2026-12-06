@@ -338,7 +338,7 @@ export const tuning = {
   },
 
   roach: {
-    // Roaches in the straw, from the start.
+    // Roaches in the straw, from the start, and more coming up out of it.
     count: 2,
     size: 1.3, // its model's scale
     disturbReach: 0.14, // m: straw stirred this near one sends it scurrying
@@ -348,6 +348,8 @@ export const tuning = {
     tapsToSquish: 5, // taps within quickSec squish it
     quickSec: 2.5, // real time: taps this close together count together
     fleeChance: 0.5, // with the lid open and a wall down, a disturbed roach runs off into the dark this often
+    breedEverySec: [30, 90], // game time between new ones crawling up out of the straw (until the box's floor is gone)
+    maxAlive: 6, // but no more than this about (not counting squished ones)
   },
 
   cherub: {

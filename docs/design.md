@@ -131,6 +131,10 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
     running loose too.
   - Once the lid is open and a wall is down, a disturbed roach may instead (`roach.fleeChance`)
     **run away** out through a fallen wall into the dark, gone for good.
+  - **More keep coming:** every `roach.breedEverySec` (30 to 90 s, game time), from the box's
+    first moments until its floor is gone (the Fountain of Life rises through it), a new roach
+    crawls up out of the straw and scurries across to a hiding place, so it's seen. No more come
+    while `roach.maxAlive` are about (squished ones don't count).
 
 ### 5.3 The egg: hidden meters
 
@@ -1181,6 +1185,7 @@ in `src/tuning.js`.
 | `food.shell.hunger` | 0.2 | Per whole piece |
 | `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
 | `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
 | `roach.count` / `.size` | 2 / 1.3 | |
 | `roach.disturbReach` | 0.14 | m |
 | `roach.speed` | 0.4 | m/s |
