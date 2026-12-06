@@ -1315,3 +1315,45 @@ export function riftOpen(strength = 1) {
   tone(t, 0.8, { freq: 55, endFreq: 30, gain: 0.5 * strength });
   noise(t + 0.1, 1.6, { type: 'bandpass', freq: 700, q: 0.7, gain: 0.25 * strength, attack: 0.4 });
 }
+
+/** A sharp, breathy intake: caught. */
+export function gasp(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.28, { type: 'bandpass', freq: 1500, q: 1.2, gain: 0.32 * strength, attack: 0.05 });
+  noise(t + 0.02, 0.22, { type: 'bandpass', freq: 2600, q: 2, gain: 0.12 * strength, attack: 0.06 });
+}
+
+/** Wet hide sliding over bone: a soft, sucking slither. */
+export function slither(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.35, { type: 'lowpass', freq: 650, gain: 0.22 * strength, attack: 0.12 });
+  noise(t + 0.05, 0.25, { type: 'bandpass', freq: 1800, q: 3, gain: 0.05 * strength, attack: 0.1 });
+  if (Math.random() < 0.5) squelch(0.15 * strength);
+}
+
+/** A long, low, breathy sigh, falling away: content, and not quite decent. */
+export function longSigh(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = ctx.createBufferSource();
+  const len = Math.floor(ctx.sampleRate * 1.6);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  n.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 2.5;
+  f.frequency.setValueAtTime(1100, t);
+  f.frequency.exponentialRampToValueAtTime(420, t + 1.5);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.28 * strength, t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+  n.connect(f).connect(g).connect(master);
+  n.start(t);
+  n.stop(t + 1.6);
+  tone(t + 0.1, 1.2, { freq: 190, endFreq: 120, type: 'triangle', gain: 0.05 * strength, attack: 0.2 });
+}

@@ -634,20 +634,28 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     tier 1 at 3 skulls, 2 at 5, 3 at 8, 4 at 13, 5 at 21.
   - **The skin (5c):** `shrine.skinsAfterSec` after the altar reaches tier
     `shrine.skinsAtTier` (21 skulls), once the beest is calm, the scene cuts away, as for the
-    merchant, to a close-up against black: a skeleton caught slipping into a human skin, its
-    legs pulled on, the rest hanging limp in front of it, the empty face dangling upside down.
-    It starts, its jaw dropping, and stares at you. The world is paused. It pleads (exact text):
+    merchant, to a close-up against black, lit low and warm and reddish from below with a cold
+    edge of light behind: a skeleton caught slipping into a human skin, wriggling its hips as it
+    works the skin up over them, head bent to it. The skin is cloth (a soft simulated hide:
+    it hangs, crumples, folds and slithers over the bones, faintly moist and blotched with flush
+    and the odd blue vein): its legs are on, and he holds the rest up in front of himself by its
+    shoulders, limp, the empty face dangling. He's caught: a gasp, his jaw drops, he clutches the
+    skin to his bare ribs and stares at you. The world is paused. He pleads (exact text):
 
     > Mercy! Spare me!
     > I felte shame under the beestes eyen.
     > Lat me covere thise unworthy bones.
 
-    The last line stays up while it waits, the skin trembling in its hands. The player answers:
+    The last line stays up while he waits, head tilted, jaw a little open, hips swaying slowly,
+    the skin trembling in his hands. The player answers:
     - **Yes:** pull the skin up (drag it upward), or tap away from it (anywhere but the skeleton
-      or the skin). It hauls the skin on, over the ribs, the face over the skull, and stands a
-      pale naked figure, arms up, glad: *"Wel mote oure newe skyn plese the beest."*
-    - **No:** pull the skin down (drag it downward), or poke the skeleton's head. The skin
-      slides down round its ankles and it looks down at it: *"Nakede bones. As yow list."*
+      or the skin). It slithers up over his hips and ribs, wetly, his hands drawing it up to his
+      shoulders as he arches back; the sleeves take his arms, the face goes over his skull (his
+      teeth and sockets showing through its holes), and he lets out a long, low sigh and
+      shivers: *"Wel mote oure newe skyn plese the beest."*
+    - **No:** pull the skin down (drag it downward), or poke the skeleton's head. He lets go and
+      it slithers down off his hips into a heap round his ankles; he covers himself with his
+      arms and hangs his head: *"Nakede bones. As yow list."*
 
     Then back to the hatchling. Once, per run. **Allowed, every ordinary skeleton that comes
     after (walking in, clawing up, or reforming from its bones) comes as one of the naked folk
