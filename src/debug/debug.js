@@ -58,6 +58,7 @@ export class Debug {
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
+          <button data-skin>skin now</button>
           <select data-ware>
             ${['bell', 'thimble', 'candle', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
@@ -111,6 +112,8 @@ export class Debug {
       if (h && !h.bannerman) h.spawn('walk', null, 'banner');
     });
     // the merchant comes at once, to this beest (or a fresh, evolving one)
+    // the skeleton caught slipping into a skin (as if the altar had reached its fifth tier)
+    root.querySelector('[data-skin]').addEventListener('click', () => game.goto('skins'));
     root.querySelector('[data-merchant]').addEventListener('click', () =>
       game.goto('merchant', { keepSession: game.stageName === 'hatchling', round: game.session?.beest?.evolved2 ? 2 : 1 }),
     );

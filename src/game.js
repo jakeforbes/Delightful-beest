@@ -8,9 +8,10 @@ import { box } from './stages/box.js';
 import { egg } from './stages/egg.js';
 import { hatchling } from './stages/hatchling.js';
 import { merchant } from './stages/merchant.js';
+import { skins } from './stages/skins.js';
 import { death } from './stages/death.js';
 
-export const STAGES = { title, cutscene, box, egg, hatchling, merchant, death };
+export const STAGES = { title, cutscene, box, egg, hatchling, merchant, skins, death };
 
 export class Game {
   constructor({ ps1, overlay, gestures }) {

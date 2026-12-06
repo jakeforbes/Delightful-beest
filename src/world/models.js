@@ -1422,6 +1422,154 @@ export function makeSkeleton() {
   return g;
 }
 
+const SKIN_TONES = [0xf0d8c8, 0xe8c8b4, 0xf2dcd0, 0xe4c0a8];
+const HAIR_TONES = [0x5a3a20, 0xc8a050, 0x2a1a10, 0x8a4a20];
+
+/**
+ * Cover a skeleton in skin: one of the pale, slender naked folk of Bosch's Garden. Plain and
+ * smooth, like a mannequin, with a small head, dark eyes, a cap of hair (long, sometimes). The
+ * flesh hangs off the same joints as the bones (so every pose still works) and the bones beneath
+ * are hidden. Not for a bannerman (his hat and banner stay a skeleton's).
+ */
+export function dressInSkin(g, seed = 1) {
+  const r = rng(seed);
+  const p = g.userData;
+  const bones = [];
+  g.traverse((o) => o.isMesh && bones.push(o));
+  for (const b of bones) b.visible = false;
+  const skin = ps1Lambert({ color: SKIN_TONES[Math.floor(r() * SKIN_TONES.length)] });
+  const hairMat = ps1Lambert({ color: HAIR_TONES[Math.floor(r() * HAIR_TONES.length)] });
+  const dark = ps1Basic({ color: 0x1a1008 });
+  const cap = (parent, r0, len, y, x = 0) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r0, len, 3, 6), skin);
+    m.position.set(x, y, 0);
+    parent.add(m);
+    return m;
+  };
+  // the trunk: hips to shoulders, a little narrow in the waist
+  const trunk = cap(p.body, 0.03, 0.12, 0.09, 0.006);
+  trunk.scale.set(0.8, 1, 1.25);
+  const hipsMesh = new THREE.Mesh(new THREE.SphereGeometry(0.032, 7, 5), skin);
+  hipsMesh.scale.set(0.85, 0.7, 1.15);
+  hipsMesh.position.set(0.0, 0.01, 0);
+  p.body.add(hipsMesh);
+  const neck = cap(p.body, 0.011, 0.02, 0.18, 0.016);
+  void neck;
+  // the head, over the skull: a smooth face, dark eyes, a cap of hair
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), skin);
+  head.scale.set(1.05, 1.12, 0.92);
+  p.skull.add(head);
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 4, 3), dark);
+    eye.position.set(0.031, 0.006, sd * 0.011);
+    p.skull.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.012, 4), skin);
+  nose.position.set(0.036, -0.004, 0);
+  nose.rotation.z = -Math.PI / 2 + 0.3;
+  p.skull.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.012), ps1Basic({ color: 0x8a4038 }));
+  mouth.position.set(0.032, -0.004, 0);
+  p.jaw.add(mouth);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.set(-0.004, 0.006, 0);
+  hair.rotation.z = 0.35;
+  p.skull.add(hair);
+  if (r() < 0.5) {
+    // long hair down the back
+    const long = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.08, 0.05), hairMat);
+    long.position.set(-0.03, -0.03, 0);
+    p.skull.add(long);
+  }
+  // arms and legs, segment by segment, with hands and feet
+  for (const sh of p.shoulders) cap(sh, 0.0105, 0.065, -0.042);
+  for (const el of p.elbows) {
+    cap(el, 0.0085, 0.065, -0.042);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.01, 5, 4), skin);
+    hand.scale.set(0.8, 1.3, 0.6);
+    hand.position.y = -0.092;
+    el.add(hand);
+  }
+  for (const h of p.hips) cap(h, 0.014, 0.07, -0.05);
+  for (const k of p.knees) {
+    cap(k, 0.0105, 0.07, -0.048);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.009, 0.016), skin);
+    foot.position.set(0.012, -0.1, 0);
+    k.add(foot);
+  }
+  g.userData.skinned = true;
+  return g;
+}
+
+/**
+ * A human skin, empty and limp, half pulled on: two leg sleeves (to wrap a skeleton's legs) and,
+ * hinged at the waist, the upper half (a slack trunk, arm sleeves, a deflated face with empty
+ * eyes and a draggle of hair), hanging down in front until it's pulled up. Facing +x like a
+ * skeleton; origin at the hips. userData: upper (to swing up, rotation.z −π hanging … 0 on),
+ * legs (to slide down), sag (meshes to flatten while it hangs).
+ */
+export function makeHumanSkin() {
+  const g = new THREE.Group();
+  const skin = ps1Lambert({ color: 0xe8ccb8, side: THREE.DoubleSide });
+  const fold = ps1Lambert({ color: 0xc8a898, side: THREE.DoubleSide });
+  const dark = ps1Basic({ color: 0x140a06 });
+  const legs = new THREE.Group();
+  g.add(legs);
+  for (const sd of [-1, 1]) {
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.013, 0.2, 7, 1, true), skin);
+    sleeve.position.set(0.0, -0.1, sd * 0.022);
+    legs.add(sleeve);
+    for (let i = 0; i < 3; i++) {
+      const wrinkle = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.002, 3, 8), fold);
+      wrinkle.rotation.x = Math.PI / 2;
+      wrinkle.position.set(0, -0.04 - i * 0.05, sd * 0.022);
+      legs.add(wrinkle);
+    }
+  }
+  const upper = new THREE.Group();
+  g.add(upper);
+  const sag = [];
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.17, 8, 1, true), skin);
+  trunk.position.y = 0.085;
+  trunk.scale.set(0.8, 1, 1.05);
+  upper.add(trunk);
+  sag.push(trunk);
+  for (const sd of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.16, 6, 1, true), skin);
+    arm.position.set(0, 0.09, sd * 0.06);
+    arm.rotation.x = sd * 0.25;
+    upper.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.01, 5, 3), skin);
+    hand.scale.set(0.5, 1.4, 0.9);
+    hand.position.set(0, 0.0, sd * 0.07);
+    upper.add(hand);
+  }
+  // the face: a slack hood of a head, empty eyes, a gaping mouth, hair hanging off it
+  const face = new THREE.Group();
+  face.position.y = 0.21;
+  upper.add(face);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), skin);
+  hood.scale.set(0.55, 1.15, 0.95);
+  face.add(hood);
+  sag.push(hood);
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.007, 6), dark);
+    eye.position.set(0.02, 0.006, sd * 0.012);
+    eye.rotation.y = Math.PI / 2;
+    face.add(eye);
+  }
+  const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.006, 6), dark);
+  mouth.scale.y = 1.6;
+  mouth.position.set(0.02, -0.018, 0);
+  mouth.rotation.y = Math.PI / 2;
+  face.add(mouth);
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.05), ps1Lambert({ color: 0x5a3a20 }));
+  hair.position.set(-0.012, 0.0, 0);
+  face.add(hair);
+  g.userData = { upper, legs, sag, face };
+  return g;
+}
+
 /**
  * A bannerman: a skeleton in a dented kettle-hat, a tattered banner on a long pole held up in
  * its right hand, as in Bruegel's Triumph of Death. userData adds banner (the cloth, to sway).

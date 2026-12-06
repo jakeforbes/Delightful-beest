@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { BOX, makeSkeleton, makeBannerman, makeLooseBone } from './models.js';
+import { BOX, makeSkeleton, makeBannerman, makeLooseBone, dressInSkin } from './models.js';
 
 let nextId = 1;
 
@@ -81,6 +81,9 @@ export class SkeletonHorde {
     const r = mode === 'rise' ? 0.75 + Math.random() * 0.2 : this.s.lightRadius + 0.6;
     const pos = at ? at.clone() : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
     const mesh = kind === 'banner' ? makeBannerman() : makeSkeleton();
+    // once the skeleton at the altar was let have its skin, they come as naked folk (5.6, the skin)
+    const skinned = this.s.skinsAllowed && kind === 'common';
+    if (skinned) dressInSkin(mesh, nextId * 13 + 5);
     // bones are thin: give a fingertip something to hit
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     target.scale.set(1, 1.9, 1);
@@ -113,6 +116,10 @@ export class SkeletonHorde {
       onDragMove: (e) => sk.held && this.s.dragTarget(e.ndc, sk.held),
       onDragEnd: (e) => this.letGo(sk, e),
     };
+    if (skinned) {
+      sk.skinned = true;
+      sk.name = 'naked soul';
+    }
     mesh.traverse((o) => (o.userData.entity = sk));
     // keep the parts reachable: traverse put the entity on the root's userData too
     sk.parts = { ...mesh.userData };

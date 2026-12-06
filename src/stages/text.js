@@ -37,3 +37,10 @@ export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of 
 export const MERCHANT_FAREWELL = ['God yeve yow good day.'];
 
 export const MERCHANT_CURSE = ['Thou horeson! The devel fecche thy beest!'];
+
+// The skeleton caught slipping into a skin, when the altar reaches its fifth size (5.6).
+export const SKIN_PLEA = ['Mercy! Spare me!', 'I felte shame under the beestes eyen.', 'Lat me covere thise unworthy bones.'];
+
+export const SKIN_YES = ['Wel mote oure newe skyn plese the beest.'];
+
+export const SKIN_NO = ['Nakede bones. As yow list.'];

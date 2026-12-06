@@ -86,6 +86,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
+| 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | — | Death | Bosch's death lines, then tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -629,7 +630,31 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     its foot, grinning outward: each one turned on from the last by the golden angle, out along a
     sunflower's spiral. When the skulls in it come to the next number of `shrine.growAt` (3, 5, 8,
     13, 21, 34, 55, 89) it grinds and grows a size: `shrine.growPerSize` bigger each time (and
-    its reach, and the ring the skeletons kneel in, with it).
+    its reach, and the ring the skeletons kneel in, with it). Its **tier** is its size plus one:
+    tier 1 at 3 skulls, 2 at 5, 3 at 8, 4 at 13, 5 at 21.
+  - **The skin (5c):** `shrine.skinsAfterSec` after the altar reaches tier
+    `shrine.skinsAtTier` (21 skulls), once the beest is calm, the scene cuts away, as for the
+    merchant, to a close-up against black: a skeleton caught slipping into a human skin, its
+    legs pulled on, the rest hanging limp in front of it, the empty face dangling upside down.
+    It starts, its jaw dropping, and stares at you. The world is paused. It pleads (exact text):
+
+    > Mercy! Spare me!
+    > I felte shame under the beestes eyen.
+    > Lat me covere thise unworthy bones.
+
+    The last line stays up while it waits, the skin trembling in its hands. The player answers:
+    - **Yes:** pull the skin up (drag it upward), or tap away from it (anywhere but the skeleton
+      or the skin). It hauls the skin on, over the ribs, the face over the skull, and stands a
+      pale naked man, arms up, glad: *"Wel mote oure newe skyn plese the beest."*
+    - **No:** pull the skin down (drag it downward), or poke the skeleton's head. The skin
+      slides down round its ankles and it looks down at it: *"Nakede bones. As yow list."*
+
+    Then back to the hatchling. Once, per run. **Allowed, every ordinary skeleton that comes
+    after (walking in, clawing up, or reforming from its bones) comes as one of the naked folk
+    of Bosch's Garden**: pale and slender, smooth as mannequins, small heads with dark eyes and a
+    cap of hair (brown, gold, black or red; long, sometimes). They behave as skeletons in
+    everything (they creep, grab, kneel, work for the shrine, carry torches) and smashed they
+    fall apart into bones and a skull all the same. Bannermen stay bone.
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
     is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
@@ -905,7 +930,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1145,6 +1170,7 @@ in `src/tuning.js`.
 | `shrine.skullReach` | 0.32 | m, times the altar's size |
 | `shrine.growAt` | 3, 5, 8, 13, 21, 34, 55, 89 | Skulls (Fibonacci) |
 | `shrine.growPerSize` | 0.22 | |
+| `shrine.skinsAtTier` / `.skinsAfterSec` | 5 / 2 | Tier 5 is 21 skulls; game time |
 | `frog.summonAt` / `.size` | 10 / 1.6 | |
 | `frog.tongueReach` / `.reachHeight` / `.hopDistance` | 0.45 / 0.6 / 0.16 | m |
 | `frog.catchEverySec` / `.hopEverySec` / `.leaveAfterSec` | 1.1 / 1.6 / 90 | Game time |

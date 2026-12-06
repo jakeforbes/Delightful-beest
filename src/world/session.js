@@ -1368,9 +1368,11 @@ export class Session {
   }
 
   /** A tap anywhere, before the thing under it hears it. Returns true if it took the tap. */
-  onTapAt(ndc) {
+  onTapAt(ndc, hit) {
+    // (a cutscene may want taps that land on nothing: the skin's "tap away")
+    if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
     // a near miss on a fly still swats it: the nearest one within a fingertip of the tap
-    if (this.visit?.blocking || !this.flies?.length) return false;
+    if (!this.flies?.length) return false;
     let best = null;
     let bestD = tuning.flies.nearMiss;
     const v = new THREE.Vector3();

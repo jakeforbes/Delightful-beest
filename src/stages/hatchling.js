@@ -34,8 +34,15 @@ export const hatchling = {
   update(game, dt) {
     const s = game.session;
     const b = s.beest;
-    if (!b?.evolved || b.state === 'evolving') return;
+    if (!b || b.state === 'evolving') return;
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
+    // the altar at its fifth tier: a skeleton is caught slipping into a skin (5.6)
+    const altar = s.shrine?.altar;
+    if (altar && !s.skinsAsked && altar.size + 1 >= tuning.shrine.skinsAtTier) {
+      s.sinceTier = (s.sinceTier ?? 0) + dt;
+      if (s.sinceTier >= tuning.shrine.skinsAfterSec && calm && !s.visit) return game.goto('skins');
+    }
+    if (!b.evolved) return;
     if (!s.merchantCame) {
       s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
       if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true, round: 1 });

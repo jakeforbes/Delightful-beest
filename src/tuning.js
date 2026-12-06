@@ -306,6 +306,8 @@ export const tuning = {
     skullReach: 0.32, // m (times the altar's size): a skull lying this near the altar joins it
     growAt: [3, 5, 8, 13, 21, 34, 55, 89], // skulls in it at which the altar grows a size (Fibonacci)
     growPerSize: 0.22, // each size, it's this much bigger (of its first size)
+    skinsAtTier: 5, // at this tier (the first is 1, at 3 skulls; the fifth at 21) a skeleton is caught slipping into a skin
+    skinsAfterSec: 2, // game time after the altar reaches it, once the beest is calm
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
     absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
     poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine

@@ -586,7 +586,7 @@ export class Shrine {
     if (this.stacks.length) out['skull stacks'] = this.stacks.map((st) => st.skulls.length).join(', ');
     if (this.altar) {
       const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
-      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
       const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;
       if (this.sewage) out['on duty'] = workers;
     }
