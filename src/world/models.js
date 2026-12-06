@@ -773,7 +773,7 @@ export function shapeBeest(mesh, t, seed = 1) {
 /** A gaunt shadow hand, rising from the dark. Fingers point up (+y) and curl toward +z. */
 export function makeShadowHand(seed = 1) {
   const r = rng(seed);
-  const mat = ps1Lambert({ color: 0x0b080d, emissive: new THREE.Color(0x261630) });
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000 }); // pure black, against the dim dark
   const g = new THREE.Group();
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat);
   arm.position.y = -0.16;
@@ -1232,6 +1232,83 @@ export function makeSkeleton() {
   return g;
 }
 
+/**
+ * A bannerman: a skeleton in a dented kettle-hat, a tattered banner on a long pole held up in
+ * its right hand, as in Bruegel's Triumph of Death. userData adds banner (the cloth, to sway).
+ */
+export function makeBannerman() {
+  const g = makeSkeleton();
+  const p = g.userData;
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  // the helmet: a wide-brimmed iron hat, knocked askew
+  const hat = new THREE.Group();
+  hat.position.set(0.0, 0.03, 0);
+  hat.rotation.z = 0.25;
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), iron);
+  hat.add(crown);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.004, 10), iron);
+  hat.add(brim);
+  p.skull.add(hat);
+  // the pole, in the right hand, standing up
+  const hand = p.elbows[1];
+  const pole = new THREE.Group();
+  pole.position.set(0, -0.09, 0);
+  hand.add(pole);
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.6, 5), ps1Lambert({ color: 0x3a2a1a }));
+  staff.position.y = 0.15;
+  pole.add(staff);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.04, 4), iron);
+  tip.position.y = 0.47;
+  pole.add(tip);
+  // the banner: a ragged swallow-tailed cloth, dark red, a pale disc on it
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(0.2, 0.01);
+  shape.lineTo(0.15, -0.06);
+  shape.lineTo(0.21, -0.13);
+  shape.lineTo(0.12, -0.12);
+  shape.lineTo(0.06, -0.15);
+  shape.lineTo(0, -0.14);
+  shape.lineTo(0, 0);
+  const banner = new THREE.Group();
+  banner.position.y = 0.43;
+  const cloth = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Lambert({ color: 0x6a1410, side: THREE.DoubleSide }));
+  banner.add(cloth);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), ps1Lambert({ color: 0xc8b890, side: THREE.DoubleSide }));
+  disc.position.set(0.07, -0.06, 0.002);
+  banner.add(disc);
+  pole.add(banner);
+  // held upright whatever the arm does
+  pole.userData.upright = true;
+  p.banner = banner;
+  p.pole = pole;
+  return g;
+}
+
+/** A brass cog, from inside the broken lock. Lying flat, origin at its centre. */
+export function makeCog() {
+  const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 4, 12), brass);
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.008, 0.008), brass);
+    tooth.position.set(Math.cos(a) * 0.031, 0, Math.sin(a) * 0.031);
+    tooth.rotation.y = -a;
+    g.add(tooth);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.01, 6), brass);
+  g.add(hub);
+  for (let i = 0; i < 3; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.004), brass);
+    spoke.rotation.y = (i / 3) * Math.PI;
+    g.add(spoke);
+  }
+  return g;
+}
+
 /** One loose bone from a broken skeleton. Origin at its middle, lying along x. */
 export function makeLooseBone(seed = 1) {
   const r = rng(seed);
@@ -1320,20 +1397,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
       add(leg, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [-0.003, -0.014, 0], [0, 0, 0], [1.2, 1.1, 1]); // a thick thigh
       add(leg, new THREE.BoxGeometry(0.04, 0.002, 0.03), p.shin, [0.018, -0.066, 0]); // long webbed toes
     }
-    // the tongue: a pink shaft (scaled along x to its length) and a sticky tip
-    const pink = ps1Lambert({ color: 0xd86a7a, flatShading: false });
-    const tongue = new THREE.Group();
-    tongue.position.set(0.035, -0.02, 0);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 1, 5), pink);
-    shaft.geometry.rotateZ(-Math.PI / 2);
-    shaft.geometry.translate(0.5, 0, 0);
-    tongue.add(shaft);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), ps1Lambert({ color: 0xe88a98, emissive: new THREE.Color(0x200508), flatShading: false }));
-    tongue.add(tip);
-    tongue.visible = false;
-    tongue.userData = { shaft, tip };
-    p.head.add(tongue);
-    notes.tongue = tongue;
+    notes.tongue = addTongue(p);
   }
 
   // Mushrooms eaten: pale and spongy. Its skin blanches to a mushroom's off-white, its body puffs
@@ -1359,6 +1423,33 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     };
     pit(p.torso, Math.round(14 + 14 * a), 0.055);
     pit(p.skull, Math.round(4 + 5 * a), 0.034);
+  }
+
+  // A cog eaten: clockwork. A brass wind-up key in its back that turns as it goes, a cog
+  // turning in a window in its side, rivets (notes.key, notes.cogs: the session turns them).
+  if (evo.clockwork) {
+    const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+    const key = new THREE.Group();
+    key.position.set(-0.02, 0.06, 0);
+    p.torso.add(key);
+    add(key, new THREE.CylinderGeometry(0.004, 0.004, 0.03, 5), brass, [0, 0.015, 0]);
+    for (const s of [-1, 1]) add(key, new THREE.TorusGeometry(0.011, 0.003, 4, 8), brass, [0, 0.036, s * 0.012], [0, Math.PI / 2, 0]);
+    notes.key = key;
+    const cogs = [];
+    for (const s of [-1, 1]) {
+      const cog = makeCog();
+      cog.scale.setScalar(0.7);
+      cog.position.set(0, -0.005, s * 0.05);
+      cog.rotation.x = Math.PI / 2;
+      p.torso.add(cog);
+      add(p.torso, new THREE.CircleGeometry(0.024, 10), ps1Basic({ color: 0x140c06, side: THREE.DoubleSide }), [0, -0.005, s * 0.049]);
+      cogs.push(cog);
+    }
+    notes.cogs = cogs;
+    for (let i = 0; i < 8; i++) {
+      const a = r() * Math.PI * 2;
+      add(p.torso, new THREE.SphereGeometry(0.003, 4, 3), brass, [Math.cos(a) * 0.05, (r() - 0.5) * 0.06, Math.sin(a) * 0.05]);
+    }
   }
 
   // Calcium stiffens it: bony spines down its back, knobbly joints, a hard, angular hide.
@@ -1414,6 +1505,183 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     }
     p.skin.color.lerp(new THREE.Color(0xc8a0d8), 0.35);
     notes.pod = pod;
+  }
+  return notes;
+}
+
+/** A long sticky tongue rolled up in the beest's mouth: a pink shaft (scaled along x to its length) and a tip. */
+function addTongue(p) {
+  const pink = ps1Lambert({ color: 0xd86a7a, flatShading: false });
+  const tongue = new THREE.Group();
+  tongue.position.set(0.035, -0.02, 0);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 1, 5), pink);
+  shaft.geometry.rotateZ(-Math.PI / 2);
+  shaft.geometry.translate(0.5, 0, 0);
+  tongue.add(shaft);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), ps1Lambert({ color: 0xe88a98, emissive: new THREE.Color(0x200508), flatShading: false }));
+  tongue.add(tip);
+  tongue.visible = false;
+  tongue.userData = { shaft, tip };
+  p.head.add(tongue);
+  return tongue;
+}
+
+/**
+ * The second evolution (5.7, round two): one path, the strongest thing in its life so far,
+ * shapes it again, bigger. Layered on top of whatever it already is.
+ * Returns notes for the session: parts to animate (flames, gears, pipes, wings, brackets).
+ */
+export function evolveBeestModel2(mesh, evo2, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = {};
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+  const along = (n, fn) => {
+    for (let i = 0; i < n; i++) fn(n === 1 ? 0 : i / (n - 1) - 0.5, i);
+  };
+  switch (evo2.path) {
+    case 'fire': {
+      // an ember fiend: black horns, a crest of living flame down its back, burning eyes
+      p.skin.color.lerp(new THREE.Color(0x2a1410), 0.5);
+      const horn = ps1Lambert({ color: 0x140c0a });
+      for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.009, 0.05, 5), horn, [-0.01, 0.03, s * 0.02], [s * 0.3, 0, 0.5]);
+      notes.flames = [];
+      along(4, (f) => {
+        const fl = makeFlame();
+        fl.scale.setScalar(1.6 - Math.abs(f) * 0.8);
+        fl.position.set(f * 0.08, 0.05 - Math.abs(f) * 0.02, 0);
+        p.torso.add(fl);
+        notes.flames.push(fl);
+      });
+      for (const pupil of p.pupils) pupil.material = ps1Basic({ color: 0xff8020 });
+      break;
+    }
+    case 'ice': {
+      // frost-bitten: pale blue skin, a crown and ridge of icicles, frost on its brow
+      p.skin.color.lerp(new THREE.Color(0xb8d4ec), 0.5);
+      const ice = ps1Phong({ color: 0xc8e8ff, specular: 0xffffff, shininess: 80, transparent: true, opacity: 0.85 });
+      along(5, (f) => add(p.torso, new THREE.ConeGeometry(0.008, 0.05 + r() * 0.03, 4), ice, [f * 0.09, 0.05 - Math.abs(f) * 0.03, (r() - 0.5) * 0.02], [0, 0, -f * 0.5]));
+      along(3, (f) => add(p.skull, new THREE.ConeGeometry(0.005, 0.03, 4), ice, [-0.005, 0.03, f * 0.03], [f * 0.6, 0, 0.2]));
+      p.beak.material = ice;
+      notes.frost = true;
+      break;
+    }
+    case 'flight': {
+      // a high-flier: great ragged wings, long tail feathers
+      const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x4a2a14), 0.6), side: THREE.DoubleSide });
+      notes.wings = [];
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(0.0, 0.03, s * 0.045);
+        p.torso.add(wing);
+        along(5, (f, i) => add(wing, new THREE.PlaneGeometry(0.035, 0.11 - i * 0.012), feather, [-0.03 + f * 0.06, 0, s * (0.04 + i * 0.005)], [Math.PI / 2, 0, 0.3 + f * 0.6]));
+        wing.userData.s = s;
+        notes.wings.push(wing);
+      }
+      along(3, (f) => add(p.tail, new THREE.PlaneGeometry(0.02, 0.12), feather, [0, -0.06, f * 0.02], [0, f * 0.4, 0]));
+      break;
+    }
+    case 'flies': {
+      // a toad-tongue: its throat sac swells huge, warts crowd its back, its eyes bulge further
+      p.skin.color.lerp(new THREE.Color(0x7a8a4a), 0.3);
+      const wart = ps1Lambert({ color: 0x4a5a2a });
+      for (let i = 0; i < 14; i++) {
+        const u = r() * Math.PI * 2;
+        const v = r() * 1.2;
+        add(p.torso, new THREE.SphereGeometry(0.006 + r() * 0.007, 4, 3), wart, [Math.cos(u) * 0.055 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)]);
+      }
+      notes.bigSac = true;
+      if (!evo2.hasTongue) notes.tongue = addTongue(p); // the tongue, if it hadn't one yet
+      break;
+    }
+    case 'mushroom': {
+      // fungal: shelves of bracket fungus up its flanks, a pale cap on its head
+      const shelf = ps1Lambert({ color: 0xd8c8a0, emissive: new THREE.Color(0x1a1e10), side: THREE.DoubleSide });
+      for (let i = 0; i < 6; i++) {
+        const s = i % 2 ? 1 : -1;
+        add(p.torso, new THREE.CircleGeometry(0.025 + r() * 0.012, 8, 0, Math.PI), shelf, [-0.03 + r() * 0.05, -0.01 + r() * 0.04, s * 0.05], [Math.PI / 2, 0, s > 0 ? 0 : Math.PI]);
+      }
+      const cap = makeMushroom(seed);
+      cap.scale.setScalar(0.9);
+      cap.position.set(-0.01, 0.025, 0);
+      cap.rotation.z = 0.3;
+      p.skull.add(cap);
+      notes.spores = true;
+      break;
+    }
+    case 'blood': {
+      // a gnasher: tusks, a hump of muscle, raw red skin, hooked claws
+      p.skin.color.lerp(new THREE.Color(0x9a3020), 0.45);
+      const tusk = ps1Lambert({ color: 0xe8dcc0 });
+      for (const s of [-1, 1]) add(p.head, new THREE.ConeGeometry(0.006, 0.04, 5), tusk, [0.04, -0.02, s * 0.015], [s * 0.3, 0, -1.9]);
+      add(p.torso, new THREE.SphereGeometry(0.04, 7, 5), p.skin, [-0.01, 0.04, 0], [0, 0, 0], [1.1, 0.7, 0.9]);
+      for (const leg of p.legs) for (const a of [-0.5, 0, 0.5]) add(leg, new THREE.ConeGeometry(0.003, 0.016, 3), tusk, [0.03 + Math.cos(a) * 0.006, -0.066, -Math.sin(a) * 0.006], [0, a, -Math.PI / 2]);
+      break;
+    }
+    case 'music': {
+      // a choir-beest: a row of brass organ pipes risen from its back, a gold sheen
+      const brass = ps1Phong({ color: 0xc8a048, specular: 0xfff0c0, shininess: 60 });
+      notes.pipes = [];
+      along(5, (f, i) => {
+        const h = 0.07 - Math.abs(f) * 0.06;
+        const pipe = add(p.torso, new THREE.CylinderGeometry(0.006, 0.006, h, 6), brass, [-0.02, 0.05 + h / 2, f * 0.06]);
+        add(pipe, new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6), ps1Basic({ color: 0x1a1008 }), [0, h / 2, 0]);
+        notes.pipes.push(pipe);
+      });
+      p.skin.color.lerp(new THREE.Color(0xf0d8a0), 0.25);
+      break;
+    }
+    case 'clockwork': {
+      // more machine than beest: brass plates, gears turning on its flanks and back, a key
+      const brass = ps1Phong({ color: 0xb08838, specular: 0xffe8b0, shininess: 50 });
+      for (let i = 0; i < 5; i++) {
+        const u = r() * Math.PI * 2;
+        add(p.torso, new THREE.BoxGeometry(0.03, 0.002, 0.025), brass, [Math.cos(u) * 0.05, 0.02 + r() * 0.02, Math.sin(u) * 0.05], [r(), u, r()]);
+      }
+      notes.gears = [];
+      for (const [x, y, z, s] of [
+        [-0.02, 0.055, 0, 0.9],
+        [0.02, 0.01, 0.055, 0.6],
+        [0.02, 0.01, -0.055, 0.6],
+      ]) {
+        const cog = makeCog();
+        cog.scale.setScalar(s);
+        cog.position.set(x, y, z);
+        if (z) cog.rotation.x = Math.PI / 2;
+        p.torso.add(cog);
+        notes.gears.push(cog);
+      }
+      p.skin.color.lerp(new THREE.Color(0x8a7050), 0.35);
+      break;
+    }
+    case 'poop': {
+      // a dung beest: crusted with it, a cloud of flies about it
+      const dung = ps1Lambert({ color: 0x4a3418 });
+      for (let i = 0; i < 9; i++) {
+        const u = r() * Math.PI * 2;
+        const v = r() * 1.0 - 0.2;
+        add(p.torso, new THREE.SphereGeometry(0.01 + r() * 0.01, 5, 3), dung, [Math.cos(u) * 0.055 * Math.cos(v), Math.sin(v) * 0.05, Math.sin(u) * 0.05 * Math.cos(v)], [0, 0, 0], [1, 0.6, 1]);
+      }
+      p.skin.color.lerp(new THREE.Color(0x6a5a30), 0.35);
+      notes.stink = true;
+      notes.orbiters = [];
+      for (let i = 0; i < 3; i++) {
+        const f = makeFly();
+        f.scale.setScalar(0.6);
+        mesh.add(f);
+        notes.orbiters.push(f);
+      }
+      break;
+    }
+    default:
+      break;
   }
   return notes;
 }

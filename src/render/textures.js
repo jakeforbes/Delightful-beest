@@ -303,6 +303,28 @@ export const flameTexture = () =>
     }),
   );
 
+/**
+ * The dim of the dark: clear in the middle (the light round the box), a soft dusky grey from
+ * just past its edge outward. For a large plane laid on the ground; `inner`, `outer` are the
+ * fade's radii as fractions of the plane's half-width.
+ */
+export const duskTexture = (inner, outer) =>
+  cached(`dusk${inner}-${outer}`, () =>
+    canvasTexture(128, (g, n) => {
+      const grad = g.createRadialGradient(n / 2, n / 2, (n / 2) * inner, n / 2, n / 2, (n / 2) * outer);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(255,255,255,1)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, n, n);
+      // a little grit in it, like the ground's
+      const r = rng(31);
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.3})`;
+        g.fillRect(Math.floor(r() * n), Math.floor(r() * n), 1, 1);
+      }
+    }),
+  );
+
 /** A soft round puff for smoke. */
 export const puffTexture = () =>
   cached('puff', () =>

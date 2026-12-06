@@ -45,6 +45,13 @@ export class Debug {
           <button data-evolve-now>evolve on</button>
         </div>
         <div class="dbg-row">
+          <select data-path>
+            ${['(its life)', 'fire', 'ice', 'flight', 'flies', 'mushroom', 'blood', 'music', 'clockwork', 'poop'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-evolve2>evolve again</button>
+          <button data-banner>bannerman</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <select data-ware>
             ${['bell', 'thimble', 'candle'].map((k) => `<option value="${k}">${k}</option>`).join('')}
@@ -75,6 +82,12 @@ export class Debug {
     const traitSel = root.querySelector('[data-traits]');
     const evoSel = root.querySelector('[data-evolve]');
     root.querySelector('[data-evolve-now]').addEventListener('click', () => game.session?.debugEvolve(evoSel.value));
+    const pathSel = root.querySelector('[data-path]');
+    root.querySelector('[data-evolve2]').addEventListener('click', () => game.session?.debugEvolve2(pathSel.value));
+    root.querySelector('[data-banner]').addEventListener('click', () => {
+      const h = game.session?.horde;
+      if (h && !h.bannerman) h.spawn('walk', null, 'banner');
+    });
     // the merchant comes at once, to this beest (or a fresh, evolving one)
     root.querySelector('[data-merchant]').addEventListener('click', () =>
       game.goto('merchant', { keepSession: game.stageName === 'hatchling' }),

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { BOX, makeSkeleton, makeLooseBone } from './models.js';
+import { BOX, makeSkeleton, makeBannerman, makeLooseBone } from './models.js';
 
 let nextId = 1;
 
@@ -49,21 +49,36 @@ export class SkeletonHorde {
     const b = this.s.beest;
     const beestOk = b && !['dead', 'taken', 'evolving'].includes(b.state);
     this.clock += gameDt;
-    if (beestOk && this.clock >= this.nextAt && this.alive < cfg.maxAlive) {
-      this.nextAt = this.clock + cfg.spawnEverySec;
-      this.spawn(this.spawned > 0 && Math.random() < cfg.riseChance ? 'rise' : 'walk');
+    // a bannerman rallies them: they come sooner, and more of them
+    const banner = this.bannerman;
+    const max = cfg.maxAlive + (banner ? cfg.banner.rallyExtra : 0);
+    if (beestOk && this.clock >= this.nextAt && this.alive < max) {
+      this.nextAt = this.clock + cfg.spawnEverySec * (banner ? cfg.banner.rallyRate : 1);
+      const bannerNow = !banner && this.spawned >= cfg.banner.afterSpawns && Math.random() < cfg.banner.chance;
+      if (bannerNow) this.spawn('walk', null, 'banner');
+      else if (banner) this.spawn('walk', banner.pos.clone().setLength(banner.pos.length() + 0.4)); // they gather to the banner
+      else this.spawn(this.spawned > 0 && Math.random() < cfg.riseChance ? 'rise' : 'walk');
     }
     for (const sk of [...this.list]) this.updateOne(sk, dt, beestOk);
     this.updateDrag(dt);
     this.updateBones(dt, gameDt);
   }
 
-  /** A new skeleton: walking in from the dark, or clawing up out of the ground near the box. */
-  spawn(mode, at = null) {
+  /** The bannerman, if one is about. */
+  get bannerman() {
+    return this.list.find((sk) => sk.kind === 'banner') ?? null;
+  }
+
+  /**
+   * A new skeleton: walking in from the dark, or clawing up out of the ground near the box.
+   * kind 'banner': a bannerman, helmed, carrying a tattered banner: much harder to break, and
+   * while it stands, more skeletons come, sooner, gathering to it.
+   */
+  spawn(mode, at = null, kind = 'common') {
     const a = Math.random() * Math.PI * 2;
     const r = mode === 'rise' ? 0.75 + Math.random() * 0.2 : tuning.dark.lightRadius + 0.6;
     const pos = at ? at.clone() : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
-    const mesh = makeSkeleton();
+    const mesh = kind === 'banner' ? makeBannerman() : makeSkeleton();
     // bones are thin: give a fingertip something to hit
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     target.scale.set(1, 1.9, 1);
@@ -72,7 +87,9 @@ export class SkeletonHorde {
     this.s.scene.add(mesh);
     const sk = {
       id: nextId++,
-      name: 'skeleton',
+      kind,
+      hp: kind === 'banner' ? tuning.skeleton.banner.hp : tuning.skeleton.hp, // for the beest's blows
+      name: kind === 'banner' ? 'bannerman' : 'skeleton',
       mesh,
       parts: mesh.userData,
       pos,
@@ -105,6 +122,10 @@ export class SkeletonHorde {
       sfx.rustle(1);
     }
     sfx.chatter();
+    if (kind === 'banner') {
+      sfx.horn?.();
+      sfx.darkStir(0.8);
+    }
     return sk;
   }
 
@@ -116,16 +137,17 @@ export class SkeletonHorde {
     sfx.buzz(12);
     // a thimbled finger takes half the taps
     const need = (n) => (this.s.thimble ? Math.ceil(n / 2) : n);
+    const cfg = sk.kind === 'banner' ? tuning.skeleton.banner : tuning.skeleton;
     if (sk.state === 'stunned') {
       sk.taps++;
       sk.stun = tuning.skeleton.stunSec;
       sk.jolt = 1;
-      if (sk.taps >= need(tuning.skeleton.tapsToBreak)) this.breakApart(sk);
+      if (sk.taps >= need(cfg.tapsToBreak)) this.breakApart(sk);
       return;
     }
-    if (sk.state === 'held' || sk.state === 'thrown') return;
+    if (['held', 'thrown', 'charmed'].includes(sk.state)) return;
     sk.pokes = (sk.pokes ?? 0) + 1;
-    if (sk.pokes >= need(tuning.skeleton.tapsToStun)) {
+    if (sk.pokes >= need(cfg.tapsToStun)) {
       this.stun(sk);
       sk.taps = 0;
       sk.pokes = 0;
@@ -231,7 +253,16 @@ export class SkeletonHorde {
         const to = b.pos.clone().sub(sk.pos).setY(0);
         const d = to.length();
         const close = d < 0.35; // close in, it stops pausing and goes for it
-        if (d > cfg.grabReach) {
+        if (sk.kind === 'banner' && d < cfg.banner.standOff) {
+          // the bannerman doesn't grab: he plants himself near and rallies the others
+          mood = 'rally';
+          sk.heading = Math.atan2(-to.z, to.x);
+          sk.rallyIn = (sk.rallyIn ?? 2) - dt;
+          if (sk.rallyIn <= 0) {
+            sk.rallyIn = 4 + Math.random() * 3;
+            sfx.chatter();
+          }
+        } else if (d > cfg.grabReach) {
           if (sk.move === 'creep' || close) {
             sk.heading = Math.atan2(-to.z, to.x);
             speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
@@ -290,6 +321,22 @@ export class SkeletonHorde {
           sfx.clatter(0.7);
         }
       }
+    } else if (sk.state === 'charmed') {
+      // swaying to the song, then off into the dark, and gone
+      sk.charm -= dt;
+      if (sk.charm > 0) {
+        mood = 'dance';
+      } else {
+        const out = sk.pos.clone().setY(0);
+        if (out.lengthSq() < 1e-6) out.set(1, 0, 0);
+        out.normalize();
+        speed = cfg.walkSpeed;
+        sk.pos.addScaledVector(out, speed * dt);
+        sk.heading = Math.atan2(-out.z, out.x);
+        mood = 'creep';
+        if (sk.pos.length() > 2.4) return this.remove(sk);
+      }
+      sk.pos.y += (this.footHeight(sk.pos.x, sk.pos.z) - sk.pos.y) * Math.min(1, dt * 6);
     } else if (sk.state === 'stunned') {
       mood = 'stunned';
       sk.stun -= dt;
@@ -298,6 +345,7 @@ export class SkeletonHorde {
         sk.state = 'flee';
         sk.flee = cfg.fleeSec[0] + Math.random() * (cfg.fleeSec[1] - cfg.fleeSec[0]);
         sk.taps = 0;
+        sk.frozen = false;
         sfx.chatter();
       }
     } else if (sk.state === 'held') {
@@ -310,6 +358,14 @@ export class SkeletonHorde {
       const floor = this.footHeight(sk.pos.x, sk.pos.z);
       if (sk.pos.y <= floor) {
         sk.pos.y = floor;
+        // a bannerman takes more than one fall
+        if (sk.kind === 'banner' && sk.hp > tuning.fight.throwDamage) {
+          sk.hp -= tuning.fight.throwDamage;
+          sk.vel.set(0, 0, 0);
+          this.stun(sk);
+          sfx.clatter(1.2);
+          return;
+        }
         return this.breakApart(sk);
       }
       if (sk.pos.length() > 3) return this.remove(sk);
@@ -329,7 +385,7 @@ export class SkeletonHorde {
     sk.step = (sk.step ?? 0) + dt * speed * 55; // stride rate follows speed
     const step = sk.step;
     const moving = speed > 0;
-    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0 }[mood];
+    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95 }[mood];
     sk.crouch = (sk.crouch ?? crouch) + (crouch - (sk.crouch ?? crouch)) * Math.min(1, dt * 6);
     const c = sk.crouch;
     sk.yank = Math.max(0, (sk.yank ?? 0) - dt * 3);
@@ -362,11 +418,28 @@ export class SkeletonHorde {
     m.rotation.y += turn * Math.min(1, dt * (mood === 'flee' ? 10 : 5));
 
     // body: hunched forward, hips swaying side to side as it steps
-    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0 }[mood];
+    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05 }[mood];
     sk.jolt = Math.max(0, (sk.jolt ?? 0) - dt * 3);
     if (sk.pokes && sk.t - (sk.pokedAt ?? 0) > tuning.skeleton.stunSec) sk.pokes = 0; // the poke is forgotten
     p.body.rotation.z = -lean - 0.3 * sk.yank + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
-    p.body.rotation.x = (moving ? Math.sin(step) * 0.14 : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 7) * 0.25 : 0);
+    p.body.rotation.x =
+      (moving ? Math.sin(step) * 0.14 : 0) +
+      (mood === 'stunned' && !sk.frozen ? Math.sin(sk.phase * 7) * 0.25 : 0) +
+      (mood === 'dance' ? Math.sin(sk.phase * 3) * 0.35 : 0);
+    if (sk.frozen && Math.random() < dt * 8) {
+      // rimed with frost: glittering cold
+      this.s.smoke.spawn({
+        pos: m.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.1 + Math.random() * 0.25, (Math.random() - 0.5) * 0.1)),
+        vel: new THREE.Vector3(0, 0.05, 0),
+        life: 0.8,
+        size: 0.02,
+        grow: 0.5,
+        colors: [new THREE.Color(0xe0f0ff), new THREE.Color(0x90b8e0)],
+        opacity: 0.8,
+      });
+    }
+    // the bannerman's banner stirs in the dark wind, and swings as he waves it
+    if (p.banner) p.banner.rotation.y = Math.sin(sk.phase * 1.7) * 0.35 + (mood === 'rally' ? Math.sin(sk.phase * 4) * 0.3 : 0);
 
     // arms: claws held up in front while sneaking, reaching when grabbing, flapping when fleeing
     for (let i = 0; i < 2; i++) {
@@ -385,11 +458,22 @@ export class SkeletonHorde {
       } else if (mood === 'stunned') {
         sh.rotation.z = -0.15 + 0.2 * wiggle;
         el.rotation.z = 0.1;
+      } else if (mood === 'dance') {
+        // arms up and swaying, rapt
+        sh.rotation.z = 2.4 + 0.4 * Math.sin(sk.phase * 3 + i * Math.PI);
+        el.rotation.z = 0.6 + 0.3 * Math.sin(sk.phase * 3 + i);
+      } else if (mood === 'rally') {
+        // the banner held high in one hand, the other beckoning
+        sh.rotation.z = i === 1 ? 2.6 : 1.2 + 0.5 * Math.sin(sk.phase * 4);
+        el.rotation.z = i === 1 ? 0.2 : 1.2 + 0.4 * Math.sin(sk.phase * 4);
       } else {
         sh.rotation.z = Math.sin(sk.phase * 14 + i * 2) * 1.2;
         el.rotation.z = 0.5;
       }
     }
+
+    // the bannerman keeps his banner upright, whatever his arm is doing
+    if (p.pole) p.pole.rotation.z = -(p.shoulders[1].rotation.z + p.elbows[1].rotation.z + p.body.rotation.z);
 
     // head: peering about when paused, glancing back when fleeing
     let look = 0;
@@ -428,13 +512,21 @@ export class SkeletonHorde {
   }
 
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
-  breakApart(sk) {
+  breakApart(sk, charred = false) {
     this.release(sk);
     sfx.crunch();
     sfx.clatter(1.2);
     const heap = sk.id;
     for (let i = 0; i < tuning.skeleton.bones; i++) {
       const mesh = makeLooseBone(sk.id * 10 + i);
+      if (charred) {
+        mesh.traverse((o) => {
+          if (o.material) {
+            o.material = o.material.clone();
+            o.material.color.multiplyScalar(0.25);
+          }
+        });
+      }
       this.s.scene.add(mesh);
       const at = sk.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.1 + Math.random() * 0.15, (Math.random() - 0.5) * 0.1));
       const body = this.s.world.createRigidBody(
@@ -480,6 +572,52 @@ export class SkeletonHorde {
     this.remove(sk);
   }
 
+  /**
+   * A blow from the beest (5.7, fighting back). It's knocked back and stunned, and breaks
+   * apart once its hit points are gone. charred: burned, its bones come apart blackened.
+   */
+  hurt(sk, damage, { charred = false, frozen = false } = {}) {
+    if (!this.list.includes(sk) || ['held', 'thrown'].includes(sk.state)) return;
+    sk.hp -= damage;
+    sk.jolt = 1;
+    if (sk.hp <= 0) {
+      this.breakApart(sk, charred);
+      return;
+    }
+    this.stun(sk);
+    if (frozen) {
+      sk.stun = tuning.fight.freezeSec;
+      sk.frozen = true;
+    }
+  }
+
+  /** Seized and flung by the beest: it flies off and breaks where it lands (a bannerman, mostly). */
+  fling(sk, from) {
+    if (!this.list.includes(sk) || ['held', 'thrown'].includes(sk.state)) return;
+    this.release(sk);
+    const away = sk.pos.clone().sub(from).setY(0);
+    if (away.lengthSq() < 1e-6) away.set(1, 0, 0);
+    sk.state = 'thrown';
+    sk.vel = away.setLength(1.1).add(new THREE.Vector3(0, 1.6, 0));
+    sfx.clatter(1);
+  }
+
+  /** Charmed by the beest's song: it stops, sways, dances a little, and wanders off into the dark. */
+  charm(sk) {
+    if (!this.list.includes(sk) || ['held', 'thrown', 'charmed'].includes(sk.state)) return;
+    if (sk.kind === 'banner') {
+      // a bannerman won't be charmed so easily: it only reels
+      sk.hp -= 2;
+      if (sk.hp <= 0) return this.breakApart(sk);
+      this.stun(sk);
+      return;
+    }
+    this.release(sk);
+    sk.state = 'charmed';
+    sk.charm = tuning.fight.charmSec;
+    sfx.chatter();
+  }
+
   remove(sk) {
     this.release(sk);
     sk.mesh.removeFromParent();
@@ -518,7 +656,7 @@ export class SkeletonHorde {
 
   meters() {
     return {
-      skeletons: this.list.map((s) => s.state).join(', ') || 0,
+      skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : s.state)).join(', ') || 0,
       ...(this.bones.length ? { bones: this.bones.length } : {}),
       'next skeleton': this.alive < tuning.skeleton.maxAlive ? `${Math.max(0, this.nextAt - this.clock).toFixed(0)}s` : 'max',
     };

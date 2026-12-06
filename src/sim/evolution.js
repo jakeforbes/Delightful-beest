@@ -45,6 +45,7 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     health,
     share,
     spongy, // pale, puffy, pitted with pores, squashing like a sponge
+    clockwork: (belly.eaten?.cog ?? 0) > 0, // a cog eaten: a wind-up key, gears turning, a tick
     frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
     // straw keeps it a bird, and more so (less so the more of a frog it is)
     bird: share.plant >= 0.35 && share.plant * (1 - frog) >= 0.2 ? share.plant * (1 - frog) : 0,
@@ -70,6 +71,7 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
 function describe(e) {
   const words = [];
   if (e.bloom) words.push('blooming');
+  if (e.clockwork) words.push('clockwork');
   if (e.spongy) words.push(e.spongy > 0.6 ? 'pale, spongy' : 'spongy');
   if (e.frog) words.push(e.frog > 0.75 ? 'warty, frog-tongued' : 'frog-tongued');
   if (e.rigid) words.push('bony');
@@ -77,4 +79,53 @@ function describe(e) {
   if (e.bird) words.push(e.bird > 0.6 ? 'feathered' : 'half-feathered');
   if (e.uneven.length) words.push('misgrown');
   return (words.join(', ') || 'plain') + ' beest';
+}
+
+// ------------------------------------------------------------------ round two
+
+/** The second evolution's paths, what makes each, its name and how it fights skeletons. */
+export const PATHS = {
+  fire: { name: 'ember fiend', fights: 'burn' },
+  ice: { name: 'frost beest', fights: 'peck' },
+  flight: { name: 'high-flier', fights: 'peck' },
+  flies: { name: 'toad-tongue', fights: 'tongue' },
+  mushroom: { name: 'fungal beest', fights: 'grab' },
+  blood: { name: 'gnasher', fights: 'peck' },
+  music: { name: 'choir beest', fights: 'charm' },
+  clockwork: { name: 'clockwork beest', fights: 'grab' },
+  poop: { name: 'dung beest', fights: 'grab' },
+};
+
+/**
+ * The second evolution (5.7, round two): the strongest thing in its life so far decides it.
+ * Each path scores 0 … 1 from what it has eaten (all its meals since hatching), what it was
+ * born with and what has happened to it.
+ * @returns {{ path: string, name: string, fights: string, scores: object }}
+ */
+export function secondEvolutionFrom(traits, belly, beest, random = Math.random) {
+  const eaten = belly.eaten ?? {};
+  const meals = Math.max(1, belly.meals);
+  const share = (...kinds) => kinds.reduce((n, k) => n + (eaten[k] ?? 0), 0) / meals;
+  const first = beest.evolved ?? {};
+  const scores = {
+    fire: beest.ember ? 1 : traits.fireproof ? 0.55 : 0,
+    ice: traits.cold ? 0.7 : 0,
+    flight: (first.bird ?? 0) * 0.9 + share('straw') * 0.3,
+    flies: (first.frog ?? 0) * 0.8 + share('fly', 'moth'),
+    mushroom: Math.min(1, (eaten.mushroom ?? 0) * 0.45),
+    blood: (first.bestial ?? 0) * 0.8 + share('blood'),
+    music: traits.choir ? 1 : (traits.musical ?? 0) * 0.7,
+    clockwork: (eaten.cog ?? 0) > 0 ? 0.95 : 0,
+    poop: Math.min(1, share('poop') * 2),
+  };
+  let path = 'flight';
+  let best = -1;
+  for (const [k, v] of Object.entries(scores)) {
+    const jittered = v + random() * 0.01; // ties go either way
+    if (jittered > best) {
+      best = jittered;
+      path = k;
+    }
+  }
+  return { path, ...PATHS[path], scores };
 }

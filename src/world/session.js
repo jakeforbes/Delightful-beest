@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
-import { groundTexture, flameTexture, puffTexture, rng } from '../render/textures.js';
+import { groundTexture, flameTexture, puffTexture, duskTexture, rng } from '../render/textures.js';
 import { ps1Lambert } from '../render/ps1.js';
 import * as sfx from '../audio/sfx.js';
 import {
@@ -25,6 +25,8 @@ import {
   makeGooPuddle,
   makeBeest,
   evolveBeestModel,
+  evolveBeestModel2,
+  makeCog,
   shapeBeest,
   shapeBeestSkin,
   makeShadowHand,
@@ -53,10 +55,11 @@ import { StrawFire } from './fire.js';
 import { LitSpace } from './light.js';
 import { tendPoop } from './mushrooms.js';
 import { BellSong } from './song.js';
+import { animateForms, fightBack } from './forms.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
-import { evolutionFrom } from '../sim/evolution.js';
+import { evolutionFrom, secondEvolutionFrom, PATHS } from '../sim/evolution.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -148,7 +151,14 @@ export class Session {
 
   buildGround() {
     const tex = groundTexture();
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30, 10, 10), ps1Lambert({ map: tex }));
+    // The dark isn't quite black: past the edge of the light the ground has a dim dusk of its own
+    // (an emissive glow, fading in from the light's edge), so black shadow hands show against
+    // it, and a candle's light still falls on it.
+    const r = tuning.dark.lightRadius;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(30, 30, 10, 10),
+      ps1Lambert({ map: tex, emissive: new THREE.Color(0x221b16), emissiveMap: duskTexture((r * 1.0) / 15, (r * 1.45) / 15) }),
+    );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -464,6 +474,17 @@ export class Session {
         }
       },
       onTap: () => {
+        if (!lock.attached && this.thimble) {
+          // a thimbled finger hammers at the fallen lock until it bursts, and inside is a cog
+          lock.thimbleTaps = (lock.thimbleTaps ?? 0) + 1;
+          lock.shake = 1;
+          sfx.clink();
+          sfx.rattle(0.6);
+          sfx.buzz(15);
+          body.applyImpulse({ x: (Math.random() - 0.5) * 0.05, y: 0.1, z: 0 }, true);
+          if (lock.thimbleTaps >= tuning.thimble.tapsToBreakLock) this.burstLock();
+          return;
+        }
         if (lock.attached) {
           lock.taps++;
           lock.shake = 1;
@@ -1366,6 +1387,81 @@ export class Session {
     }
   }
 
+  /** The fallen lock bursts open under the thimble: iron bits, and a brass cog. */
+  burstLock() {
+    const lock = this.lock;
+    const p = lock.body.translation();
+    const at = new THREE.Vector3(p.x, p.y, p.z);
+    if (lock.drop && !lock.drop.gone) this.removeLoose(lock.drop);
+    lock.gone = true;
+    for (const x of this.synced.filter((x) => x.body === lock.body)) x.object.removeFromParent();
+    this.synced = this.synced.filter((x) => x.body !== lock.body);
+    this.pickables = this.pickables.filter((x) => x.userData?.entity !== lock);
+    this.holdables.delete(lock);
+    this.world.removeRigidBody(lock.body);
+    sfx.crunch();
+    sfx.lockClick();
+    for (let i = 0; i < 3; i++) this.afterDelay(0.05 + i * 0.08, () => sfx.tink(0.8));
+    sfx.chime(0.5);
+    this.dustPuff(at, false, 10);
+    for (let i = 0; i < 8; i++) {
+      this.flames.spawn({
+        pos: at.clone(),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.5, (Math.random() - 0.5) * 0.6),
+        life: 0.3,
+        size: 0.012,
+        grow: -0.8,
+        colors: [new THREE.Color(0xfff0c0), new THREE.Color(0xc08030)],
+      });
+    }
+    // the cog
+    const mesh = makeCog();
+    mesh.scale.setScalar(1.3);
+    this.scene.add(mesh);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y + 0.05, at.z).setLinearDamping(1).setAngularDamping(1),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(0.008, 0.042).setDensity(600).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)),
+      body,
+    );
+    body.applyImpulse({ x: 0, y: 0.02, z: 0.01 }, true);
+    this.synced.push({ body, object: mesh });
+    const cog = {
+      name: 'cog',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'cog', amount: 1 },
+      onTap: () => {
+        sfx.tink(0.7);
+        body.applyImpulse({ x: 0, y: 0.6 * body.mass(), z: 0 }, true);
+        body.applyTorqueImpulse({ x: 0, y: 0.0004, z: 0 }, true);
+      },
+      onRollMove: (e) => this.nudge(cog, e, 0.9, 1.4),
+      onPick: () => sfx.tink(0.4),
+    };
+    this.holdable(cog, 0.12);
+    this.nudgeables.add(cog);
+    this.foods.add(cog);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    mesh.traverse((o) => (o.userData.entity = cog));
+    this.pickables.push(mesh);
+    this.cog = cog;
+  }
+
+  /** Debug: the second evolution at once, down a given path (or whichever its life gives it). */
+  debugEvolve2(path) {
+    const b = this.beest;
+    if (!b || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    if (!b.evolved) return this.debugEvolve('straw');
+    if (b.evolved2) return;
+    b.forcePath = PATHS[path] ? path : null;
+    b.state = b.state === 'wobble' || b.state === 'fallen' ? 'idle' : b.state;
+    b.evolutionDue = true;
+  }
+
   /**
    * Debug: give the beest a diet and health, five meals, and let it evolve at once.
    * kind: straw | blood | calcium | sickly | flower
@@ -2068,6 +2164,7 @@ export class Session {
         sfx.buzz(40);
       },
       finishEvolution: () => {
+        if (beest.evolved) return beest.finishSecondEvolution();
         const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
         const notes = evolveBeestModel(mesh, evo, Math.floor(Math.random() * 1e6));
         if (notes.eyeBulge) look.eyeScale = look.eyeScale.map((s) => s * notes.eyeBulge);
@@ -2186,6 +2283,10 @@ export class Session {
         let k;
         if (tt.t < tt.out) k = tt.t / tt.out;
         else {
+          if (tt.prey.onHit && !tt.hit) {
+            tt.hit = true;
+            tt.prey.onHit(); // a lash at a skeleton
+          }
           if (!tt.caught && !tt.prey.flick) {
             // stuck to it
             const p = tt.prey;
@@ -2220,6 +2321,51 @@ export class Session {
             else sfx.smack(); // not hungry: it spits it out where it is
           }
         }
+      },
+      /** Round two: the strongest thing in its life so far shapes it again, and it fights back. */
+      finishSecondEvolution: () => {
+        const evo2 = secondEvolutionFrom(t, belly, beest);
+        if (beest.forcePath) Object.assign(evo2, { path: beest.forcePath, ...PATHS[beest.forcePath] });
+        evo2.hasTongue = !!beest.evolved.tongue;
+        const notes = evolveBeestModel2(mesh, evo2, Math.floor(Math.random() * 1e6));
+        beest.evolved2 = { ...evo2, ...notes };
+        if (notes.tongue) beest.evolved.tongue = notes.tongue; // shootTongue looks for it there
+        t.form = `${evo2.name} (was ${t.form})`;
+        beest.state = 'idle';
+        parts.skin.emissive?.setRGB(0, 0, 0);
+        sfx.bellow();
+        sfx.chime(0.7);
+        const at = mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0));
+        for (let i = 0; i < 30; i++) {
+          this.flames.spawn({
+            pos: at.clone(),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 0.9, Math.random() * 0.8, (Math.random() - 0.5) * 0.9),
+            life: 0.9,
+            size: 0.05,
+            grow: -0.5,
+            colors: [new THREE.Color(0xfff0d0), new THREE.Color(0x806040)],
+          });
+        }
+        this.events.dispatchEvent({ type: 'evolved', form: evo2.name, round: 2 });
+      },
+      /** A little puff of something from its evolved form: ember, frost (breath), spore, stink. */
+      puff: (kind) => {
+        const m = kind === 'frost' ? beest.mouth() : mesh.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.16, (Math.random() - 0.5) * 0.08));
+        const look = {
+          ember: { colors: [new THREE.Color(0xffc060), new THREE.Color(0xff3010)], size: 0.01, vel: 0.25, sys: this.flames },
+          frost: { colors: [new THREE.Color(0xf0f8ff), new THREE.Color(0xa0c0e0)], size: 0.03, vel: 0.08, sys: this.smoke },
+          spore: { colors: [new THREE.Color(0xf0e8b0), new THREE.Color(0xa09060)], size: 0.012, vel: 0.1, sys: this.smoke },
+          stink: { colors: [new THREE.Color(0x8a8a40), new THREE.Color(0x4a4a20)], size: 0.04, vel: 0.12, sys: this.smoke },
+        }[kind];
+        look.sys.spawn({
+          pos: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.06, look.vel, (Math.random() - 0.5) * 0.06),
+          life: 1.2,
+          size: look.size,
+          grow: kind === 'ember' ? -0.8 : 1.2,
+          colors: look.colors,
+          opacity: 0.6,
+        });
       },
       die: (how) => {
         if (beest.state === 'dead') return;
@@ -2401,8 +2547,9 @@ export class Session {
         beest.hands = g;
       },
       /**
-       * Out of the box and near the edge of the light, hands rise out of the dark at the edge,
-       * where it's heading, reaching for it: the nearer it goes, the higher and the more of them.
+       * Out of the box and near the edge of the light, a hand rises out of the dark just past the
+       * edge, where it's heading: black against the dimmer dark, reaching slowly for it; nearer
+       * still, a second. They stay out in the shadow.
        */
       updateLurkers: (dt, inDark) => {
         const iw = BOX.w / 2 - BOX.wall;
@@ -2412,7 +2559,7 @@ export class Session {
         // (not while a candle's light is round it)
         const near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (dark.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
         const before = beest.lurk ?? 0;
-        beest.lurk = before + (near - before) * Math.min(1, dt * 3);
+        beest.lurk = before + (near - before) * Math.min(1, dt * 2);
         if (near > 0.3 && this.time - (beest.lurkSoundAt ?? -9) > 4) {
           beest.lurkSoundAt = this.time;
           sfx.darkStir(0.25 + 0.4 * near);
@@ -2424,58 +2571,37 @@ export class Session {
         if (!beest.lurkers) {
           const g = new THREE.Group();
           g.userData.hands = [];
-          // a faint violet sheen on them, so they show against the dark
-          const mat = new THREE.MeshLambertMaterial({ color: 0x0b080d, emissive: new THREE.Color(0x261630) });
-          for (let i = 0; i < 3; i++) {
+          const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+          for (let i = 0; i < 2; i++) {
             const hand = makeShadowHand(300 + i);
-            hand.traverse((o) => o.isMesh && (o.material = mat));
-            hand.scale.setScalar(1.5);
+            hand.traverse((o) => o.isMesh && (o.material = black));
+            hand.scale.setScalar(1.4);
             g.add(hand);
             g.userData.hands.push(hand);
           }
-          // and the dark itself creeps in over the edge of the light toward it
-          const pool = new THREE.Mesh(
-            new THREE.CircleGeometry(0.3, 12),
-            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }),
-          );
-          pool.rotation.x = -Math.PI / 2;
-          g.add(pool);
-          g.userData.mat = mat;
-          g.userData.pool = pool;
           this.scene.add(g);
           beest.lurkers = g;
         }
         const g = beest.lurkers;
         g.visible = true;
         const bearing = Math.atan2(pos.z, pos.x);
-        const pulse = 0.5 + 0.5 * Math.sin(beest.t * 4);
-        g.userData.mat.emissive.setRGB(0.1 + 0.15 * beest.lurk * pulse, 0.04 + 0.04 * beest.lurk, 0.14 + 0.2 * beest.lurk * pulse);
-        const pool = g.userData.pool;
-        const pr = Math.min(dark.lightRadius + 0.08, r + 0.2) - 0.1 * beest.lurk;
-        pool.position.set(Math.cos(bearing) * pr, 0.004, Math.sin(bearing) * pr);
-        pool.scale.setScalar(0.6 + 0.8 * beest.lurk);
-        pool.material.opacity = 0.75 * beest.lurk;
         g.userData.hands.forEach((hand, i) => {
-          // the middle one first, the others as it gets nearer
-          const rise = Math.max(0, Math.min(1, beest.lurk * (i === 0 ? 2.2 : 1.8) - (i === 0 ? 0 : 0.35)));
-          const a = bearing + (i === 0 ? 0 : i === 1 ? -0.28 : 0.3) + Math.sin(beest.t * 0.8 + i * 2) * 0.03;
-          // just beyond it, toward the dark (and so in view wherever it is)
-          const R = Math.min(dark.lightRadius + 0.06, r + 0.1) + (i === 0 ? 0 : 0.04);
+          // one at first; the second only when it's nearly at the edge
+          const rise = Math.max(0, Math.min(1, i === 0 ? beest.lurk * 1.6 : beest.lurk * 2 - 1.1));
+          const a = bearing + (i === 0 ? 0 : 0.22);
+          const R = dark.lightRadius + 0.08 + i * 0.06; // out in the shadow, past the edge
           const hx = Math.cos(a) * R;
           const hz = Math.sin(a) * R;
-          hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 + 0.4 * Math.sqrt(rise), hz);
+          hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 + 0.38 * Math.sqrt(rise), hz);
           hand.visible = rise > 0.02;
           hand.rotation.y = -a - Math.PI / 2; // palm toward the light
-          hand.rotation.x = -(0.35 + 0.25 * rise); // leaning in, reaching
-          for (const finger of hand.userData.fingers) {
-            finger.forEach((joint, k) => {
-              // fingers flexing, beckoning
-              joint.rotation.x = 0.2 + 0.25 * k * (0.5 + 0.5 * Math.sin(beest.t * 3 + i + k)) * (0.4 + rise);
-            });
-          }
+          hand.rotation.x = -(0.3 + 0.3 * rise); // leaning in, reaching
+          // fingers curling slowly, as if feeling for it
+          const curl = 0.25 + 0.2 * Math.sin(beest.t * 1.2 + i * 2);
+          for (const finger of hand.userData.fingers) finger.forEach((joint, k) => (joint.rotation.x = curl * (0.6 + 0.3 * k)));
         });
-        // and the beest feels them: it glances that way and trembles
-        if (near > 0.5) beest.startle = Math.max(beest.startle, 0.25 * near);
+        // and the beest feels them: it trembles
+        if (near > 0.5) beest.startle = Math.max(beest.startle, 0.2 * near);
       },
       curlHands: (curl) => {
         for (const hand of beest.hands.userData.hands) {
@@ -2537,6 +2663,8 @@ export class Session {
             });
             beest.gurgleIn = 1.5;
             if (!beest.evolved && belly.meals >= tuning.evolve.afterMeals && !beest.grabbedBy.size) beest.evolutionDue = true;
+            // and again, further on
+            if (beest.evolved && !beest.evolved2 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals) beest.evolutionDue = true;
           }
         }
         if (alive && !beest.eating) {
@@ -2644,6 +2772,8 @@ export class Session {
           }
         }
         if (beest.tongue) beest.updateTongue(dt);
+        animateForms(this, beest, dt);
+        if (alive) fightBack(this, beest, gameDt);
         if (beest.state === 'idle' && !beest.hop && !beest.eating && !beest.tongue && beest.squat <= 0 && !beest.grabbedBy.size) {
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
@@ -2866,7 +2996,7 @@ export class Session {
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
-        const sz = cfg.size * (ev ? tuning.evolve.scale : 1);
+        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1);
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
         // staring into the mirror: its head tilts slowly one way, then the other
@@ -3533,7 +3663,7 @@ export class Session {
     this.song.update();
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
-    this.lock.update(realDt);
+    if (!this.lock.gone) this.lock.update(realDt);
     for (const tuft of this.tufts) if (!tuft.gone) tuft.update(realDt);
     this.fetus?.update(realDt);
     this.egg.update(realDt, dt);

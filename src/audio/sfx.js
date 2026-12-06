@@ -1109,6 +1109,35 @@ export function choir(seconds = 2) {
   choirChord(seconds, 1.2);
 }
 
+/** Clockwork: a dry little tick. */
+export function tick() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.012, { type: 'highpass', freq: 4000, gain: 0.12 });
+  tone(t, 0.02, { freq: 2600, gain: 0.03 });
+}
+
+/** A gout of flame breathed out: a roaring whoosh. */
+export function flameBreath() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(300, t);
+  f.frequency.exponentialRampToValueAtTime(1800, t + 0.15);
+  f.frequency.exponentialRampToValueAtTime(400, t + 0.55);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5, t + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.3);
+  src.stop(t + 0.65);
+  crackle(1, 0.2);
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

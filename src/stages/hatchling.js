@@ -49,6 +49,7 @@ export const hatchling = {
     const b = s.beest;
     return {
       beest: b ? (b.hop ? 'hopping' : b.state) : s.traits?.stillborn ? 'stillborn' : '-',
+      ...(b?.evolved2 ? { 'form 2': `${b.evolved2.name} (${b.evolved2.path}, fights: ${b.evolved2.fights})` } : b?.evolved ? { 'meals to evolve again': Math.max(0, tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals - b.belly.meals) } : {}),
       ...(b?.evolved ? { form: b.evolved.name, 'evo health': b.evolved.health.toFixed(2), ...(b.evolved.uneven.length ? { misgrowth: b.evolved.uneven.join(', ') } : {}) } : b ? { 'meals to evolve': Math.max(0, tuning.evolve.afterMeals - b.belly.meals) } : {}),
       'in the dark': b ? `${b.darkness.toFixed(1)}s` : '-',
       walls: Object.entries(s.walls)

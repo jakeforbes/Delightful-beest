@@ -315,11 +315,12 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   darkness, lit only by faint cold moonlight.
 - While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
   A clever beest turns back before the dark; a witless or manic one doesn't.
+- **The dark isn't quite black:** past the edge of the light the ground has a dim dusk of its
+  own, so the shadow hands, which are pure black, show against it.
 - **A warning at the edge:** out of the box and within `dark.warnDist` of the edge of the light,
-  shadowy hands with a faint violet sheen rise out of the ground just beyond it, toward the
-  dark: first one, then three as it goes nearer, higher and higher, fingers flexing and
-  beckoning; the dark creeps in over the edge of the light toward it; there's a faint stir
-  out in the dark; and the beest trembles. Back toward the box, they sink away.
+  a black hand rises slowly out of the ground just past the edge, out in the shadow, where it's
+  heading, fingers curling as if feeling for it; nearer still, a second. There's a faint stir out
+  in the dark, and the beest trembles. Back toward the box, they sink away.
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
   back to the light (on its own, or nudged there with strokes) they sink away again.
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
@@ -451,6 +452,15 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - Tap a stunned one `skeleton.tapsToBreak` more times, or press and hold to pick
     one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
     flick, it's just dazed.
+- **The bannerman:** once `skeleton.banner.afterSpawns` skeletons have come, any new one may
+  (`skeleton.banner.chance`, one at a time) be a bannerman, as in Bruegel's Triumph of Death: a
+  skeleton in a dented iron kettle-hat, holding up a tattered dark red banner on a long pole.
+  He doesn't grab the beest; he comes to within `skeleton.banner.standOff` of it and plants
+  himself there, holding the banner high and beckoning, and while he stands the others come
+  `skeleton.banner.rallyRate` as often, `skeleton.banner.rallyExtra` more at once, gathering to
+  him out of the dark. He takes `skeleton.banner.tapsToStun` taps to stun and
+  `skeleton.banner.tapsToBreak` more to scatter (halved with the thimble), `skeleton.banner.hp`
+  of the beest's blows, more than one fall, and won't be charmed (a song only makes him reel).
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
   heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
   itself together and stands up again.
@@ -486,6 +496,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - **Mushrooms eaten** (each one `evolve.spongyPerMushroom`, up to 1): pale and spongy. Its
     skin blanches toward a mushroom's off-white, its body puffs up soft, its hide is pitted all
     over with pores, and it squashes like a sponge when it lands.
+  - **A cog eaten:** clockwork: a brass wind-up key in its back that turns as it goes, a cog
+    turning in a dark window in each flank, brass rivets, and a dry tick, tick.
   - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
     frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
 - **What the new form can do:**
@@ -500,6 +512,27 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 - Every hop now has a crouch before take-off, legs kicking back in the air and reaching forward
   to land.
 - The form gets a name for the debug panel, such as "bony, half-beastly, misgrown beest".
+- **Round two:** after `evolve.secondAfterMeals` more meals, it evolves again, `evolve.scale2`
+  bigger, and the strongest thing in its life so far shapes it, down one of nine paths. Each path
+  scores from what it has eaten in all, what it was born with and what has happened to it:
+
+  | Path | Comes from | The second form | Fights skeletons by |
+  |---|---|---|---|
+  | **Fire** | Ember skin (most), or fireproof | Ember fiend: black horns, a crest of living flame down its back, burning eyes, sparks | **Burning:** a gout of flame from its mouth; the skeleton comes apart in blackened bones (and the straw may catch) |
+  | **Ice** | Cold at hatching | Frost beest: pale blue, a ridge and crown of icicles, an icy beak, frosty breath | **Pecking**, and the peck freezes it, rimed and glittering, for `fight.freezeSec` |
+  | **Flight** | Feathered (straw) | High-flier: great ragged wings that beat as it hops, long tail feathers | **Pecking** |
+  | **Flies** | Frog traits, flies and moths eaten | Toad-tongue: crowded with warts, sallow green, the tongue (it gets one if it had none) | **Slapping with its tongue** |
+  | **Mushroom** | Mushrooms eaten | Fungal beest: shelves of bracket fungus up its flanks, a mushroom cap on its head, spores | **Grabbing:** seized, shaken and flung |
+  | **Blood** | Beastly, blood drunk | Gnasher: tusks, a hump of muscle, raw red skin, hooked claws | **Pecking** (biting) |
+  | **Music** | The heavenly choir (most), or musical | Choir beest: a row of brass organ pipes up its back that thrum as it sings, a gold sheen | **Charming with song:** skeletons near it stop, sway with their arms up, and wander off into the dark |
+  | **Clockwork** | A cog eaten | Clockwork beest: brass plates, gears turning on its back and flanks, ticking | **Grabbing** |
+  | **Poop** | Poop eaten | Dung beest: crusted with dung, a stink rising, three flies circling it | **Grabbing** |
+
+- **Fighting back:** a second-evolution beest strikes at a skeleton within its reach
+  (`fight.reach`, by how it fights; one clinging to it first), every `fight.everySec`. Blows
+  take `fight.damage` of a skeleton's hit points (`skeleton.hp`); one that's left standing is
+  knocked back and stunned. Flung, a skeleton breaks where it lands (a bannerman instead loses
+  `fight.throwDamage`). Charmed ones dance for `fight.charmSec`, then go.
 - Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
   be designed.
 
@@ -555,6 +588,9 @@ Then he holds his shears out toward the player, snicking them open and shut, and
 - **Thimble:** a tap, or press and hold, puts it on (a small thimble shows in the top corner).
   With it on:
   - skeletons take half the taps, rounded up: one to stun, two more to scatter;
+  - `thimble.tapsToBreakLock` taps on the fallen lock burst it open, with a clatter of iron, and
+    inside is a brass **cog**: a loose thing, and food. Eaten, it makes the next evolution
+    clockwork;
   - the finger can't be pricked on the broken lock (and the bleeding stops);
   - `thimble.tapsToSplinter` taps on any board of the box (a wall, standing or fallen, or the
     lid) break it into splinters, which can be nudged and picked up. A wall broken away leaves
@@ -623,6 +659,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
+- **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble or candle into the box.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
@@ -742,6 +780,15 @@ in `src/tuning.js`.
 | `skeleton.yankEverySec` | 2.5 | Real time |
 | `skeleton.yankInjury` | 0.12 | |
 | `skeleton.tapsToStun` | 2 | Half, rounded up, with the thimble |
+| `skeleton.hp` | 3 | Against the beest's blows |
+| `skeleton.banner.*` | chance 0.3 after 3 spawns; hp 12; taps 4 + 8; stand-off 0.5 m; rally ×0.45 time, +2 | |
+| `thimble.tapsToBreakLock` | 6 | |
+| `food.cog` | hunger 0.05, iron 0.5 | |
+| `evolve.secondAfterMeals` / `.scale2` | 6 / 1.2 | |
+| `fight.everySec` | 2.2 | Game time |
+| `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
+| `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |
+| `fight.throwDamage` / `.freezeSec` / `.charmSec` | 4 / 5 / 4 | |
 | `skeleton.tapsToBreak` | 3 | More taps once stunned; half, rounded up, with the thimble |
 | `dark.warnDist` | 0.32 | m from the edge of the light |
 | `skeleton.dragSpeed` | 0.12 | m/s |

@@ -189,7 +189,8 @@ export const tuning = {
     flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
     bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
-    mushroom: { hunger: 0.25, plant: 0.3 }, // grown from a poop in the dark: makes the next evolution pale and spongy
+    mushroom: { hunger: 0.25, plant: 0.3 },
+    cog: { hunger: 0.05, iron: 0.5 }, // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -268,8 +269,19 @@ export const tuning = {
     failsBeforeRest: 3,
   },
 
+  fight: {
+    // A beest of the second evolution fights skeletons that come near. Game time.
+    everySec: 2.2, // between blows
+    reach: { burn: 0.35, peck: 0.17, tongue: 0.45, grab: 0.18, charm: 0.6 }, // m from the beest
+    damage: { burn: 3, peck: 1, tongue: 2 }, // a grab flings it; a song charms it
+    throwDamage: 4, // a bannerman flung (by the beest or the player) loses this much instead of breaking
+    freezeSec: 5, // an icy peck freezes it this long
+    charmSec: 4, // charmed, it dances this long before it wanders off
+  },
+
   thimble: {
     tapsToSplinter: 3, // taps on a board of the box that break it into splinters
+    tapsToBreakLock: 6, // taps on the fallen lock that burst it open, with a cog inside
   },
 
   candle: {
@@ -351,6 +363,18 @@ export const tuning = {
     grabReach: 0.12,
     yankEverySec: 2.5, // real time
     yankInjury: 0.12,
+    hp: 3, // blows from a fighting beest it can take (see fight)
+    banner: {
+      // The bannerman: a skeleton with a helmet and a banner. Hard to break; rallies the others.
+      chance: 0.3, // chance that a spawn is a bannerman, once afterSpawns have come and none is about
+      afterSpawns: 3,
+      hp: 12,
+      tapsToStun: 4,
+      tapsToBreak: 8,
+      standOff: 0.5, // m: he stops this far from the beest and rallies, waving the banner
+      rallyRate: 0.45, // while he stands, skeletons come this many times as often
+      rallyExtra: 2, // and this many more at once
+    },
     tapsToStun: 2, // taps that stun a skeleton (with the thimble on: half, rounded up)
     tapsToBreak: 3, // more taps on a stunned skeleton that scatter it (with the thimble: half, rounded up)
     dragSpeed: 0.12, // two or more holding the beest drag it off this fast
@@ -372,6 +396,8 @@ export const tuning = {
     songEverySec: [8, 16], // real time, for beests that sing
     huntRange: 0.7, // flies this close draw a hunter
     snapReach: 0.13, // a fly this close to its beak is snapped up
+    secondAfterMeals: 6, // meals after the first evolution before the second
+    scale2: 1.2, // how much bigger again the second form is
     spongyPerMushroom: 0.5, // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
     tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
