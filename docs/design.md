@@ -118,6 +118,17 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
   Once a wall is down, the egg, the straw and the beest can leave the box on that side.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
+- **Roaches:** `roach.count` roaches hide under the straw, out of sight. Disturbing the straw near
+  one (tapping, dragging or rolling a tuft, or rubbing the floor, within `roach.disturbReach`)
+  sends it scurrying across the straw with a dry skitter to a new hiding place.
+  - **Tapped twice** (taps within `roach.quickSec` of each other) it **plays dead**: flips onto
+    its back, legs twitching, for `roach.playDeadSec`, then rights itself and scurries off.
+  - **Tapped `roach.tapsToSquish` times quickly** it's **squished** for good.
+  - Lying still (playing dead or squished), it can be **picked up** (press and hold) and carried
+    to the beest as food (`food.roach`). A hungry beest that is out hunting snaps up a roach
+    running loose too.
+  - Once the lid is open and a wall is down, a disturbed roach may instead (`roach.fleeChance`)
+    **run away** out through a fallen wall into the dark, gone for good.
 
 ### 5.3 The egg: hidden meters
 
@@ -502,7 +513,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   `evolve.scale` times bigger with a deeper cry.
 - Everything it was born with (5.4) carries over. What changes comes from its **diet** (shares
   of plant, animal and calcium; iron counts half as animal) and its **health**:
-  - **Straw (plant ≥ 0.35):** it stays a bird, and more so: a crest of quills, feathered wings,
+  - **Straw (plant ≥ 0.35):** it stays a bird, and more so: a crest of quills, feathered wings
+    (a fan of separate tapering flight feathers, folded along its sides, spreading as it hops),
     a fanned tail, a longer beak.
   - **Blood (animal ≥ `evolve.dietThreshold`):** less of a bird: the beak shrinks back to a
     toothy snout, ears grow, the wings wither, the tail grows long and bare, the skin reddens.
@@ -528,6 +540,10 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     over with pores, and it squashes like a sponge when it lands.
   - **A cog eaten:** clockwork: a brass wind-up key in its back that turns as it goes, a cog
     turning in a dark window in each flank, brass rivets, and a dry tick, tick.
+  - **Roaches eaten** (each one `evolve.bugPerRoach`, up to 1): bug traits: a dark glossy shell
+    of plates down its back, long whipping antennae from its brow, and a pair of thin extra legs
+    jutting from its flanks; more roaches, more of it. A roach first eaten after the first
+    evolution brings these out at the second.
   - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
     frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
 - **What the new form can do:**
@@ -550,7 +566,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   |---|---|---|---|
   | **Fire** | Ember skin (most), or fireproof | Ember fiend: black horns, a crest of living flame down its back, burning eyes, sparks | **Burning:** a gout of flame from its mouth; the skeleton comes apart in blackened bones (and the straw may catch) |
   | **Ice** | Cold at hatching | Frost beest: pale blue, a ridge and crown of icicles, an icy beak, frosty breath | **Pecking**, and the peck freezes it, rimed and glittering, for `fight.freezeSec` |
-  | **Flight** | Feathered (straw) | High-flier: great ragged wings that beat as it hops, long tail feathers | **Pecking** |
+  | **Flight** | Feathered (straw) | High-flier: great wings of long separate flight feathers that fold at its sides and fan open and beat as it hops, a fanned tail | **Pecking** |
   | **Flies** | Frog traits, flies and moths eaten | Toad-tongue: crowded with warts, sallow green, the tongue (it gets one if it had none) | **Slapping with its tongue** |
   | **Mushroom** | Mushrooms eaten | Fungal beest: shelves of bracket fungus up its flanks, a mushroom cap on its head, spores | **Grabbing:** seized, shaken and flung |
   | **Blood** | Beastly, blood drunk | Gnasher: tusks, a hump of muscle, raw red skin, hooked claws | **Pecking** (biting) |
@@ -812,6 +828,14 @@ in `src/tuning.js`.
 | `food.blood.hunger` | 0.3 | |
 | `food.shell.hunger` | 0.2 | Per whole piece |
 | `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
+| `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `roach.count` / `.size` | 2 / 1.3 | |
+| `roach.disturbReach` | 0.14 | m |
+| `roach.speed` | 0.4 | m/s |
+| `roach.tapsToPlayDead` / `.tapsToSquish` | 2 / 5 | |
+| `roach.quickSec` | 2.5 | Real time between taps |
+| `roach.playDeadSec` | 15 | Game time |
+| `roach.fleeChance` | 0.5 | Per scurry, once it can get out |
 | `food.reach` | 0.12 | |
 | `food.seekRange` | 0.45 | |
 | `gut.digestSec` | 25 | |
@@ -911,6 +935,7 @@ in `src/tuning.js`.
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
 | `food.mushroom` | hunger 0.25, plant 0.3 | |
 | `evolve.spongyPerMushroom` | 0.5 | |
+| `evolve.bugPerRoach` | 0.5 | |
 | `candle.sparkChancePerSec` | 0.08 | Game time |
 | `candle.strawReach` | 0.12 | m |
 | `fire.smoulderSec` | 5 | Game time to tap it out |

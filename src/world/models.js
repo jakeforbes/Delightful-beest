@@ -1701,6 +1701,91 @@ export function addReptileTraits(mesh, seed = 1) {
   for (const pupil of p.pupils) pupil.scale.set(0.35, 1.3, 1);
 }
 
+/**
+ * A roach: a flat, glossy dark-brown oval with a paler shield behind its head, two long
+ * antennae and six spindly legs. Faces +x, belly at y = 0. userData: legs, antennae.
+ */
+export function makeRoach(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const shell = ps1Phong({ color: new THREE.Color(0x4a2a14).lerp(new THREE.Color(0x6a3a1a), r()), specular: 0x9a7050, shininess: 60 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 5), shell);
+  body.scale.set(1.9, 0.45, 1.15);
+  body.position.y = 0.006;
+  g.add(body);
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), ps1Phong({ color: 0x8a6030, specular: 0x9a7050, shininess: 40 }));
+  shield.scale.set(1, 0.4, 1.3);
+  shield.position.set(0.018, 0.007, 0);
+  g.add(shield);
+  const dark = ps1Basic({ color: 0x1a0e06 });
+  const antennae = [];
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(0.025, 0.007, s * 0.003);
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0008, 0.04, 3), dark);
+    strand.position.x = 0.02;
+    strand.rotation.z = -Math.PI / 2;
+    a.add(strand);
+    a.rotation.y = s * 0.35;
+    a.rotation.z = 0.25;
+    g.add(a);
+    antennae.push(a);
+  }
+  const legs = [];
+  for (let i = 0; i < 6; i++) {
+    const s = i % 2 ? 1 : -1;
+    const leg = new THREE.Group();
+    leg.position.set(0.012 - Math.floor(i / 2) * 0.011, 0.004, s * 0.008);
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.018, 3), dark);
+    seg.position.z = s * 0.008;
+    seg.rotation.x = Math.PI / 2;
+    leg.add(seg);
+    leg.rotation.y = (Math.floor(i / 2) - 1) * -0.5 * s;
+    leg.rotation.x = s * -0.3;
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { legs, antennae };
+  return g;
+}
+
+/**
+ * Bug traits, from roaches eaten: a glossy brown shell in plates over its back, long antennae
+ * from its brow, and a second pair of spindly legs under it. amount 0 … 1.
+ */
+export function addBugTraits(mesh, amount = 1, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const shell = ps1Phong({ color: 0x4a2a14, specular: 0x9a7050, shininess: 60 });
+  const plates = 3 + Math.round(3 * amount);
+  for (let i = 0; i < plates; i++) {
+    const f = plates === 1 ? 0 : i / (plates - 1) - 0.5;
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), shell);
+    plate.scale.set(0.7, 0.35, 1.25);
+    plate.position.set(f * 0.08, 0.035 - Math.abs(f) * 0.02, 0);
+    plate.rotation.z = -f * 0.6;
+    p.torso.add(plate);
+  }
+  const dark = ps1Basic({ color: 0x1a0e06 });
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(0.012, 0.028, s * 0.012);
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0016, 0.08 + 0.04 * amount, 3), dark);
+    strand.position.y = (0.08 + 0.04 * amount) / 2;
+    a.add(strand);
+    a.rotation.set(s * 0.4, 0, -0.6);
+    p.skull.add(a);
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.002, 0.07, 4), dark);
+      leg.position.set(-0.01 - i * 0.025, -0.04, s * 0.04);
+      leg.rotation.set(s * 0.5, 0, (r() - 0.5) * 0.4);
+      p.torso.add(leg);
+    }
+  }
+}
+
 /** One loose bone from a broken skeleton. Origin at its middle, lying along x. */
 export function makeLooseBone(seed = 1) {
   const r = rng(seed);
@@ -1734,9 +1819,15 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
   if (evo.bird) {
     const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x6a3a1a), 0.55) });
     for (let i = 0; i < 3; i++) add(p.skull, new THREE.ConeGeometry(0.006, 0.05 + 0.02 * evo.bird, 4), feather, [-0.01 - i * 0.012, 0.035, (i - 1) * 0.006], [0, 0, 0.5 + i * 0.25]);
-    for (const wing of p.wings) {
-      wing.scale.multiplyScalar(1 + 0.6 * evo.bird);
-      for (let i = 0; i < 3; i++) add(wing, new THREE.ConeGeometry(0.005, 0.04, 3), feather, [-0.02 + i * 0.012, 0, 0], [0, 0, Math.PI / 2 + 0.3]);
+    // real feathered wings in place of the stubs, folded along its sides
+    notes.wings = [];
+    for (const [i, w] of p.wings.entries()) {
+      const s = i === 0 ? -1 : 1;
+      const fw = makeFeatherWing(s, feather.color, 0.5 + 0.3 * evo.bird);
+      fw.position.set(0.015, 0.025, s * 0.045);
+      p.torso.add(fw);
+      notes.wings.push(fw);
+      w.visible = false;
     }
     for (let i = 0; i < 3; i++) add(p.body, new THREE.ConeGeometry(0.006, 0.06, 3), feather, [-0.085, 0.02, (i - 1) * 0.014], [(i - 1) * 0.3, 0, Math.PI / 2 + 0.6]);
     p.beak.scale.y *= 1 + 0.35 * evo.bird;
@@ -1753,6 +1844,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     for (let i = 0; i < 6; i++) add(p.head, new THREE.ConeGeometry(0.0035, 0.012, 3), tooth, [0.045 - a * 0.02, -0.022, (i - 2.5) * 0.007], [Math.PI, 0, 0]);
     for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.01, 0.035 * (0.6 + a), 4), p.skin, [-0.01, 0.03, s * 0.022], [s * 0.4, 0, 0.35]);
     for (const wing of p.wings) wing.scale.multiplyScalar(1 - 0.75 * a);
+    for (const wing of notes.wings ?? []) wing.scale.multiplyScalar(1 - 0.5 * a);
     p.tail.scale.set(0.7, 1 + 1.8 * a, 0.7);
     p.skin.color.lerp(new THREE.Color(0xb85a48), 0.4 * a);
   }
@@ -1863,7 +1955,8 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
         const leg = p.legs[Math.floor(r() * 2)];
         leg.scale.set(2, 1.5, 2); // a swollen, overlong leg
       } else {
-        p.wings[Math.floor(r() * 2)].scale.multiplyScalar(2.8); // one huge, useless wing
+        const ws = notes.wings ?? p.wings;
+        ws[Math.floor(r() * 2)].scale.multiplyScalar(notes.wings ? 1.8 : 2.8); // one huge, useless wing
       }
     } else if (wrong === 'weak long neck') {
       const neck = p.head.children[0];
@@ -1918,6 +2011,67 @@ function addTongue(p) {
   return tongue;
 }
 
+/** One long feather: a tapering vane along +y, from its quill at the origin. */
+export function featherShape(length, width) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.quadraticCurveTo(width, length * 0.35, width * 0.35, length * 0.85);
+  s.lineTo(0, length);
+  s.lineTo(-width * 0.3, length * 0.8);
+  s.quadraticCurveTo(-width * 0.7, length * 0.35, 0, 0);
+  return new THREE.ShapeGeometry(s);
+}
+
+/**
+ * A bird's wing made of feathers, at the shoulder (the origin): long flight feathers with dark
+ * tips, shorter coverts over them. Folded, it lies back along the body; userData.spread (0 … 1,
+ * set each frame) raises it and fans the feathers. userData: s (side), feathers.
+ */
+export function makeFeatherWing(side, colour, size = 1) {
+  const g = new THREE.Group();
+  const flight = ps1Lambert({ color: colour, side: THREE.DoubleSide });
+  const tip = ps1Lambert({ color: colour.clone().multiplyScalar(0.45), side: THREE.DoubleSide });
+  const covert = ps1Lambert({ color: colour.clone().lerp(new THREE.Color(0xe8d8c0), 0.25), side: THREE.DoubleSide });
+  const feathers = [];
+  // the flight feathers, longest at the front
+  for (let i = 0; i < 6; i++) {
+    const len = (0.13 - i * 0.012) * size;
+    const f = new THREE.Group();
+    const vane = new THREE.Mesh(featherShape(len, 0.016 * size), flight);
+    f.add(vane);
+    const end = new THREE.Mesh(featherShape(len * 0.3, 0.012 * size), tip);
+    end.position.y = len * 0.7;
+    end.position.z = side * 0.001;
+    f.add(end);
+    f.position.x = -i * 0.008 * size;
+    f.userData.i = i;
+    g.add(f);
+    feathers.push(f);
+  }
+  // the coverts, short and pale, over the roots
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Mesh(featherShape(0.045 * size, 0.014 * size), covert);
+    c.position.set(-i * 0.012 * size, 0, side * 0.002);
+    c.rotation.z = Math.PI / 2 + 0.2 + i * 0.15;
+    g.add(c);
+  }
+  g.userData = { s: side, feathers, spread: 0 };
+  poseFeatherWing(g, 0);
+  return g;
+}
+
+/** Fold (0) or spread (1) a feathered wing. */
+export function poseFeatherWing(wing, spread) {
+  const { s, feathers } = wing.userData;
+  wing.userData.spread = spread;
+  // the wing's plane: along the body's side when folded, raised up and out when spread
+  wing.rotation.x = s * (0.15 + 1.25 * spread);
+  for (const f of feathers) {
+    // pointing back along the body, fanning wider (up and back) as it spreads
+    f.rotation.z = Math.PI / 2 + 0.1 + f.userData.i * (0.06 + 0.2 * spread) - spread * 0.6;
+  }
+}
+
 /**
  * The second evolution (5.7, round two): one path, the strongest thing in its life so far,
  * shapes it again, bigger. Layered on top of whatever it already is.
@@ -1966,18 +2120,26 @@ export function evolveBeestModel2(mesh, evo2, seed = 1) {
       break;
     }
     case 'flight': {
-      // a high-flier: great ragged wings, long tail feathers
-      const feather = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x4a2a14), 0.6), side: THREE.DoubleSide });
+      // a high-flier: two great feathered wings, folded along its sides (spread as it leaps), and
+      // a long fanned tail; its old stubby wings are hidden under them
+      const base = p.skin.color.clone().lerp(new THREE.Color(0x5a3a1e), 0.55);
       notes.wings = [];
       for (const s of [-1, 1]) {
-        const wing = new THREE.Group();
-        wing.position.set(0.0, 0.03, s * 0.045);
+        const wing = makeFeatherWing(s, base, 1.0);
+        wing.position.set(0.02, 0.035, s * 0.05);
         p.torso.add(wing);
-        along(5, (f, i) => add(wing, new THREE.PlaneGeometry(0.035, 0.11 - i * 0.012), feather, [-0.03 + f * 0.06, 0, s * (0.04 + i * 0.005)], [Math.PI / 2, 0, 0.3 + f * 0.6]));
-        wing.userData.s = s;
         notes.wings.push(wing);
       }
-      along(3, (f) => add(p.tail, new THREE.PlaneGeometry(0.02, 0.12), feather, [0, -0.06, f * 0.02], [0, f * 0.4, 0]));
+      for (const w of p.wings) w.visible = false;
+      const tail = new THREE.Group();
+      tail.position.set(-0.06, 0.01, 0);
+      p.torso.add(tail);
+      const tailMat = ps1Lambert({ color: base.clone().multiplyScalar(0.8), side: THREE.DoubleSide });
+      along(5, (f) => {
+        const fe = new THREE.Mesh(featherShape(0.11 - Math.abs(f) * 0.04, 0.014), tailMat);
+        fe.rotation.set(Math.PI / 2, 0, Math.PI / 2 + 0.25 + f * 0.7); // lying flat, fanned out behind
+        tail.add(fe);
+      });
       break;
     }
     case 'flies': {

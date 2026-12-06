@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
+import { poseFeatherWing } from './models.js';
 
 /** Every frame: the moving parts of its evolved forms. dt real time. */
 export function animateForms(s, b, dt) {
@@ -21,6 +22,11 @@ export function animateForms(s, b, dt) {
       b.tickIn = 0.5;
       sfx.tick?.();
     }
+  }
+  // feathered wings (the first evolution's, if it kept them): spread as it leaps
+  if (e1?.wings && !e2?.wings && alive) {
+    const goal = b.hop ? 0.55 + 0.45 * Math.abs(Math.sin(t * 18)) : 0;
+    for (const w of e1.wings) poseFeatherWing(w, w.userData.spread + (goal - w.userData.spread) * Math.min(1, dt * 12));
   }
   if (!e2 || !alive) return;
   if (e2.flames) {
@@ -50,11 +56,8 @@ export function animateForms(s, b, dt) {
   }
   if (e2.wings) {
     // spread and beating while it's in the air, folded otherwise
-    const flying = b.hop ? 1 : 0;
-    for (const w of e2.wings) {
-      const s = w.userData.s;
-      w.rotation.x = s * (flying ? 0.4 + 0.8 * Math.abs(Math.sin(t * 22)) : 0.15);
-    }
+    const goal = b.hop ? 0.55 + 0.45 * Math.abs(Math.sin(t * 18)) : b.lookAt > 0.5 ? 0.15 : 0;
+    for (const w of e2.wings) poseFeatherWing(w, w.userData.spread + (goal - w.userData.spread) * Math.min(1, dt * 12));
   }
   if (e2.pipes && b.singing > 0) {
     for (const [i, p] of e2.pipes.entries()) p.scale.y = 1 + 0.08 * Math.sin(t * 30 + i);

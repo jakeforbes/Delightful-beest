@@ -58,8 +58,9 @@ import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
 import { Cherubs } from './cherubs.js';
 import { BoxDecay } from './decay.js';
+import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
-import { addReptileTraits, makeKettle } from './models.js';
+import { addReptileTraits, addBugTraits, makeKettle } from './models.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -144,6 +145,7 @@ export class Session {
     this.buildLid();
     this.buildLock();
     this.buildNest();
+    this.roaches = new Roaches(this); // under the straw
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -636,6 +638,7 @@ export class Session {
   rubFloor(e) {
     const secret = this.secret;
     const p = e.point;
+    if (p) this.roaches?.disturb(p);
     if (!p || secret.found || !this.flattened) return;
     const cfg = tuning.seed;
     const iw = BOX.w / 2 - BOX.wall;
@@ -865,14 +868,21 @@ export class Session {
         prevVel: new THREE.Vector3(),
         onTap: () => {
           sfx.rustle(1);
+          this.roaches?.disturb(body.translation());
           body.applyImpulse({ x: (Math.random() - 0.5) * 0.004, y: 0.012, z: (Math.random() - 0.5) * 0.004 }, true);
           body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.0002, y: (Math.random() - 0.5) * 0.0002, z: 0 }, true);
         },
         food: { kind: 'straw', amount: 1 },
-        onPick: () => sfx.rustle(1),
+        onPick: () => {
+          sfx.rustle(1);
+          this.roaches?.disturb(body.translation());
+        },
         onCarry: (e) => Math.abs(e.dx) + Math.abs(e.dy) > 3 && sfx.rustle(0.5),
         onDrop: () => sfx.rustle(0.8),
-        onRollMove: (e) => this.nudge(tuft, e, 0.9, 1.4),
+        onRollMove: (e) => {
+          this.nudge(tuft, e, 0.9, 1.4);
+          this.roaches?.disturb(body.translation());
+        },
         update: () => {
           this.impactSound(tuft, (s) => sfx.rustle(0.4 + s));
         },
@@ -2241,6 +2251,11 @@ export class Session {
         if (beest.evolved) return beest.finishSecondEvolution();
         const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
         const notes = evolveBeestModel(mesh, evo, Math.floor(Math.random() * 1e6));
+        // roaches eaten: bug traits
+        if (evo.bug) {
+          addBugTraits(mesh, evo.bug, Math.floor(Math.random() * 1e6));
+          beest.bugged = true;
+        }
         if (notes.eyeBulge) look.eyeScale = look.eyeScale.map((s) => s * notes.eyeBulge);
         beest.evolved = { ...evo, ...notes };
         t.form = evo.name;
@@ -2402,6 +2417,11 @@ export class Session {
         if (beest.forcePath) Object.assign(evo2, { path: beest.forcePath, ...PATHS[beest.forcePath] });
         evo2.hasTongue = !!beest.evolved.tongue;
         const notes = evolveBeestModel2(mesh, evo2, Math.floor(Math.random() * 1e6));
+        if ((belly.eaten.roach ?? 0) > 0 && !beest.bugged) {
+          addBugTraits(mesh, Math.min(1, belly.eaten.roach * tuning.evolve.bugPerRoach), Math.floor(Math.random() * 1e6));
+          beest.bugged = true;
+          t.form = t.form ? `buggy ${t.form}` : 'buggy';
+        }
         beest.evolved2 = { ...evo2, ...notes };
         if (notes.tongue) beest.evolved.tongue = notes.tongue; // shootTongue looks for it there
         t.form = `${evo2.name} (was ${t.form})`;
@@ -2877,14 +2897,14 @@ export class Session {
             }
           }
           // a hunter stalks flies, leaps and snaps them out of the air
-          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this)] : [];
+          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this), ...this.roaches.preys] : [];
           // a hungry or fierce beest goes after a cherub (a hunter does anyway, below)
           const fierce = beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights);
           if (!beest.evolved?.hunts && (belly.hungry || fierce) && !beest.hop) {
             const m = beest.mouth();
             let ch = null;
             let best = tuning.cherub.huntRange;
-            for (const c of [...this.cherubs.preys, ...lizards(this)]) {
+            for (const c of [...this.cherubs.preys, ...lizards(this), ...this.roaches.preys]) {
               const d = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z);
               if (d < best) {
                 best = d;
@@ -3781,6 +3801,7 @@ export class Session {
     this.cherubs.update(realDt, dt);
     updateWares2(this, realDt, dt);
     this.decay.update(dt);
+    this.roaches.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

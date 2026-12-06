@@ -192,6 +192,7 @@ export const tuning = {
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     mushroom: { hunger: 0.25, plant: 0.3 },
     cog: { hunger: 0.05, iron: 0.5 },
+    roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
     apple: { hunger: 0.35, plant: 0.6 }, // leaves a pip
     stew: { hunger: 0.5, plant: 0.2, animal: 0.2 }, // from the kettle: it grows
@@ -276,6 +277,19 @@ export const tuning = {
     nextSec: 2.5, // before the next pattern (or another try)
     retrySec: 20, // after giving up, or three wrong answers in a row
     failsBeforeRest: 3,
+  },
+
+  roach: {
+    // Roaches in the straw, from the start.
+    count: 2,
+    size: 1.3, // its model's scale
+    disturbReach: 0.14, // m: straw stirred this near one sends it scurrying
+    speed: 0.4, // m/s (real time)
+    tapsToPlayDead: 2, // taps within quickSec: it flips over and plays dead
+    playDeadSec: 15, // game time
+    tapsToSquish: 5, // taps within quickSec squish it
+    quickSec: 2.5, // real time: taps this close together count together
+    fleeChance: 0.5, // with the lid open and a wall down, a disturbed roach runs off into the dark this often
   },
 
   cherub: {
@@ -464,7 +478,8 @@ export const tuning = {
     snapReach: 0.13, // a fly this close to its beak is snapped up
     secondAfterMeals: 6, // meals after the first evolution before the second
     scale2: 1.2, // how much bigger again the second form is
-    spongyPerMushroom: 0.5, // each mushroom eaten: this much paler and spongier when it evolves (to 1)
+    spongyPerMushroom: 0.5,
+    bugPerRoach: 0.5, // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
     tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
     tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue

@@ -46,6 +46,7 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     share,
     spongy, // pale, puffy, pitted with pores, squashing like a sponge
     clockwork: (belly.eaten?.cog ?? 0) > 0, // a cog eaten: a wind-up key, gears turning, a tick
+    bug: clamp((belly.eaten?.roach ?? 0) * cfg.bugPerRoach), // roaches eaten: shell plates, antennae, more legs
     frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
     // straw keeps it a bird, and more so (less so the more of a frog it is)
     bird: share.plant >= 0.35 && share.plant * (1 - frog) >= 0.2 ? share.plant * (1 - frog) : 0,
@@ -72,6 +73,7 @@ function describe(e) {
   const words = [];
   if (e.bloom) words.push('blooming');
   if (e.clockwork) words.push('clockwork');
+  if (e.bug) words.push('buggy');
   if (e.spongy) words.push(e.spongy > 0.6 ? 'pale, spongy' : 'spongy');
   if (e.frog) words.push(e.frog > 0.75 ? 'warty, frog-tongued' : 'frog-tongued');
   if (e.rigid) words.push('bony');

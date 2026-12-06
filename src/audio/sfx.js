@@ -1178,6 +1178,13 @@ export function abyssFall() {
   tone(t + 2.2, 0.2, { freq: 90, endFreq: 50, gain: 0.08 });
 }
 
+/** A roach skittering: a fast dry patter. */
+export function skitter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 8; i++) noise(t + i * 0.03, 0.012, { type: 'highpass', freq: 3500 + Math.random() * 2000, gain: 0.08 });
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;
