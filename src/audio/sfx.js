@@ -1382,3 +1382,12 @@ export function whinny(strength = 1) {
   vib.stop(t + 0.8);
   noise(t, 0.4, { type: 'bandpass', freq: 2400, q: 2, gain: 0.04 * strength, attack: 0.05 });
 }
+
+/** Water falling into water: a soft trickle and a plink. */
+export function trickle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { type: 'bandpass', freq: 1800 + Math.random() * 800, q: 1.5, gain: 0.05 * strength, attack: 0.1 });
+  const f = 900 + Math.random() * 700;
+  tone(t + Math.random() * 0.2, 0.08, { freq: f, endFreq: f * 1.6, type: 'sine', gain: 0.06 * strength });
+}

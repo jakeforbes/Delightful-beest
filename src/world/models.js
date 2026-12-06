@@ -3061,6 +3061,137 @@ export function makeFlame() {
 }
 
 /**
+ * The Fountain of Life, after the one in the Paradise panel of Bosch's Garden of Earthly
+ * Delights: a slender rose-pink spire, Gothic and half grown, standing on a dark blue rock in a
+ * pool. At its foot a hollow pink globe, and in the dark round hole in it an owl looks out. Its
+ * shaft rises in tiers, ringed and set with spiny crockets, and from its top curl branches,
+ * budding, round a crescent moon. Feet at y = 0 (the floor of the pool), about 0.6 tall.
+ * userData: spouts (where water jets from, in the fountain's frame), owl (its eyes, to blink),
+ * pool (the water, iw × id, to ripple), rim.
+ */
+export function makeFountain(iw = 0.55, id = 0.35, level = 0.05) {
+  const pink = ps1Phong({ color: 0xe8a4a8, specular: 0x806060, shininess: 18 });
+  const deep = ps1Lambert({ color: 0xc87e86 });
+  const rock = ps1Lambert({ color: 0x2a3a6a });
+  const g = new THREE.Group();
+  // the pool: still blue-green water, a rim of pale pink stone round it
+  const pool = new THREE.Mesh(
+    new THREE.PlaneGeometry(iw * 2, id * 2, 12, 8),
+    ps1Phong({ color: 0x3a7a98, specular: 0xcfe8ff, shininess: 70, transparent: true, opacity: 0.82, flatShading: false }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = level;
+  g.add(pool);
+  const rimMat = ps1Lambert({ color: 0xe0c0b8 });
+  for (const [x, z, w, d] of [[0, id, iw * 2 + 0.04, 0.03], [0, -id, iw * 2 + 0.04, 0.03], [iw, 0, 0.03, id * 2], [-iw, 0, 0.03, id * 2]]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, d), rimMat);
+    rim.position.set(x, level + 0.006, z);
+    g.add(rim);
+  }
+  // the rock it stands on, half out of the water
+  const base = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 5), rock);
+  base.scale.set(1.2, 0.5, 1);
+  base.position.y = level - 0.005;
+  g.add(base);
+  // the hollow globe, and the owl in its hole
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 9), pink);
+  globe.position.y = level + 0.085;
+  g.add(globe);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.034, 12), ps1Basic({ color: 0x0c0606 }));
+  hole.position.set(0, level + 0.08, 0.0745);
+  g.add(hole);
+  const owl = new THREE.Group();
+  owl.position.set(0, level + 0.075, 0.06);
+  g.add(owl);
+  const owlBody = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 5), ps1Lambert({ color: 0x6a5038 }));
+  owlBody.scale.set(1, 1.15, 0.8);
+  owl.add(owlBody);
+  const owlEyes = [];
+  for (const sd of [-1, 1]) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.009, 8), ps1Basic({ color: 0xe8d8b0 }));
+    disc.position.set(sd * 0.009, 0.006, 0.018);
+    owl.add(disc);
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8), ps1Basic({ color: 0xf0a020 }));
+    eye.position.set(sd * 0.009, 0.006, 0.0185);
+    owl.add(eye);
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.0028, 6), ps1Basic({ color: 0x050302 }));
+    pupil.position.set(sd * 0.009, 0.006, 0.019);
+    owl.add(pupil);
+    owlEyes.push(eye, pupil);
+  }
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.008, 3), ps1Basic({ color: 0x3a3020 }));
+  beak.position.set(0, -0.002, 0.02);
+  beak.rotation.x = Math.PI;
+  owl.add(beak);
+  // the shaft, in tiers, ringed, set with crockets
+  let y = level + 0.15;
+  const tiers = [
+    [0.026, 0.07],
+    [0.022, 0.075],
+    [0.018, 0.08],
+    [0.014, 0.075],
+    [0.01, 0.065],
+  ];
+  const spouts = [];
+  for (const [i, [r, h]] of tiers.entries()) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, h, 6), i % 2 ? deep : pink);
+    seg.position.y = y + h / 2;
+    seg.rotation.y = i * 0.4;
+    g.add(seg);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.05, 0.004, 3, 8), deep);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y + h;
+    g.add(ring);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + i * 0.6;
+      const crocket = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 3), pink);
+      crocket.position.set(Math.cos(a) * r, y + h * 0.6, Math.sin(a) * r);
+      crocket.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+      g.add(crocket);
+    }
+    // little spouts at the second tier, where the water jets out
+    if (i === 1) {
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.005, 0.022, 4), deep);
+        spout.position.set(Math.cos(a) * (r + 0.008), y + h * 0.5, Math.sin(a) * (r + 0.008));
+        spout.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
+        g.add(spout);
+        spouts.push({ at: new THREE.Vector3(Math.cos(a) * (r + 0.02), y + h * 0.5, Math.sin(a) * (r + 0.02)), dir: new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)) });
+      }
+    }
+    y += h;
+  }
+  // from its top, curling branches, budding, round a crescent moon
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    let parent = g;
+    let at = new THREE.Vector3(0, y - 0.01, 0);
+    let dir = new THREE.Vector3(Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6).normalize();
+    for (let j = 0; j < 5; j++) {
+      const len = 0.03 - j * 0.003;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.004 - j * 0.0004, len, 4), pink);
+      const mid = at.clone().addScaledVector(dir, len / 2);
+      b.position.copy(mid);
+      b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      parent.add(b);
+      at = at.clone().addScaledVector(dir, len);
+      // curling outward and down
+      dir = new THREE.Vector3(dir.x * 1.25, dir.y - 0.35, dir.z * 1.25).normalize();
+    }
+    const bud = new THREE.Mesh(new THREE.SphereGeometry(0.007, 5, 4), ps1Lambert({ color: 0x9ac070 }));
+    bud.position.copy(at);
+    g.add(bud);
+  }
+  const moon = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0045, 4, 10, Math.PI * 1.2), ps1Phong({ color: 0xe8d070, specular: 0xffffff, shininess: 60 }));
+  moon.position.y = y + 0.03;
+  moon.rotation.z = Math.PI * 0.9;
+  g.add(moon);
+  g.userData = { spouts, owlEyes, owl, pool, top: y };
+  return g;
+}
+
+/**
  * A unicorn after Bosch's, the pale beast that drinks at the pool in the Paradise panel of the
  * Garden of Earthly Delights: slender and milk-white, more goat than horse in the face, with a
  * goat's beard, cloven hooves, a lion's tufted tail, a short pale mane, and one long straight

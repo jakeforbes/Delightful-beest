@@ -580,7 +580,23 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   short pale mane and one long straight ivory horn, ringed in a spiral. Once a run.
   - It goes from garden to garden (`unicorn.walkSpeed`), grazing at each for about
     `unicorn.grazeSec`, its head down in the green, its tail swishing; a pale shimmer drifts
-    about it.
+    about it. Between gardens it often walks out over fresh ground instead
+    (`unicorn.wanderChance`), and **garden springs up in its hoofprints**: every
+    `unicorn.patchEvery` it walks, a patch of grass and flowers (`unicorn.patchRadius`) grows in
+    where it's stepped, unless there's garden there already (`unicorn.patchSpacing`). Each patch
+    lights a little round it (`unicorn.patchLight`): the hands keep out.
+  - **The Fountain of Life:** with the unicorn about and `fountain.gardenArea` of garden grown
+    (the cherubs' and the unicorn's together), the floor of the box gives way, over
+    `fountain.riseSec`: the straw sinks away (loose tufts in the box with it), water wells up to
+    fill the box, and out of it rises the Fountain of Life of Bosch's Paradise panel: a slender
+    rose-pink spire, Gothic and half grown, in tiers ringed and set with spiny crockets, on a
+    dark blue rock; at its foot a hollow pink globe with a dark round hole, an owl looking out
+    of it (it blinks, and turns its head); from its top, curling budding branches round a
+    crescent moon. Water jets from four spouts and arcs into the pool, which ripples, with a
+    soft trickle and plink; a pale pink stone rim runs round it. The unicorn's garden in the box
+    floats up on the water as little green islands. A beest standing in the pool wades; it's
+    healed (`fountain.heals` of its injury a second) and grows content (`fountain.calms`). It
+    can't stand in the fountain itself. Once a run.
   - Its horn sheds a soft light (`unicorn.lightRadius`): like a candle's, the hands keep out of
     it, it widens the play space and brings hidden things to light.
   - Skeletons and hounds of Hell keep clear of it (`unicorn.shyRadius`); any skeleton clinging
@@ -967,7 +983,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1216,6 +1232,11 @@ in `src/tuning.js`.
 | `unicorn.lightRadius` / `.glow` | 0.45 / 0.9 | |
 | `unicorn.shyRadius` / `.calmRadius` / `.calms` | 0.45 / 0.6 / 0.02 | m, m, per second |
 | `unicorn.tapsToShoo` / `.tapWindowSec` | 5 / 4 | |
+| `unicorn.patchEvery` / `.patchRadius` / `.patchSpacing` / `.patchLight` | 0.07 / 0.12 / 0.12 / 0.18 | m |
+| `unicorn.wanderChance` | 0.6 | |
+| `fountain.gardenArea` | 0.9 | m² |
+| `fountain.riseSec` | 5 | Real time |
+| `fountain.heals` / `.calms` | 0.03 / 0.02 | Per second, game time |
 | `frog.summonAt` | 5 | Flies |
 | `frog.smallSize` / `.size` / `.nunSize` | 0.9 / 1.6 / 1.85 | |
 | `frog.growAfterFlies` / `.evolveAfterCherubs` | 10 / 3 | |

@@ -2,14 +2,15 @@
 //
 // When cherubs have grown `unicorn.gardensToSummon` patches of garden, a unicorn walks in out of
 // the dark, after the pale beast drinking at the pool in the Paradise panel of Bosch's Garden of
-// Earthly Delights. It goes from garden to garden, grazing. Its horn sheds a soft light, as a
-// candle does (the hands keep out of it); skeletons and hounds of Hell keep clear of it; the
-// beest grows content near it. Pestered with pokes, it leaves.
+// Earthly Delights. It goes from garden to garden, grazing, and out over fresh ground, and
+// garden springs up in its hoofprints as it goes. Its horn sheds a soft light, as a candle does
+// (the hands keep out of it); skeletons and hounds of Hell keep clear of it; the beest grows
+// content near it. Pestered with pokes, it leaves (what it's grown stays).
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeUnicorn } from './models.js';
+import { makeUnicorn, makeGarden } from './models.js';
 
 export class Unicorns {
   /** @param {import('./session.js').Session} session */
@@ -18,6 +19,31 @@ export class Unicorns {
     this.u = null;
     this.came = false;
     this.summonIn = null;
+    this.patches = []; // { pos, mesh, r, grow } garden sprung up in its hoofprints
+  }
+
+  /** All the garden there is (cherubs' and its own), in m². */
+  gardenArea() {
+    const cr = tuning.cherub.gardenRadius;
+    const pr = tuning.unicorn.patchRadius;
+    return Math.PI * ((this.s.cherubs?.gardens.length ?? 0) * cr * cr + this.patches.length * pr * pr);
+  }
+
+  /** A patch of garden springs up where it's stepped, if there's none there already. */
+  sprout(at) {
+    const s = this.s;
+    const cfg = tuning.unicorn;
+    const near = (p, r) => Math.hypot(p.x - at.x, p.z - at.z) < r;
+    if (this.patches.some((q) => near(q.pos, cfg.patchSpacing))) return;
+    if ((s.cherubs?.gardens ?? []).some((g) => near(g.pos, tuning.cherub.gardenRadius + cfg.patchRadius * 0.5))) return;
+    const mesh = makeGarden(Math.floor(Math.random() * 1e6));
+    const y = s.groundHeight(at.x, at.z);
+    mesh.position.set(at.x, y + 0.002, at.z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    mesh.scale.setScalar(0.01);
+    s.scene.add(mesh);
+    this.patches.push({ pos: new THREE.Vector3(at.x, 0, at.z), mesh, r: cfg.patchRadius, grow: 0 });
+    if (Math.random() < 0.3) sfx.chime(0.15);
   }
 
   arrive() {
@@ -78,11 +104,25 @@ export class Unicorns {
     }
   }
 
-  /** Its light, for the lit space (as a candle's): the hands keep out of it. */
+  /** Its light (as a candle's), and its gardens', for the lit space: the hands keep out of them. */
   lights() {
     const u = this.u;
-    if (!u || u.state === 'arrive') return [];
-    return [{ x: u.pos.x, z: u.pos.z, r: tuning.unicorn.lightRadius }];
+    const out = this.patches.map((q) => ({ x: q.pos.x, z: q.pos.z, r: tuning.unicorn.patchLight }));
+    if (u && u.state !== 'arrive') out.push({ x: u.pos.x, z: u.pos.z, r: tuning.unicorn.lightRadius });
+    return out;
+  }
+
+  /** Somewhere in the light it hasn't greened yet. */
+  freshGround() {
+    const s = this.s;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.3 + Math.random() * (s.lightRadius - 0.4);
+      const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
+      if (this.patches.some((q) => q.pos.distanceTo(p) < 0.25)) continue;
+      return p;
+    }
+    return null;
   }
 
   /** Step toward goal; returns the distance before the step. */
@@ -108,6 +148,13 @@ export class Unicorns {
       }
       return;
     }
+    // its gardens grow in, each over a moment
+    const pr = tuning.unicorn.patchRadius / tuning.cherub.gardenRadius;
+    for (const q of this.patches) {
+      if (q.grow >= 1) continue;
+      q.grow = Math.min(1, q.grow + dt / 1.2);
+      q.mesh.scale.setScalar(Math.max(0.01, pr * q.grow * (2 - q.grow)));
+    }
     const u = this.u;
     if (!u) return;
     u.t += dt;
@@ -115,14 +162,26 @@ export class Unicorns {
     let speed = 0;
     let mood = 'walk';
     if (u.state === 'arrive' || u.state === 'walk') {
-      // to a garden (another than the one it's just grazed)
+      // to a garden (another than the one it's just grazed), or out over fresh ground
       if (!u.goal) {
-        const choices = gardens.filter((g) => g !== u.last);
-        const g = choices[Math.floor(Math.random() * choices.length)] ?? gardens[0];
-        u.goalGarden = g;
-        u.goal = g ? g.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1)) : new THREE.Vector3();
+        u.goalGarden = null;
+        if (u.state === 'walk' && Math.random() < cfg.wanderChance) u.goal = this.freshGround();
+        if (!u.goal) {
+          const choices = gardens.filter((g) => g !== u.last);
+          const g = choices[Math.floor(Math.random() * choices.length)] ?? gardens[0];
+          u.goalGarden = g;
+          u.goal = g ? g.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1)) : new THREE.Vector3();
+        }
       }
       speed = cfg.walkSpeed;
+      // garden springs up in its hoofprints, once it's in the light
+      if (u.state === 'walk') {
+        u.walked = (u.walked ?? 0) + speed * dt;
+        if (u.walked >= cfg.patchEvery) {
+          u.walked = 0;
+          this.sprout(u.pos);
+        }
+      }
       if (this.move(u, u.goal, speed, dt, 0.02) < 0.05) {
         u.state = 'graze';
         u.grazeFor = cfg.grazeSec * (0.7 + Math.random() * 0.6);
@@ -212,6 +271,8 @@ export class Unicorns {
   meters() {
     if (!this.came && !(this.s.cherubs?.gardens.length)) return {};
     const u = this.u;
-    return { unicorn: this.came ? (u ? u.state : 'gone') : `at ${tuning.unicorn.gardensToSummon} gardens (${this.s.cherubs.gardens.length} now)` };
+    const out = { unicorn: this.came ? (u ? u.state : 'gone') : `at ${tuning.unicorn.gardensToSummon} gardens (${this.s.cherubs.gardens.length} now)` };
+    if (this.came) out.garden = `${this.gardenArea().toFixed(2)} of ${tuning.fountain.gardenArea} m² (${this.patches.length} patches)`;
+    return out;
   }
 }

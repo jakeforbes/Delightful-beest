@@ -470,6 +470,19 @@ export const tuning = {
     calms: 0.02, // per second (game time), toward content
     tapsToShoo: 5, // quick pokes (within tapWindowSec) that send it away for good
     tapWindowSec: 4, // real time
+    patchEvery: 0.07, // m walked between the patches of garden springing up in its hoofprints
+    patchRadius: 0.12, // m: each one
+    patchSpacing: 0.12, // m: none springs up this near another (or a cherub's garden)
+    patchLight: 0.18, // m: each lights this much round it (the hands keep out)
+    wanderChance: 0.6, // chance its next walk is out over fresh ground, not to a garden
+  },
+
+  fountain: {
+    gardenArea: 0.9, // m² of garden grown (cherubs' and the unicorn's), with a unicorn about,
+    // and the floor of the box becomes the Fountain of Life
+    riseSec: 5, // real time it takes to rise
+    heals: 0.03, // injury healed a second (game time), standing in its pool
+    calms: 0.02, // and toward content
   },
 
   frog: {
