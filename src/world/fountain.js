@@ -34,13 +34,14 @@ export class Fountain {
     const id = BOX.d / 2 - BOX.wall;
     const floor = NEST.centre;
     const level = NEST.rise * 0.75; // the water's surface, over the floor's lowest point
-    const mesh = makeFountain(iw - 0.005, id - 0.005, level);
-    mesh.position.set(0, floor - 0.6, 0);
+    const k = tuning.fountain.scale;
+    const mesh = makeFountain(iw - 0.005, id - 0.005, level, k);
+    mesh.position.set(0, floor - 0.6 * k, 0);
     s.scene.add(mesh);
     this.f = { mesh, floor, level, rise: 0 };
     // something solid for loose things to knock against
     const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, floor, 0));
-    s.world.createCollider(RAPIER.ColliderDesc.cylinder(0.18, 0.06).setTranslation(0, 0.18, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)), body);
+    s.world.createCollider(RAPIER.ColliderDesc.cylinder(0.18 * k, 0.06 * k).setTranslation(0, 0.18 * k, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)), body);
     const entity = { name: 'the Fountain of Life', onTap: () => sfx.chime(0.3) };
     mesh.traverse((o) => (o.userData.entity = entity));
     s.pickables.push(mesh);
@@ -76,7 +77,7 @@ export class Fountain {
     if (f.rise < 1) {
       f.rise = Math.min(1, f.rise + dt / cfg.riseSec);
       const k = f.rise * f.rise * (3 - 2 * f.rise);
-      f.mesh.position.y = f.floor - 0.6 * (1 - k);
+      f.mesh.position.y = f.floor - 0.6 * cfg.scale * (1 - k);
       if (s.strawGroup) {
         s.strawGroup.scale.y = Math.max(0.01, 1 - Math.min(1, f.rise * 2));
         if (f.rise >= 0.5) s.strawGroup.visible = false;
@@ -91,11 +92,16 @@ export class Fountain {
     // the beest can't stand inside it: it's nudged aside
     const bb = s.beest;
     if (bb && f.rise > 0.5) {
-      const d = Math.hypot(bb.pos.x, bb.pos.z);
-      if (d < 0.13) {
-        const k = d > 1e-4 ? 0.13 / d : 0;
-        bb.pos.x = d > 1e-4 ? bb.pos.x * k : 0.13;
-        bb.pos.z *= k;
+      // (round its rock: wider than it is deep)
+      const rx = 0.115 * cfg.scale;
+      const rz = 0.09 * cfg.scale;
+      const e = Math.hypot(bb.pos.x / rx, bb.pos.z / rz);
+      if (e < 1) {
+        if (e < 1e-4) bb.pos.x = rx;
+        else {
+          bb.pos.x /= e;
+          bb.pos.z /= e;
+        }
       }
     }
     // the water ripples
@@ -115,9 +121,9 @@ export class Fountain {
         const at = f.mesh.localToWorld(sp.at.clone());
         s.smoke.spawn({
           pos: at,
-          vel: sp.dir.clone().multiplyScalar(0.35 + Math.random() * 0.1),
-          life: 0.7,
-          size: 0.012,
+          vel: sp.dir.clone().multiplyScalar((0.35 + Math.random() * 0.1) * Math.sqrt(cfg.scale)),
+          life: 0.7 * Math.sqrt(cfg.scale),
+          size: 0.012 * cfg.scale * 0.7,
           grow: 0.3,
           colors: [new THREE.Color(0xe0f4ff), new THREE.Color(0x80b8d8)],
           opacity: 0.6,

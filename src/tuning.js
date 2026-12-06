@@ -481,6 +481,8 @@ export const tuning = {
     gardenArea: 0.9, // m² of garden grown (cherubs' and the unicorn's), with a unicorn about,
     // and the floor of the box becomes the Fountain of Life
     riseSec: 5, // real time it takes to rise
+    scale: 3, // the spire, its rock and its globe (the pool fills the box floor whatever the scale)
+    zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
     heals: 0.03, // injury healed a second (game time), standing in its pool
     calms: 0.02, // and toward content
   },

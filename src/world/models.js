@@ -3098,7 +3098,7 @@ export function makeFlame() {
  * userData: spouts (where water jets from, in the fountain's frame), owl (its eyes, to blink),
  * pool (the water, iw × id, to ripple), rim.
  */
-export function makeFountain(iw = 0.55, id = 0.35, level = 0.05) {
+export function makeFountain(iw = 0.55, id = 0.35, level = 0.05, scale = 1) {
   const pink = ps1Phong({ color: 0xe8a4a8, specular: 0x806060, shininess: 18 });
   const deep = ps1Lambert({ color: 0xc87e86 });
   const rock = ps1Lambert({ color: 0x2a3a6a });
@@ -3216,7 +3216,24 @@ export function makeFountain(iw = 0.55, id = 0.35, level = 0.05) {
   moon.position.y = y + 0.03;
   moon.rotation.z = Math.PI * 0.9;
   g.add(moon);
-  g.userData = { spouts, owlEyes, owl, pool, top: y };
+  // all but the pool and its rim scaled up together, about the water's surface
+  const spire = new THREE.Group();
+  spire.position.y = level;
+  spire.scale.setScalar(scale);
+  const keep = new Set([pool]);
+  for (const c of g.children) if (c.geometry?.type === 'BoxGeometry' && Math.abs(c.position.y - (level + 0.006)) < 1e-6) keep.add(c);
+  for (const c of [...g.children]) {
+    if (keep.has(c)) continue;
+    c.position.y -= level;
+    spire.add(c);
+  }
+  g.add(spire);
+  for (const sp of spouts) {
+    sp.at.y -= level;
+    sp.at.multiplyScalar(scale);
+    sp.at.y += level;
+  }
+  g.userData = { spouts, owlEyes, owl, pool, top: level + (y - level) * scale, scale };
   return g;
 }
 
