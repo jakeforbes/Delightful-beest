@@ -221,6 +221,8 @@ export const tuning = {
     biteEverySec: [3, 6], // real time, per biting fly
     maxBiters: 3, // at most this many go for the beest at once; the rest stay on the poop
     maxSpeed: 1.1, // m/s
+    tapRadius: 0.08, // m: the invisible target round a fly
+    nearMiss: 0.045, // a tap this near a fly on screen (in screen heights) still swats it
     steer: 3.5, // how hard they head for where they want to be
     jitter: 1.4, // how erratic their flight is
     buzzVolume: 0.012, // per fly (it grows with the square root of the count)
@@ -287,6 +289,8 @@ export const tuning = {
     gardenStartSec: 4, // left alone this long over its spot, the ground starts to green
     gardenSec: 14, // and the garden is grown in this long; then it flies away
     gardenRadius: 0.2, // m
+    gardenLight: 0.5, // m: a grown garden lights this much round it, and the dark hands can't reach in
+    gardenGlow: 1.0, // its light's brightness
     tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
     huntRange: 0.7, // a hungry or fierce beest goes after one this near
     snapReach: 0.17, // and snaps it up this near its beak
@@ -309,7 +313,7 @@ export const tuning = {
 
   shovel: {
     digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
-    holeRadius: 0.09, // m
+    holeRadius: 0.13, // m
     maxHoles: 2,
   },
 
@@ -321,6 +325,14 @@ export const tuning = {
     outSec: 40, // game time one stays out before it goes back down
     speed: 0.35, // m/s
     range: 0.6, // m from its hole
+  },
+
+  decay: {
+    // After the second evolution, what's left of the box goes to rot. Game time.
+    startAfterSec: 20,
+    sec: 150, // from the first moss to the last board rotted away
+    fallAt: 0.45, // walls still standing start to fall at this much of the way
+    rotAt: 0.8, // and the boards rot away from here
   },
 
   fight: {

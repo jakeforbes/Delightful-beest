@@ -30,7 +30,7 @@ export class Cherubs {
   pickSpot(avoid = null) {
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.3 + Math.random() * 0.55;
+      const r = 0.35 + Math.random() * 0.9; // anywhere in the light, or out at its edge
       const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
       if (avoid && p.distanceTo(avoid) < 0.3) continue;
       if (this.gardens.some((g) => g.pos.distanceTo(p) < tuning.cherub.gardenRadius * 2)) continue;
@@ -211,6 +211,10 @@ export class Cherubs {
     if (k >= 1) {
       // done: it flies away, and the garden stays
       this.gardens.push({ pos: c.spot.clone(), mesh: c.garden });
+      // a grown garden gives off a soft green-gold light of its own, and keeps the dark off
+      const glow = new THREE.PointLight(0xd8f0a0, cfg.gardenGlow, cfg.gardenLight * 2.8, 1.5);
+      glow.position.y = 0.25;
+      c.garden.add(glow);
       c.garden = null;
       c.state = 'leave';
       sfx.chime(0.5);

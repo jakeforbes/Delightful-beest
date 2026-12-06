@@ -57,6 +57,7 @@ import { tendPoop } from './mushrooms.js';
 import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
 import { Cherubs } from './cherubs.js';
+import { BoxDecay } from './decay.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, makeKettle } from './models.js';
 import { EggSim } from '../sim/egg.js';
@@ -149,6 +150,7 @@ export class Session {
     this.song = new BellSong(this);
     this.cherubs = new Cherubs(this);
     setupWares2(this);
+    this.decay = new BoxDecay(this);
     if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
@@ -1243,6 +1245,13 @@ export class Session {
     ent.onDragStart = (e) => {
       if (ent.gone) return;
       ent.held = { target: new THREE.Vector3(), height: ent.body.translation().y + lift, lift };
+      // carried, it passes over (and through) the box's walls and flaps instead of snagging on them
+      ent.heldGroups = [];
+      for (let i = 0; i < ent.body.numColliders(); i++) {
+        const c = ent.body.collider(i);
+        ent.heldGroups.push(c.collisionGroups());
+        c.setCollisionGroups(groups(G_LOOSE, 0));
+      }
       this.dragTarget(e.ndc, ent.held, ent.body.translation());
       ent.body.wakeUp();
       ent.onPick?.();
@@ -1255,6 +1264,8 @@ export class Session {
     ent.onDragEnd = () => {
       if (!ent.held) return;
       ent.held = null;
+      if (!ent.gone && ent.heldGroups) ent.heldGroups.forEach((g, i) => ent.body.collider(i)?.setCollisionGroups(g));
+      ent.heldGroups = null;
       if (dropped(this, ent)) return; // into the kettle
       ent.onDrop?.();
     };
@@ -1306,8 +1317,24 @@ export class Session {
   }
 
   /** A tap anywhere, before the thing under it hears it. Returns true if it took the tap. */
-  onTapAt() {
-    return false;
+  onTapAt(ndc) {
+    // a near miss on a fly still swats it: the nearest one within a fingertip of the tap
+    if (this.visit?.blocking || !this.flies?.length) return false;
+    let best = null;
+    let bestD = tuning.flies.nearMiss;
+    const v = new THREE.Vector3();
+    for (const f of this.flies) {
+      if (f.state === 'dead') continue;
+      v.copy(f.pos).project(this.camera);
+      const d = Math.hypot((v.x - ndc.x) * this.camera.aspect, v.y - ndc.y) / 2; // in screen heights
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    if (!best) return false;
+    best.onTap();
+    return true;
   }
 
   /**
@@ -1697,8 +1724,8 @@ export class Session {
   spawnFly(home) {
     const mesh = makeFly();
     mesh.scale.setScalar(tuning.flies.size); // big enough to see on a phone
-    // a bigger, invisible target so a fingertip can hit it
-    const target = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    // a bigger, invisible target so a fingertip can hit it (in the fly's own scale)
+    const target = new THREE.Mesh(new THREE.SphereGeometry(tuning.flies.tapRadius / tuning.flies.size, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     mesh.add(target);
     this.scene.add(mesh);
     const hp = home.body.translation();
@@ -1713,9 +1740,11 @@ export class Session {
       phase: Math.random() * 10,
       timer: 0,
       biteIn: 1 + Math.random() * 2,
+      pickPriority: true, // a fly by something bigger: the finger means the fly
       onTap: () => {
         fly.taps++;
-        if (fly.taps >= 2) return this.killFly(fly);
+        // swatted: once is enough while it's biting (busy), twice otherwise
+        if (fly.taps >= 2 || fly.state === 'biting') return this.killFly(fly);
         fly.state = 'scared';
         fly.timer = tuning.flies.scaredSec;
         const away = fly.pos.clone().sub(new THREE.Vector3(0, fly.pos.y, 0)).setY(0).normalize();
@@ -3607,7 +3636,10 @@ export class Session {
   dragTarget(ndc, held, from = null) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -held.height);
+    // A carried thing goes where the finger points on the floor (its height is worked out after),
+    // so lifting it over a wall doesn't shift it back toward you.
+    const planeY = held.lift !== undefined ? BOX.wall + 0.05 : held.height;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
     const hit = new THREE.Vector3();
     if (ray.ray.intersectPlane(plane, hit)) {
       const b = this.light.bounds;
@@ -3748,6 +3780,7 @@ export class Session {
     this.song.update();
     this.cherubs.update(realDt, dt);
     updateWares2(this, realDt, dt);
+    this.decay.update(dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

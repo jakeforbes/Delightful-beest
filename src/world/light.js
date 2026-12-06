@@ -51,12 +51,20 @@ export class LitSpace {
     return (this.s.wares ?? []).filter((w) => w.kind === 'candle' && !w.gone);
   }
 
-  /** Is this point in a candle's light? `extra` widens the circle. */
-  candleLit(at, extra = 0) {
+  /** Every light out past the box: candles, and the cherubs' gardens. [{ x, z, r }] */
+  lights() {
+    const out = [];
     for (const c of this.candles()) {
       const p = c.body.translation();
-      if (Math.hypot(p.x - at.x, p.z - at.z) < tuning.candle.radius + extra) return true;
+      out.push({ x: p.x, z: p.z, r: tuning.candle.radius });
     }
+    for (const g of this.s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
+    return out;
+  }
+
+  /** Is this point in a candle's (or a garden's) light? `extra` widens the circle. */
+  candleLit(at, extra = 0) {
+    for (const l of this.lights()) if (Math.hypot(l.x - at.x, l.z - at.z) < l.r + extra) return true;
     return false;
   }
 
@@ -143,13 +151,12 @@ export class LitSpace {
     // the edges move out to take in each candle's light (and back in when it's gone)
     const goal = { ...BASE };
     const limit = tuning.light.maxReach;
-    for (const c of this.candles()) {
-      const p = c.body.translation();
-      const r = cfg.radius * 0.85;
-      goal.xMin = Math.max(-limit, Math.min(goal.xMin, p.x - r));
-      goal.xMax = Math.min(limit, Math.max(goal.xMax, p.x + r));
-      goal.zMin = Math.max(-limit, Math.min(goal.zMin, p.z - r));
-      goal.zMax = Math.min(limit + 0.35, Math.max(goal.zMax, p.z + r));
+    for (const l of this.lights()) {
+      const r = l.r * 0.85;
+      goal.xMin = Math.max(-limit, Math.min(goal.xMin, l.x - r));
+      goal.xMax = Math.min(limit, Math.max(goal.xMax, l.x + r));
+      goal.zMin = Math.max(-limit, Math.min(goal.zMin, l.z - r));
+      goal.zMax = Math.min(limit + 0.35, Math.max(goal.zMax, l.z + r));
     }
     const k = Math.min(1, dt * 2);
     for (const key of Object.keys(goal)) this.bounds[key] += (goal[key] - this.bounds[key]) * k;

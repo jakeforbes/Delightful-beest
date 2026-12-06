@@ -306,12 +306,7 @@ function spawnCandle(s, at) {
 
 /** Is this point inside a lit candle's circle of light? */
 export function litByCandle(s, pos) {
-  for (const w of s.wares ?? []) {
-    if (w.kind !== 'candle' || w.gone) continue;
-    const p = w.body.translation();
-    if (Math.hypot(p.x - pos.x, p.z - pos.z) < tuning.candle.radius) return true;
-  }
-  return false;
+  return s.light ? s.light.candleLit(pos) : false; // candles, and cherubs' gardens
 }
 
 /** The living moths, as prey for a hunting beest: { pos, state, kill() }. */

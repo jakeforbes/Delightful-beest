@@ -59,7 +59,7 @@ function ripen(s, poop) {
   const p = mesh.position;
   const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z).setRotation(mesh.quaternion));
   s.world.createCollider(
-    RAPIER.ColliderDesc.cylinder(0.03, 0.03).setTranslation(0, 0.03, 0).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
+    RAPIER.ColliderDesc.cylinder(0.045, 0.045).setTranslation(0, 0.045, 0).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
     body,
   );
   const shroom = {
@@ -91,8 +91,8 @@ function ripen(s, poop) {
   };
   s.holdable(shroom, 0.12);
   s.nudgeables.add(shroom);
-  const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
-  target.position.y = 0.03;
+  const target = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+  target.position.y = 0.05;
   mesh.add(target);
   mesh.traverse((o) => (o.userData.entity = shroom));
   s.pickables.push(mesh);

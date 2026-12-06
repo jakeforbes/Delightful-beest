@@ -474,6 +474,63 @@ export function charStraw(amount) {
   m.strand.color.copy(c);
 }
 
+/** The box's wood going to rot: 0 sound … 1 dark, damp and mossy. */
+export function rotWood(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.38, 0.42, 0.28), amount);
+  m.wood.color.copy(c);
+  m.inner.color.copy(c);
+}
+
+/** The bedding straw greening over, as grass comes up through it. */
+export function greenStraw(amount) {
+  const m = materials();
+  const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.45, 0.75, 0.3), amount);
+  m.straw.color.copy(c);
+  m.strand.color.copy(c);
+}
+
+/** A patch of moss: a few soft green blobs, lying flat in its own xy plane (face along +z). */
+export function makeMoss(seed = 1, size = 0.06) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const greens = [0x4a6a24, 0x5a7a2c, 0x3a5a1e];
+  for (let i = 0; i < 4; i++) {
+    const blob = new THREE.Mesh(
+      new THREE.CircleGeometry(size * (0.35 + r() * 0.4), 6),
+      ps1Lambert({ color: greens[i % 3], side: THREE.DoubleSide }),
+    );
+    blob.position.set((r() - 0.5) * size, (r() - 0.5) * size, 0.001 * i);
+    blob.scale.set(1, 0.6 + r() * 0.5, 1);
+    g.add(blob);
+  }
+  return g;
+}
+
+/** What a rotted board leaves: a low mound under moss and grass, the length of the board along x. */
+export function makeMossMound(seed = 1, length = 0.5, width = 0.1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), ps1Lambert({ color: 0x4a6a28 }));
+  mound.scale.set(length, 0.05, width * 1.4);
+  g.add(mound);
+  const grass = ps1Lambert({ color: 0x6a9a3a });
+  for (let i = 0; i < Math.round(length * 40); i++) {
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.03 + r() * 0.03, 3), grass);
+    blade.position.set((r() - 0.5) * length, 0.02, (r() - 0.5) * width * 1.2);
+    blade.rotation.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
+    g.add(blade);
+  }
+  const rot = ps1Lambert({ color: 0x3a2e1c });
+  for (let i = 0; i < 3; i++) {
+    const stub = new THREE.Mesh(new THREE.BoxGeometry(0.05 + r() * 0.06, 0.01, 0.02), rot);
+    stub.position.set((r() - 0.5) * length * 0.8, 0.015, (r() - 0.5) * width);
+    stub.rotation.y = r() * 3;
+    g.add(stub);
+  }
+  return g;
+}
+
 /** A loose tuft of straw: a clump of strands. Origin at its centre. */
 export function makeTuft(seed) {
   const m = materials();
@@ -1550,26 +1607,31 @@ export function makeShovel() {
 }
 
 /**
- * A hole dug in the ground, down into the abyss: a black mouth in a ring of turned earth, and
- * far below, a faint red glow. Lying flat, origin at its centre. userData.pit grows as it's dug.
+ * A hole dug in the ground, down into the abyss: a black mouth in a wide spill of fresh, lighter
+ * earth and a ring of clods, and far below, a red glow. Lying flat, origin at its centre.
+ * userData: glow (shown once it's open).
  */
-export function makeHole(radius = 0.09) {
+export function makeHole(radius = 0.13) {
   const g = new THREE.Group();
-  const earth = ps1Lambert({ color: 0x3a2a1a });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const clod = new THREE.Mesh(new THREE.SphereGeometry(0.014 + Math.random() * 0.008, 4, 3), earth);
-    clod.position.set(Math.cos(a) * radius * 1.15, 0.006, Math.sin(a) * radius * 1.15);
-    clod.scale.set(1.4, 0.6, 1);
+  const spill = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.9, 14), ps1Lambert({ color: 0x5a3e24 }));
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.y = 0.002;
+  g.add(spill);
+  const earth = ps1Lambert({ color: 0x7a5432 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.2;
+    const clod = new THREE.Mesh(new THREE.SphereGeometry(0.018 + Math.random() * 0.012, 5, 3), earth);
+    clod.position.set(Math.cos(a) * radius * 1.2, 0.01, Math.sin(a) * radius * 1.2);
+    clod.scale.set(1.4, 0.7, 1.1);
     g.add(clod);
   }
-  const pit = new THREE.Mesh(new THREE.CircleGeometry(radius, 14), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  const pit = new THREE.Mesh(new THREE.CircleGeometry(radius, 16), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   pit.rotation.x = -Math.PI / 2;
-  pit.position.y = 0.003;
+  pit.position.y = 0.004;
   g.add(pit);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.35, 10), new THREE.MeshBasicMaterial({ color: 0x3a0804, transparent: true, opacity: 0 }));
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.55, 12), new THREE.MeshBasicMaterial({ color: 0x9a1a08, transparent: true, opacity: 0 }));
   glow.rotation.x = -Math.PI / 2;
-  glow.position.y = 0.004;
+  glow.position.y = 0.005;
   g.add(glow);
   g.userData = { pit, glow };
   return g;
@@ -1939,7 +2001,7 @@ export function evolveBeestModel2(mesh, evo2, seed = 1) {
         add(p.torso, new THREE.CircleGeometry(0.025 + r() * 0.012, 8, 0, Math.PI), shelf, [-0.03 + r() * 0.05, -0.01 + r() * 0.04, s * 0.05], [Math.PI / 2, 0, s > 0 ? 0 : Math.PI]);
       }
       const cap = makeMushroom(seed);
-      cap.scale.setScalar(0.9);
+      cap.scale.setScalar(0.55);
       cap.position.set(-0.01, 0.025, 0);
       cap.rotation.z = 0.3;
       p.skull.add(cap);
@@ -2382,35 +2444,43 @@ export function makeMirror() {
 }
 
 /**
- * A mushroom risen from a poop in the dark: a pale, lumpy cap, speckled brown, on a crooked
- * stalk, with a faint cold glow. Origin at the foot of the stalk.
+ * A mushroom risen from a poop in the dark: a thick cream stem, a broad brown dome of a cap
+ * overhanging dark gills, pale flecks on it, and a faint cold glow. Origin at the foot of the stem.
  */
 export function makeMushroom(seed = 1) {
   const r = rng(seed);
   const g = new THREE.Group();
-  const pale = ps1Lambert({ color: 0xe0d6bc, emissive: new THREE.Color(0x1c2214), flatShading: false });
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.013, 0.05, 6), pale);
-  stalk.position.y = 0.025;
-  stalk.rotation.z = (r() - 0.5) * 0.4;
-  g.add(stalk);
-  const cap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.034, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2),
-    ps1Lambert({ color: 0xd8c8a0, emissive: new THREE.Color(0x1a1e10) }),
-  );
-  cap.position.y = 0.048;
-  cap.scale.set(1, 0.65 + r() * 0.2, 1);
-  cap.rotation.z = (r() - 0.5) * 0.3;
+  const cream = ps1Lambert({ color: 0xe8dcc0, emissive: new THREE.Color(0x1c2214), flatShading: false });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.07, 8), cream);
+  stem.position.y = 0.035;
+  stem.rotation.z = (r() - 0.5) * 0.3;
+  g.add(stem);
+  // a ring (the skirt) round the stem below the cap
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.006, 8), cream);
+  ring.position.y = 0.055;
+  g.add(ring);
+  const capMat = ps1Lambert({ color: new THREE.Color(0xa87840).lerp(new THREE.Color(0x8a5a30), r()), emissive: new THREE.Color(0x16140c) });
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.position.y = 0.066;
+  cap.scale.set(1, 0.68 + r() * 0.15, 1);
+  cap.rotation.z = (r() - 0.5) * 0.25;
   g.add(cap);
-  const gills = new THREE.Mesh(new THREE.CircleGeometry(0.033, 9), ps1Basic({ color: 0x5a4a38, side: THREE.DoubleSide }));
+  // the dark gills underneath, and the rim of the cap
+  const gills = new THREE.Mesh(new THREE.CircleGeometry(0.049, 12), ps1Basic({ color: 0x3a2a1c, side: THREE.DoubleSide }));
   gills.rotation.x = Math.PI / 2;
-  gills.position.y = 0.047;
+  gills.position.y = 0.0655;
   g.add(gills);
-  const spot = ps1Basic({ color: 0x7a5a38 });
-  for (let i = 0; i < 6; i++) {
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.004, 4, 14), capMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.066;
+  g.add(rim);
+  const fleck = ps1Basic({ color: 0xf0e6d0 });
+  for (let i = 0; i < 7; i++) {
     const a = r() * Math.PI * 2;
-    const v = 0.3 + r() * 0.8;
-    const d = new THREE.Mesh(new THREE.SphereGeometry(0.004 + r() * 0.003, 4, 3), spot);
-    d.position.set(Math.cos(a) * Math.cos(v) * 0.033, Math.sin(v) * 0.033, Math.sin(a) * Math.cos(v) * 0.033);
+    const v = 0.35 + r() * 0.9;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.005 + r() * 0.003, 4, 3), fleck);
+    d.position.set(Math.cos(a) * Math.cos(v) * 0.05, Math.sin(v) * 0.05, Math.sin(a) * Math.cos(v) * 0.05);
+    d.scale.set(1, 0.4, 1);
     cap.add(d);
   }
   return g;

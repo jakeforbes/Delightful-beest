@@ -81,6 +81,7 @@ export const hatchling = {
       ...s.fire.meters(),
       ...s.song.meters(),
       ...s.cherubs.meters(),
+      ...s.decay.meters(),
       ...(s.wares2.holes.length ? { holes: s.wares2.holes.map((h) => (h.open ? 'open' : `${h.digs}/${tuning.shovel.digsToOpen}`)).join(', ') } : {}),
       ...(s.wares2.lizards.length ? { lizards: s.wares2.lizards.length } : {}),
       ...(s.wares2.trees.length ? { 'apple trees': s.wares2.trees.length } : {}),

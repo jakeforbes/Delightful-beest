@@ -65,7 +65,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection) |
 | **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the beest or the dead creature |
 | **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
-| **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger; let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
+| **Pick up** | Press and hold still for `input.holdMs`, then move: the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones |
 | **Hold down** | Press and hold still on something that can't be picked up | With a bleeding finger, on flat wood or the ground: a pool of blood (5.5) |
 | **Flick** | A fast drag released while the finger is still moving | Skeletons, bones |
 
@@ -298,6 +298,9 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 
 #### Flies
 
+- **Swatting:** a fly has a target of `flies.tapRadius` round it and wins over what's behind it;
+  a tap within `flies.nearMiss` of one on screen still counts. The first tap scares it off; the
+  second kills it (one is enough while it's biting the beest).
 - A poop left lying for `poop.fliesAfterSec` draws flies out of the dark: one every
   `poop.fliesEverySec`, up to `poop.maxFliesPerPoop` each. They buzz round it, and the drone gets
   louder the more there are.
@@ -380,12 +383,22 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     the other, with a soft chirp or peep now and then.
 - **Mushrooms:** a poop left untouched in the dark (out past the light round the box, in no
   candle's light) for `mushroom.growSec` sprouts a mushroom, which grows over
-  `mushroom.sproutSec`: a pale, lumpy, brown-speckled cap on a crooked stalk, with a faint cold
-  glow; the poop is rooted where it lies from then on. Tap the ripe mushroom to pluck it, or
+  `mushroom.sproutSec`: a clear mushroom shape, a thick cream stem with a skirt, a broad brown
+  domed cap with pale flecks overhanging dark gills, and a faint cold glow; the poop is rooted where it lies from then on. Tap the ripe mushroom to pluck it, or
   press and hold to pick it up; it's food (`food.mushroom`). Each one eaten makes the next
   evolution paler and spongier (5.7).
 - The shadowy hands keep away from a beest in a candle's light, and so does the warning at the
   edge.
+
+#### The box decays
+
+After the beest's second evolution (`decay.startAfterSec` later, over `decay.sec`), whatever of
+the box the player hasn't smashed goes to rot: the boards darken and go damp and mossy, moss
+patches spread over them, and the bedding greens over as grass comes up through it. From
+`decay.fallAt` of the way, the walls still standing sag and fall flat one after another; from
+`decay.rotAt`, the boards (fallen walls and the lid) rot away, each into a low mound under moss
+and grass with a few rotten stubs in it: green space, where an apple pip will take root as in a
+cherub's garden.
 
 #### Fire in the straw
 
@@ -466,10 +479,11 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 - **Cherubs** (after the beest's second evolution, 5.7): `cherub.firstAfterSec` after it, and
   then every `cherub.everySec` (`cherub.maxAlive` at a time), a cherub flutters down out of the
   dark: a plump, pink, curly-haired infant with small white wings and a white sash, cooing. It
-  means the beest no harm. It picks a spot in the light and hovers low over it; left alone for
+  means the beest no harm. It picks a spot in the light, or out at its edge, and hovers low over it; left alone for
   `cherub.gardenStartSec`, the ground under it starts to turn into a little green garden (turf,
   grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
-  garden stays.
+  garden stays. A grown garden gives a soft green-gold light: within `cherub.gardenLight` of it
+  the dark can't take the beest, and, like a candle's, its light pushes the play space out.
   - **Tap it:** the first tap startles it with a squeak: it flits off to another spot, and its
     half-grown garden withers. `cherub.tapsToKill` taps in all kill it: it bursts into a puff of
     white feathers and pink petals.
@@ -645,10 +659,13 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   (`food.stew`) and it grows `kettle.growPerStew` bigger (up to `kettle.maxGrowth`). Grown
   `kettle.hatAtGrowth`, it takes the kettle and wears it upside down on its head, as a hat. With
   no stew in it, press and hold picks the kettle up.
-- **Shovel:** lying on bare ground (not the box, not a fallen wall), each tap digs where its
-  blade is: a pit of turned earth; after `shovel.digsToOpen` taps it breaks through into the
-  **abyss**, with a hollow exhale from far below and a faint red glow deep down (up to
-  `shovel.maxHoles` holes).
+- **Shovel:** carry it and let go over bare ground (not the box, not a fallen wall), or tap it
+  lying on bare ground, and it's driven in upright, blade down: the first spadeful, in a spray of
+  earth. Standing there, each tap on it digs again (it heaves up and bites back in), and the pit
+  of turned earth spreads. After `shovel.digsToOpen` it breaks through into the **abyss**: a black
+  mouth in a spill of fresh earth, a red glow and a dark red breath rising from far below, and a
+  hollow exhale. The shovel comes out and lies beside it. (Up to `shovel.maxHoles` holes; press
+  and hold pulls a standing shovel up.)
   - Anything loose left lying over the hole falls in, tumbling and shrinking away, with a long
     fading whistle and, long after, a faint thud: gone for good. A skeleton that walks onto it,
     too.
@@ -849,13 +866,16 @@ in `src/tuning.js`.
 | `cherub.firstAfterSec` / `.everySec` / `.maxAlive` | 25 / 50 / 1 | Game time, after the second evolution |
 | `cherub.gardenStartSec` / `.gardenSec` / `.gardenRadius` | 4 / 14 / 0.2 | |
 | `cherub.tapsToKill` / `.huntRange` / `.snapReach` | 3 / 0.7 / 0.17 | |
+| `cherub.gardenLight` / `.gardenGlow` | 0.5 m / 1.0 | |
+| `decay.startAfterSec` / `.sec` / `.fallAt` / `.rotAt` | 20 / 150 / 0.45 / 0.8 | Game time |
+| `flies.tapRadius` / `.nearMiss` | 0.08 m / 0.045 screen heights | |
 | `food.cherub` | hunger 0.4, animal 0.5 | |
 | `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
 | `food.apple` / `.stew` / `.lizard` | hunger 0.35, plant 0.6 / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
 | `apple.rootSec` / `.growSec` / `.fruitEverySec` | 20 / 60 / 45 | Game time |
 | `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
-| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.09 m / 2 | |
+| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
 | `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time |
 | `fight.everySec` | 2.2 | Game time |
 | `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |

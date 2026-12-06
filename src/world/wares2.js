@@ -83,7 +83,10 @@ function spawnSeed(s, at) {
     update: (dt, gameDt) => {
       if (seed.held) return;
       const p = body.translation();
-      const garden = (s.cherubs?.gardens ?? []).find((g) => Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < tuning.cherub.gardenRadius);
+      // a cherub's garden, or the green over a rotted board
+      const garden =
+        (s.cherubs?.gardens ?? []).find((g) => Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < tuning.cherub.gardenRadius) ??
+        (s.decay?.mounds ?? []).find((m) => Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < m.r);
       if (!garden) {
         seed.inGarden = 0;
         return;
@@ -294,78 +297,127 @@ export function dropped(s, ent) {
 
 export function spawnShovel(s, at) {
   const mesh = makeShovel();
-  mesh.scale.setScalar(1.3);
-  const body = loose(s, mesh, at, RAPIER.ColliderDesc.cuboid(0.16, 0.008, 0.03).setTranslation(0.02, 0, 0).setDensity(500));
+  mesh.scale.setScalar(1.8);
+  const body = loose(s, mesh, at, RAPIER.ColliderDesc.cuboid(0.21, 0.012, 0.045).setTranslation(0.03, 0, 0).setDensity(400));
   const shovel = {
     name: 'shovel',
     kind: 'shovel',
     body,
     mesh,
     prevVel: new THREE.Vector3(),
+    planted: null, // { at, t } while it stands in the ground
     /** Where its blade is, on the ground. */
     blade: () => mesh.localToWorld(new THREE.Vector3(0.16, 0, 0)).setY(0),
-    // lying on bare ground, each tap digs: a pit, then a hole into the abyss
-    onTap: () => dig(s, shovel),
-    onRollMove: (e) => s.nudge(shovel, e, 0.9, 1.2),
-    onPick: () => sfx.knock(0.3),
-    update: () => s.impactSound(shovel, (v) => sfx.knock(0.3 * v)),
+    // carried and let go over bare ground, it's driven in, blade down: the first spadeful.
+    // Standing in the ground, each tap digs. Lying flat on bare ground, a tap plants it too.
+    onTap: () => {
+      if (shovel.planted) return dig(s, shovel);
+      const p = shovel.blade();
+      if (bareGround(s, p.x, p.z)) plant(s, shovel, p);
+      else {
+        sfx.knock(0.5);
+        body.applyImpulse({ x: 0, y: 0.4 * body.mass(), z: 0 }, true);
+      }
+    },
+    onRollMove: (e) => !shovel.planted && s.nudge(shovel, e, 0.9, 1.2),
+    onPick: () => {
+      sfx.knock(0.3);
+      if (shovel.planted) unplant(s, shovel); // pulled up out of the ground
+    },
+    onDrop: () => {
+      const p = body.translation();
+      if (bareGround(s, p.x, p.z)) plant(s, shovel, new THREE.Vector3(p.x, 0, p.z));
+    },
+    update: (dt) => {
+      if (shovel.planted) {
+        // the thrust of a dig: up a little, and back down into the earth
+        const pl = shovel.planted;
+        pl.thrust = Math.max(0, (pl.thrust ?? 0) - dt * 4);
+        const lift = 0.06 * Math.sin(Math.PI * pl.thrust);
+        body.setNextKinematicTranslation({ x: pl.at.x, y: pl.y + lift, z: pl.at.z });
+      } else s.impactSound(shovel, (v) => sfx.knock(0.3 * v));
+    },
   };
   s.holdable(shovel, 0.12);
   s.nudgeables.add(shovel);
-  target(s, mesh, shovel, 0.05, 0);
-  // a second target on the blade, so tapping either end works
-  const t2 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), invisible());
-  t2.position.x = 0.15;
-  mesh.add(t2);
-  t2.userData.entity = shovel;
+  target(s, mesh, shovel, 0.07, 0);
+  // more targets along it, so a finger finds it whichever way it lies (or stands)
+  for (const x of [-0.12, 0.15]) {
+    const t2 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), invisible());
+    t2.position.x = x;
+    mesh.add(t2);
+    t2.userData.entity = shovel;
+  }
   return shovel;
 }
 
-function dig(s, shovel) {
-  const at = shovel.blade();
+/** Driven into the ground at `at`, upright, blade down: and that's the first spadeful. */
+function plant(s, shovel, at) {
   const body = shovel.body;
-  body.applyImpulse({ x: 0, y: 0.5 * body.mass(), z: 0 }, true);
-  body.applyTorqueImpulse({ x: 0, y: 0, z: 0.0006 }, true);
-  if (!bareGround(s, at.x, at.z)) {
-    sfx.knock(0.6); // wood or straw: it only knocks
-    return;
-  }
+  body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+  const y = 0.3; // blade tip just in the earth (it's 1.8 times its model's size)
+  body.setTranslation({ x: at.x, y, z: at.z }, true);
+  body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * Math.PI, -Math.PI / 2)), true);
+  shovel.planted = { at: at.clone(), y, thrust: 0 };
+  sfx.thud(0.5);
+  dig(s, shovel);
+}
+
+/** Pulled up (or done): a loose thing again. */
+function unplant(s, shovel) {
+  shovel.planted = null;
+  shovel.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+}
+
+function dig(s, shovel) {
+  const at = shovel.planted.at;
+  shovel.planted.thrust = 1;
   const w2 = s.wares2;
   let pit = w2.holes.find((h) => Math.hypot(h.at.x - at.x, h.at.z - at.z) < tuning.shovel.holeRadius * 1.5);
   if (!pit) {
-    if (w2.holes.length >= tuning.shovel.maxHoles) return sfx.knock(0.4);
+    if (w2.holes.length >= tuning.shovel.maxHoles) {
+      sfx.knock(0.4);
+      return;
+    }
     const mesh = makeHole(tuning.shovel.holeRadius);
     mesh.position.set(at.x, 0, at.z);
-    mesh.scale.setScalar(0.3);
+    mesh.scale.setScalar(0.35);
     s.scene.add(mesh);
     pit = { at: at.clone(), mesh, digs: 0, open: false, lizardIn: tuning.lizard.firstAfterSec };
     w2.holes.push(pit);
   }
-  if (pit.open) return sfx.rustle(0.4);
+  if (pit.open) return;
   pit.digs++;
   sfx.rustle(1);
-  sfx.thud(0.4);
-  sfx.buzz(15);
-  for (let i = 0; i < 6; i++) {
+  sfx.thud(0.5);
+  sfx.buzz(20);
+  for (let i = 0; i < 10; i++) {
     s.smoke.spawn({
-      pos: pit.at.clone().add(new THREE.Vector3(0, 0.02, 0)),
-      vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.3, (Math.random() - 0.5) * 0.4),
-      life: 0.7,
-      size: 0.02,
+      pos: pit.at.clone().add(new THREE.Vector3(0, 0.03, 0)),
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5),
+      life: 0.8,
+      size: 0.025,
       grow: 0.5,
-      colors: [new THREE.Color(0x4a3420), new THREE.Color(0x2a1a10)],
-      opacity: 0.9,
-      gravity: 1.2,
+      colors: [new THREE.Color(0x7a5432), new THREE.Color(0x3a2a1a)],
+      opacity: 0.95,
+      gravity: 1.4,
     });
   }
   const k = Math.min(1, pit.digs / tuning.shovel.digsToOpen);
-  pit.mesh.scale.setScalar(0.3 + 0.7 * k);
+  pit.mesh.scale.setScalar(0.35 + 0.65 * k);
   if (k >= 1) {
-    // through: a hole into the abyss
+    // through: a hole into the abyss. The shovel comes out and lies beside it.
     pit.open = true;
-    pit.mesh.userData.glow.material.opacity = 0.8;
+    pit.mesh.userData.glow.material.opacity = 0.9;
+    const light = new THREE.PointLight(0xff3010, 0.8, 0.7, 1.5);
+    light.position.y = -0.05;
+    pit.mesh.add(light);
     sfx.darkStir(1);
-    sfx.abyss?.();
+    sfx.abyss();
+    unplant(s, shovel);
+    const side = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).setLength(tuning.shovel.holeRadius * 2.2);
+    shovel.body.setTranslation({ x: at.x + side.x, y: 0.06, z: at.z + side.z }, true);
+    shovel.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-side.z, side.x), 0)), true);
   }
 }
 
@@ -469,6 +521,19 @@ function updateLizards(s, dt, gameDt) {
 
 /** Loose things lying over an open hole fall in, gone for good; so does a beest, or a skeleton. */
 function updateHoles(s, dt) {
+  for (const h of s.wares2.holes) {
+    if (!h.open || Math.random() > dt * 2) continue;
+    // a dark red breath from the abyss
+    s.smoke.spawn({
+      pos: h.at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.01, (Math.random() - 0.5) * 0.08)),
+      vel: new THREE.Vector3(0, 0.12, 0),
+      life: 1.8,
+      size: 0.05,
+      grow: 1.5,
+      colors: [new THREE.Color(0x5a1408), new THREE.Color(0x1a0804)],
+      opacity: 0.5,
+    });
+  }
   const r = tuning.shovel.holeRadius * 0.85;
   const over = (p) => s.wares2.holes.find((h) => h.open && Math.hypot(p.x - h.at.x, p.z - h.at.z) < r);
   const loose = new Set([...s.holdables, ...s.foods, ...s.nudgeables]);
