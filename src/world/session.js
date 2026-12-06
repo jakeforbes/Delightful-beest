@@ -1005,6 +1005,42 @@ export class Session {
             opacity: 0.35 + 0.35 * sim.cookLevel,
           });
         }
+        // smouldering: the straw under it smokes thick and dark, sparks fly, the shell glows
+        // red and pops: one more rub and it all goes up
+        if (sim.smouldering && !egg.burn) {
+          const k = sim.smoulderLevel;
+          const flick = 0.6 + 0.4 * Math.sin(this.time * 23) * Math.sin(this.time * 9);
+          mat.emissive.setRGB(0.75 + 0.25 * flick * (0.5 + k), 0.22 + 0.1 * flick, 0.04);
+          const p = body.translation();
+          if (Math.random() < dt * (10 + 20 * k)) {
+            const a = Math.random() * Math.PI * 2;
+            this.smoke.spawn({
+              pos: new THREE.Vector3(p.x + Math.cos(a) * r * 1.2, this.nestHeight(p.x, p.z) + 0.01, p.z + Math.sin(a) * r * 1.2),
+              vel: new THREE.Vector3((Math.random() - 0.5) * 0.06, 0.3 + 0.2 * k, (Math.random() - 0.5) * 0.04),
+              life: 2,
+              size: 0.1,
+              grow: 1.8,
+              colors: [new THREE.Color(0x5a524c), new THREE.Color(0x221e1c)],
+              opacity: 0.55 + 0.3 * k,
+            });
+          }
+          if (Math.random() < dt * (3 + 8 * k)) {
+            const a = Math.random() * Math.PI * 2;
+            this.flames.spawn({
+              pos: new THREE.Vector3(p.x + Math.cos(a) * r, this.nestHeight(p.x, p.z) + 0.01, p.z + Math.sin(a) * r),
+              vel: new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.15),
+              life: 0.6,
+              size: 0.012,
+              grow: -0.6,
+              colors: [new THREE.Color(0xffb040), new THREE.Color(0xa02008)],
+            });
+          }
+          egg.popIn = (egg.popIn ?? 0) - dt;
+          if (egg.popIn <= 0) {
+            egg.popIn = 0.25 + Math.random() * (0.9 - 0.5 * k);
+            sfx.crack(0.12 + 0.15 * k); // the shell ticking and popping in the heat
+          }
+        }
         if (this.time < egg.sloshUntil) {
           const s = Math.sin(this.time * 40) * 0.02;
           body.applyTorqueImpulse({ x: s * 0.05, y: 0, z: s * 0.08 }, true);
@@ -1024,6 +1060,11 @@ export class Session {
     });
     sim.on('break', () => this.breakEgg());
     sim.on('ignite', () => this.ignite());
+    sim.on('smoulderStart', () => {
+      sfx.crackle(1, 0.3);
+      sfx.crack(0.4);
+      sfx.buzz(20);
+    });
     sim.on('hatchStart', () => this.startHatch());
 
     mesh.userData.entity = egg;

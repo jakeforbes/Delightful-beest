@@ -117,7 +117,8 @@ export const tuning = {
     goodMin: 0.2,
     cookStart: 0.75,
     cookHard: 0.9,
-    fire: 1.0,
+    smoulder: 1.0, // the straw under the egg smoulders: thick smoke and sparks, a last warning
+    fire: 1.25,
   },
 
   care: { minGapSec: 15 },

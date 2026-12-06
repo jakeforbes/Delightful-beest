@@ -142,13 +142,17 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
   Mania. From `warmth.cookHard` the crackle gets much louder.
 - **Cooking shows:** smoke rises from the egg, and it browns. The browning stays: it's the tell
   that the creature will be more manic.
+- **Smouldering (a last warning):** from `warmth.smoulder` the straw under the egg smoulders:
+  thick dark smoke rolls up from round it, sparks fly, the shell glows red and ticks and pops
+  in the heat. Leave it and it cools back down; rub on and it catches.
 - **Fire (fail):** if warmth reaches `warmth.fire`, the straw catches fire. Flames spread outward
   from the egg across the straw over `fail.burnSpreadSec`, the tufts shrivel, the straw and the egg
   char black, the charred egg splits open on a few blackened little bones (a beaked skull and
   some long bones), and the fire dies down. Then Bosch returns (5.8).
 
 In the intended rhythm (rub once, wait, rub again), warmth never reaches the cooking range. Rubbing
-three or four times in a row starts cooking, and rubbing on past that starts the fire.
+three or four times in a row starts cooking, rubbing on past that makes it smoulder, and one more
+rub starts the fire.
 
 #### Taps and the tap streak
 
@@ -545,7 +549,8 @@ in `src/tuning.js`.
 | `warmth.goodMin` | 0.2 | |
 | `warmth.cookStart` | 0.75 | |
 | `warmth.cookHard` | 0.9 | |
-| `warmth.fire` | 1.0 | |
+| `warmth.smoulder` | 1.0 | A last warning |
+| `warmth.fire` | 1.25 | About one more rub past smouldering |
 | `care.minGapSec` | 15 | |
 | `tap.cooldownSec` | 10 | |
 | `tap.goodWit` | 0.05 | |

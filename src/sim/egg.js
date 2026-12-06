@@ -6,6 +6,7 @@
 //   'scramble'  a finished streak added scramble ({ amount, total })
 //   'break'     the 10th tap of a streak broke the egg
 //   'cookStart' / 'cookStop'   warmth entered / left the cooking range
+//   'smoulderStart' / 'smoulderStop'   warmth entered / left the smouldering range (a last warning)
 //   'ignite'    warmth reached the fire threshold
 //   'hatchStart' the hatching time arrived (see hatchAt)
 
@@ -153,11 +154,17 @@ export class EggSim {
       this.cooking = cooking;
       this.emit(cooking ? 'cookStart' : 'cookStop');
     }
+    const smouldering = this.warmth >= w.smoulder;
+    if (smouldering !== !!this.smouldering) {
+      this.smouldering = smouldering;
+      this.emit(smouldering ? 'smoulderStart' : 'smoulderStop');
+    }
   }
 
   die(how) {
     this.dead = how;
     this.cooking = false;
+    this.smouldering = false;
   }
 
   /** How hot it is, 0–1, for feedback (glow, sound). */
@@ -165,10 +172,16 @@ export class EggSim {
     return this.warmth / tuning.warmth.fire;
   }
 
-  /** 0 below cookStart, rising to 1 at fire. */
+  /** 0 below cookStart, rising to 1 where it starts to smoulder. */
   get cookLevel() {
     const w = tuning.warmth;
-    return Math.max(0, (this.warmth - w.cookStart) / (w.fire - w.cookStart));
+    return Math.min(1, Math.max(0, (this.warmth - w.cookStart) / (w.smoulder - w.cookStart)));
+  }
+
+  /** 0 below smoulder, rising to 1 at fire. */
+  get smoulderLevel() {
+    const w = tuning.warmth;
+    return Math.max(0, (this.warmth - w.smoulder) / (w.fire - w.smoulder));
   }
 
   meters() {
