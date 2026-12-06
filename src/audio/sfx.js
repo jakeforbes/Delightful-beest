@@ -1357,3 +1357,28 @@ export function longSigh(strength = 1) {
   n.stop(t + 1.6);
   tone(t + 0.1, 1.2, { freq: 190, endFreq: 120, type: 'triangle', gain: 0.05 * strength, attack: 0.2 });
 }
+
+/** A thin, high whinny, trembling down. */
+export function whinny(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(1300, t);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.7);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 24;
+  const vg = ctx.createGain();
+  vg.gain.value = 70;
+  vib.connect(vg).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.1 * strength, t + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+  o.connect(g).connect(master);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + 0.8);
+  vib.stop(t + 0.8);
+  noise(t, 0.4, { type: 'bandpass', freq: 2400, q: 2, gain: 0.04 * strength, attack: 0.05 });
+}

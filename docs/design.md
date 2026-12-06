@@ -568,6 +568,26 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
     and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
     (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **A singing beest draws cherubs:** a beest that sings (an evolved singer, one with the
+  heavenly choir, or the choir beest of the second evolution) draws them: they come every
+  `cherub.everySec` × `cherub.singerEvery`, up to `cherub.singerMaxAlive` at once, and each of
+  its songs brings the next one `cherub.songDraws` sooner. A cherub drawn by its singing tends a
+  spot within `cherub.singerSpotNear` of it.
+- **The unicorn:** when cherubs have grown `unicorn.gardensToSummon` gardens, a unicorn walks in
+  out of the dark `unicorn.summonDelaySec` later, with a chime and a thin whinny, after the pale
+  beast drinking at the pool in the Paradise panel of Bosch's Garden: slender and milk-white,
+  more goat than horse in the face, a goat's beard, cloven hooves, a lion's tufted tail, a
+  short pale mane and one long straight ivory horn, ringed in a spiral. Once a run.
+  - It goes from garden to garden (`unicorn.walkSpeed`), grazing at each for about
+    `unicorn.grazeSec`, its head down in the green, its tail swishing; a pale shimmer drifts
+    about it.
+  - Its horn sheds a soft light (`unicorn.lightRadius`): like a candle's, the hands keep out of
+    it, it widens the play space and brings hidden things to light.
+  - Skeletons and hounds of Hell keep clear of it (`unicorn.shyRadius`); any skeleton clinging
+    to the beest that comes too near lets go.
+  - The beest grows content near it (`unicorn.calmRadius`; `unicorn.calms` a second).
+  - Poked, it tosses its head and whinnies; `unicorn.tapsToShoo` pokes within
+    `unicorn.tapWindowSec` and it walks off into the dark for good.
 - **Hounds of Hell:** every `hound.cherubsPerHound`th cherub killed (by the player's taps, or
   the beest snapping one up; a hound's own kills don't count) summons one, `hound.summonDelaySec`
   later. The ground splits open at the edge of the light, toward the front or the sides, in a
@@ -947,7 +967,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1188,6 +1208,14 @@ in `src/tuning.js`.
 | `shrine.growAt` | 3, 5, 8, 13, 21, 34, 55, 89 | Skulls (Fibonacci) |
 | `shrine.growPerSize` | 0.22 | |
 | `shrine.skinsAtTier` / `.skinsAfterSec` | 5 / 2 | Tier 5 is 21 skulls; game time |
+| `cherub.singerEvery` / `.singerMaxAlive` | 0.4 / 3 | |
+| `cherub.songDraws` | 12 | Game time |
+| `cherub.singerSpotNear` | 0.45 | m |
+| `unicorn.gardensToSummon` / `.summonDelaySec` | 3 / 4 | |
+| `unicorn.size` / `.walkSpeed` / `.grazeSec` | 1.25 / 0.11 / 7 | m/s, game time |
+| `unicorn.lightRadius` / `.glow` | 0.45 / 0.9 | |
+| `unicorn.shyRadius` / `.calmRadius` / `.calms` | 0.45 / 0.6 / 0.02 | m, m, per second |
+| `unicorn.tapsToShoo` / `.tapWindowSec` | 5 / 4 | |
 | `frog.summonAt` | 5 | Flies |
 | `frog.smallSize` / `.size` / `.nunSize` | 0.9 / 1.6 / 1.85 | |
 | `frog.growAfterFlies` / `.evolveAfterCherubs` | 10 / 3 | |

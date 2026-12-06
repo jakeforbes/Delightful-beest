@@ -346,6 +346,10 @@ export const tuning = {
     gardenLight: 0.5, // m: a grown garden lights this much round it, and the dark hands can't reach in
     gardenGlow: 1.0, // its light's brightness
     tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
+    singerEvery: 0.4, // a beest that sings draws them this much more often (times everySec)
+    singerMaxAlive: 3, // and more of them at once
+    songDraws: 12, // game time each of its songs brings the next one sooner
+    singerSpotNear: 0.45, // m: a cherub drawn by its singing tends a spot this near it
     huntRange: 0.7, // a hungry or fierce beest goes after one this near
     snapReach: 0.17, // and snaps it up this near its beak
   },
@@ -451,6 +455,21 @@ export const tuning = {
     contentResists: 0.75, // a fully content beest is this much less likely to heed it
     pastEdge: 0.16, // m: how far out past the edge of the light it rises
     grabReach: 0.13, // m: the beest this near it, out in the dark, is taken
+  },
+
+  unicorn: {
+    gardensToSummon: 3, // cherubs' gardens grown before a unicorn comes
+    summonDelaySec: 4, // game time after the last of them
+    size: 1.25,
+    walkSpeed: 0.11, // m/s
+    grazeSec: 7, // game time it grazes at each garden
+    lightRadius: 0.45, // m: its horn's light (the hands keep out of it, as from a candle's)
+    glow: 0.9, // that light's brightness
+    shyRadius: 0.45, // m: skeletons and hounds keep this far from it
+    calmRadius: 0.6, // m: the beest this near it grows content
+    calms: 0.02, // per second (game time), toward content
+    tapsToShoo: 5, // quick pokes (within tapWindowSec) that send it away for good
+    tapWindowSec: 4, // real time
   },
 
   frog: {

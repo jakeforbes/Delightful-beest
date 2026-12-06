@@ -27,11 +27,20 @@ export class Cherubs {
   }
 
   /** A spot for it to tend: somewhere in the light, not on a garden already there. */
-  pickSpot(avoid = null) {
+  /** Does the beest sing? (an evolved singer, the heavenly choir, or the choir beest) */
+  singer() {
+    const b = this.s.beest;
+    return !!(b && (b.evolved?.sings || b.traits?.choir || b.evolved2?.fights === 'charm'));
+  }
+
+  pickSpot(avoid = null, near = null) {
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.35 + Math.random() * 0.9; // anywhere in the light, or out at its edge
-      const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
+      // anywhere in the light, or out at its edge; or, drawn by its singing, near the beest
+      const r = near ? 0.15 + Math.random() * (tuning.cherub.singerSpotNear - 0.15) : 0.35 + Math.random() * 0.9;
+      const p = near
+        ? new THREE.Vector3(near.x + Math.cos(a) * r, 0, near.z + Math.sin(a) * r * 0.85)
+        : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
       if (avoid && p.distanceTo(avoid) < 0.3) continue;
       if (this.gardens.some((g) => g.pos.distanceTo(p) < tuning.cherub.gardenRadius * 2)) continue;
       return p;
@@ -43,7 +52,8 @@ export class Cherubs {
     const s = this.s;
     const mesh = makeCherub();
     mesh.scale.setScalar(tuning.cherub.size);
-    const spot = this.pickSpot();
+    const b = s.beest;
+    const spot = this.pickSpot(null, this.singer() && b ? b.pos : null);
     const from = spot.clone().setLength(2.2).setY(1.4);
     mesh.position.copy(from);
     s.scene.add(mesh);
@@ -150,8 +160,16 @@ export class Cherubs {
     if (this.nextAt !== null) {
       this.clock += gameDt;
       const ok = b && !['dead', 'taken'].includes(b.state);
-      if (ok && this.clock >= this.nextAt && this.list.length < cfg.maxAlive) {
-        this.nextAt = this.clock + cfg.everySec;
+      // a beest that sings draws them: more often, more at once, and each song brings one sooner
+      const singer = this.singer();
+      if (singer && b.singing > 0 && !this.heardSong) {
+        this.heardSong = true;
+        this.nextAt -= cfg.songDraws;
+      }
+      if (!(b?.singing > 0)) this.heardSong = false;
+      const most = singer ? cfg.singerMaxAlive : cfg.maxAlive;
+      if (ok && this.clock >= this.nextAt && this.list.length < most) {
+        this.nextAt = this.clock + cfg.everySec * (singer ? cfg.singerEvery : 1);
         this.spawn();
       }
     }

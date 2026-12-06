@@ -66,6 +66,7 @@ import { Torches } from './torches.js';
 import { Hounds } from './hounds.js';
 import { LureHand } from './lure.js';
 import { Frogs } from './frog.js';
+import { Unicorns } from './unicorn.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -158,6 +159,7 @@ export class Session {
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
     this.frogs = new Frogs(this); // comes when the flies get out of hand
+    this.unicorns = new Unicorns(this); // comes to the cherubs' gardens
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -3939,6 +3941,7 @@ export class Session {
     this.hounds.update(realDt, dt);
     this.lure.update(realDt, dt);
     this.frogs.update(realDt, dt);
+    this.unicorns.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

@@ -3061,6 +3061,139 @@ export function makeFlame() {
 }
 
 /**
+ * A unicorn after Bosch's, the pale beast that drinks at the pool in the Paradise panel of the
+ * Garden of Earthly Delights: slender and milk-white, more goat than horse in the face, with a
+ * goat's beard, cloven hooves, a lion's tufted tail, a short pale mane, and one long straight
+ * ivory horn, ringed in a spiral. Facing +x, hooves at y = 0, about 0.3 long and 0.3 to the top
+ * of its head. userData: body, neck, head, jaw, legs [{ hip, knee, front }], tail [segments], horn.
+ */
+export function makeUnicorn() {
+  const white = ps1Lambert({ color: 0xf2efe6 });
+  const shade = ps1Lambert({ color: 0xd8d2c4 });
+  const ivory = ps1Phong({ color: 0xf4ead0, specular: 0xffffff, shininess: 50 });
+  const hoof = ps1Lambert({ color: 0x4a4440 });
+  const dark = ps1Basic({ color: 0x14100c });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.17;
+  g.add(body);
+  const blob = (parent, mat, x, y, z, sx, sy, sz, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.z = rz;
+    parent.add(m);
+    return m;
+  };
+  blob(body, white, 0.0, 0.0, 0, 0.1, 0.045, 0.04);
+  blob(body, white, 0.065, 0.005, 0, 0.045, 0.048, 0.042);
+  blob(body, white, -0.07, 0.006, 0, 0.045, 0.045, 0.04);
+  // the neck, up and forward, with a short pale mane along its crest
+  const neck = new THREE.Group();
+  neck.position.set(0.09, 0.025, 0);
+  body.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.028, 0.1, 7), white);
+  neckMesh.position.set(0.025, 0.04, 0);
+  neckMesh.rotation.z = -0.55;
+  neck.add(neckMesh);
+  for (let i = 0; i < 6; i++) {
+    const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.006), shade);
+    tuft.position.set(0.0 + i * 0.011, 0.055 + i * 0.012 - i * i * 0.0006, 0);
+    tuft.rotation.z = 0.5;
+    neck.add(tuft);
+  }
+  // the head: long and narrow, more goat than horse
+  const head = new THREE.Group();
+  head.position.set(0.06, 0.085, 0);
+  neck.add(head);
+  blob(head, white, 0.0, 0.0, 0, 0.022, 0.019, 0.017);
+  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.014, 0.05, 7), white);
+  muzzle.rotation.z = -Math.PI / 2 - 0.35;
+  muzzle.position.set(0.03, -0.01, 0);
+  head.add(muzzle);
+  const nose = blob(head, shade, 0.054, -0.019, 0, 0.007, 0.006, 0.009);
+  void nose;
+  for (const sd of [-1, 1]) {
+    const eye = blob(head, dark, 0.012, 0.006, sd * 0.016, 0.004, 0.004, 0.003);
+    void eye;
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 4), white);
+    ear.position.set(-0.008, 0.02, sd * 0.012);
+    ear.rotation.set(sd * 0.3, 0, 0.3);
+    head.add(ear);
+  }
+  // the jaw (to graze with), and a goat's beard under it
+  const jaw = new THREE.Group();
+  jaw.position.set(0.01, -0.016, 0);
+  head.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.007, 0.014), white);
+  jawMesh.position.set(0.02, -0.004, 0);
+  jawMesh.rotation.z = -0.35;
+  jaw.add(jawMesh);
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.03, 4), shade);
+  beard.position.set(0.026, -0.026, 0);
+  beard.rotation.z = Math.PI;
+  jaw.add(beard);
+  // the horn: long, straight, ivory, ringed in a spiral
+  const horn = new THREE.Group();
+  horn.position.set(0.012, 0.018, 0);
+  horn.rotation.z = -0.75;
+  head.add(horn);
+  const shaft = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.1, 6), ivory);
+  shaft.position.y = 0.05;
+  horn.add(shaft);
+  for (let i = 0; i < 6; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0055 - i * 0.0008, 0.0012, 3, 7), ivory);
+    ring.position.y = 0.008 + i * 0.014;
+    ring.rotation.set(Math.PI / 2 + 0.35, 0, i * 0.6);
+    horn.add(ring);
+  }
+  // slender legs, cloven hooves
+  const legs = [];
+  for (const [x, sd] of [[0.07, -1], [0.07, 1], [-0.075, -1], [-0.075, 1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.15, sd * 0.026);
+    g.add(hip);
+    const front = x > 0;
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(front ? 0.011 : 0.015, 0.007, 0.075, 6), white);
+    thigh.position.y = -0.036;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.072;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.005, 0.068, 5), white);
+    shin.position.y = -0.034;
+    knee.add(shin);
+    for (const c of [-1, 1]) {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.01, 0.005), hoof);
+      h.position.set(0.003, -0.072, c * 0.003);
+      knee.add(h);
+    }
+    legs.push({ hip, knee, front });
+  }
+  // a lion's tail: long and thin with a tuft at its end
+  const tail = [];
+  let parent = body;
+  let at = new THREE.Vector3(-0.11, 0.015, 0);
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Group();
+    seg.position.copy(at);
+    parent.add(seg);
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.035, 4), white);
+    bone.rotation.z = Math.PI / 2;
+    bone.position.x = -0.0175;
+    seg.add(bone);
+    seg.rotation.z = i === 0 ? 1.15 : 0.08; // (hanging down behind, with a little curl)
+    tail.push(seg);
+    parent = seg;
+    at = new THREE.Vector3(-0.035, 0, 0);
+  }
+  const tuft = blob(parent, shade, -0.04, 0, 0, 0.012, 0.018, 0.012);
+  void tuft;
+  g.userData = { body, neck, head, jaw, legs, tail, horn };
+  return g;
+}
+
+/**
  * A hound of Hell, after the lean hunting dogs that turn on the damned in the Hell panel of
  * Bosch's Garden of Earthly Delights: gaunt, deep-chested and tuck-bellied, a long narrow
  * muzzle full of teeth, tall pointed ears, a whip of a tail, a spiked iron collar, ribs
