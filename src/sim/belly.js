@@ -44,7 +44,8 @@ export class Belly {
   }
 
   /** Eat something. kind: 'straw' | 'blood' | 'shell' | 'poop'; amount scales the effect. */
-  eat(kind, amount = 1) {
+  /** meal: false for a bite of something bigger (an apple): it feeds, but isn't a meal yet. */
+  eat(kind, amount = 1, meal = true) {
     const f = tuning.food;
     const food = f[kind];
     this.hunger = clamp(this.hunger - food.hunger * amount);
@@ -56,6 +57,7 @@ export class Belly {
       this.flowers++;
       this.traits.bloom = true; // a new trait waiting for evolution
     }
+    if (!meal) return;
     if (kind === 'poop') {
       this.diet.poop++;
       this.gut = clamp(this.gut + food.gut);

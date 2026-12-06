@@ -213,7 +213,7 @@ export const tuning = {
     cog: { hunger: 0.05, iron: 0.5 },
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
-    apple: { hunger: 0.35, plant: 0.6 }, // leaves a pip
+    apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
     stew: { hunger: 0.5, plant: 0.2, animal: 0.2 }, // from the kettle: it grows
     lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
@@ -346,7 +346,11 @@ export const tuning = {
   },
 
   apple: {
-    rootSec: 20, // game time a pip must lie in a cherub's garden to take root
+    size: 2.2, // scale of the apple: a big one, eaten in bites
+    bites: 3, // the beest eats it in this many bites (each a share of it), leaving the core
+    poopReach: 0.09, // m: a core lying (or dropped) this near a poop takes root in it at once
+    saplingShare: 0.35, // the first part of its growing, it's a sapling
+    rootSec: 20, // game time a core must lie in a cherub's garden to take root
     growSec: 60, // game time the tree takes to grow
     fruitEverySec: 45, // then an apple falls from it this often
   },

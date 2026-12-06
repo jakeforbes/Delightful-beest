@@ -1,4 +1,4 @@
-// The merchant's second wares: the apple (and the tree from its pip), the kettle (stew, and a
+// The merchant's second wares: the apple (and the tree from its core), the kettle (stew, and a
 // hat), the shovel (a hole into the abyss, and the lizards that crawl out of it).
 // See 5.7c in docs/design.md.
 
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeApple, makeAppleSeed, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard } from './models.js';
+import { makeApple, makeAppleCore, makeSapling, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -37,82 +37,135 @@ function bareGround(s, x, z) {
 // ------------------------------------------------------------------ the apple, and its tree
 
 export function spawnApple(s, at) {
+  const cfg = tuning.apple;
   const mesh = makeApple();
-  mesh.scale.setScalar(1.3);
-  const body = loose(s, mesh, at, RAPIER.ColliderDesc.ball(0.038).setDensity(400));
+  mesh.scale.setScalar(cfg.size);
+  const body = loose(s, mesh, at, RAPIER.ColliderDesc.ball(0.029 * cfg.size).setDensity(400));
   const apple = {
     name: 'apple',
     kind: 'apple',
     body,
     mesh,
     prevVel: new THREE.Vector3(),
-    food: { kind: 'apple', amount: 1 },
+    food: { kind: 'apple', amount: 1 / cfg.bites }, // a bite's worth
+    bitesLeft: cfg.bites,
     onTap: () => {
       sfx.knock(0.3);
       body.applyImpulse({ x: (Math.random() - 0.5) * 0.3 * body.mass(), y: 0.5 * body.mass(), z: 0 }, true);
     },
     onRollMove: (e) => s.nudge(apple, e, 0.9, 1.4),
     onPick: () => sfx.knock(0.2),
-    // eaten down to the core, it leaves a pip
-    afterEaten: () => s.afterDelay(tuning.food.chewSec, () => spawnSeed(s, s.beest.mouth().setY(0.2))),
+    /**
+     * The beest takes a bite: a pale scoop out of its side. true while there's apple left (it
+     * stays); false for the last bite, when it's eaten (all but the core).
+     */
+    bite: () => {
+      apple.bitesLeft--;
+      if (apple.bitesLeft <= 0) {
+        const p = body.translation();
+        apple.lastAt = new THREE.Vector3(p.x, p.y, p.z);
+        return false;
+      }
+      const marks = mesh.userData.bites;
+      marks[cfg.bites - 1 - apple.bitesLeft - 0]?.traverse((o) => (o.visible = true));
+      // the bitten side turned toward the beest
+      const b = s.beest;
+      const q = body.translation();
+      const yaw = Math.atan2(-(b.pos.z - q.z), b.pos.x - q.x) - [0.3, -1.9, 2.4][cfg.bites - 1 - apple.bitesLeft];
+      body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      return true;
+    },
+    // the last bite: the core is left lying where the apple was
+    afterEaten: () => s.afterDelay(0.4, () => spawnCore(s, apple.lastAt ?? s.beest.mouth())),
     update: () => {},
   };
   s.holdable(apple, 0.12);
   s.nudgeables.add(apple);
   s.foods.add(apple);
-  target(s, mesh, apple, 0.04);
+  target(s, mesh, apple, 0.04 * cfg.size);
   return apple;
 }
 
-function spawnSeed(s, at) {
-  const mesh = makeAppleSeed();
-  mesh.scale.setScalar(1.6);
-  const body = loose(s, mesh, at, RAPIER.ColliderDesc.ball(0.012).setDensity(500));
-  const seed = {
-    name: 'apple pip',
-    kind: 'pip',
+/**
+ * The core left of an apple. Lying with a poop (dropped on it, or beside it), it takes root at
+ * once and a sapling comes up out of it; lying long enough in a cherub's garden (or the green
+ * over a rotted board), it takes root too.
+ */
+function spawnCore(s, at) {
+  const cfg = tuning.apple;
+  const mesh = makeAppleCore();
+  mesh.scale.setScalar(cfg.size * 0.75);
+  const body = loose(s, mesh, at.clone().setY(Math.max(at.y, 0.06)), RAPIER.ColliderDesc.capsule(0.022 * cfg.size * 0.75, 0.012 * cfg.size * 0.75).setDensity(300));
+  const core = {
+    name: 'apple core',
+    kind: 'core',
     body,
     mesh,
     prevVel: new THREE.Vector3(),
     inGarden: 0,
     pickPriority: true,
-    onTap: () => sfx.tink(0.2),
-    onRollMove: (e) => s.nudge(seed, e, 0.9, 1.4),
-    onPick: () => sfx.tink(0.2),
-    // left lying in a cherub's garden, it takes root and grows into a tree
+    onTap: () => sfx.knock(0.2),
+    onRollMove: (e) => s.nudge(core, e, 0.9, 1.4),
+    onPick: () => sfx.knock(0.15),
     update: (dt, gameDt) => {
-      if (seed.held) return;
+      if (core.held) return;
       const p = body.translation();
+      // with a poop: it takes root in it, there and then
+      const poop = [...(s.poops ?? [])].find((q) => {
+        if (q.gone || q.held || q.planted) return false;
+        const t = q.body.translation();
+        return Math.hypot(t.x - p.x, t.z - p.z) < cfg.poopReach;
+      });
+      if (poop) {
+        const t = poop.body.translation();
+        const at2 = new THREE.Vector3((p.x + t.x) / 2, 0, (p.z + t.z) / 2);
+        s.flies?.forEach((f) => f.home === poop && (f.home = null));
+        s.removeLoose(poop);
+        s.removeLoose(core);
+        s.wares2.pips.delete(core);
+        sfx.squelch(0.5);
+        plantTree(s, at2);
+        return;
+      }
       // a cherub's garden, or the green over a rotted board
       const garden =
         (s.cherubs?.gardens ?? []).find((g) => Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < tuning.cherub.gardenRadius) ??
         (s.decay?.mounds ?? []).find((m) => Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < m.r);
       if (!garden) {
-        seed.inGarden = 0;
+        core.inGarden = 0;
         return;
       }
-      seed.inGarden += gameDt;
-      if (seed.inGarden >= tuning.apple.rootSec) {
-        s.removeLoose(seed);
-        s.wares2.pips.delete(seed);
+      core.inGarden += gameDt;
+      if (core.inGarden >= cfg.rootSec) {
+        s.removeLoose(core);
+        s.wares2.pips.delete(core);
         plantTree(s, new THREE.Vector3(p.x, 0, p.z));
       }
     },
   };
-  s.holdable(seed, 0.1);
-  s.nudgeables.add(seed);
-  target(s, mesh, seed, 0.03);
-  s.wares2.pips.add(seed);
-  sfx.tink(0.3);
-  return seed;
+  s.holdable(core, 0.1);
+  s.nudgeables.add(core);
+  target(s, mesh, core, 0.04);
+  s.wares2.pips.add(core);
+  sfx.knock(0.2);
+  return core;
 }
 
+/** Something takes root: a sapling comes up, and in time grows into an apple tree. */
 function plantTree(s, at) {
+  const y = s.groundHeight(at.x, at.z);
   const mesh = makeAppleTree(Math.floor(Math.random() * 1e6));
-  mesh.position.set(at.x, s.groundHeight(at.x, at.z), at.z);
-  mesh.scale.setScalar(0.02);
+  mesh.position.set(at.x, y, at.z);
+  mesh.scale.setScalar(0.001);
+  mesh.visible = false;
   s.scene.add(mesh);
-  s.wares2.trees.push({ mesh, at, t: 0, appleIn: tuning.apple.fruitEverySec });
+  const sapling = makeSapling();
+  sapling.position.set(at.x, y, at.z);
+  sapling.scale.setScalar(0.5);
+  s.scene.add(sapling);
+  s.wares2.trees.push({ mesh, sapling, at, t: 0, appleIn: tuning.apple.fruitEverySec });
+  s.dustPuff(new THREE.Vector3(at.x, y + 0.02, at.z), false, 5);
   sfx.chime(0.4);
 }
 
@@ -120,7 +173,21 @@ function updateTrees(s, dt, gameDt) {
   for (const tree of s.wares2.trees) {
     tree.t += gameDt;
     const k = Math.min(1, tree.t / tuning.apple.growSec);
-    tree.mesh.scale.setScalar(0.02 + 0.98 * k * k * (3 - 2 * k));
+    // a sapling first, springing up; then the tree grows up out of it
+    const sh = tuning.apple.saplingShare;
+    if (tree.sapling) {
+      const a = Math.min(1, k / sh);
+      tree.sapling.scale.setScalar(0.5 + 1.3 * a * (2 - a)); // up to 1.8: a sturdy sapling
+      tree.sapling.rotation.z = Math.sin(s.time * 1.3) * 0.05;
+      if (k >= sh) {
+        tree.sapling.removeFromParent();
+        tree.sapling = null;
+        tree.mesh.visible = true;
+      }
+      continue;
+    }
+    const kt = (k - sh) / (1 - sh);
+    tree.mesh.scale.setScalar(0.25 + 0.75 * kt * kt * (3 - 2 * kt));
     tree.mesh.userData.crown.rotation.y = Math.sin(s.time * 0.5) * 0.04;
     if (k < 1) continue;
     // grown: now and then an apple falls from it

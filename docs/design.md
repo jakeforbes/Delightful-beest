@@ -446,7 +446,7 @@ the box the player hasn't smashed goes to rot: the boards darken and go damp and
 patches spread over them, and the bedding greens over as grass comes up through it. From
 `decay.fallAt` of the way, the walls still standing sag and fall flat one after another; from
 `decay.rotAt`, the boards (fallen walls and the lid) rot away, each into a low mound under moss
-and grass with a few rotten stubs in it: green space, where an apple pip will take root as in a
+and grass with a few rotten stubs in it: green space, where an apple core will take root as in a
 cherub's garden.
 
 #### Fire in the straw
@@ -610,7 +610,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     green streaks run down the stone, which goes a sour green, and a brown pool spreads round
     its foot, bubbling and gurgling now and then. It draws no flies.
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
-    is fetching (not one an apple pip is growing in), creeps to it at `shrine.workSpeed` times
+    is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
     nothing to fetch they kneel round the shrine. Knocked about while carrying (stunned, picked
     up, flung, smashed), a skeleton drops the poop where it stands.
@@ -783,10 +783,22 @@ curse). If the player agrees, the shears take another
 finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
 before. Poked in the face, he curses and goes, as before. His wares this time:
 
-- **Apple:** a red apple, food (`food.apple`). Eaten, it leaves a **pip** behind, a little
-  loose thing. A pip left lying in a cherub's garden for `apple.rootSec` takes root and grows,
-  over `apple.growSec`, into a small apple tree; grown, it lets an apple fall every
-  `apple.fruitEverySec`, and each apple leaves a pip of its own.
+- **Apple:** a big red apple (`apple.size`, bigger than the hatchling's head), food
+  (`food.apple`). The beest eats it in `apple.bites` bites, each a share of it: a pale scoop of
+  flesh, flecked with a pip, out of the side turned toward it, with a crunch. The apple stays
+  where it lies between bites (the beest comes back to it while it's hungry); only the last bite
+  counts as a meal (one dropping, not three). The last bite leaves the **core**: a pale waist of
+  flesh with the red skin at either end, the stalk, and pips showing. It's a loose thing to
+  carry.
+  - **Core and poop:** a core lying with a poop (dropped on it or within `apple.poopReach`,
+    either way round) takes root in it there and then, with a squelch: both sink into a little
+    mound of dark earth and a **sapling** springs up, a thin green stem with a few bright
+    leaves. Over `apple.growSec` it grows (a sapling for the first `apple.saplingShare` of
+    that) into a small apple tree.
+  - A core left lying for `apple.rootSec` in a cherub's garden (or the green over a rotted
+    board) takes root the same way.
+  - Grown, the tree lets an apple fall every `apple.fruitEverySec`, and each apple leaves a core
+    of its own.
 - **Kettle:** an iron kettle on three legs. Drop things into its mouth (anything carried, let go
   over it) and they go in. Heated (a candle's flame within `kettle.heatReach`, a fire in the
   straw or a smouldering spot under it, or a fiery beest sitting by it) for `kettle.cookSec`,
@@ -1046,7 +1058,10 @@ in `src/tuning.js`.
 | `flies.tapRadius` / `.nearMiss` | 0.08 m / 0.045 screen heights | |
 | `food.cherub` | hunger 0.4, animal 0.5 | |
 | `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
-| `food.apple` / `.stew` / `.lizard` | hunger 0.35, plant 0.6 / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
+| `food.apple` / `.stew` / `.lizard` | hunger 0.6, plant 1 (the whole apple) / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
+| `apple.size` / `.bites` | 2.2 / 3 | |
+| `apple.poopReach` | 0.09 | m |
+| `apple.saplingShare` | 0.35 | Of `apple.growSec` |
 | `apple.rootSec` / `.growSec` / `.fruitEverySec` | 20 / 60 / 45 | Game time |
 | `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |

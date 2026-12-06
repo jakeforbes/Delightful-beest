@@ -1649,6 +1649,80 @@ export function makeApple() {
   leaf.scale.set(1.6, 0.7, 1);
   leaf.rotation.set(0.5, 0, 0.6);
   g.add(leaf);
+  // bites, taken one by one: pale flesh scooped out of the side (hidden until bitten)
+  const flesh = ps1Lambert({ color: 0xf0e0b0 });
+  const pipMat = ps1Lambert({ color: 0x3a2008 });
+  const bites = [];
+  for (const [a, y] of [[0.3, 0.004], [-1.9, -0.004], [2.4, 0.006]]) {
+    const bite = new THREE.Group();
+    const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), flesh);
+    scoop.scale.set(0.45, 1.05, 1.05);
+    bite.add(scoop);
+    const pip = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 4, 3), pipMat);
+    pip.position.set(0.006, 0.002, 0.004);
+    bite.add(pip);
+    bite.position.set(Math.cos(a) * 0.027, y, -Math.sin(a) * 0.027);
+    bite.rotation.y = a;
+    bite.visible = false;
+    g.add(bite);
+    bites.push(bite);
+  }
+  g.userData = { body, blush, bites };
+  return g;
+}
+
+/**
+ * An apple core: what's left when the beest's eaten it all round: a pale waist of flesh,
+ * the red skin left at the top and the bottom, the stalk, and pips showing.
+ */
+export function makeAppleCore() {
+  const g = new THREE.Group();
+  const flesh = ps1Lambert({ color: 0xe8d4a0 });
+  const skin = ps1Lambert({ color: 0xa02818 });
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.036, 6), flesh);
+  g.add(waist);
+  for (const sd of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(sd > 0 ? 0.012 : 0.024, sd > 0 ? 0.024 : 0.012, 0.012, 8), flesh);
+    cap.position.y = sd * 0.022;
+    g.add(cap);
+    const rind = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 4, 0, Math.PI * 2, sd > 0 ? 0 : Math.PI * 0.62, Math.PI * 0.38), skin);
+    rind.position.y = sd * 0.006;
+    g.add(rind);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const pip = new THREE.Mesh(new THREE.SphereGeometry(0.003, 4, 3), ps1Phong({ color: 0x3a2008, specular: 0x806040, shininess: 30 }));
+    pip.scale.set(1, 1.6, 0.8);
+    pip.position.set(Math.cos(a) * 0.009, (i % 2 ? 0.004 : -0.004), Math.sin(a) * 0.009);
+    g.add(pip);
+  }
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.016, 3), ps1Lambert({ color: 0x4a3018 }));
+  stalk.position.y = 0.036;
+  stalk.rotation.z = 0.25;
+  g.add(stalk);
+  return g;
+}
+
+/** A sapling: a thin green stem with a few leaves, out of a little mound of dark earth. */
+export function makeSapling() {
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), ps1Lambert({ color: 0x5a4028 }));
+  mound.scale.y = 0.35;
+  g.add(mound);
+  const stemMat = ps1Lambert({ color: 0x5a6a2a });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.09, 4), stemMat);
+  stem.position.y = 0.045;
+  stem.rotation.z = 0.08;
+  g.add(stem);
+  const leaf = ps1Lambert({ color: 0x62b03a, side: THREE.DoubleSide });
+  for (let i = 0; i < 5; i++) {
+    const l = new THREE.Mesh(new THREE.CircleGeometry(0.012, 5), leaf);
+    l.scale.set(1.7, 0.7, 1);
+    const a = i * 2.4;
+    l.position.set(Math.cos(a) * 0.012, 0.04 + i * 0.012, Math.sin(a) * 0.012);
+    l.rotation.set(0.6, -a, 0.4);
+    g.add(l);
+  }
   return g;
 }
 
@@ -1684,7 +1758,10 @@ export function makeAppleTree(seed = 1) {
     clump.position.set(Math.cos(a) * 0.05, (r() - 0.3) * 0.04, Math.sin(a) * 0.05);
     crown.add(clump);
   }
-  crown.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), leaves)).position.y = 0.04;
+  // (a top clump; Object3D.add returns the parent, so it's placed on its own line)
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), leaves);
+  top.position.y = 0.04;
+  crown.add(top);
   g.userData.crown = crown;
   return g;
 }

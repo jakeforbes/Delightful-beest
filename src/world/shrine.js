@@ -327,7 +327,7 @@ export class Shrine {
     let best = null;
     let bestD = Infinity;
     for (const poop of this.s.poops ?? []) {
-      if (poop.gone || poop.held || poop.planted) continue;
+      if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
       const c = poop.claimedBy;
       if (c && c !== sk && list.includes(c) && c.job === poop) continue;
       const p = poop.body.translation();
@@ -459,7 +459,7 @@ export class Shrine {
     }
     // poops lying (or dropped) by it slide in
     for (const poop of s.poops ?? []) {
-      if (poop.gone || poop.held || poop.planted) continue;
+      if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
       const p = poop.body.translation();
       if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < cfg.absorbReach) this.absorb(poop);
     }

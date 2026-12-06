@@ -2127,6 +2127,17 @@ export class Session {
       eat: (f) => {
         const kind = f.food.kind;
         const amount = f.food.amount;
+        // something big (an apple) is eaten a bite at a time: it stays where it is, smaller
+        if (f.bite?.()) {
+          belly.eat(kind, amount, false);
+          const p = f.body.translation();
+          beest.heading = Math.atan2(-(p.z - pos.z), p.x - pos.x);
+          beest.eating = { t: 0, kind, chews: 0 };
+          beest.peck = 1;
+          sfx.crunch(0.35);
+          sfx.chew(kind);
+          return;
+        }
         // what it eats is gone: drawn into its beak, shrinking, as it gulps it down
         const m = f.mesh;
         const from = m.getWorldPosition(new THREE.Vector3());
