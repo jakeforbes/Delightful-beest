@@ -2359,6 +2359,7 @@ export class Session {
           beest.curlHands(rise * 0.6);
           if (before === 0 && inDark) sfx.darkStir(0.6);
         }
+        beest.updateLurkers(dt, inDark);
         if (beest.darkness >= dark.graceSec) {
           beest.state = 'taken';
           beest.taken = {
@@ -2390,6 +2391,82 @@ export class Session {
         }
         this.scene.add(g);
         beest.hands = g;
+      },
+      /**
+       * Out of the box and near the edge of the light, hands rise out of the dark at the edge,
+       * where it's heading, reaching for it: the nearer it goes, the higher and the more of them.
+       */
+      updateLurkers: (dt, inDark) => {
+        const iw = BOX.w / 2 - BOX.wall;
+        const id = BOX.d / 2 - BOX.wall;
+        const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
+        const r = Math.hypot(pos.x, pos.z);
+        const near = outside && !inDark ? Math.max(0, Math.min(1, (r - (dark.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        const before = beest.lurk ?? 0;
+        beest.lurk = before + (near - before) * Math.min(1, dt * 3);
+        if (near > 0.3 && this.time - (beest.lurkSoundAt ?? -9) > 4) {
+          beest.lurkSoundAt = this.time;
+          sfx.darkStir(0.25 + 0.4 * near);
+        }
+        if (beest.lurk < 0.01) {
+          if (beest.lurkers) beest.lurkers.visible = false;
+          return;
+        }
+        if (!beest.lurkers) {
+          const g = new THREE.Group();
+          g.userData.hands = [];
+          // a faint violet sheen on them, so they show against the dark
+          const mat = new THREE.MeshLambertMaterial({ color: 0x0b080d, emissive: new THREE.Color(0x261630) });
+          for (let i = 0; i < 3; i++) {
+            const hand = makeShadowHand(300 + i);
+            hand.traverse((o) => o.isMesh && (o.material = mat));
+            hand.scale.setScalar(1.5);
+            g.add(hand);
+            g.userData.hands.push(hand);
+          }
+          // and the dark itself creeps in over the edge of the light toward it
+          const pool = new THREE.Mesh(
+            new THREE.CircleGeometry(0.3, 12),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }),
+          );
+          pool.rotation.x = -Math.PI / 2;
+          g.add(pool);
+          g.userData.mat = mat;
+          g.userData.pool = pool;
+          this.scene.add(g);
+          beest.lurkers = g;
+        }
+        const g = beest.lurkers;
+        g.visible = true;
+        const bearing = Math.atan2(pos.z, pos.x);
+        const pulse = 0.5 + 0.5 * Math.sin(beest.t * 4);
+        g.userData.mat.emissive.setRGB(0.1 + 0.15 * beest.lurk * pulse, 0.04 + 0.04 * beest.lurk, 0.14 + 0.2 * beest.lurk * pulse);
+        const pool = g.userData.pool;
+        const pr = Math.min(dark.lightRadius + 0.08, r + 0.2) - 0.1 * beest.lurk;
+        pool.position.set(Math.cos(bearing) * pr, 0.004, Math.sin(bearing) * pr);
+        pool.scale.setScalar(0.6 + 0.8 * beest.lurk);
+        pool.material.opacity = 0.75 * beest.lurk;
+        g.userData.hands.forEach((hand, i) => {
+          // the middle one first, the others as it gets nearer
+          const rise = Math.max(0, Math.min(1, beest.lurk * (i === 0 ? 2.2 : 1.8) - (i === 0 ? 0 : 0.35)));
+          const a = bearing + (i === 0 ? 0 : i === 1 ? -0.28 : 0.3) + Math.sin(beest.t * 0.8 + i * 2) * 0.03;
+          // just beyond it, toward the dark (and so in view wherever it is)
+          const R = Math.min(dark.lightRadius + 0.06, r + 0.1) + (i === 0 ? 0 : 0.04);
+          const hx = Math.cos(a) * R;
+          const hz = Math.sin(a) * R;
+          hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 + 0.4 * Math.sqrt(rise), hz);
+          hand.visible = rise > 0.02;
+          hand.rotation.y = -a - Math.PI / 2; // palm toward the light
+          hand.rotation.x = -(0.35 + 0.25 * rise); // leaning in, reaching
+          for (const finger of hand.userData.fingers) {
+            finger.forEach((joint, k) => {
+              // fingers flexing, beckoning
+              joint.rotation.x = 0.2 + 0.25 * k * (0.5 + 0.5 * Math.sin(beest.t * 3 + i + k)) * (0.4 + rise);
+            });
+          }
+        });
+        // and the beest feels them: it glances that way and trembles
+        if (near > 0.5) beest.startle = Math.max(beest.startle, 0.25 * near);
       },
       curlHands: (curl) => {
         for (const hand of beest.hands.userData.hands) {
@@ -2713,7 +2790,11 @@ export class Session {
 
         // --- body language
         const down = beest.state === 'weak' || beest.state === 'dead';
-        const trembling = beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : beest.state === 'weak' ? 0.5 : 0;
+        const trembling = Math.max(
+          beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : beest.state === 'weak' ? 0.5 : 0,
+          t.cold && !beest.ember && !down ? 0.22 + 0.2 * Math.max(0, Math.sin(beest.t * 0.7)) : 0, // a cold one shivers
+        );
+        if (t.cold && !beest.ember && !down && Math.random() < dt * 0.15) sfx.peep(0.35); // a thin, cold peep
         const stiff = beest.evolved?.rigid ? 1 - 0.7 * beest.evolved.rigid : 1;
         const sway = stiff * ((1 - t.balance) * 0.25 * Math.sin(beest.t * 2.7) + (1 - t.balance) * 0.08 * Math.sin(beest.t * 7.1));
         beest.squash = Math.max(0, beest.squash - dt * 5);

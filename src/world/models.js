@@ -684,6 +684,8 @@ export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
   return color;
 }
 
+const COLD_SKIN = new THREE.Color(0xc4ccd4);
+
 /** Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked, tinted by rolling. */
 export function shapeBeestSkin(mesh, t) {
   const p = mesh.userData;
@@ -691,6 +693,7 @@ export function shapeBeestSkin(mesh, t) {
     .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
     .lerp(FLUSHED_SKIN, t.mania * 0.45)
     .lerp(COOKED_SKIN, t.cooked * 0.65);
+  if (t.cold) skin.lerp(COLD_SKIN, 0.6); // never warmed: pale, grey-blue, bloodless
   rollTint(skin, t.hue, t.lightness);
   p.skin.color.copy(skin);
   p.shin.color.copy(skin).multiplyScalar(0.88);

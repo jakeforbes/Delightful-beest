@@ -54,6 +54,7 @@ export const tuning = {
     graceSec: 1.6, // time in the dark before the hands close (real time)
     retreatPerSec: 1.5, // how fast the hands sink back if it returns to the light
     snatchSec: 1.2, // the hands dragging it away
+    warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
   },
 
   lid: {
@@ -134,9 +135,9 @@ export const tuning = {
   scramble: { stillborn: 4 },
 
   hatch: {
-    baseSec: 90,
-    secPerCare: 15,
-    minSec: 60,
+    baseSec: 65, // it always hatches after about a minute, warmed or not
+    secPerCare: 5,
+    minSec: 55,
     // The hatching itself (real time, presentation):
     pauseSec: 4, // between the first little crack and the piece falling off
     tapsToOpen: 3, // taps on the holed egg to break the creature free
@@ -249,7 +250,6 @@ export const tuning = {
   },
 
   thimble: {
-    tapsToBreakSkeleton: 2, // with the thimble on, taps on a skeleton that break it (the first stuns)
     tapsToSplinter: 3, // taps on a board of the box that break it into splinters
   },
 
@@ -318,7 +318,8 @@ export const tuning = {
     grabReach: 0.12,
     yankEverySec: 2.5, // real time
     yankInjury: 0.12,
-    tapsToBreak: 3, // taps on a stunned skeleton (the first tap stuns it)
+    tapsToStun: 2, // taps that stun a skeleton (with the thimble on: half, rounded up)
+    tapsToBreak: 3, // more taps on a stunned skeleton that scatter it (with the thimble: half, rounded up)
     dragSpeed: 0.12, // two or more holding the beest drag it off this fast
     dragAwayAt: 1.6, // dragged this far from the box, it's gone
     riseChance: 0.5, // after the first, a skeleton may climb out of the ground instead of walking in

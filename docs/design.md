@@ -188,8 +188,10 @@ Taps on the egg are grouped into streaks:
 #### Hatching
 
 - Hatching time = `hatch.baseSec` − `hatch.secPerCare` × Care, but never below `hatch.minSec`.
-  The timer starts when the lid opens. This gives a range of about 60–90 seconds.
-- Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about 60 s.
+  The timer starts when the lid opens. It always hatches after about a minute (55–65 s), warmed
+  or not, unless it's overheated or tapped to pieces: warming is optional, but it shapes the
+  beest (Vigour, 5.4).
+- Ideal play: rub, roll, wait ~30 s, rub, wait ~30 s, and it hatches at about a minute.
 - From the moment hatching starts, taps and rubs no longer shape the egg (a tap streak still
   running is counted as finished).
 - **How it hatches:**
@@ -208,7 +210,7 @@ for the rest of the session, through evolution as well.
 
 | Trait | Comes from | 0 → 1 |
 |---|---|---|
-| **Vigour** | Care | Care 0: too weak to walk, dies soon after hatching (fail). Care 1: sickly, with a little cough. Care 2 or more: healthy. |
+| **Vigour** | Care | Care 0 (never warmed): **cold**: pale, grey-blue and bloodless, sickly, shivering, with thin cold peeps. Care 1: sickly, with a little cough. Care 2 or more: healthy. |
 | **Mania** | Time spent cooking, rubs beyond the good range | Calm → self-destructively manic |
 | **Wit** | Good tap streaks raise it; Scramble lowers it | No sense of self-preservation → clever |
 | **Symmetry** | Turns ≥ 1 needed; Scramble lowers it | Lopsided and malformed → well formed |
@@ -226,8 +228,9 @@ for the rest of the session, through evolution as well.
   risks poor balance.
 - **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
   unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
-- **Too weak (fail):** Care 0. The beest can't stand: it lies on its side, trembling and peeping
-  faintly, and dies after `beest.weakDieSec`.
+- **Too weak (fail):** the beest can't stand: it lies on its side, trembling and peeping
+  faintly, and dies after `beest.weakDieSec`. (The egg no longer makes one: a neglected egg
+  hatches a cold beest instead. It's still in the debug presets.)
 
 #### How traits show
 
@@ -312,6 +315,11 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   darkness, lit only by faint cold moonlight.
 - While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
   A clever beest turns back before the dark; a witless or manic one doesn't.
+- **A warning at the edge:** out of the box and within `dark.warnDist` of the edge of the light,
+  shadowy hands with a faint violet sheen rise out of the ground just beyond it, toward the
+  dark: first one, then three as it goes nearer, higher and higher, fingers flexing and
+  beckoning; the dark creeps in over the edge of the light toward it; there's a faint stir
+  out in the dark; and the beest trembles. Back toward the box, they sink away.
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
   back to the light (on its own, or nudged there with strokes) they sink away again.
 - After `dark.graceSec` in the dark the hands close and drag it away into the darkness. Its cry
@@ -412,10 +420,11 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   `skeleton.dragSpeed`. Past `skeleton.dragAwayAt` from the box it's gone: a cry off in the
   dark, then a crunch.
 - **Fighting back:**
-  - Poke one (tap) or flick it (a quick stroke) and it's stunned for `skeleton.stunSec`,
+  - It takes `skeleton.tapsToStun` taps to stun one (a poke short of that only rattles it: it
+    jolts and keeps on), or a flick (a quick stroke). Stunned for `skeleton.stunSec`, it's
     knocked back from the beest, swaying. When it comes round it sneaks away, glancing back over
     its shoulder, for `skeleton.fleeSec`, then creeps back again.
-  - Tap a stunned one until it has had `skeleton.tapsToBreak` taps, or press and hold to pick
+  - Tap a stunned one `skeleton.tapsToBreak` more times, or press and hold to pick
     one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
     flick, it's just dazed.
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
@@ -518,7 +527,7 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   (it can be lured toward the walls, or into the dark).
 - **Thimble:** a tap, or press and hold, puts it on (a small thimble shows in the top corner).
   With it on:
-  - a stunned skeleton breaks after `thimble.tapsToBreakSkeleton` taps in all (the first stuns);
+  - skeletons take half the taps, rounded up: one to stun, two more to scatter;
   - the finger can't be pricked on the broken lock (and the bleeding stops);
   - `thimble.tapsToSplinter` taps on any board of the box (a wall, standing or fallen, or the
     lid) break it into splinters, which can be nudged and picked up. A wall broken away leaves
@@ -596,9 +605,9 @@ in `src/tuning.js`.
 | `tap.veryHarmfulMin` | 7 | |
 | `tap.fatal` | 10 | |
 | `scramble.stillborn` | 4 | |
-| `hatch.baseSec` | 90 | |
-| `hatch.secPerCare` | 15 | |
-| `hatch.minSec` | 60 | |
+| `hatch.baseSec` | 65 | |
+| `hatch.secPerCare` | 5 | |
+| `hatch.minSec` | 55 | |
 | `hatch.pauseSec` | 4 | Real time; between the first crack and the hole |
 | `hatch.tapsToOpen` | 3 | |
 | `hatch.selfOpenSec` | 20 | Real time |
@@ -679,7 +688,9 @@ in `src/tuning.js`.
 | `skeleton.grabReach` | 0.12 | |
 | `skeleton.yankEverySec` | 2.5 | Real time |
 | `skeleton.yankInjury` | 0.12 | |
-| `skeleton.tapsToBreak` | 3 | |
+| `skeleton.tapsToStun` | 2 | Half, rounded up, with the thimble |
+| `skeleton.tapsToBreak` | 3 | More taps once stunned; half, rounded up, with the thimble |
+| `dark.warnDist` | 0.32 | m from the edge of the light |
 | `skeleton.dragSpeed` | 0.12 | m/s |
 | `skeleton.dragAwayAt` | 1.6 | |
 | `skeleton.riseChance` | 0.5 | |
@@ -719,7 +730,6 @@ in `src/tuning.js`.
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
 | `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
 | `bell.callSec` | 5 | Game time the beest heads for the ring |
-| `thimble.tapsToBreakSkeleton` | 2 | Counting the tap that stuns |
 | `thimble.tapsToSplinter` | 3 | Per board |
 | `candle.radius` | 0.55 | m |
 | `candle.lightIntensity` | 1.6 | |

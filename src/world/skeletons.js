@@ -114,24 +114,35 @@ export class SkeletonHorde {
     sfx.clatter(1);
     if (this.s.thimble) sfx.clink();
     sfx.buzz(12);
+    // a thimbled finger takes half the taps
+    const need = (n) => (this.s.thimble ? Math.ceil(n / 2) : n);
     if (sk.state === 'stunned') {
       sk.taps++;
       sk.stun = tuning.skeleton.stunSec;
-      // a thimbled finger breaks them sooner
-      const need = this.s.thimble ? tuning.thimble.tapsToBreakSkeleton : tuning.skeleton.tapsToBreak;
-      if (sk.taps >= need) this.breakApart(sk);
+      sk.jolt = 1;
+      if (sk.taps >= need(tuning.skeleton.tapsToBreak)) this.breakApart(sk);
       return;
     }
     if (sk.state === 'held' || sk.state === 'thrown') return;
-    this.stun(sk);
-    sk.taps = 1;
+    sk.pokes = (sk.pokes ?? 0) + 1;
+    if (sk.pokes >= need(tuning.skeleton.tapsToStun)) {
+      this.stun(sk);
+      sk.taps = 0;
+      sk.pokes = 0;
+    } else {
+      // rattled, but not down: it jolts, and keeps on
+      sk.jolt = 1;
+      sk.pokedAt = sk.t;
+      sfx.chatter();
+    }
   }
 
   flick(sk, e) {
     if (sk.state === 'held' || sk.state === 'thrown') return;
     if (sk.state !== 'stunned') {
       this.stun(sk);
-      sk.taps = Math.max(sk.taps, 1);
+      sk.taps = 0;
+      sk.pokes = 0;
     }
     // knocked back along the stroke
     if (e.prevNdc) {
@@ -352,7 +363,9 @@ export class SkeletonHorde {
 
     // body: hunched forward, hips swaying side to side as it steps
     const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0 }[mood];
-    p.body.rotation.z = -lean - 0.3 * sk.yank + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0);
+    sk.jolt = Math.max(0, (sk.jolt ?? 0) - dt * 3);
+    if (sk.pokes && sk.t - (sk.pokedAt ?? 0) > tuning.skeleton.stunSec) sk.pokes = 0; // the poke is forgotten
+    p.body.rotation.z = -lean - 0.3 * sk.yank + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
     p.body.rotation.x = (moving ? Math.sin(step) * 0.14 : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 7) * 0.25 : 0);
 
     // arms: claws held up in front while sneaking, reaching when grabbing, flapping when fleeing

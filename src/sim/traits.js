@@ -17,7 +17,7 @@ export function traitsFromEgg(sim) {
   const overTurned = Math.max(0, sim.halfTurns - tuning.turns.tooMany);
   return {
     care,
-    vigour: care === 0 ? 0.1 : care === 1 ? 0.5 : 1,
+    vigour: care === 0 ? 0.4 : care === 1 ? 0.5 : 1,
     mania: clamp(sim.cookSec * t.maniaPerCookSec + sim.overWarmRubs * t.maniaPerHotRub),
     wit: clamp(sim.wit),
     symmetry: clamp((lopsided ? t.lopsidedSymmetry : 1) - sim.scramble * t.symmetryPerScramble),
@@ -31,8 +31,10 @@ export function traitsFromEgg(sim) {
     stillborn: sim.scramble >= tuning.scramble.stillborn,
     // Heated in the egg until it smouldered (and not burned): fire won't kill it.
     fireproof: sim.peakWarmth >= tuning.warmth.smoulder,
-    weak: care === 0,
-    sickly: care === 1,
+    // never warmed: it comes out cold, pale and sickly, shivering
+    cold: care === 0,
+    weak: false, // (only from the debug preset now: the egg always hatches something that lives)
+    sickly: care <= 1,
   };
 }
 
@@ -49,6 +51,7 @@ const healthy = {
   spots: 0,
   stillborn: false,
   fireproof: false,
+  cold: false,
   weak: false,
   sickly: false,
 };
@@ -67,6 +70,7 @@ export const TRAIT_PRESETS = {
   'pale blue': { ...healthy, lightness: 1, hue: 1 },
   spotted: { ...healthy, spots: 1 },
   fireproof: { ...healthy, fireproof: true, mania: 0.5, cooked: 0.5 },
+  cold: { ...healthy, care: 0, vigour: 0.4, sickly: true, cold: true },
   'dark red': { ...healthy, lightness: -1, hue: -1 },
   stillborn: { ...healthy, symmetry: 0, stillborn: true },
 };
@@ -86,5 +90,6 @@ export function describeTraits(t) {
     'hue (red−, blue+)': f(t.hue ?? 0),
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
     ...(t.fireproof ? { fireproof: 'yes' } : {}),
+    ...(t.cold ? { cold: 'yes' } : {}),
   };
 }
