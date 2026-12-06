@@ -72,6 +72,7 @@ export const hatchling = {
       ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
       ...s.fire.meters(),
       ...s.song.meters(),
+      ...s.cherubs.meters(),
       ...(s.light.extended > 0.01 ? { 'lit space': `+${(s.light.extended * 100).toFixed(0)}%` } : {}),
       mirror: s.light.mirror ? (s.light.mirror.hiddenNow ? 'hidden in the dark' : b?.staring ? 'stared into' : 'found') : '-',
       ...([...(s.poops ?? [])].some((p) => p.darkSec > 0 || p.sprout)

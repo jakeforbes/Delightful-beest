@@ -461,6 +461,20 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   him out of the dark. He takes `skeleton.banner.tapsToStun` taps to stun and
   `skeleton.banner.tapsToBreak` more to scatter (halved with the thimble), `skeleton.banner.hp`
   of the beest's blows, more than one fall, and won't be charmed (a song only makes him reel).
+- **Cherubs** (after the beest's second evolution, 5.7): `cherub.firstAfterSec` after it, and
+  then every `cherub.everySec` (`cherub.maxAlive` at a time), a cherub flutters down out of the
+  dark: a plump, pink, curly-haired infant with small white wings and a white sash, cooing. It
+  means the beest no harm. It picks a spot in the light and hovers low over it; left alone for
+  `cherub.gardenStartSec`, the ground under it starts to turn into a little green garden (turf,
+  grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
+  garden stays.
+  - **Tap it:** the first tap startles it with a squeak: it flits off to another spot, and its
+    half-grown garden withers. `cherub.tapsToKill` taps in all kill it: it bursts into a puff of
+    white feathers and pink petals.
+  - **The beest:** a hungry one, or a fierce one (beastly, a hunter, or a second form that
+    burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
+    and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
+    (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
   heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
   itself together and stands up again.
@@ -660,7 +674,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble or candle into the box.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
@@ -785,6 +799,10 @@ in `src/tuning.js`.
 | `thimble.tapsToBreakLock` | 6 | |
 | `food.cog` | hunger 0.05, iron 0.5 | |
 | `evolve.secondAfterMeals` / `.scale2` | 6 / 1.2 | |
+| `cherub.firstAfterSec` / `.everySec` / `.maxAlive` | 25 / 50 / 1 | Game time, after the second evolution |
+| `cherub.gardenStartSec` / `.gardenSec` / `.gardenRadius` | 4 / 14 / 0.2 | |
+| `cherub.tapsToKill` / `.huntRange` / `.snapReach` | 3 / 0.7 / 0.17 | |
+| `food.cherub` | hunger 0.4, animal 0.5 | |
 | `fight.everySec` | 2.2 | Game time |
 | `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
 | `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |

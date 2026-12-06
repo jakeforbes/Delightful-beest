@@ -1309,6 +1309,116 @@ export function makeCog() {
   return g;
 }
 
+/**
+ * A cherub: a plump, pink, curly-haired infant with small white wings, a white sash across it,
+ * rosy cheeks. About a third the beest's height. Origin under it; it faces +x.
+ * userData: body (bobs), wings[2] (beat; userData.s is the side).
+ */
+export function makeCherub() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const skin = ps1Lambert({ color: 0xf0c0a8, flatShading: false });
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), skin);
+  torso.position.y = 0.05;
+  torso.scale.set(1, 1.15, 1);
+  body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), skin);
+  head.position.y = 0.1;
+  body.add(head);
+  const gold = ps1Lambert({ color: 0xe8c060 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const curl = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), gold);
+    curl.position.set(Math.cos(a) * 0.018 - 0.004, 0.115 + Math.abs(Math.sin(a)) * 0.006, Math.sin(a) * 0.018);
+    body.add(curl);
+  }
+  const dark = ps1Basic({ color: 0x2a1a10 });
+  const rosy = ps1Basic({ color: 0xe88a90 });
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.003, 4, 3), dark);
+    eye.position.set(0.022, 0.104, s * 0.009);
+    body.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.005, 4, 3), rosy);
+    cheek.position.set(0.02, 0.095, s * 0.014);
+    cheek.scale.set(0.5, 0.7, 1);
+    body.add(cheek);
+    // stubby arms and legs
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.02, 2, 4), skin);
+    arm.position.set(0.012, 0.06, s * 0.03);
+    arm.rotation.x = s * 0.5;
+    body.add(arm);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.018, 2, 4), skin);
+    leg.position.set(0.006, 0.018, s * 0.012);
+    leg.rotation.z = 0.4;
+    body.add(leg);
+  }
+  // a white sash, over one shoulder and round the middle
+  const cloth = ps1Lambert({ color: 0xf4f0e8, side: THREE.DoubleSide });
+  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.007, 4, 10), cloth);
+  sash.position.y = 0.045;
+  sash.rotation.x = Math.PI / 2;
+  sash.scale.set(1, 1, 1.3);
+  body.add(sash);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 4, 10), cloth);
+  strap.position.y = 0.06;
+  strap.rotation.set(0, 0, 0.7);
+  body.add(strap);
+  // small white wings
+  const feather = ps1Lambert({ color: 0xffffff, side: THREE.DoubleSide });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Group();
+    wing.position.set(-0.02, 0.075, s * 0.012);
+    body.add(wing);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.quadraticCurveTo(-0.02, 0.04, -0.05, 0.035);
+    shape.lineTo(-0.04, 0.02);
+    shape.lineTo(-0.045, 0.008);
+    shape.lineTo(-0.03, 0.0);
+    shape.lineTo(0, 0);
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(shape), feather);
+    w.rotation.y = s * Math.PI / 2;
+    wing.add(w);
+    wing.userData.s = s;
+    wings.push(wing);
+  }
+  g.userData = { body, wings };
+  return g;
+}
+
+/** A little patch of garden: green turf, blades of grass, a few flowers. Lying flat, origin at its centre. */
+export function makeGarden(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const turf = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), ps1Lambert({ color: 0x4a7a2a }));
+  turf.rotation.x = -Math.PI / 2;
+  g.add(turf);
+  const grass = ps1Lambert({ color: 0x6a9a3a });
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 0.18;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.03 + r() * 0.025, 3), grass);
+    blade.position.set(Math.cos(a) * d, 0.015, Math.sin(a) * d);
+    blade.rotation.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
+    g.add(blade);
+  }
+  const petals = [0xf0e8f8, 0xf8d040, 0xe07080, 0xa0a0f0];
+  for (let i = 0; i < 7; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 0.16;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.04, 3), grass);
+    stem.position.set(Math.cos(a) * d, 0.02, Math.sin(a) * d);
+    g.add(stem);
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 3), ps1Basic({ color: petals[i % petals.length] }));
+    bloom.position.set(Math.cos(a) * d, 0.042, Math.sin(a) * d);
+    bloom.scale.set(1, 0.5, 1);
+    g.add(bloom);
+  }
+  return g;
+}
+
 /** One loose bone from a broken skeleton. Origin at its middle, lying along x. */
 export function makeLooseBone(seed = 1) {
   const r = rng(seed);

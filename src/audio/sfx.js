@@ -1138,6 +1138,30 @@ export function flameBreath() {
   crackle(1, 0.2);
 }
 
+/** A cherub's coo: a soft, sweet, rising-and-falling little voice. sad: a falling one. */
+export function coo(sad = false) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const f = 1500 + Math.random() * 200;
+  tone(t, 0.25, { freq: sad ? f * 1.2 : f, endFreq: sad ? f * 0.6 : f * 1.25, gain: 0.07, attack: 0.04 });
+  if (!sad) tone(t + 0.22, 0.2, { freq: f * 1.25, endFreq: f, gain: 0.05, attack: 0.03 });
+}
+
+/** A startled little squeak. */
+export function squeak() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.08, { freq: 2200, endFreq: 3200, type: 'triangle', gain: 0.1 });
+}
+
+/** A soft pop, a puff of feathers. */
+export function featherPop() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.05, { freq: 500, endFreq: 1400, gain: 0.25 });
+  noise(t, 0.15, { type: 'lowpass', freq: 1500, gain: 0.2 });
+}
+
 /** A small, relieved sigh after. */
 export function sigh() {
   if (!ready()) return;

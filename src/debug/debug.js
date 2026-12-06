@@ -50,6 +50,7 @@ export class Debug {
           </select>
           <button data-evolve2>evolve again</button>
           <button data-banner>bannerman</button>
+          <button data-cherub>cherub</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -84,6 +85,7 @@ export class Debug {
     root.querySelector('[data-evolve-now]').addEventListener('click', () => game.session?.debugEvolve(evoSel.value));
     const pathSel = root.querySelector('[data-path]');
     root.querySelector('[data-evolve2]').addEventListener('click', () => game.session?.debugEvolve2(pathSel.value));
+    root.querySelector('[data-cherub]').addEventListener('click', () => game.session?.cherubs.spawn());
     root.querySelector('[data-banner]').addEventListener('click', () => {
       const h = game.session?.horde;
       if (h && !h.bannerman) h.spawn('walk', null, 'banner');

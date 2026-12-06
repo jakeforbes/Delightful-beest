@@ -56,6 +56,7 @@ import { LitSpace } from './light.js';
 import { tendPoop } from './mushrooms.js';
 import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
+import { Cherubs } from './cherubs.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -144,6 +145,7 @@ export class Session {
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
     this.song = new BellSong(this);
+    this.cherubs = new Cherubs(this);
     if (preset !== 'start') this.light.placeMirror(); // out in the dark, for a candle to find
   }
 
@@ -2796,7 +2798,30 @@ export class Session {
             }
           }
           // a hunter stalks flies, leaps and snaps them out of the air
-          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this)] : [];
+          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys] : [];
+          // a hungry or fierce beest goes after a cherub (a hunter does anyway, below)
+          const fierce = beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights);
+          if (!beest.evolved?.hunts && (belly.hungry || fierce) && !beest.hop) {
+            const m = beest.mouth();
+            let ch = null;
+            let best = tuning.cherub.huntRange;
+            for (const c of this.cherubs.preys) {
+              const d = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z);
+              if (d < best) {
+                best = d;
+                ch = c;
+              }
+            }
+            if (ch && ch.pos.distanceTo(m) < tuning.cherub.snapReach) {
+              beest.peck = 1;
+              beest.snapJaw = 1;
+              ch.kill();
+            } else if (ch && beest.hopIn <= 0.6) {
+              const dir = new THREE.Vector3(ch.pos.x - pos.x, 0, ch.pos.z - pos.z);
+              beest.startHop(pos.clone().add(dir.clampLength(0, Math.max(0, dir.length() - 0.08)).clampLength(0, 0.2)), 1.2, false);
+              beest.hopIn = 0.7;
+            }
+          }
           if (beest.evolved?.tongue && !beest.hop) {
             // a froggish beest: its sticky tongue shoots out at a fly (or a dead one lying
             // about, if it's hungry), and reels it in
@@ -2849,7 +2874,7 @@ export class Session {
               beest.peck = 1;
               beest.snapJaw = 1;
               const dead = prey.kill ? prey.kill() : this.killFly(prey);
-              if (belly.wantsFood) beest.eat(dead);
+              if (dead && belly.wantsFood) beest.eat(dead);
             } else if (prey && beest.hopIn <= 0.6) {
               // a leap at it: no walking when hunting
               const to = new THREE.Vector3(prey.pos.x, 0, prey.pos.z);
@@ -3661,6 +3686,7 @@ export class Session {
     this.fire.update(realDt, dt);
     this.light.update(realDt, dt);
     this.song.update();
+    this.cherubs.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

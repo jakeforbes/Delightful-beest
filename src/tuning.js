@@ -190,7 +190,8 @@ export const tuning = {
     bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     mushroom: { hunger: 0.25, plant: 0.3 },
-    cog: { hunger: 0.05, iron: 0.5 }, // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
+    cog: { hunger: 0.05, iron: 0.5 },
+    cherub: { hunger: 0.4, animal: 0.5 }, // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
@@ -267,6 +268,22 @@ export const tuning = {
     nextSec: 2.5, // before the next pattern (or another try)
     retrySec: 20, // after giving up, or three wrong answers in a row
     failsBeforeRest: 3,
+  },
+
+  cherub: {
+    // After the second evolution, cherubs. Game time, but for flight.
+    firstAfterSec: 25, // after the second evolution
+    everySec: 50,
+    maxAlive: 1,
+    size: 1.6, // its model's scale
+    flySpeed: 0.5, // m/s (real time)
+    tendHeight: 0.13, // m above the ground it hovers while tending its spot
+    gardenStartSec: 4, // left alone this long over its spot, the ground starts to green
+    gardenSec: 14, // and the garden is grown in this long; then it flies away
+    gardenRadius: 0.2, // m
+    tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
+    huntRange: 0.7, // a hungry or fierce beest goes after one this near
+    snapReach: 0.17, // and snaps it up this near its beak
   },
 
   fight: {
