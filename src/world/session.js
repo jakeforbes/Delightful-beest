@@ -1492,7 +1492,7 @@ export class Session {
         fly.state = 'scared';
         fly.timer = tuning.flies.scaredSec;
         const away = fly.pos.clone().sub(new THREE.Vector3(0, fly.pos.y, 0)).setY(0).normalize();
-        fly.vel.copy(away.multiplyScalar(1.6)).setY(0.6);
+        fly.vel.copy(away.multiplyScalar(tuning.flies.maxSpeed)).setY(0.5);
         sfx.zip();
       },
     };
@@ -1534,6 +1534,7 @@ export class Session {
     this.pickables.push(fly.target);
     this.synced.push({ body, object: fly.mesh });
     this.foods.add(dead);
+    return dead;
   }
 
   updateFlies(dt, gameDt) {
@@ -1564,13 +1565,13 @@ export class Session {
           goal = fly.pos.clone().add(new THREE.Vector3(0, 0.2, -1));
           if (fly.pos.length() > 4) fly.gone = true;
         }
-        const steer = goal.sub(fly.pos).multiplyScalar(6);
-        fly.vel.lerp(steer, Math.min(1, dt * 4));
+        const steer = goal.sub(fly.pos).multiplyScalar(cfg.steer);
+        fly.vel.lerp(steer, Math.min(1, dt * 3));
       }
       // jittery flight
-      fly.vel.x += (Math.random() - 0.5) * 3 * dt * 10;
-      fly.vel.z += (Math.random() - 0.5) * 3 * dt * 10;
-      fly.vel.clampLength(0, 2.2);
+      fly.vel.x += (Math.random() - 0.5) * cfg.jitter * dt * 10;
+      fly.vel.z += (Math.random() - 0.5) * cfg.jitter * dt * 10;
+      fly.vel.clampLength(0, cfg.maxSpeed);
       fly.pos.addScaledVector(fly.vel, dt);
       fly.pos.y = Math.max(this.groundHeight(fly.pos.x, fly.pos.z) + 0.02, fly.pos.y);
       fly.mesh.position.copy(fly.pos);
@@ -1590,7 +1591,7 @@ export class Session {
       this.pickables = this.pickables.filter((x) => x !== fly.target);
     }
     this.flies = flies.filter((f) => !f.gone);
-    sfx.setFlyBuzz(this.flies.length);
+    sfx.setFlyBuzz(this.flies.length, cfg.buzzVolume, cfg.buzzMax);
   }
 
   /** Apply recent nudges to loose bodies (called each frame). */
@@ -1988,10 +1989,21 @@ export class Session {
         if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
       },
       /** Hop toward `to`. A witless beest doesn't notice the walls. */
-      startHop: (to, height = 1) => {
+      startHop: (to, height = 1, mayWalk = true) => {
         const clamped = clampTo(to);
         const hitWall = clamped.distanceTo(to) > 0.01;
-        beest.hop = { from: pos.clone(), to: clamped, t: 0, height, bonk: hitWall };
+        // a healthy evolved beest walks; otherwise it hops, with a little crouch first
+        const walk = mayWalk && beest.evolved?.walks && height <= 1;
+        const dist = clamped.distanceTo(pos);
+        beest.hop = {
+          from: pos.clone(),
+          to: clamped,
+          t: walk || height < 1 ? 0 : -0.3, // below 0: winding up for the jump (not when startled)
+          height,
+          bonk: hitWall,
+          walk,
+          dur: walk ? Math.max(0.3, dist / tuning.evolve.walkSpeed) : cfg.hopSec,
+        };
         beest.heading = Math.atan2(-(to.z - pos.z), to.x - pos.x);
       },
       chooseHop: () => {
@@ -2020,8 +2032,8 @@ export class Session {
       land: () => {
         const hop = beest.hop;
         beest.hop = null;
-        beest.squash = 1;
-        sfx.rustle(0.35);
+        beest.squash = hop.walk ? 0.2 : 1;
+        sfx.rustle(hop.walk ? 0.15 : 0.35);
         // landed in a runny mess?
         for (const p of this.poops ?? []) {
           if (p.gone || !(p.runny || p.squished)) continue;
@@ -2223,6 +2235,43 @@ export class Session {
             beest.peck = 1;
             sfx.bonk(0.5);
           }
+          // an evolved singer lifts its head now and then and warbles
+          if (beest.evolved?.sings && beest.singing <= 0) {
+            beest.songIn = (beest.songIn ?? 4) - dt;
+            if (beest.songIn <= 0) {
+              const r = tuning.evolve.songEverySec;
+              beest.songIn = r[0] + Math.random() * (r[1] - r[0]);
+              beest.singing = sfx.warble(beest.evolved.bloom) ?? 1.2;
+              beest.lookAt = beest.singing;
+            }
+          }
+          // a hunter stalks flies, leaps and snaps them out of the air
+          if (beest.evolved?.hunts && !beest.hop && this.flies?.length) {
+            const m = beest.mouth();
+            let prey = null;
+            let best = tuning.evolve.huntRange;
+            for (const f of this.flies) {
+              if (f.state === 'dead') continue;
+              const d = f.pos.distanceTo(m);
+              if (d < best) {
+                best = d;
+                prey = f;
+              }
+            }
+            if (prey && best < tuning.evolve.snapReach) {
+              sfx.snap();
+              beest.peck = 1;
+              beest.snapJaw = 1;
+              const dead = this.killFly(prey);
+              if (belly.wantsFood) beest.eat(dead);
+            } else if (prey && beest.hopIn <= 0.6) {
+              // a leap at it: no walking when hunting
+              const to = new THREE.Vector3(prey.pos.x, 0, prey.pos.z);
+              const dir = to.sub(pos).setY(0);
+              beest.startHop(pos.clone().add(dir.clampLength(0, 0.2)), 1.3, false);
+              beest.hopIn = 0.8;
+            }
+          }
           beest.hopIn -= dt;
           if (beest.hopIn <= 0 && beest.pecks <= 0) {
             beest.hopIn = rand(cfg.hopEverySec) / pace;
@@ -2258,11 +2307,16 @@ export class Session {
         let lift = 0;
         if (beest.hop) {
           const hop = beest.hop;
-          hop.t += (dt / cfg.hopSec) * (0.8 + 0.4 * pace);
-          const k = Math.min(1, hop.t);
+          hop.t += hop.walk ? dt / hop.dur : (dt / hop.dur) * (0.8 + 0.4 * pace);
+          const k = Math.max(0, Math.min(1, hop.t));
           pos.lerpVectors(hop.from, hop.to, k);
-          lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour) * (beest.evolved?.rigid ? 1 - 0.5 * beest.evolved.rigid : 1);
-          if (k >= 1) beest.land();
+          if (hop.walk) {
+            beest.stride = (beest.stride ?? 0) + dt * 14;
+            lift = 0.006 * Math.abs(Math.sin(beest.stride)); // a bob with each step
+          } else {
+            lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour) * (beest.evolved?.rigid ? 1 - 0.5 * beest.evolved.rigid : 1);
+          }
+          if (hop.t >= 1) beest.land();
         }
         pos.y = this.groundHeight(pos.x, pos.z);
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
@@ -2289,7 +2343,10 @@ export class Session {
         const chewing = beest.eating ? Math.abs(Math.sin(beest.eating.t * 12)) : 0;
         beest.lick = Math.max(0, beest.lick - dt * 2);
         const licking = beest.lick > 0 ? Math.abs(Math.sin(beest.lick * 14)) : 0;
-        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper + 0.5 * licking);
+        beest.singing = Math.max(0, (beest.singing ?? 0) - dt);
+        beest.snapJaw = Math.max(0, (beest.snapJaw ?? 0) - dt * 5);
+        const singingJaw = beest.singing > 0 ? 0.25 + 0.25 * Math.abs(Math.sin(beest.t * 22)) : 0;
+        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper + 0.5 * licking + singingJaw + 0.6 * Math.sin(Math.PI * beest.snapJaw));
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
@@ -2330,10 +2387,26 @@ export class Session {
         }
         parts.body.position.y = 0.1 - 0.03 * Math.sin(Math.PI * beest.squat);
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
+        const hop = beest.hop;
         parts.legs.forEach((leg, i) => {
           const kick = beest.state === 'fallen' ? Math.sin(beest.t * 18 + i * 2) * 0.6 : 0;
-          leg.rotation.z = beest.hop ? -0.5 : Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
+          let a = Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
+          let bend = 0;
+          if (hop?.walk) {
+            a = 0.55 * Math.sin(beest.stride + i * Math.PI); // a proper stride, legs alternating
+            bend = 0.12 * Math.max(0, Math.sin(beest.stride + i * Math.PI + Math.PI / 2));
+          } else if (hop) {
+            if (hop.t < 0) {
+              bend = 0.35 * ((hop.t + 0.3) / 0.3); // crouching to spring
+            } else {
+              const k = Math.min(1, hop.t);
+              a = k < 0.5 ? -0.7 * (k / 0.5) : -0.7 + 1.1 * ((k - 0.5) / 0.5); // kick back, then reach forward
+            }
+          }
+          leg.rotation.z = a;
+          leg.position.y = 0.07 - 0.02 * bend;
         });
+        if (hop && hop.t < 0) beest.squash = Math.max(beest.squash, 0.6 * ((hop.t + 0.3) / 0.3)); // wind-up
 
         // eyes: blink; half shut while rubbed, wide when startled or manic; shut when dead
         beest.blinkIn -= dt;

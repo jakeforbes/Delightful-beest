@@ -56,6 +56,11 @@ export function ps1Lambert(params) {
   return ps1ify(new THREE.MeshLambertMaterial({ flatShading: true, ...params }));
 }
 
+/** A shiny material with PS1 treatment, for metal and wet things. */
+export function ps1Phong(params) {
+  return ps1ify(new THREE.MeshPhongMaterial({ flatShading: true, ...params }));
+}
+
 /** An unlit material with PS1 treatment. */
 export function ps1Basic(params) {
   return ps1ify(new THREE.MeshBasicMaterial(params));
@@ -73,6 +78,8 @@ const postFragment = /* glsl */ `
   uniform sampler2D tScene;
   uniform float uLevels;
   uniform float uFade;
+  uniform float uContrast;
+  uniform float uSaturation;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -88,7 +95,11 @@ const postFragment = /* glsl */ `
   }
 
   void main() {
-    vec3 c = toSRGB(texture2D(tScene, vUv).rgb) * uFade;
+    vec3 c = toSRGB(texture2D(tScene, vUv).rgb);
+    // a little more punch: contrast round the mid-tones, and saturation
+    c = (c - 0.45) * uContrast + 0.45;
+    float grey = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(grey), c, uSaturation) * uFade;
     float d = bayer4(gl_FragCoord.xy) - 0.5;
     c += d / (uLevels - 1.0);
     c = floor(c * (uLevels - 1.0) + 0.5) / (uLevels - 1.0);
@@ -116,6 +127,8 @@ export class PS1Renderer {
         tScene: { value: this.target.texture },
         uLevels: { value: tuning.render.colorLevels },
         uFade: { value: 1 },
+        uContrast: { value: tuning.render.contrast },
+        uSaturation: { value: tuning.render.saturation },
       },
       vertexShader: postVertex,
       fragmentShader: postFragment,

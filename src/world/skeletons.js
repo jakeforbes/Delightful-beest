@@ -190,25 +190,39 @@ export class SkeletonHorde {
   updateOne(sk, dt, beestOk) {
     const cfg = tuning.skeleton;
     const b = this.s.beest;
-    const p = sk.parts;
     sk.t += dt;
     sk.phase += dt;
-    let walking = false;
-    let reach = 0;
+    let speed = 0; // how fast it's moving this frame (drives the gait)
+    let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle
 
     if (sk.state === 'rising') {
       const k = Math.min(1, sk.t / 1.6);
       sk.pos.y = this.s.groundHeight(sk.pos.x, sk.pos.z) - 0.42 * (1 - k);
       if (Math.random() < dt * 3) sfx.rustle(0.4);
-      if (k >= 1) sk.state = 'walk';
+      mood = 'pause'; // peering about as it comes up
+      if (k >= 1) {
+        sk.state = 'walk';
+        sk.move = 'pause';
+        sk.moveT = 0.8;
+      }
     } else if (sk.state === 'walk') {
+      // Sneaking: a short creep, then a pause to look around, then another creep.
+      sk.moveT = (sk.moveT ?? 0) - dt;
+      if (sk.moveT <= 0) {
+        sk.move = sk.move === 'creep' ? 'pause' : 'creep';
+        sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
+        if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
+      }
       if (beestOk) {
         const to = b.pos.clone().sub(sk.pos).setY(0);
         const d = to.length();
-        sk.heading = Math.atan2(-to.z, to.x);
+        const close = d < 0.35; // close in, it stops pausing and goes for it
         if (d > cfg.grabReach) {
-          sk.pos.addScaledVector(to.normalize(), Math.min(d, cfg.walkSpeed * dt));
-          walking = true;
+          if (sk.move === 'creep' || close) {
+            sk.heading = Math.atan2(-to.z, to.x);
+            speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
+            sk.pos.addScaledVector(to.normalize(), Math.min(d, speed * dt));
+          } else mood = 'pause';
         } else if (!b.grabbedBy.has(sk)) {
           sk.state = 'grab';
           sk.grabbing = true;
@@ -218,15 +232,33 @@ export class SkeletonHorde {
           sfx.squawk(1);
         }
       } else {
-        // nothing to go after: wander back into the dark
+        // nothing to go after: slink back into the dark
         const out = sk.pos.clone().setY(0).normalize();
-        sk.pos.addScaledVector(out, cfg.walkSpeed * dt);
+        speed = cfg.walkSpeed;
+        sk.pos.addScaledVector(out, speed * dt);
         sk.heading = Math.atan2(-out.z, out.x);
-        walking = true;
         if (sk.pos.length() > 2.4) return this.remove(sk);
       }
       sk.pos.y += (this.footHeight(sk.pos.x, sk.pos.z) - sk.pos.y) * Math.min(1, dt * 6);
+    } else if (sk.state === 'flee') {
+      // poked: it sneaks off, glancing back, then comes creeping back again
+      sk.flee -= dt;
+      const from = beestOk ? b.pos : new THREE.Vector3();
+      const away = sk.pos.clone().sub(from).setY(0);
+      if (away.length() < 0.01) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+      away.normalize();
+      speed = cfg.walkSpeed * cfg.fleeSpeed;
+      sk.pos.addScaledVector(away, speed * dt);
+      sk.heading = Math.atan2(-away.z, away.x);
+      sk.pos.y += (this.footHeight(sk.pos.x, sk.pos.z) - sk.pos.y) * Math.min(1, dt * 6);
+      mood = 'flee';
+      if (sk.flee <= 0) {
+        sk.state = 'walk';
+        sk.move = 'pause';
+        sk.moveT = 1;
+      }
     } else if (sk.state === 'grab') {
+      mood = 'grab';
       if (!beestOk) {
         this.release(sk);
         sk.state = 'walk';
@@ -236,23 +268,29 @@ export class SkeletonHorde {
         sk.pos.copy(b.pos).add(side);
         sk.pos.y = this.s.groundHeight(sk.pos.x, sk.pos.z);
         sk.heading = Math.atan2(-(b.pos.z - sk.pos.z), b.pos.x - sk.pos.x);
-        reach = 1;
         sk.yankIn -= dt;
         if (sk.yankIn <= 0) {
           sk.yankIn = cfg.yankEverySec * (0.7 + Math.random() * 0.6);
+          sk.yank = 1;
           b.yanked(sk);
           sfx.clatter(0.7);
         }
       }
     } else if (sk.state === 'stunned') {
+      mood = 'stunned';
       sk.stun -= dt;
       if (sk.stun <= 0) {
-        sk.state = 'walk';
+        // come to its senses and slink off
+        sk.state = 'flee';
+        sk.flee = cfg.fleeSec[0] + Math.random() * (cfg.fleeSec[1] - cfg.fleeSec[0]);
         sk.taps = 0;
+        sfx.chatter();
       }
     } else if (sk.state === 'held') {
+      mood = 'dangle';
       sk.pos.lerp(sk.held.target, Math.min(1, dt * 12));
     } else if (sk.state === 'thrown') {
+      mood = 'dangle';
       sk.vel.y -= 9.8 * dt;
       sk.pos.addScaledVector(sk.vel, dt);
       const floor = this.footHeight(sk.pos.x, sk.pos.z);
@@ -262,31 +300,96 @@ export class SkeletonHorde {
       }
       if (sk.pos.length() > 3) return this.remove(sk);
     }
+    if (sk.state === 'walk' && speed === 0 && mood === 'creep') mood = 'pause';
+    this.pose(sk, dt, speed, mood);
+  }
 
-    // ---- pose
+  /**
+   * A cartoon pose: knees always bent, a low crouch, a bouncing tiptoe gait, claws held
+   * up in front; it peers about when it pauses and looks back over its shoulder when it
+   * runs off.
+   */
+  pose(sk, dt, speed, mood) {
+    const p = sk.parts;
     const m = sk.mesh;
+    sk.step = (sk.step ?? 0) + dt * speed * 55; // stride rate follows speed
+    const step = sk.step;
+    const moving = speed > 0;
+    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0 }[mood];
+    sk.crouch = (sk.crouch ?? crouch) + (crouch - (sk.crouch ?? crouch)) * Math.min(1, dt * 6);
+    const c = sk.crouch;
+    sk.yank = Math.max(0, (sk.yank ?? 0) - dt * 3);
+
+    // legs: thighs forward, shins back; high, careful tiptoe steps while moving
+    const L = 0.1;
+    let deepest = 0;
+    for (let i = 0; i < 2; i++) {
+      const ph = step + i * Math.PI;
+      const swing = moving ? 0.45 * Math.sin(ph) : 0;
+      const lift = moving ? 0.7 * Math.max(0, Math.sin(ph + Math.PI / 2)) : 0;
+      let hip = 0.55 * c + swing;
+      let knee = -(1.15 * c + lift);
+      if (mood === 'dangle') {
+        hip = Math.sin(sk.phase * 12 + i * 2) * 0.6;
+        knee = -0.3 - 0.3 * Math.abs(Math.sin(sk.phase * 10 + i));
+      }
+      p.hips[i].rotation.z = hip;
+      p.knees[i].rotation.z = knee;
+      deepest = Math.max(deepest, L * Math.cos(hip) + L * Math.cos(hip + knee));
+    }
+    // sit the feet on the ground, with a springy bounce on each step
+    const bounce = moving ? 0.012 * Math.abs(Math.sin(step)) : 0;
     m.position.copy(sk.pos);
+    if (mood !== 'dangle') m.position.y += deepest - 0.2 + bounce;
+
+    // facing
     let turn = sk.heading - m.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    m.rotation.y += turn * Math.min(1, dt * 6);
-    const gait = walking ? Math.sin(sk.phase * 7) : 0;
-    p.hips[0].rotation.z = 0.5 * gait;
-    p.hips[1].rotation.z = -0.5 * gait;
-    p.knees[0].rotation.z = -0.4 * Math.max(0, -gait);
-    p.knees[1].rotation.z = -0.4 * Math.max(0, gait);
-    const dangling = sk.state === 'held' || sk.state === 'thrown';
-    const stunned = sk.state === 'stunned';
-    for (const [i, sh] of p.shoulders.entries()) {
-      // arms reach out for the beest, flail when held, hang when stunned
-      const flail = dangling ? Math.sin(sk.phase * 14 + i * 2) * 0.8 : 0;
-      sh.rotation.z = stunned ? -0.1 : 1.3 * (walking ? 0.8 : 0) + 1.5 * reach + flail;
-      p.elbows[i].rotation.z = stunned ? 0 : 0.3 + 0.3 * Math.sin(sk.phase * 5 + i);
+    m.rotation.y += turn * Math.min(1, dt * (mood === 'flee' ? 10 : 5));
+
+    // body: hunched forward, hips swaying side to side as it steps
+    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0 }[mood];
+    p.body.rotation.z = -lean - 0.3 * sk.yank + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0);
+    p.body.rotation.x = (moving ? Math.sin(step) * 0.14 : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 7) * 0.25 : 0);
+
+    // arms: claws held up in front while sneaking, reaching when grabbing, flapping when fleeing
+    for (let i = 0; i < 2; i++) {
+      const sh = p.shoulders[i];
+      const el = p.elbows[i];
+      const wiggle = Math.sin(sk.phase * 8 + i * 1.7);
+      if (mood === 'creep' || mood === 'pause') {
+        sh.rotation.z = 1.0 + 0.1 * wiggle + (moving ? 0.15 * Math.sin(step + i * Math.PI) : 0);
+        el.rotation.z = 1.5 + 0.15 * wiggle; // forearms up, fingers dangling: sneaky claws
+      } else if (mood === 'flee') {
+        sh.rotation.z = -0.7 + 0.6 * Math.sin(step * 1.2 + i * Math.PI);
+        el.rotation.z = 0.9;
+      } else if (mood === 'grab') {
+        sh.rotation.z = 1.5 - 0.6 * sk.yank;
+        el.rotation.z = 0.3 + 0.2 * wiggle;
+      } else if (mood === 'stunned') {
+        sh.rotation.z = -0.15 + 0.2 * wiggle;
+        el.rotation.z = 0.1;
+      } else {
+        sh.rotation.z = Math.sin(sk.phase * 14 + i * 2) * 1.2;
+        el.rotation.z = 0.5;
+      }
     }
-    p.body.rotation.z = stunned ? Math.sin(sk.phase * 9) * 0.25 - 0.3 : walking ? 0.15 + gait * 0.05 : 0.25 * reach;
-    p.body.rotation.x = stunned ? Math.sin(sk.phase * 7) * 0.2 : 0;
-    p.jaw.rotation.z = -(0.2 + 0.2 * Math.abs(Math.sin(sk.phase * (reach ? 18 : 6))));
-    p.skull.rotation.z = stunned ? -0.5 : 0;
-    if (walking && Math.random() < dt * 2.5) sfx.clatter(0.25);
+
+    // head: peering about when paused, glancing back when fleeing
+    let look = 0;
+    if (mood === 'pause') look = Math.sin(sk.phase * 2.4) * 0.9 + (Math.sin(sk.phase * 0.7) > 0.8 ? 0.6 : 0);
+    else if (mood === 'flee') look = (sk.id % 2 ? 1 : -1) * (2.2 + 0.3 * Math.sin(sk.phase * 3));
+    else if (mood === 'creep') look = Math.sin(sk.phase * 1.3) * 0.3;
+    p.skull.rotation.y += (look - p.skull.rotation.y) * Math.min(1, dt * 8);
+    p.skull.rotation.z = mood === 'stunned' ? -0.5 : mood === 'pause' ? 0.15 : 0;
+    p.jaw.rotation.z = -(0.15 + 0.2 * Math.abs(Math.sin(sk.phase * (mood === 'grab' ? 18 : mood === 'flee' ? 12 : 5))));
+
+    // soft tiptoe clicks on each footfall
+    const foot = Math.floor(step / Math.PI);
+    if (moving && foot !== sk.lastFoot) {
+      sk.lastFoot = foot;
+      if (Math.random() < 0.6) sfx.clatter(mood === 'flee' ? 0.35 : 0.15);
+    }
   }
 
   /** Two or more holding it: they drag the beest away into the dark. */

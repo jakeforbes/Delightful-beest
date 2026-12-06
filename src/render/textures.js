@@ -45,7 +45,7 @@ function cached(key, make) {
   return cache.get(key);
 }
 
-/** Dark umber planks with grain and knots. */
+/** Warm oak planks with dark grain, knots and near-black gaps between the boards. */
 export const woodTexture = () =>
   cached('wood', () =>
     canvasTexture(64, (g, n) => {
@@ -53,24 +53,24 @@ export const woodTexture = () =>
       const planks = 4;
       const pw = n / planks;
       for (let p = 0; p < planks; p++) {
-        const base = [74 + r() * 18, 46 + r() * 10, 26 + r() * 8];
+        const base = [128 + r() * 30, 80 + r() * 16, 42 + r() * 10];
         g.fillStyle = `rgb(${base.map(Math.round).join(',')})`;
         g.fillRect(0, p * pw, n, pw);
         for (let k = 0; k < 9; k++) {
           const y = p * pw + 1 + r() * (pw - 2);
-          g.fillStyle = r() > 0.5 ? '#3a2414' : '#7d5a34';
+          g.fillStyle = r() > 0.55 ? '#4a2a12' : '#b88a54';
           g.fillRect(0, Math.floor(y), n, 1);
         }
-        g.fillStyle = '#1b0f07';
+        g.fillStyle = '#120804'; // the gap between boards
         g.fillRect(0, p * pw, n, 1);
         if (r() > 0.4) {
-          g.fillStyle = '#2a170a';
+          g.fillStyle = '#3a1e0a';
           g.beginPath();
           g.ellipse(r() * n, p * pw + pw / 2, 3, 2, 0, 0, Math.PI * 2);
           g.fill();
         }
       }
-      speckle(g, n, r, 120, ['#24150b', '#8a6a44', '#4a2e18'], 1, 1);
+      speckle(g, n, r, 120, ['#2e1a0c', '#c09060', '#5a361a'], 1, 1);
     }),
   );
 
@@ -88,15 +88,16 @@ export const innerWoodTexture = () =>
     }),
   );
 
-/** Rusty iron. */
+/** Wrought iron: cold blue-grey, hammered and mottled, rusted only in a few deep pits. */
 export const rustTexture = () =>
   cached('rust', () =>
     canvasTexture(32, (g, n) => {
       const r = rng(3);
-      g.fillStyle = '#3b3430';
+      g.fillStyle = '#30353c';
       g.fillRect(0, 0, n, n);
-      speckle(g, n, r, 90, ['#7a3a16', '#9c5420', '#5b2a12', '#2a2420'], 1, 4);
-      speckle(g, n, r, 30, ['#b8743a', '#6d6560'], 1, 1);
+      speckle(g, n, r, 70, ['#232629', '#424952', '#3a4048'], 1, 4); // hammer marks
+      speckle(g, n, r, 18, ['#6e3818', '#8a4a1e', '#4a2410'], 1, 3); // a few rust pits
+      speckle(g, n, r, 24, ['#8a949e', '#a4acb4'], 1, 1); // bright worn spots
     }),
   );
 

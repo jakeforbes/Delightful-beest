@@ -2,7 +2,7 @@
 // Sizes are in metres-ish world units. The box sits on the ground at the origin.
 
 import * as THREE from 'three';
-import { ps1Lambert, ps1Basic } from '../render/ps1.js';
+import { ps1Lambert, ps1Basic, ps1Phong } from '../render/ps1.js';
 import {
   woodTexture,
   innerWoodTexture,
@@ -34,7 +34,7 @@ function materials() {
   if (mat.wood) return mat;
   mat.wood = ps1Lambert({ map: woodTexture() });
   mat.inner = ps1Lambert({ map: innerWoodTexture() });
-  mat.rust = ps1Lambert({ map: rustTexture() });
+  mat.rust = ps1Phong({ map: rustTexture(), specular: 0x4a545e, shininess: 22 }); // iron, with a cold glint
   mat.egg = ps1Lambert({ map: eggTexture(), flatShading: false, emissive: new THREE.Color(0x000000) });
   mat.straw = ps1Lambert({ map: strawTexture(), side: THREE.DoubleSide });
   mat.strand = ps1Lambert({ color: 0xffffff });
@@ -808,10 +808,12 @@ export function makeShadowHand(seed = 1) {
  */
 export function makePoop(quality, seed = 1) {
   const r = rng(seed);
-  const healthy = new THREE.Color(0x5a3a1e);
-  const sickly = new THREE.Color(0x6e6a2a);
+  // dark and glossy, so it stands out from straw and wood: chocolate-brown when healthy,
+  // a bilious olive green when not
+  const healthy = new THREE.Color(0x2e180a);
+  const sickly = new THREE.Color(0x5a6a14);
   const colour = sickly.clone().lerp(healthy, quality);
-  const mat = ps1Lambert({ color: colour, flatShading: false, emissive: new THREE.Color(0x0a0804) });
+  const mat = ps1Phong({ color: colour, flatShading: false, specular: 0x8a7a50, shininess: 50 });
   const g = new THREE.Group();
   // a log of a few lumps, curving; sicklier ones slump flat and spread
   const lumps = 3 + Math.floor(r() * 2);
@@ -825,7 +827,7 @@ export function makePoop(quality, seed = 1) {
   }
   if (slump > 0.4) {
     // a wet sheen of runny edge
-    const edge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), ps1Lambert({ color: colour.clone().multiplyScalar(1.2), transparent: true, opacity: 0.8, depthWrite: false }));
+    const edge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), ps1Phong({ color: colour.clone().multiplyScalar(1.25), specular: 0x9a9a60, shininess: 60, transparent: true, opacity: 0.85, depthWrite: false }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.y = -0.012;
     edge.scale.set(1.3, 1, 1);

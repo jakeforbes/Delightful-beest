@@ -28,6 +28,10 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
 
 - **Art:** textures and cut-outs taken from public-domain scans of *The Garden of Earthly Delights*
   (Bosch) and *The Triumph of Death* (Bruegel). Record every source in `ASSETS.md`.
+- **Colour:** earthy and PS1-like, but with clear contrast: warm oak, cold blue-grey wrought
+  iron with a dull glint, bright straw, dark glossy dung (chocolate when healthy, bilious olive
+  when not). The final pass lifts contrast and saturation a little (`render.contrast`,
+  `render.saturation`).
 - **Renderer:** draw at a low internal resolution (480 pixels tall, about 220–300 wide in portrait) and scale up with
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
   and a limited colour palette.
@@ -346,7 +350,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 - **Arrival:** the first comes `skeleton.firstAfterSec` after hatching, walking in out of the
   dark. Later ones come every `skeleton.spawnEverySec`, up to `skeleton.maxAlive` at once, and
   some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
-- **Hunting:** they walk at `skeleton.walkSpeed` straight for the beest, clattering, and climb
+- **Sneaky:** they move like cartoon sneaks: crouched low on bent knees, hunched forward, bony
+  claws held up in front, tiptoeing with high careful steps and a springy bounce. They come on in
+  short creeps, stopping between them to peer about, then close the last bit in a rush. They climb
   over any wall still standing.
 - **Grab:** within `skeleton.grabReach` one seizes the beest and clings to its side, yanking at
   it every `skeleton.yankEverySec`: each yank adds `skeleton.yankInjury` injury (shown as dark
@@ -358,7 +364,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   dark, then a crunch.
 - **Fighting back:**
   - Poke one (tap) or flick it (a quick stroke) and it's stunned for `skeleton.stunSec`,
-    knocked back from the beest, swaying.
+    knocked back from the beest, swaying. When it comes round it sneaks away, glancing back over
+    its shoulder, for `skeleton.fleeSec`, then creeps back again.
   - Tap a stunned one until it has had `skeleton.tapsToBreak` taps, or press and hold to pick
     one up and fling it, and it falls apart into `skeleton.bones` loose bones. Dropped without a
     flick, it's just dazed.
@@ -385,6 +392,17 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     which hangs nearly to the ground; or its beak falls off (and lies in the straw).
   - **A flower eaten:** it blooms: a great pink pod with spiky petals bursts from its back, a
     frill of petals rings its neck, its skin takes a lilac sheen, and pollen drifts from it.
+- **What the new form can do:**
+  - **Walk:** healthier than `evolve.walkHealth` (and without a distended limb), it walks with a
+    proper alternating stride instead of only hopping.
+  - **Sing:** healthy ones (vigour and gut at least 0.6), feathered or blooming ones especially,
+    and not beakless, now and then lift their heads and warble a short trilled song (every
+    `evolve.songEverySec`; a blooming one's song is higher and purer).
+  - **Hunt flies:** beastly ones, and clever healthy ones, stalk flies within
+    `evolve.huntRange`, leap at them and snap them out of the air (within `evolve.snapReach`),
+    eating them if hungry.
+- Every hop now has a crouch before take-off, legs kicking back in the air and reaching forward
+  to land.
 - The form gets a name for the debug panel, such as "bony, half-beastly, misgrown beest".
 - Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
   be designed.
@@ -489,12 +507,12 @@ in `src/tuning.js`.
 | `blood.slurpStanchSec` | 5 | |
 | `poop.tapsToSquish` | 3 | |
 | `poop.goneBeyond` | 1.7 | Metres from the box |
-| `poop.fliesAfterSec` | 20 | |
-| `poop.fliesEverySec` | 6 | |
-| `poop.maxFliesPerPoop` | 3 | |
-| `flies.tooMany` | 5 | |
+| `poop.fliesAfterSec` | 30 | |
+| `poop.fliesEverySec` | 12 | |
+| `poop.maxFliesPerPoop` | 2 | |
+| `flies.tooMany` | 6 | |
 | `flies.dirtyBeestDraws` | 0.3 | |
-| `flies.maxBiters` | 4 | |
+| `flies.maxBiters` | 3 | |
 | `flies.biteEverySec` | 3–6 | Real time |
 | `flies.vigourPerBite` / `.gutPerBite` | 0.015 / 0.01 | |
 | `flies.scaredSec` | 2.5 | Real time |
@@ -536,6 +554,11 @@ in `src/tuning.js`.
 | `evolve.changeSec` | 3.5 | Real time |
 | `evolve.poorHealthBelow` | 0.55 | |
 | `evolve.dietThreshold` | 0.25 | |
+| `evolve.walkHealth` | 0.5 | |
+| `evolve.walkSpeed` | 0.14 | m/s |
+| `evolve.songEverySec` | 8–16 | Real time |
+| `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
+| `skeleton.fleeSec` | 2.5–4 | Real time |
 | `traits.dabsForFullSpots` | 6 | |
 | `food.bone.hunger` | 0.25 | Calcium |
 

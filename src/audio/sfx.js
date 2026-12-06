@@ -528,7 +528,7 @@ export function slurp() {
 
 let flyBuzz = null;
 /** The drone of flies: louder and busier the more there are. */
-export function setFlyBuzz(count) {
+export function setFlyBuzz(count, perFly = 0.012, max = 0.035) {
   if (!ready()) return;
   if (!flyBuzz && count > 0) {
     const o = ctx.createOscillator();
@@ -541,8 +541,8 @@ export function setFlyBuzz(count) {
     lfo.connect(lfoGain).connect(o.frequency);
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 900;
-    f.Q.value = 2;
+    f.frequency.value = 700;
+    f.Q.value = 3; // a softer, narrower drone
     const g = ctx.createGain();
     g.gain.value = 0;
     o.connect(f).connect(g).connect(master);
@@ -551,7 +551,7 @@ export function setFlyBuzz(count) {
     flyBuzz = { o, lfo, g };
   }
   if (flyBuzz) {
-    const target = count > 0 ? Math.min(0.09, 0.022 * Math.sqrt(count)) : 0;
+    const target = count > 0 ? Math.min(max, perFly * Math.sqrt(count)) : 0;
     flyBuzz.g.gain.setTargetAtTime(target, ctx.currentTime, 0.3);
     flyBuzz.o.frequency.setTargetAtTime(180 + 8 * Math.min(count, 10), ctx.currentTime, 0.5);
   }
@@ -638,6 +638,50 @@ export function evolveDrone(seconds = 3) {
     o.start(t);
     o.stop(t + seconds + 0.3);
   }
+}
+
+/** A warbling song: a run of gliding, trilled notes. sweet: a blooming beest's, higher and purer. */
+export function warble(sweet = false) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const scale = [0, 2, 3, 5, 7, 8, 10, 12, 14];
+  const root = (sweet ? 1100 : 750) * (0.9 + Math.random() * 0.25);
+  const notes = 6 + Math.floor(Math.random() * 6);
+  let at = t;
+  let deg = Math.floor(Math.random() * 4);
+  for (let i = 0; i < notes; i++) {
+    deg = Math.max(0, Math.min(scale.length - 1, deg + Math.floor(Math.random() * 5) - 2));
+    const f = root * Math.pow(2, scale[deg] / 12);
+    const dur = 0.08 + Math.random() * 0.12;
+    const o = ctx.createOscillator();
+    o.type = sweet ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(f * 0.97, at);
+    o.frequency.linearRampToValueAtTime(f, at + 0.03);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 16 + Math.random() * 6; // the trill
+    const vg = ctx.createGain();
+    vg.gain.value = f * 0.025;
+    vib.connect(vg).connect(o.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.09, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(master);
+    o.start(at);
+    vib.start(at);
+    o.stop(at + dur + 0.02);
+    vib.stop(at + dur + 0.02);
+    at += dur * (0.8 + Math.random() * 0.5);
+  }
+  return at - t; // how long it sings
+}
+
+/** A beak snapping shut. */
+export function snap() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.02, { freq: 2600, q: 3, gain: 0.4 });
+  tone(t, 0.04, { freq: 600, endFreq: 300, type: 'triangle', gain: 0.1 });
 }
 
 /** The new form announcing itself: a deeper, rougher cry. */

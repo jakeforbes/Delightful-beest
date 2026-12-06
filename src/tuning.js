@@ -18,6 +18,8 @@ export const tuning = {
     minAspect: 0.45, // portrait game: wider screens get black bars
     maxAspect: 0.62,
     colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
+    contrast: 1.14, // final-pass contrast round the mid-tones
+    saturation: 1.12,
   },
 
   cutscene: {
@@ -184,16 +186,21 @@ export const tuning = {
   poop: {
     tapsToSquish: 3, // taps that squish a firm poop flat
     goneBeyond: 1.7, // a poop thrown further than this from the box is gone
-    fliesAfterSec: 20, // game time a poop lies before flies come
-    fliesEverySec: 6, // then another fly this often
-    maxFliesPerPoop: 3,
+    fliesAfterSec: 30, // game time a poop lies before flies come
+    fliesEverySec: 12, // then another fly this often
+    maxFliesPerPoop: 2,
   },
 
   flies: {
-    tooMany: 5, // with this many flies about, they start biting the beest
+    tooMany: 6, // with this many flies about, they start biting the beest
     dirtyBeestDraws: 0.3, // a beest this dirty draws flies to bite it even when there are few
     biteEverySec: [3, 6], // real time, per biting fly
-    maxBiters: 4, // at most this many go for the beest at once; the rest stay on the poop
+    maxBiters: 3, // at most this many go for the beest at once; the rest stay on the poop
+    maxSpeed: 1.1, // m/s
+    steer: 3.5, // how hard they head for where they want to be
+    jitter: 1.4, // how erratic their flight is
+    buzzVolume: 0.012, // per fly (it grows with the square root of the count)
+    buzzMax: 0.035,
     vigourPerBite: 0.015,
     gutPerBite: 0.01,
     maxWelts: 20,
@@ -258,6 +265,8 @@ export const tuning = {
     dragAwayAt: 1.6, // dragged this far from the box, it's gone
     riseChance: 0.5, // after the first, a skeleton may climb out of the ground instead of walking in
     healPerSec: 0.01, // injury heals slowly (game time)
+    fleeSec: [2.5, 4], // after a poke wears off, it sneaks away this long before creeping back
+    fleeSpeed: 1.8, // times walkSpeed
   },
 
   evolve: {
@@ -266,5 +275,10 @@ export const tuning = {
     changeSec: 3.5, // real time the transformation takes
     poorHealthBelow: 0.55, // below this its growth goes uneven
     dietThreshold: 0.25, // share of the diet that starts to shape it (blood, calcium; straw at 0.35)
+    walkHealth: 0.5, // healthier than this, the evolved beest walks instead of only hopping
+    walkSpeed: 0.14, // m/s
+    songEverySec: [8, 16], // real time, for beests that sing
+    huntRange: 0.7, // flies this close draw a hunter
+    snapReach: 0.13, // a fly this close to its beak is snapped up
   },
 };

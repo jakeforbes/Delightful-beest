@@ -42,6 +42,14 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     uneven,
     bloom: !!traits.bloom, // a flower eaten: something more dramatic
   };
+  // What the new form can do.
+  const beakless = uneven.includes('beak falls off');
+  // healthy ones, birdier or blooming ones especially, sing
+  evo.sings = !beakless && health >= 0.6 && (evo.bird > 0 || evo.bloom || random() < 0.3);
+  // beastly or clever ones hunt flies
+  evo.hunts = !beakless && (evo.bestial > 0 || (traits.wit > 0.7 && health > 0.5));
+  // healthy ones find their legs: they walk, not only hop
+  evo.walks = health >= cfg.walkHealth && !uneven.includes('distended limb');
   evo.name = describe(evo);
   return evo;
 }
