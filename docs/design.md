@@ -515,6 +515,24 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
     and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
     (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **Torchbearers:** `skeleton.torchChance` of the ordinary skeletons that walk in out of the dark
+  (never one clawing up out of the ground, nor a bannerman) carry a burning torch, a crooked stick
+  with a head of pitch-soaked rags, held up in the left hand and kept upright whatever the arm is
+  doing; it flickers, spits sparks and throws a real warm light round it as they come. Smashed
+  (tapped apart, flung, or broken by the beest), a torchbearer drops its torch, still burning:
+  - **It can start a fire:** landing with its head by straw (the bedding, or a loose tuft within
+    `torch.strawReach`), it sets the straw smouldering at once, and lying there it drops more
+    sparks (`torch.sparkChancePerSec`). Each spark is one the player can tap out (5.5, fire in
+    the straw); left, the fire spreads as from a candle's spark. On bare ground or wood it just
+    burns.
+  - It's a loose thing: tap it (it knocks about and showers sparks), roll it, or press and hold
+    to carry it, burning, anywhere, into the straw too. Burning, it lights a circle of
+    `torch.radius` like a candle's: the hands can't reach into it, it pushes the play space
+    out, and it brings hidden things to light.
+  - After `torch.burnSec` it dies down and goes out in a puff of smoke, leaving a charred stick
+    that crumbles to ash after `torch.charredSec`.
+  - (Only `torch.lights` real lights are shared among all the torches, carried and dropped: the
+    ones nearest the beest shine.)
 - **Skulls and the shrine:**
   - **Skulls:** every smashed skeleton leaves its skull, which pops off and rolls. It's a loose
     thing: tap it and it hops with a clack; press and hold to pick it up. The beest can eat it
@@ -796,7 +814,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -926,6 +944,12 @@ in `src/tuning.js`.
 | `blood.cooldownSec` | 5 | |
 | `skeleton.firstAfterSec` | 120 | |
 | `skeleton.walkSpeed` | 0.16 | m/s |
+| `skeleton.torchChance` | 0.33 | Of ordinary skeletons walking in |
+| `torch.burnSec` / `.charredSec` | 30 / 12 | |
+| `torch.sparkChancePerSec` | 0.6 | Per second, lying by straw |
+| `torch.strawReach` | 0.1 | m |
+| `torch.radius` | 0.4 | m |
+| `torch.lightIntensity` / `.lights` | 1.3 / 2 | |
 | `skeleton.grabReach` | 0.12 | |
 | `skeleton.yankEverySec` | 2.5 | Real time |
 | `skeleton.yankInjury` | 0.12 | |

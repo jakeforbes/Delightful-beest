@@ -2722,6 +2722,40 @@ export function makeFlame() {
 }
 
 /**
+ * A skeleton's torch: a crooked stick with a head of pitch-soaked rags, burning. Origin at the
+ * grip (a third of the way up), the stick rising along +y. userData: flame (to flicker), head.
+ */
+export function makeTorch() {
+  const g = new THREE.Group();
+  const wood = ps1Lambert({ color: 0x3a2614 });
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.17, 5), wood);
+  stick.position.y = 0.03;
+  stick.rotation.z = 0.06;
+  g.add(stick);
+  const head = new THREE.Group();
+  head.position.y = 0.12;
+  const rags = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.009, 0.034, 6), ps1Lambert({ color: 0x241810 }));
+  head.add(rags);
+  for (const y of [-0.01, 0.006]) {
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 3, 7), ps1Lambert({ color: 0x4a3420 }));
+    wrap.rotation.x = Math.PI / 2;
+    wrap.position.y = y;
+    head.add(wrap);
+  }
+  const embers = new THREE.Mesh(new THREE.SphereGeometry(0.011, 5, 3), ps1Basic({ color: 0xff7018 }));
+  embers.position.y = 0.016;
+  embers.scale.set(1, 0.5, 1);
+  head.add(embers);
+  g.add(head);
+  const flame = makeFlame();
+  flame.scale.setScalar(2.4);
+  flame.position.y = 0.135;
+  g.add(flame);
+  g.userData = { flame, head, embers };
+  return g;
+}
+
+/**
  * A small hand mirror: a round glass in a dark bronze rim with a short handle, lying face up.
  * userData.glint: a star of light that flashes on the glass.
  */

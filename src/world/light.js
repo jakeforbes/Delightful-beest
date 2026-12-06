@@ -60,6 +60,10 @@ export class LitSpace {
       const p = c.body.translation();
       out.push({ x: p.x, z: p.z, r: tuning.candle.radius });
     }
+    for (const t of this.s.torches?.burning() ?? []) {
+      const p = t.body.translation();
+      out.push({ x: p.x, z: p.z, r: tuning.torch.radius });
+    }
     for (const g of this.s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
     return out;
   }

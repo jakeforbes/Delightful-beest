@@ -392,6 +392,16 @@ export const tuning = {
     mothEverySec: 30, // and again after one is gone
   },
 
+  torch: {
+    burnSec: 30, // game time a dropped torch burns before it gutters out
+    sparkChancePerSec: 0.6, // game time: chance each second that a burning torch lying by straw drops a spark into it
+    strawReach: 0.1, // m: how near straw its burning head must lie
+    radius: 0.4, // the circle of light round a dropped torch (keeps the hands off, like a candle's)
+    lightIntensity: 1.3,
+    lights: 2, // real lights shared among the torches nearest the beest (made once, up front)
+    charredSec: 12, // game time the burnt-out stick lies before it crumbles
+  },
+
   light: {
     maxReach: 1.9, // m: how far out a candle can push the edges of the play space
   },
@@ -454,6 +464,7 @@ export const tuning = {
 
   skeleton: {
     firstAfterSec: 120, // game time after hatching
+    torchChance: 0.33, // share of (ordinary) skeletons that come carrying a burning torch
     stunSec: 3, // real time
     bones: 6,
     reformSec: 30, // game time a heap of 3+ bones lies before it stands up again

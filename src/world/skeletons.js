@@ -127,6 +127,8 @@ export class SkeletonHorde {
     this.s.pickables.push(mesh);
     this.list.push(sk);
     this.spawned++;
+    // one in three walking in out of the dark carries a torch (never one clawing up out of the ground)
+    if (kind === 'common' && mode === 'walk' && Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
     if (mode === 'rise') {
       sfx.darkStir(0.5);
       sfx.rustle(1);
@@ -513,6 +515,7 @@ export class SkeletonHorde {
       }
     }
 
+    if (sk.torch) this.s.torches?.carry(sk, dt);
     // the bannerman keeps his banner upright, whatever his arm is doing
     if (p.pole) p.pole.rotation.z = -(p.shoulders[1].rotation.z + p.elbows[1].rotation.z + p.body.rotation.z);
 
@@ -556,6 +559,8 @@ export class SkeletonHorde {
   breakApart(sk, charred = false) {
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
+    // its torch falls, still burning
+    this.s.torches?.drop(sk);
     // its skull comes off whole, and rolls away
     this.s.shrine?.dropSkull(sk.pos.clone());
     sfx.crunch();
@@ -701,7 +706,7 @@ export class SkeletonHorde {
 
   meters() {
     return {
-      skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : s.state)).join(', ') || 0,
+      skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : (s.torch ? 'torch ' : '') + s.state)).join(', ') || 0,
       ...(this.bones.length ? { bones: this.bones.length } : {}),
       'next skeleton': this.alive < tuning.skeleton.maxAlive ? `${Math.max(0, this.nextAt - this.clock).toFixed(0)}s` : 'max',
     };

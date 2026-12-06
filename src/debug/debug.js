@@ -52,6 +52,7 @@ export class Debug {
           <button data-banner>bannerman</button>
           <button data-cherub>cherub</button>
           <button data-skulls>skulls</button>
+          <button data-torch>torch</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -88,6 +89,13 @@ export class Debug {
     root.querySelector('[data-evolve2]').addEventListener('click', () => game.session?.debugEvolve2(pathSel.value));
     root.querySelector('[data-cherub]').addEventListener('click', () => game.session?.cherubs.spawn());
     root.querySelector('[data-skulls]').addEventListener('click', () => game.session?.shrine.debugSkulls());
+    // a torchbearer walks in out of the dark
+    root.querySelector('[data-torch]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.horde) return;
+      const sk = s.horde.spawn('walk');
+      if (!sk.torch) s.torches.arm(sk);
+    });
     root.querySelector('[data-banner]').addEventListener('click', () => {
       const h = game.session?.horde;
       if (h && !h.bannerman) h.spawn('walk', null, 'banner');
