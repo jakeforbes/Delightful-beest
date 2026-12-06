@@ -1,0 +1,813 @@
+// Procedural sound effects made with Web Audio, so there are no audio files yet.
+// Browsers keep audio silent until the first tap, so call unlock() from a
+// pointer event before playing anything.
+
+let ctx = null;
+let master = null;
+let noiseBuffer = null;
+
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.8;
+    master.connect(ctx.destination);
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+const ready = () => ctx && ctx.state === 'running';
+
+function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5, attack = 0.002 } = {}) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
+}
+
+function tone(t, dur, { freq = 200, endFreq = freq, type = 'sine', gain = 0.4, attack = 0.002 } = {}) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+/** A knuckle on wood or shell. */
+export function knock(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.06, { freq: 900, q: 2, gain: 0.35 * strength });
+  tone(t, 0.09, { freq: 190, endFreq: 120, gain: 0.5 * strength });
+}
+
+/** Loose iron rattling. */
+export function rattle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const dt = i * (0.02 + Math.random() * 0.03);
+    noise(t + dt, 0.04, { freq: 2600 + Math.random() * 1500, q: 6, gain: 0.25 * strength });
+    tone(t + dt, 0.06, { freq: 900 + Math.random() * 700, type: 'triangle', gain: 0.05 * strength });
+  }
+}
+
+/** The lock giving way: a dry mechanical snap as the shackle springs, no ringing. */
+export function lockClick() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  // the catch releasing, then the shackle snapping open a moment later
+  noise(t, 0.012, { freq: 3800, q: 3, gain: 0.55 });
+  tone(t, 0.02, { freq: 1900, endFreq: 1200, type: 'square', gain: 0.06 });
+  noise(t + 0.045, 0.018, { freq: 2600, q: 2.5, gain: 0.6 });
+  tone(t + 0.045, 0.03, { freq: 260, endFreq: 140, gain: 0.25 });
+  // a little rusty grit
+  noise(t + 0.06, 0.06, { type: 'highpass', freq: 5000, gain: 0.08 });
+}
+
+/** A small wet squelch, for prodding something soft. strength 0–1. */
+export function squelch(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.09 + 0.08 * strength;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(900 + Math.random() * 300, t);
+  f.frequency.exponentialRampToValueAtTime(250, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.45 * strength, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
+}
+
+/** Something landing on the ground. */
+export function thud(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.18, { freq: 90, endFreq: 45, gain: 0.6 * strength });
+  noise(t, 0.12, { type: 'lowpass', freq: 500, gain: 0.3 * strength });
+}
+
+/** A small metallic tink, for iron landing. */
+export function tink(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 1700 + Math.random() * 400, gain: 0.12 * strength });
+  noise(t, 0.05, { freq: 4000, q: 4, gain: 0.15 * strength });
+}
+
+let lastCreak = 0;
+/** Hinge creak; amount 0–1 from how fast the lid moves. Rate-limited. */
+export function creak(amount = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (t - lastCreak < 0.18) return;
+  lastCreak = t;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  const base = 70 + Math.random() * 40;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.linearRampToValueAtTime(base * (1.3 + Math.random() * 0.4), t + 0.2);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 900 + Math.random() * 600;
+  f.Q.value = 8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.25 * Math.min(1, amount), t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.3);
+}
+
+let lastRustle = 0;
+/** Straw rustle. Rate-limited. */
+export function rustle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (t - lastRustle < 0.09) return;
+  lastRustle = t;
+  noise(t, 0.12 + Math.random() * 0.08, { type: 'highpass', freq: 2500, gain: 0.18 * strength, attack: 0.02 });
+}
+
+/** A short purr, one per change of direction while rubbing. */
+export function purr(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.45;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.value = 55 + Math.random() * 8;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 24;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lfoGain).connect(amp.gain);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 420;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35 * strength, t + 0.08);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(amp).connect(f).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + dur + 0.05);
+  lfo.stop(t + dur + 0.05);
+}
+
+let wind = null;
+/** A low, endless wind for the void. */
+export function startWind() {
+  if (!ready() || wind) return;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 300;
+  f.Q.value = 0.8;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.07;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 140;
+  lfo.connect(lfoGain).connect(f.frequency);
+  const g = ctx.createGain();
+  g.gain.value = 0.06;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+  lfo.start();
+  wind = { src, lfo };
+}
+
+/** Short vibration where supported (Android). Never essential. */
+export function buzz(ms = 10) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* not supported */
+  }
+}
+
+/** A wet splurt, for the inside of the egg giving way. strength 0–1+. */
+export function splurt(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.25 + 0.15 * strength;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 9;
+  f.frequency.setValueAtTime(1400, t);
+  f.frequency.exponentialRampToValueAtTime(160, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5 * strength, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + dur + 0.05);
+  tone(t, 0.12, { freq: 160, endFreq: 70, gain: 0.3 * strength });
+}
+
+/** A shell cracking. */
+export function crack(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) {
+    noise(t + i * 0.025, 0.03, { type: 'highpass', freq: 2500 + Math.random() * 2000, gain: 0.35 * strength });
+  }
+  tone(t, 0.05, { freq: 420, endFreq: 300, type: 'triangle', gain: 0.15 * strength });
+}
+
+/** Frying crackle; call every frame with intensity 0–1 and the frame time. */
+export function crackle(intensity, dt) {
+  if (!ready() || intensity <= 0) return;
+  const rate = 6 + 40 * intensity; // pops per second
+  const pops = Math.random() < rate * dt ? 1 + Math.floor(Math.random() * 2) : 0;
+  const t = ctx.currentTime;
+  for (let i = 0; i < pops; i++) {
+    noise(t + Math.random() * 0.02, 0.012 + Math.random() * 0.02, {
+      type: 'highpass',
+      freq: 3000 + Math.random() * 3000,
+      gain: 0.08 + 0.25 * intensity * Math.random(),
+    });
+  }
+}
+
+let fire = null;
+/** A fire's roar, rising over `seconds`. */
+export function fireStart(seconds = 2) {
+  if (!ready() || fire) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 700;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.45, t + seconds);
+  src.connect(f).connect(g).connect(master);
+  src.start();
+  fire = { src, g };
+}
+
+/** Let the fire die away over `seconds`. */
+export function fireStop(seconds = 2) {
+  if (!fire) return;
+  const t = ctx.currentTime;
+  fire.g.gain.cancelScheduledValues(t);
+  fire.g.gain.setValueAtTime(fire.g.gain.value, t);
+  fire.g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  fire.src.stop(t + seconds + 0.1);
+  fire = null;
+}
+
+/** A thin newborn chirp. */
+export function chirp(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = 1800 + Math.random() * 500;
+  const pips = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < pips; i++) {
+    tone(t + i * 0.09, 0.07, { freq: base, endFreq: base * 1.5, type: 'sine', gain: 0.12 * strength });
+  }
+}
+
+/** A startled squawk. */
+export function squawk(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(900 + Math.random() * 200, t);
+  o.frequency.exponentialRampToValueAtTime(1500, t + 0.05);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.18);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 1700;
+  f.Q.value = 3;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.22 * strength, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.25);
+}
+
+/** Something soft bursting. */
+export function pop() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.08, { freq: 320, endFreq: 90, gain: 0.5 });
+  noise(t, 0.05, { type: 'lowpass', freq: 1800, gain: 0.5 });
+  splurt(1.2);
+}
+
+/** A small, wet, sickly cough. */
+export function cough(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 2; i++) {
+    const at = t + i * 0.16;
+    noise(at, 0.09, { freq: 700 + Math.random() * 200, q: 1.5, gain: 0.3 * strength, attack: 0.008 });
+    tone(at, 0.07, { freq: 260, endFreq: 180, type: 'triangle', gain: 0.08 * strength });
+  }
+}
+
+/** A head meeting a wooden wall. */
+export function bonk(strength = 1) {
+  if (!ready()) return;
+  knock(0.6 * strength);
+  const t = ctx.currentTime;
+  tone(t, 0.12, { freq: 520, endFreq: 380, type: 'triangle', gain: 0.08 * strength });
+}
+
+/** A faint, failing peep. */
+export function peep(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.18, { freq: 1500, endFreq: 1100, type: 'sine', gain: 0.07 * strength });
+}
+
+/** The beest's last cry, far off in the dark: a falling shriek with echoes. */
+export function deathCry() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(1300, t);
+  o.frequency.exponentialRampToValueAtTime(1900, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(260, t + 0.9);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 1400; // far away
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.3, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+  const echo = ctx.createDelay(1);
+  echo.delayTime.value = 0.23;
+  const fb = ctx.createGain();
+  fb.gain.value = 0.42;
+  o.connect(f).connect(g);
+  g.connect(master);
+  g.connect(echo);
+  echo.connect(fb).connect(echo);
+  echo.connect(master);
+  o.start(t);
+  o.stop(t + 1.05);
+  setTimeout(() => {
+    fb.gain.value = 0;
+  }, 3000);
+}
+
+/** Something large moving in the dark. */
+export function darkStir(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { type: 'lowpass', freq: 220, gain: 0.35 * strength, attack: 0.15 });
+}
+
+/** A small hungry whimper: a thin, wavering, falling whine. */
+export function whimper(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(1250, t);
+  o.frequency.linearRampToValueAtTime(1350, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.55);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 11;
+  const vibGain = ctx.createGain();
+  vibGain.gain.value = 30;
+  vib.connect(vibGain).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.12 * strength, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(master);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + 0.65);
+  vib.stop(t + 0.65);
+}
+
+/** One chew. kind changes the texture: crunchy shell, rustly straw, wet blood or poop. */
+export function chew(kind = 'straw') {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (kind === 'shell') {
+    noise(t, 0.04, { type: 'highpass', freq: 2200, gain: 0.25 });
+    noise(t + 0.02, 0.03, { freq: 1500, q: 3, gain: 0.2 });
+  } else if (kind === 'straw') {
+    noise(t, 0.07, { type: 'highpass', freq: 3000, gain: 0.14, attack: 0.01 });
+  } else {
+    squelch(kind === 'poop' ? 0.35 : 0.25);
+  }
+}
+
+/** A lip-smack when it's done eating. */
+export function smack() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.015, { freq: 1800, q: 4, gain: 0.35 });
+  noise(t + 0.09, 0.015, { freq: 2100, q: 4, gain: 0.3 });
+}
+
+/** A digestive gurgle: low, bubbling, wobbling in pitch. */
+export function gurgle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 3 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) {
+    const at = t + i * (0.05 + Math.random() * 0.06);
+    const f = 90 + Math.random() * 140;
+    tone(at, 0.09, { freq: f, endFreq: f * (1.3 + Math.random() * 0.6), type: 'sine', gain: 0.18 * strength });
+  }
+}
+
+/** Something soft landing: a plop. */
+export function plop(wet = 0) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.12, { freq: 220, endFreq: 90, gain: 0.35 });
+  if (wet > 0.3) squelch(0.4 * wet);
+}
+
+/** The finger pricked on the sharp iron. */
+export function prick() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.05, { freq: 3200, endFreq: 2800, type: 'square', gain: 0.05 });
+  noise(t, 0.03, { type: 'highpass', freq: 5000, gain: 0.25 });
+}
+
+/** A drop of something wet hitting the ground. */
+export function drip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.06, { freq: 1400, endFreq: 600, gain: 0.12 });
+}
+
+/** A short refusal: a huffy little grunt. */
+export function huff() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.1, { type: 'lowpass', freq: 900, gain: 0.25, attack: 0.01 });
+}
+
+/** Bones giving way, out in the dark. */
+export function crunch() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const at = t + i * (0.03 + Math.random() * 0.05);
+    noise(at, 0.05 + Math.random() * 0.04, { type: 'bandpass', freq: 600 + Math.random() * 1600, q: 2, gain: 0.45 });
+  }
+  tone(t, 0.25, { freq: 120, endFreq: 50, gain: 0.35 });
+}
+
+/** The beest slurping blood from a fingertip. */
+export function slurp() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 5;
+  f.frequency.setValueAtTime(400, t);
+  f.frequency.exponentialRampToValueAtTime(1800, t + 0.35);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.4, t + 0.05);
+  g.gain.setValueAtTime(0.4, t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + 0.45);
+  smack();
+}
+
+let flyBuzz = null;
+/** The drone of flies: louder and busier the more there are. */
+export function setFlyBuzz(count, perFly = 0.012, max = 0.035) {
+  if (!ready()) return;
+  if (!flyBuzz && count > 0) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 190;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 7;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 25;
+    lfo.connect(lfoGain).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 700;
+    f.Q.value = 3; // a softer, narrower drone
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    o.connect(f).connect(g).connect(master);
+    o.start();
+    lfo.start();
+    flyBuzz = { o, lfo, g };
+  }
+  if (flyBuzz) {
+    const target = count > 0 ? Math.min(max, perFly * Math.sqrt(count)) : 0;
+    flyBuzz.g.gain.setTargetAtTime(target, ctx.currentTime, 0.3);
+    flyBuzz.o.frequency.setTargetAtTime(180 + 8 * Math.min(count, 10), ctx.currentTime, 0.5);
+  }
+}
+
+/** A fly swatted dead: a tiny crisp squish. */
+export function swat() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.025, { freq: 3500, q: 3, gain: 0.3 });
+  tone(t, 0.04, { freq: 900, endFreq: 400, type: 'triangle', gain: 0.06 });
+}
+
+/** A fly zipping off. */
+export function zip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 300, endFreq: 520, type: 'sawtooth', gain: 0.04 });
+}
+
+/** The beest yelping at a bite. */
+export function yelp() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.09, { freq: 1900, endFreq: 2600, type: 'triangle', gain: 0.08 });
+}
+
+/** Something precious found: a soft, bright little chime. */
+export function chime(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  [1318, 1760, 2637].forEach((f, i) => tone(t + i * 0.08, 0.9, { freq: f, endFreq: f, gain: 0.08 * strength }));
+}
+
+/** A faint glint, when rubbing close to something hidden. */
+export function glint() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 2900 + Math.random() * 400, gain: 0.025 });
+}
+
+/** Bones clattering: dry, hollow knocks. */
+export function clatter(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const at = t + i * (0.03 + Math.random() * 0.05);
+    const f = 700 + Math.random() * 900;
+    tone(at, 0.05, { freq: f, endFreq: f * 0.8, type: 'triangle', gain: 0.12 * strength });
+    noise(at, 0.02, { freq: f * 2, q: 4, gain: 0.1 * strength });
+  }
+}
+
+/** A skeleton's dry chattering. */
+export function chatter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) noise(t + i * 0.045, 0.015, { freq: 2400, q: 5, gain: 0.12 });
+}
+
+/** The change: a low, rising, wavering drone. */
+export function evolveDrone(seconds = 3) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [f, g] of [
+    [55, 0.25],
+    [82.5, 0.12],
+    [110, 0.08],
+  ]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 2.2, t + seconds);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(200, t);
+    lp.frequency.exponentialRampToValueAtTime(1800, t + seconds);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(g, t + seconds * 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.2);
+    o.connect(lp).connect(gain).connect(master);
+    o.start(t);
+    o.stop(t + seconds + 0.3);
+  }
+}
+
+/** A warbling song: a run of gliding, trilled notes. sweet: a blooming beest's, higher and purer. */
+export function warble(sweet = false) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const scale = [0, 2, 3, 5, 7, 8, 10, 12, 14];
+  const root = (sweet ? 1100 : 750) * (0.9 + Math.random() * 0.25);
+  const notes = 6 + Math.floor(Math.random() * 6);
+  let at = t;
+  let deg = Math.floor(Math.random() * 4);
+  for (let i = 0; i < notes; i++) {
+    deg = Math.max(0, Math.min(scale.length - 1, deg + Math.floor(Math.random() * 5) - 2));
+    const f = root * Math.pow(2, scale[deg] / 12);
+    const dur = 0.08 + Math.random() * 0.12;
+    const o = ctx.createOscillator();
+    o.type = sweet ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(f * 0.97, at);
+    o.frequency.linearRampToValueAtTime(f, at + 0.03);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 16 + Math.random() * 6; // the trill
+    const vg = ctx.createGain();
+    vg.gain.value = f * 0.025;
+    vib.connect(vg).connect(o.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.09, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(master);
+    o.start(at);
+    vib.start(at);
+    o.stop(at + dur + 0.02);
+    vib.stop(at + dur + 0.02);
+    at += dur * (0.8 + Math.random() * 0.5);
+  }
+  return at - t; // how long it sings
+}
+
+/** A beak snapping shut. */
+export function snap() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.02, { freq: 2600, q: 3, gain: 0.4 });
+  tone(t, 0.04, { freq: 600, endFreq: 300, type: 'triangle', gain: 0.1 });
+}
+
+/** The new form announcing itself: a deeper, rougher cry. */
+export function bellow() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(420, t);
+  o.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 900;
+  f.Q.value = 2;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.3, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(f).connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.65);
+}
+
+/** Shears through a finger: a grinding scrape, a crunch of bone, a wet click. */
+export function snip() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  // the blades scraping together
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 8;
+  f.frequency.setValueAtTime(5200, t);
+  f.frequency.exponentialRampToValueAtTime(2200, t + 0.12);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + 0.16);
+  // bone giving way
+  noise(t + 0.09, 0.05, { type: 'bandpass', freq: 1300, q: 2, gain: 0.6 });
+  noise(t + 0.11, 0.04, { type: 'bandpass', freq: 800, q: 2, gain: 0.5 });
+  tone(t + 0.09, 0.12, { freq: 180, endFreq: 70, gain: 0.4 });
+  // and the wet click of the blades meeting
+  noise(t + 0.15, 0.015, { freq: 3500, q: 6, gain: 0.5 });
+  setTimeout(() => squelch(0.5), 170);
+}
+
+/** A bell, struck. strength 0–1. */
+export function bell(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = 1240;
+  for (const [mult, g, dur] of [
+    [1, 0.18, 1.6],
+    [2.76, 0.07, 0.9],
+    [5.4, 0.04, 0.5],
+    [0.5, 0.05, 1.2],
+  ]) {
+    tone(t, dur * (0.5 + 0.5 * strength), { freq: base * mult, endFreq: base * mult * 0.998, gain: g * strength });
+  }
+}
+
+/** The merchant flinching: a hiss and a guttural snarl. */
+export function hiss() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { type: 'highpass', freq: 3000, gain: 0.25, attack: 0.02 });
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(110, t);
+  o.frequency.linearRampToValueAtTime(80, t + 0.6);
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 30;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lg).connect(amp.gain);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 600;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+  o.connect(amp).connect(lp).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + 0.7);
+  lfo.stop(t + 0.7);
+}
+
+/** A low, wet chuckle, for a bargain struck. */
+export function chuckle() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) {
+    const at = t + i * 0.13;
+    tone(at, 0.1, { freq: 140 - i * 8, endFreq: 100 - i * 8, type: 'sawtooth', gain: 0.07 });
+    noise(at, 0.08, { type: 'lowpass', freq: 500, gain: 0.12 });
+  }
+}
+
+/** Brass on something hard: the thimbled finger tapping. */
+export function clink() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.25, { freq: 2300 + Math.random() * 300, gain: 0.1 });
+  noise(t, 0.02, { freq: 4500, q: 4, gain: 0.15 });
+}
+
+/** Wood splitting into splinters. */
+export function splinter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 5; i++) noise(t + i * 0.025, 0.04, { type: 'bandpass', freq: 900 + Math.random() * 1400, q: 2, gain: 0.45 });
+  tone(t, 0.18, { freq: 160, endFreq: 70, gain: 0.35 });
+}
+
+/** A moth's soft, papery fluttering. */
+export function flutter() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 5; i++) noise(t + i * 0.04, 0.025, { type: 'lowpass', freq: 900, gain: 0.08 });
+}
