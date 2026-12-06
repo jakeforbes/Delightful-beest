@@ -2722,6 +2722,206 @@ export function makeFlame() {
 }
 
 /**
+ * A hound of Hell, after the lean hunting dogs that turn on the damned in the Hell panel of
+ * Bosch's Garden of Earthly Delights: gaunt, deep-chested and tuck-bellied, a long narrow
+ * muzzle full of teeth, tall pointed ears, a whip of a tail, a spiked iron collar, ribs
+ * showing through a mottled hide. colour: 'grey' or 'green'. Facing +x, feet at y = 0, about
+ * 0.36 long and 0.17 to the shoulder. userData: body, neck, head, jaw, ears[2], eyes (material),
+ * legs [{ hip, knee }] (front left, front right, back left, back right), tail [segments],
+ * hackles (to bristle).
+ */
+export function makeHellhound(colour = 'grey', seed = 1) {
+  const r = rng(seed);
+  const hide = colour === 'green' ? 0x5c6a4a : 0x77756c;
+  const shade = colour === 'green' ? 0x2e3a26 : 0x3e3c38;
+  const skin = ps1Lambert({ color: hide });
+  const dark = ps1Lambert({ color: shade });
+  const mottle = ps1Lambert({ color: new THREE.Color(hide).lerp(new THREE.Color(shade), 0.45) });
+  const mouth = ps1Basic({ color: 0x3a0a08 });
+  const tooth = ps1Lambert({ color: 0xd8ccb0 });
+  const iron = ps1Lambert({ color: 0x2c2a28 });
+  const eyes = ps1Basic({ color: 0xd8c860 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.15;
+  g.add(body);
+  const blob = (parent, mat, x, y, z, sx, sy, sz, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.z = rz;
+    parent.add(m);
+    return m;
+  };
+  // a deep chest that drops low, a thin waist tucked up high, narrow haunches
+  blob(body, skin, 0.06, -0.014, 0, 0.066, 0.07, 0.046, 0.25);
+  blob(body, skin, -0.03, 0.014, 0, 0.065, 0.03, 0.03, 0.1);
+  blob(body, skin, -0.09, 0.008, 0, 0.048, 0.046, 0.038, -0.2);
+  // ribs showing through the hide, and a faint mottling
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05 - i * 0.008, 0.003), mottle);
+      rib.position.set(0.062 - i * 0.02, -0.012 + i * 0.006, sd * (0.044 - i * 0.004));
+      rib.rotation.z = -0.25;
+      body.add(rib);
+    }
+    for (let i = 0; i < 3; i++) blob(body, mottle, -0.1 + r() * 0.17, 0.012 + r() * 0.02, sd * (0.03 + r() * 0.005), 0.012 + r() * 0.008, 0.008, 0.006);
+  }
+  // hackles: a ridge of bristles down the spine, raised when it's angry
+  const hackles = new THREE.Group();
+  hackles.position.y = 0.04;
+  body.add(hackles);
+  for (let i = 0; i < 9; i++) {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 3), dark);
+    h.position.set(0.08 - i * 0.02, 0.012 + (i < 4 ? 0.012 : 0), 0);
+    h.rotation.z = 0.5;
+    hackles.add(h);
+  }
+  // the neck reaches up and forward from the chest
+  const neck = new THREE.Group();
+  neck.position.set(0.1, 0.02, 0);
+  body.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.085, 6), skin);
+  neckMesh.position.set(0.018, 0.034, 0);
+  neckMesh.rotation.z = -0.5;
+  neck.add(neckMesh);
+  // a spiked iron collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.006, 4, 10), iron);
+  collar.position.set(0.012, 0.018, 0);
+  collar.rotation.set(0, Math.PI / 2, -0.7);
+  neck.add(collar);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.016, 3), iron);
+    const out = new THREE.Vector3(Math.sin(a) * 0.4, Math.cos(a), Math.sin(a)).normalize();
+    sp.position.set(0.012 + out.x * 0.03, 0.018 + out.y * 0.03 * 0.75, out.z * 0.03);
+    sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+    neck.add(sp);
+  }
+  // the head: a narrow skull and a long, lean muzzle
+  const head = new THREE.Group();
+  head.position.set(0.04, 0.074, 0);
+  neck.add(head);
+  blob(head, skin, 0, 0, 0, 0.034, 0.03, 0.03);
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.026), skin);
+  muzzle.position.set(0.05, -0.006, 0);
+  muzzle.rotation.z = -0.12;
+  head.add(muzzle);
+  const nose = blob(head, ps1Basic({ color: 0x141010 }), 0.088, -0.009, 0, 0.008, 0.007, 0.009);
+  nose.name = 'nose';
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.05), dark);
+  brow.position.set(0.012, 0.018, 0);
+  brow.rotation.z = -0.25;
+  head.add(brow);
+  for (const sd of [-1, 1]) {
+    const eye = blob(head, eyes, 0.024, 0.008, sd * 0.019, 0.006, 0.005, 0.005);
+    eye.name = 'eye';
+    // upper fangs along the muzzle
+    for (let i = 0; i < 3; i++) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.012, 3), tooth);
+      fang.position.set(0.035 + i * 0.016, -0.02, sd * 0.01);
+      fang.rotation.z = Math.PI;
+      head.add(fang);
+    }
+  }
+  // tall, pointed ears
+  const ears = [];
+  for (const sd of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(-0.01, 0.022, sd * 0.016);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.052, 4), skin);
+    cone.position.y = 0.024;
+    cone.scale.z = 0.4;
+    ear.add(cone);
+    ear.rotation.x = sd * 0.25;
+    ear.rotation.z = 0.2;
+    head.add(ear);
+    ears.push(ear);
+  }
+  // the lower jaw, hinged, with its own teeth and a dark wet mouth
+  const jaw = new THREE.Group();
+  jaw.position.set(0.012, -0.016, 0);
+  head.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.022), skin);
+  jawMesh.position.set(0.035, -0.006, 0);
+  jaw.add(jawMesh);
+  const gullet = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.016), mouth);
+  gullet.position.set(0.035, 0.001, 0);
+  jaw.add(gullet);
+  for (let i = 0; i < 4; i++) {
+    for (const sd of [-1, 1]) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.0028, 0.01, 3), tooth);
+      t.position.set(0.018 + i * 0.015, 0.004, sd * 0.009);
+      jaw.add(t);
+    }
+  }
+  // long thin legs: thigh and shin, with dark paws and claws
+  const legs = [];
+  for (const [x, sd] of [[0.075, -1], [0.075, 1], [-0.095, -1], [-0.095, 1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.13, sd * 0.03);
+    g.add(hip);
+    const front = x > 0;
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(front ? 0.011 : 0.016, 0.008, 0.075, 5), skin);
+    thigh.position.y = -0.036;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.072;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.005, 0.065, 5), skin);
+    shin.position.y = -0.03;
+    knee.add(shin);
+    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.014), dark);
+    paw.position.set(0.006, -0.062, 0);
+    knee.add(paw);
+    legs.push({ hip, knee, front });
+  }
+  // a long whip of a tail
+  const tail = [];
+  let parent = body;
+  let at = new THREE.Vector3(-0.13, 0.01, 0);
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Group();
+    seg.position.copy(at);
+    parent.add(seg);
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.004 - i * 0.0005, 0.006 - i * 0.0007, 0.04, 4), i === 4 ? dark : skin);
+    bone.rotation.z = Math.PI / 2;
+    bone.position.x = -0.02;
+    seg.add(bone);
+    seg.rotation.z = i === 0 ? 0.5 : 0.12;
+    tail.push(seg);
+    parent = seg;
+    at = new THREE.Vector3(-0.04, 0, 0);
+  }
+  g.userData = { body, neck, head, jaw, ears, eyes, legs, tail, hackles };
+  return g;
+}
+
+/** A rift into Hell: a jagged black crack in the ground, glowing red-hot at its edges. */
+export function makeRift() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = (i % 2 ? 0.09 : 0.14) * (0.85 + 0.3 * Math.abs(Math.sin(i * 2.3)));
+    const p = [Math.cos(a) * r * 1.3, Math.sin(a) * r];
+    if (i === 0) shape.moveTo(...p);
+    else shape.lineTo(...p);
+  }
+  const glow = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0xff4a10, transparent: true, opacity: 1 }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.scale.setScalar(1.25);
+  g.add(glow);
+  const pit = new THREE.Mesh(new THREE.ShapeGeometry(shape), ps1Basic({ color: 0x0a0202 }));
+  pit.rotation.x = -Math.PI / 2;
+  pit.position.y = 0.002;
+  g.add(pit);
+  g.userData = { glow, pit };
+  return g;
+}
+
+/**
  * A skeleton's torch: a crooked stick with a head of pitch-soaked rags, burning. Origin at the
  * grip (a third of the way up), the stick rising along +y. userData: flame (to flicker), head.
  */

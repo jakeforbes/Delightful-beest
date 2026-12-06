@@ -94,6 +94,8 @@ export class Cherubs {
   /** It bursts into feathers and petals. */
   burst(c, quiet = false) {
     const s = this.s;
+    // killed by a tap or the beest (not a hound's kill): every third summons a hound of Hell
+    if (!c.byHound && this.list.includes(c)) s.hounds?.cherubKilled();
     if (!quiet) {
       sfx.featherPop();
       sfx.coo(true);

@@ -392,6 +392,30 @@ export const tuning = {
     mothEverySec: 30, // and again after one is gone
   },
 
+  hound: {
+    cherubsPerHound: 3, // every third cherub killed (by a tap or the beest) summons a hound of Hell
+    maxAlive: 2, // at most this many at once (more summonings wait their turn)
+    summonDelaySec: 3, // game time from the killing to the ground splitting open
+    size: 1.3,
+    hp: 10, // a tap takes one (two with the thimble); the beest's blows as on skeletons
+    prowlSpeed: 0.13, // m/s
+    runSpeed: 0.6, // m/s, after prey
+    stalkSpeed: 0.1, // m/s, creeping up on the beest
+    lungeRange: 0.38, // m: this near the beest, it springs
+    lungeSpeed: 1.3, // m/s
+    biteReach: 0.11, // m
+    biteEverySec: 2.5, // game time between springs at the beest
+    biteInjury: 0.1, // on top of the yank's: the bite tears
+    huntRange: 1.8, // m: prey this near, it gives chase
+    killEverySec: 3, // game time it spends worrying a kill before it hunts again
+    weakBelow: 0.35, // vigour under this, the beest is weak: the hound turns on it
+    hurtAbove: 0.5, // injury over this, the beest is hurt: the hound turns on it
+    tapsToDriveOff: 3, // quick taps (within tapWindowSec) that send it off yelping
+    tapWindowSec: 3, // real time
+    fleeSec: 8, // game time it keeps off before it comes back
+    charmSec: 10, // game time a song keeps it calm
+  },
+
   torch: {
     burnSec: 30, // game time a dropped torch burns before it gutters out
     sparkChancePerSec: 0.6, // game time: chance each second that a burning torch lying by straw drops a spark into it

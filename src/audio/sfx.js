@@ -1223,3 +1223,88 @@ export function bannerTear() {
   for (let i = 0; i < 4; i++) noise(t + i * 0.035, 0.03, { type: 'highpass', freq: 2400 + i * 300, gain: 0.3 });
   noise(t + 0.15, 0.08, { freq: 700, q: 3, gain: 0.2 });
 }
+
+/** A low, rattling growl: a rough buzz under a throaty rumble. */
+export function growl(strength = 1, dur = 0.9) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(62, t);
+  o.frequency.linearRampToValueAtTime(74, t + dur * 0.4);
+  o.frequency.linearRampToValueAtTime(58, t + dur);
+  const trem = ctx.createOscillator();
+  trem.frequency.value = 23;
+  const tremGain = ctx.createGain();
+  tremGain.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  trem.connect(tremGain).connect(amp.gain);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 420;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.32 * strength, t + 0.12);
+  g.gain.setValueAtTime(0.32 * strength, t + dur - 0.2);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(f).connect(amp).connect(g).connect(master);
+  o.start(t);
+  trem.start(t);
+  o.stop(t + dur + 0.05);
+  trem.stop(t + dur + 0.05);
+  noise(t, dur, { type: 'bandpass', freq: 300, q: 2, gain: 0.12 * strength, attack: 0.1 });
+}
+
+/** A hound's howl from far off: rising, wavering, falling away. */
+export function howl(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(330, t);
+  o.frequency.exponentialRampToValueAtTime(560, t + 0.6);
+  o.frequency.setValueAtTime(560, t + 1.3);
+  o.frequency.exponentialRampToValueAtTime(240, t + 2.2);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 6;
+  const vibGain = ctx.createGain();
+  vibGain.gain.value = 9;
+  vib.connect(vibGain).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.14 * strength, t + 0.4);
+  g.gain.setValueAtTime(0.14 * strength, t + 1.4);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+  o.connect(g).connect(master);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + 2.4);
+  vib.stop(t + 2.4);
+}
+
+/** A dog's yelp, struck. */
+export function dogYelp() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.14, { freq: 900, endFreq: 1500, type: 'triangle', gain: 0.18 });
+  tone(t + 0.12, 0.18, { freq: 1300, endFreq: 600, type: 'triangle', gain: 0.12 });
+}
+
+/** Jaws closing on something: a wet, toothy snap. */
+export function chomp(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.03, { type: 'highpass', freq: 2000, gain: 0.35 * strength });
+  noise(t + 0.02, 0.08, { freq: 500, q: 1.5, gain: 0.3 * strength });
+  squelch(0.25 * strength);
+}
+
+/** The ground splitting open onto Hell: a deep crack and a roar of fire. */
+export function riftOpen(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.12, { type: 'lowpass', freq: 500, gain: 0.6 * strength });
+  tone(t, 0.8, { freq: 55, endFreq: 30, gain: 0.5 * strength });
+  noise(t + 0.1, 1.6, { type: 'bandpass', freq: 700, q: 0.7, gain: 0.25 * strength, attack: 0.4 });
+}

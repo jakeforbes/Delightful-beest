@@ -515,6 +515,34 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     burns, pecks, lashes or grabs), goes after a cherub within `cherub.huntRange`, hops at it,
     and snaps it up within `cherub.snapReach`: a squeak and a burst of feathers, and it's gone
     (food, `food.cherub`, if the beest has room). Hunters and the tongue take them like flies.
+- **Hounds of Hell:** every `hound.cherubsPerHound`th cherub killed (by the player's taps, or
+  the beest snapping one up; a hound's own kills don't count) summons one, `hound.summonDelaySec`
+  later. The ground splits open at the edge of the light, toward the front or the sides, in a
+  jagged crack glowing red-hot, with flame and red smoke and a crack like thunder; a howl; and a
+  hound climbs up out of it. At most `hound.maxAlive` at once; a summoning owed waits for room.
+  - **The look:** after the lean hunting dogs that turn on the damned in the Hell panel of
+    Bosch's Garden of Earthly Delights. Gaunt and deep-chested with a waist tucked up high, ribs
+    showing through a faintly mottled hide, long thin legs, a long narrow muzzle full of teeth,
+    tall pointed ears, a whip of a tail, a spiked iron collar. The first is grey, the next green,
+    and so on by turns. Content, its eyes are a dull yellow, its ears up, its tail wagging; when
+    it turns, its eyes burn red, its ears go flat, its hackles bristle and its tail stiffens.
+  - **Two moods:** while the beest is fed and well, it hunts everything else: the nearest
+    skeleton, low cherub or lizard within `hound.huntRange`, run down at `hound.runSpeed` and
+    killed with a chomp and a growl (a skeleton breaks apart, dropping its skull and any torch;
+    a cherub bursts; a lizard is left dead), then worried for `hound.killEverySec`. With nothing
+    to hunt it prowls the light, sniffing. **When the beest is hungry, weak (vigour under
+    `hound.weakBelow`) or hurt (injury over `hound.hurtAbove`), it turns on it:** it creeps up,
+    head low and growling, circles just out of reach, and every `hound.biteEverySec` springs
+    from `hound.lungeRange` and bites: a scratch, a squawk, and the skeleton's yank injury plus
+    `hound.biteInjury` more. The hound's bites can kill: at an injury of 1 the beest is mauled to
+    death.
+  - **Fighting it:** each tap makes it yelp and flinch and takes one of its `hound.hp` (two with
+    the thimble). `hound.tapsToDriveOff` taps within `hound.tapWindowSec` (half with the
+    thimble) send it off yelping, tail tucked, into the dark for `hound.fleeSec`. A beest of the
+    second evolution fights a hound that has turned on it as it fights skeletons: burning,
+    pecking, tongue-lashing (blows from its hp), grabbing (it's thrown, hurt, and runs off), or
+    singing (it's calmed for `hound.charmSec`, whatever the beest's state). Killed, it sinks back
+    down through a new rift into the ground, in a gout of red smoke.
 - **Torchbearers:** `skeleton.torchChance` of the ordinary skeletons that walk in out of the dark
   (never one clawing up out of the ground, nor a bannerman) carry a burning torch, a crooked stick
   with a head of pitch-soaked rags, held up in the left hand and kept upright whatever the arm is
@@ -814,7 +842,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -945,6 +973,16 @@ in `src/tuning.js`.
 | `skeleton.firstAfterSec` | 120 | |
 | `skeleton.walkSpeed` | 0.16 | m/s |
 | `skeleton.torchChance` | 0.33 | Of ordinary skeletons walking in |
+| `hound.cherubsPerHound` / `.maxAlive` | 3 / 2 | |
+| `hound.summonDelaySec` | 3 | |
+| `hound.size` / `.hp` | 1.3 / 10 | |
+| `hound.prowlSpeed` / `.runSpeed` / `.stalkSpeed` / `.lungeSpeed` | 0.13 / 0.6 / 0.1 / 1.3 | m/s |
+| `hound.lungeRange` / `.biteReach` / `.huntRange` | 0.38 / 0.11 / 1.8 | m |
+| `hound.biteEverySec` / `.biteInjury` | 2.5 / 0.1 | |
+| `hound.killEverySec` | 3 | |
+| `hound.weakBelow` / `.hurtAbove` | 0.35 / 0.5 | Vigour / injury that turn it on the beest |
+| `hound.tapsToDriveOff` / `.tapWindowSec` | 3 / 3 | Window in real time |
+| `hound.fleeSec` / `.charmSec` | 8 / 10 | |
 | `torch.burnSec` / `.charredSec` | 30 / 12 | |
 | `torch.sparkChancePerSec` | 0.6 | Per second, lying by straw |
 | `torch.strawReach` | 0.1 | m |

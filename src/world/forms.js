@@ -83,12 +83,21 @@ export function fightBack(s, b, dt) {
       target = sk;
     }
   }
+  // a hound of Hell that has turned on it, too
+  for (const h of s.hounds?.hostile() ?? []) {
+    const d = Math.hypot(h.pos.x - b.pos.x, h.pos.z - b.pos.z);
+    if (d < best) {
+      best = d;
+      target = h;
+    }
+  }
   if (!target) return;
   b.fightIn = tuning.fight.everySec;
   const to = target.pos.clone().sub(b.pos);
   b.heading = Math.atan2(-to.z, to.x);
   const dmg = tuning.fight.damage;
-  const horde = s.horde;
+  // (the hounds take blows, throws and songs just as the skeletons do)
+  const horde = target.isHound ? s.hounds : s.horde;
   const chest = () => target.pos.clone().add(new THREE.Vector3(0, 0.18, 0));
   switch (kind) {
     case 'burn': {
@@ -153,8 +162,11 @@ export function fightBack(s, b, dt) {
       else sfx.warble(true);
       b.singing = 2;
       b.lookAt = 2;
-      for (const sk of [...horde.list]) {
-        if (Math.hypot(sk.pos.x - b.pos.x, sk.pos.z - b.pos.z) < tuning.fight.reach.charm) horde.charm(sk);
+      for (const sk of [...s.horde.list]) {
+        if (Math.hypot(sk.pos.x - b.pos.x, sk.pos.z - b.pos.z) < tuning.fight.reach.charm) s.horde.charm(sk);
+      }
+      for (const h of [...(s.hounds?.list ?? [])]) {
+        if (Math.hypot(h.pos.x - b.pos.x, h.pos.z - b.pos.z) < tuning.fight.reach.charm) s.hounds.charm(h);
       }
       s.song?.sparkle(10);
       break;
