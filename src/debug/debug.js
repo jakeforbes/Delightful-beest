@@ -2,6 +2,7 @@
 // Open with ?debug=1, or the small "dbg" button in the corner.
 
 import { STAGES } from '../game.js';
+import { tuning } from '../tuning.js';
 import { TRAIT_PRESETS } from '../sim/traits.js';
 
 const SPEEDS = [1, 5, 20];
@@ -57,6 +58,7 @@ export class Debug {
           <button data-lure>lure</button>
           <button data-unicorn>unicorn</button>
           <button data-fountain>fountain</button>
+          <button data-bless>bless</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -97,6 +99,12 @@ export class Debug {
     root.querySelector('[data-hound]').addEventListener('click', () => game.session?.hounds.debugSummon());
     root.querySelector('[data-unicorn]').addEventListener('click', () => game.session && !game.session.unicorns.u && game.session.unicorns.arrive());
     root.querySelector('[data-fountain]').addEventListener('click', () => game.session && !game.session.fountain.f && game.session.fountain.raise());
+    // as much holiness as the fountain's next stage wants
+    root.querySelector('[data-bless]').addEventListener('click', () => {
+      const f = game.session?.fountain;
+      const next = f && tuning.fountain.stageAt[f.stage + 1];
+      if (next !== undefined) f.bless(next - f.holy + 0.01);
+    });
     // the bell-ringing hand comes now (or as soon as the beest is out and idle)
     root.querySelector('[data-lure]').addEventListener('click', () => {
       const l = game.session?.lure;

@@ -194,7 +194,9 @@ export class Session {
   /** How far the yard view pulls back for the beest's evolutions (grows with the light). */
   get evolveZoom() {
     const grown = (this.lightScale - 1) / tuning.dark.growPerEvolution; // 0 … 2, easing with the light
-    const tall = this.fountain?.f ? tuning.fountain.zoomOut * Math.min(1, this.fountain.f.rise) : 0; // (the Fountain of Life's top)
+    // (the Fountain of Life's top, as tall as it's grown)
+    const ff = this.fountain?.f;
+    const tall = ff ? tuning.fountain.zoomOut * Math.min(1, ff.rise) * (ff.mesh.userData.spire.scale.x / tuning.fountain.scale) : 0;
     return (1 + tuning.dark.zoomPerEvolution * grown) * (1 + tall);
   }
 
