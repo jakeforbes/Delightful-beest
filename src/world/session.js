@@ -1822,7 +1822,24 @@ export class Session {
       eat: (f) => {
         const kind = f.food.kind;
         const amount = f.food.amount;
+        // what it eats is gone: drawn into its beak, shrinking, as it gulps it down
+        const m = f.mesh;
+        const from = m.getWorldPosition(new THREE.Vector3());
+        const q = m.getWorldQuaternion(new THREE.Quaternion());
+        const s0 = m.getWorldScale(new THREE.Vector3());
         this.removeLoose(f);
+        this.scene.add(m);
+        m.position.copy(from);
+        m.quaternion.copy(q);
+        let k = 0;
+        this.animations.push((dt) => {
+          k = Math.min(1, k + dt / 0.3);
+          m.position.lerpVectors(from, beest.mouth(), k);
+          m.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k));
+          if (k < 1) return true;
+          m.removeFromParent();
+          return false;
+        });
         belly.eat(kind, amount);
         beest.eating = { t: 0, kind, chews: 0 };
         beest.peck = 1;
@@ -2174,20 +2191,69 @@ export class Session {
           if (e.t >= food.chewSec) {
             beest.eating = null;
             sfx.smack();
+            // content: a purr, or a burp; still hungry: it cheeps for more
+            this.afterDelay(0.35, () => {
+              if (!['idle', 'wobble', 'fallen'].includes(beest.state)) return;
+              if (belly.hungry) {
+                beest.beg = 1;
+                sfx.beg(0.3);
+              } else if (Math.random() < food.burpChance) {
+                beest.burp = 1;
+                sfx.burp(0.8);
+              } else {
+                beest.purr = food.purrSec;
+                sfx.contentPurr(food.purrSec);
+              }
+            });
             beest.gurgleIn = 1.5;
             if (!beest.evolved && belly.meals >= tuning.evolve.afterMeals && !beest.grabbedBy.size) beest.evolutionDue = true;
           }
         }
         if (alive && !beest.eating) {
           // a hungry whimper now and then
+          // hungry: eager cheeping at first, a whimper once it's getting desperate
           if (belly.hungry) {
+            const desperate = belly.hungrySec > tuning.hunger.starveSec * 0.5;
             beest.whimperIn -= dt;
-            if (beest.whimperIn <= 0) {
-              const r = tuning.hunger.whimperEverySec;
+            if (beest.whimperIn <= 0 && !beest.lure) {
+              const r = desperate ? tuning.hunger.whimperEverySec : tuning.hunger.begEverySec;
               beest.whimperIn = r[0] + Math.random() * (r[1] - r[0]);
-              beest.whimper = 1;
-              beest.lookAt = 1;
-              sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / tuning.hunger.starveSec));
+              beest.lookAt = 1.2;
+              if (desperate) {
+                beest.whimper = 1;
+                sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / tuning.hunger.starveSec));
+              } else {
+                beest.beg = 1;
+                beest.squash = Math.max(beest.squash, 0.4); // a little bounce
+                sfx.beg(0);
+              }
+            }
+          }
+          // food held out near a hungry beest: it gapes and cheeps and flutters for it
+          beest.lure = null;
+          if (belly.hungry && !beest.grabbedBy.size) {
+            const m = beest.mouth();
+            let best = tuning.hunger.eagerReach;
+            for (const f of this.foods) {
+              if (f.gone || !f.held) continue;
+              const p = f.body.translation();
+              const d = Math.hypot(p.x - m.x, p.z - m.z);
+              if (d < best) {
+                best = d;
+                beest.lure = new THREE.Vector3(p.x, 0, p.z);
+              }
+            }
+          }
+          beest.eager = beest.lure ? Math.min(1, (beest.eager ?? 0) + dt * 4) : Math.max(0, (beest.eager ?? 0) - dt * 2);
+          if (beest.lure) {
+            const dir = beest.lure.clone().sub(pos);
+            if (!beest.hop) beest.heading = Math.atan2(-dir.z, dir.x);
+            beest.lookAt = Math.max(beest.lookAt, 0.8);
+            beest.eagerIn = (beest.eagerIn ?? 0) - dt;
+            if (beest.eagerIn <= 0) {
+              beest.eagerIn = tuning.hunger.eagerBegEverySec * (0.7 + 0.6 * Math.random());
+              sfx.beg(1);
+              beest.squash = Math.max(beest.squash, 0.5);
             }
           }
           // gurgles while something's going through
@@ -2201,7 +2267,10 @@ export class Session {
             }
           }
           // squat and poop
-          if (beest.poopsDue.length && st === 'idle' && !beest.hop && beest.squat <= 0) beest.squat = 1;
+          if (beest.poopsDue.length && st === 'idle' && !beest.hop && beest.squat <= 0) {
+            beest.squat = 1;
+            sfx.strain(0.8 + 0.4 * (1 - beest.poopsDue[0]));
+          }
           // five meals in, it changes
           if (beest.evolutionDue && st === 'idle' && !beest.hop && beest.squat <= 0 && !beest.grabbedBy.size) {
             beest.evolutionDue = false;
@@ -2215,8 +2284,15 @@ export class Session {
           if (before > 0.35 && beest.squat <= 0.35 && beest.poopsDue.length) {
             const q = beest.poopsDue.shift();
             const back = new THREE.Vector3(-Math.cos(beest.heading), 0, Math.sin(beest.heading)).multiplyScalar(0.1);
+            sfx.fart(1 - q);
             this.spawnPoop(pos.clone().add(back).setY(pos.y), q);
             beest.jerk = 0.5;
+            // and relief
+            this.afterDelay(0.7, () => {
+              if (beest.state === 'dead' || beest.state === 'taken') return;
+              sfx.sigh();
+              if (q > 0.6) this.afterDelay(0.4, () => sfx.chirp(0.5));
+            });
           }
         }
 
@@ -2281,6 +2357,12 @@ export class Session {
               beest.hopIn = 0.8;
             }
           }
+          // eager for food held out: it hops after it
+          if (beest.lure && !beest.hop && beest.hopIn <= 0.6) {
+            const dir = beest.lure.clone().sub(pos).setY(0);
+            if (dir.length() > 0.14) beest.startHop(pos.clone().add(dir.clampLength(0, dir.length() - 0.1).clampLength(0, 0.15)), 0.8);
+            beest.hopIn = 0.7;
+          }
           // called by the bell: it heads for where it rang
           if (beest.called) {
             beest.called.left -= dt;
@@ -2302,8 +2384,12 @@ export class Session {
               const to = new THREE.Vector3(p.x, 0, p.z);
               const dir = to.clone().sub(pos).setY(0);
               const d = dir.length();
-              if (d > 0.09) beest.startHop(pos.clone().add(dir.setLength(Math.min(d - 0.08, 0.18))));
-              else beest.heading = Math.atan2(-dir.z, dir.x);
+              if (d > 0.12) beest.startHop(pos.clone().add(dir.setLength(Math.min(d - 0.08, 0.18))));
+              else {
+                // there: it pecks it up
+                beest.heading = Math.atan2(-dir.z, dir.x);
+                if (belly.wantsFood) beest.eat(snack);
+              }
               beest.hopIn = 0.4;
             } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
@@ -2360,12 +2446,32 @@ export class Session {
         beest.refuse = Math.max(0, beest.refuse - dt * 1.2);
         beest.gurgle = Math.max(0, beest.gurgle - dt * 2);
         const chewing = beest.eating ? Math.abs(Math.sin(beest.eating.t * 12)) : 0;
+        // begging: beak agape, head up, wings aflutter
+        beest.beg = Math.max(0, (beest.beg ?? 0) - dt * 1.2);
+        const begging = Math.max(beest.beg, beest.eager ?? 0);
+        const gape = begging * (0.55 + 0.35 * Math.abs(Math.sin(beest.t * 17)));
+        beest.burp = Math.max(0, (beest.burp ?? 0) - dt * 2.5);
+        beest.purr = Math.max(0, (beest.purr ?? 0) - dt);
+        const purring = beest.purr > 0 ? Math.min(1, beest.purr * 2) : 0;
+        for (const wing of parts.wings) {
+          wing.userData.restX ??= wing.rotation.x;
+          const side = Math.sign(wing.userData.restX) || 1;
+          wing.rotation.x = wing.userData.restX + side * 0.7 * begging * Math.abs(Math.sin(beest.t * 38));
+        }
         beest.lick = Math.max(0, beest.lick - dt * 2);
         const licking = beest.lick > 0 ? Math.abs(Math.sin(beest.lick * 14)) : 0;
         beest.singing = Math.max(0, (beest.singing ?? 0) - dt);
         beest.snapJaw = Math.max(0, (beest.snapJaw ?? 0) - dt * 5);
         const singingJaw = beest.singing > 0 ? 0.25 + 0.25 * Math.abs(Math.sin(beest.t * 22)) : 0;
-        parts.jaw.rotation.z = -(0.55 * chewing + 0.45 * beest.whimper + 0.5 * licking + singingJaw + 0.6 * Math.sin(Math.PI * beest.snapJaw));
+        parts.jaw.rotation.z = -(
+          0.55 * chewing +
+          0.45 * beest.whimper +
+          0.5 * licking +
+          singingJaw +
+          0.6 * Math.sin(Math.PI * beest.snapJaw) +
+          0.6 * gape +
+          0.5 * Math.sin(Math.PI * beest.burp)
+        );
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
@@ -2381,11 +2487,17 @@ export class Session {
         const struggle = beest.grabbedBy.size ? Math.sin(beest.t * 23) * 0.25 : 0;
         const mad = t.mania * (0.02 * Math.sin(beest.t * 47)) + struggle; // manic jitter, or struggling
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad;
-        parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling;
+        parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
         // sickly and weak beests let their heads hang; clever ones look up at you
         const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
         parts.head.rotation.z =
-          -0.9 * Math.sin(Math.PI * beest.peck) + Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) - droop + 0.5 * Math.min(1, beest.lookAt);
+          -0.9 * Math.sin(Math.PI * beest.peck) +
+          Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) -
+          droop +
+          0.5 * Math.min(1, beest.lookAt) +
+          0.35 * begging +
+          0.45 * Math.sin(Math.PI * beest.burp) -
+          0.15 * purring;
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
         if (ev?.longNeck) {
           // a long neck too weak to hold the head up: it hangs, nearly to the ground
@@ -2434,7 +2546,7 @@ export class Session {
           beest.blinkIn = (1.5 + Math.random() * 3.5) / (1 + t.mania);
         }
         beest.blinking = Math.max(0, beest.blinking - dt);
-        let open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle);
+        let open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle) * (1 - 0.6 * purring); // content: eyes half shut
         if (beest.state === 'dead') open = 0.08;
         else if (down) open *= 0.5;
         const wide = 1 + 0.3 * beest.startle + 0.2 * t.mania;
@@ -2751,7 +2863,7 @@ export class Session {
   summonStranger() {
     if (!this.stranger) {
       const s = makeStrangerLit();
-      s.position.set(-0.85, 0, -6);
+      s.position.set(-0.85, 0, -4.2); // just inside the fog
       this.scene.add(s);
       this.stranger = { mesh: s, leaving: false };
     }
@@ -2760,6 +2872,44 @@ export class Session {
     this.stranger.stopZ = 0.1; // beside the box, looking down into it
     this.stranger.mesh.position.x = -0.85;
     this.stranger.mesh.rotation.y = 0.7;
+  }
+
+  /**
+   * Bosch walking: an old man's lurch from foot to foot, rocking and bobbing, faster on
+   * each step than between them; settling still when he stops.
+   */
+  updateStranger(dt) {
+    const st = this.stranger;
+    const m = st.mesh;
+    m.rotation.order = 'YXZ'; // so the rocking is about his own axes, whichever way he faces
+    const walking = st.leaving || st.arriving;
+    if (walking) {
+      st.step = (st.step ?? 0) + dt * 3.6;
+      st.sway = Math.min(1, (st.sway ?? 0) + dt * 3);
+    } else {
+      st.sway = Math.max(0, (st.sway ?? 0) - dt * 1.5);
+    }
+    const lurch = 0.55 + 0.45 * Math.abs(Math.cos(st.step ?? 0)); // quick on the step, slow on the stance
+    const speed = tuning.stranger.walkSpeed * lurch * (0.4 + 0.6 * st.sway);
+    if (st.leaving) {
+      m.rotation.y = Math.min(Math.PI, m.rotation.y + dt * 2.5); // he turns his back first
+      if (m.rotation.y > 2) m.position.z -= dt * speed;
+      if (m.position.z < -8) {
+        this.scene.remove(m);
+        this.stranger = null;
+        return;
+      }
+    } else if (st.arriving) {
+      const stop = st.stopZ ?? -1.6;
+      // slowing for the last steps
+      m.position.z = Math.min(stop, m.position.z + dt * speed * Math.min(1, 0.35 + (stop - m.position.z) / 1.2));
+      if (m.position.z >= stop) st.arriving = false;
+    }
+    const step = st.step ?? 0;
+    const k = st.sway;
+    m.rotation.z = Math.sin(step) * 0.075 * k; // weight from foot to foot
+    m.rotation.x = (0.05 + 0.025 * Math.sin(step * 2)) * k; // stooping into each step
+    m.position.y = Math.abs(Math.sin(step)) * 0.035 * k;
   }
 
   buildStranger() {
@@ -2945,19 +3095,7 @@ export class Session {
     this.timers = this.timers.filter((t) => t.at > this.time);
     for (const t of due) t.fn();
 
-    if (this.stranger?.leaving) {
-      const m = this.stranger.mesh;
-      m.position.z -= realDt * 0.9;
-      if (m.position.z < -8) {
-        this.scene.remove(m);
-        this.stranger = null;
-      }
-    } else if (this.stranger?.arriving) {
-      const m = this.stranger.mesh;
-      const stop = this.stranger.stopZ ?? -1.6;
-      m.position.z = Math.min(stop, m.position.z + realDt * 1.8);
-      if (m.position.z >= stop) this.stranger.arriving = false;
-    }
+    if (this.stranger) this.updateStranger(realDt);
 
     if (this.camGoal) {
       const k = 1 - Math.exp(-this.camGoal.rate * realDt);

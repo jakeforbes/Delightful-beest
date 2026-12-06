@@ -22,7 +22,7 @@ export const death = {
     this.box?.update(dt);
   },
   exit(game) {
-    game.ps1.fade = 1;
+    if (!game.fading) game.ps1.fade = 1; // restart() fades it back in itself
     this.box = null;
     game.overlay.clear();
   },

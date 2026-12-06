@@ -306,17 +306,25 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - **Tap:** a single tap gets a playful squawk. Repeated taps hurt and then kill it, with the same
   streak rules as the egg but lower limits **(proposal)**: 1–2 playful, 3–5 injured, 6 or more dead.
 - **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
-  A hungry beest gives a small whimper every `hunger.whimperEverySec` (beak open, looking up at
-  you) and goes after food lying within `food.seekRange`. If it isn't fed within
+  A hungry beest begs like a nestling every `hunger.begEverySec`: a run of quick, high cheeps,
+  beak agape, head up, wings aflutter and a little bounce. Once it has been hungry for half of
+  `hunger.starveSec` the begging turns to a small whimper every `hunger.whimperEverySec`. Food
+  held out within `hunger.eagerReach` of its beak makes it eager: it turns to it, gapes and
+  flutters, cheeps every `hunger.eagerBegEverySec` and hops after it. It also goes after food
+  lying within `food.seekRange`, and when it gets there it pecks it up and eats it. If it isn't fed within
   `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
   hunger down by that food's `hunger` value.
 - **Eating:** bring food to its beak (carry it there, or drop it nearby for it to find). If it's
-  hungry enough (hunger at least `hunger.fullBelow`) it snatches it and chews for
-  `food.chewSec`, with crunching, rustling or wet chewing sounds depending on the food, and a
-  lip-smack at the end. Otherwise it turns its head away with a huff.
+  hungry enough (hunger at least `hunger.fullBelow`) it snatches it: what it eats is gone,
+  drawn into its beak and gulped down. It chews for `food.chewSec`, with crunching, rustling or
+  wet chewing sounds depending on the food, and a lip-smack at the end. Then, if it's no
+  longer hungry, it's content: a burp (one time in `food.burpChance`) with its head tossed up,
+  or a soft purr for `food.purrSec`, eyes half shut. Still hungry, it cheeps for more.
+  Otherwise it turns its head away with a huff.
 - **Digestion:** each meal takes `gut.digestSec` to pass through. Meanwhile its belly gurgles
-  and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, and leaves a dropping behind
-  it: a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
+  and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, with a strained little grunt,
+  breaks wind (a dry toot from a healthy gut, a wet sputter from a sick one) and leaves a
+  dropping behind it, then gives a small sigh of relief (and a chirp, if it's healthy): a firm brown log from a healthy gut, slumping into a runny greenish-brown mess as gut
   health falls below `gut.sicklyBelow`.
 - **Poop:** a firm log can be nudged, picked up, and thrown away: thrown out past
   `poop.goneBeyond` it's gone, with a far-off plop. Tapping it `poop.tapsToSquish` times squishes
@@ -475,14 +483,16 @@ Then he holds his shears out toward the player, snicking them open and shut, and
 
 ### 5.8 Death
 
-On any fail state, Bosch walks back out of the fog and stands beside the box, looking down into
-it, and says:
+On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
+(rocking, bobbing and stooping into each step at `stranger.walkSpeed`, slowing as he comes
+near), and stands beside the box, looking down into it, and says:
 
 > The beest is deed by thyn hond.
 > Bettre mote it fare in that other world.
 > God yeve thee good day.
 
-Then the player taps to restart.
+Then the view fades to black over `death.fadeOutSec`, and the new run fades in from black over
+`death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
 hatchling, taken by the dark, starved, dragged away by skeletons.
@@ -560,7 +570,14 @@ in `src/tuning.js`.
 | `input.holdMs` | 350 | Press-and-hold to pick up |
 | `box.frontFallsPastDeg` | 40 | |
 | `hunger.fullBelow` | 0.15 | |
-| `hunger.whimperEverySec` | 3–6 | Real time |
+| `hunger.whimperEverySec` | 3–6 | Real time; once hungry for half of `hunger.starveSec` |
+| `hunger.begEverySec` | 2.5–5 | Real time; before that |
+| `hunger.eagerReach` | 0.4 | m from the beak to food held out |
+| `hunger.eagerBegEverySec` | 0.8 | Real time |
+| `food.burpChance` | 0.35 | Otherwise a purr |
+| `food.purrSec` | 1.6 | Real time |
+| `stranger.walkSpeed` | 1.1 | m/s, at the quick part of each step |
+| `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
 | `food.straw.hunger` | 0.4 | |
 | `food.blood.hunger` | 0.3 | |
 | `food.shell.hunger` | 0.2 | Per whole piece |

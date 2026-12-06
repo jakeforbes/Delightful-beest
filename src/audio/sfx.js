@@ -811,3 +811,153 @@ export function flutter() {
   const t = ctx.currentTime;
   for (let i = 0; i < 5; i++) noise(t + i * 0.04, 0.025, { type: 'lowpass', freq: 900, gain: 0.08 });
 }
+
+/** A hungry nestling begging: quick, high, rising cheeps. eager 0–1 makes them faster and more. */
+export function beg(eager = 0) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const n = 2 + Math.floor(Math.random() * 2) + Math.round(eager * 2);
+  const gap = 0.11 - 0.03 * eager;
+  for (let i = 0; i < n; i++) {
+    const base = 2100 + Math.random() * 400 + i * 60;
+    tone(t + i * gap, 0.06, { freq: base, endFreq: base * 1.35, type: 'triangle', gain: 0.1 + 0.04 * eager });
+    tone(t + i * gap, 0.04, { freq: base * 2, endFreq: base * 2.6, gain: 0.025 });
+  }
+}
+
+/** A full belly: a soft, throbbing little purr, longer and breathier than the egg's. */
+export function contentPurr(seconds = 1.2) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 260;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  // the throb: about 24 a second
+  const lfo = ctx.createOscillator();
+  lfo.type = 'triangle';
+  lfo.frequency.value = 22 + Math.random() * 5;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.5;
+  lfo.connect(lg).connect(amp.gain);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5, t + 0.25);
+  g.gain.setValueAtTime(0.5, t + seconds - 0.3);
+  g.gain.linearRampToValueAtTime(0.0001, t + seconds);
+  src.connect(lp).connect(amp).connect(g).connect(master);
+  // and a faint voiced hum under it
+  const hum = ctx.createOscillator();
+  hum.type = 'sawtooth';
+  hum.frequency.value = 95;
+  const hlp = ctx.createBiquadFilter();
+  hlp.type = 'lowpass';
+  hlp.frequency.value = 300;
+  const hg = ctx.createGain();
+  hg.gain.value = 0.06;
+  hum.connect(hlp).connect(hg).connect(amp);
+  src.start(t, Math.random() * 0.5);
+  lfo.start(t);
+  hum.start(t);
+  for (const n of [src, lfo, hum]) n.stop(t + seconds + 0.05);
+}
+
+/** A little burp. */
+export function burp(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  const f = 150 + Math.random() * 60;
+  o.frequency.setValueAtTime(f * 1.3, t);
+  o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.25);
+  // the rasp
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 38;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.6;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lg).connect(amp.gain);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 700;
+  bp.Q.value = 1.5;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.45 * strength, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.connect(amp).connect(bp).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + 0.32);
+  lfo.stop(t + 0.32);
+}
+
+/** Straining to go: a tight little grunt, then another. */
+export function strain(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const at of [0, 0.32]) {
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(520, t + at);
+    o.frequency.linearRampToValueAtTime(610, t + at + 0.2);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t + at);
+    g.gain.linearRampToValueAtTime(0.1 * strength, t + at + 0.04);
+    g.gain.setValueAtTime(0.1 * strength, t + at + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.24);
+    o.connect(g).connect(master);
+    o.start(t + at);
+    o.stop(t + at + 0.26);
+    noise(t + at, 0.2, { type: 'bandpass', freq: 1400, q: 3, gain: 0.04 * strength, attack: 0.04 });
+  }
+}
+
+/** Wind: a dry little toot from a healthy gut, a wet sputter from a sick one. wet 0–1. */
+export function fart(wet = 0) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 0.18 + 0.25 * wet;
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  const f = 110 - 40 * wet + Math.random() * 30;
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.linearRampToValueAtTime(f * (0.8 + 0.4 * Math.random()), t + dur);
+  // flapping: faster and rougher when wet
+  const lfo = ctx.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.value = 26 + 30 * wet;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.5;
+  const amp = ctx.createGain();
+  amp.gain.value = 0.5;
+  lfo.connect(lg).connect(amp.gain);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 500 + 400 * wet;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.32, t + 0.02);
+  g.gain.setValueAtTime(0.3, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(amp).connect(lp).connect(g).connect(master);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + dur + 0.02);
+  lfo.stop(t + dur + 0.02);
+  if (wet > 0.4) for (let i = 0; i < 3; i++) noise(t + 0.05 + i * 0.07, 0.05, { type: 'bandpass', freq: 600 + Math.random() * 500, q: 2, gain: 0.25 * wet });
+}
+
+/** A small, relieved sigh after. */
+export function sigh() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.35, { freq: 1500, endFreq: 1050, type: 'triangle', gain: 0.06, attack: 0.05 });
+  noise(t, 0.35, { type: 'bandpass', freq: 2200, q: 1, gain: 0.04, attack: 0.08 });
+}

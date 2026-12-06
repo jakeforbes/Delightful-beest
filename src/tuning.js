@@ -22,6 +22,15 @@ export const tuning = {
     saturation: 1.12,
   },
 
+  death: {
+    fadeOutSec: 2, // game time: after the last line, the view fades to black
+    fadeInSec: 1.5, // and the new run fades in
+  },
+
+  stranger: {
+    walkSpeed: 1.1, // m/s, lurching from foot to foot
+  },
+
   cutscene: {
     lineFadeSec: 0.8,
     lineHoldSec: 4.0, // a line moves on by itself after this long
@@ -165,7 +174,10 @@ export const tuning = {
     firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
     starveSec: 60, // hungry this long without food and it dies
     fullBelow: 0.15, // it refuses food while hunger is below this
-    whimperEverySec: [3, 6], // real time, while hungry
+    whimperEverySec: [3, 6], // real time, while hungry and past half of starveSec
+    begEverySec: [2.5, 5], // real time: begging cheeps while hungry, before it gets desperate
+    eagerReach: 0.4, // food held this close to a hungry beest's beak makes it eager
+    eagerBegEverySec: 0.8, // real time: cheeps while it's eager
   },
 
   food: {
@@ -182,6 +194,8 @@ export const tuning = {
     reach: 0.12, // how close food must come to its beak to be eaten
     seekRange: 0.45, // a hungry beest goes after food on the ground this close
     chewSec: 1.6, // real time
+    burpChance: 0.35, // after a meal that leaves it content: a burp, otherwise a purr
+    purrSec: 1.6, // real time
   },
 
   poop: {
