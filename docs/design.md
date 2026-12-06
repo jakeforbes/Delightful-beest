@@ -48,7 +48,10 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
 - **Orientation:** portrait, so the phone can be held in one hand **(proposal)**.
-- **Input:** touch. On PC the mouse behaves exactly like one finger.
+- **Input:** touch. On PC the mouse behaves exactly like one finger. It's a one-finger game: with several
+  fingers on the glass, the newest is the finger. A second finger coming down ends the first
+  one's gesture (whatever it held is let go, and it makes no tap), and leaving the page with a
+  finger down lets go too, so input can never get stuck on a lost touch.
 - **Audio:** browsers block audio until the first tap, so the game opens with "tap to begin".
 - **Haptics:** use `navigator.vibrate` only as an extra. It works on Android but not on iPhones.
 

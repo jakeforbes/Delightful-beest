@@ -10,7 +10,9 @@
 //   onRubReversal(e)                                 each change of direction once a stroke is a rub
 // Scene-wide hooks: onTapAt(ndc, hit) can claim a tap; onHoldAt(ndc, hit) can claim a press and
 // hold on something that isn't picked up (or on nothing), and onHoldEnd() hears when it lifts.
-// The mouse behaves exactly like one finger.
+// The mouse behaves exactly like one finger. With several fingers, the newest one is the
+// finger: a second finger coming down ends the first one's gesture (as if lifted, with no tap),
+// so a lost lift (a system gesture, an app switch) can never leave input stuck.
 
 import { tuning } from '../tuning.js';
 
@@ -31,6 +33,11 @@ export class Gestures {
     el.addEventListener('pointermove', (ev) => this.move(ev));
     el.addEventListener('pointerup', (ev) => this.up(ev));
     el.addEventListener('pointercancel', (ev) => this.cancel(ev));
+    // capture lost mid-gesture (the browser took the touch): treat it as cancelled
+    el.addEventListener('lostpointercapture', (ev) => this.cancel(ev));
+    // leaving the page with a finger down: let go of whatever it held
+    document.addEventListener('visibilitychange', () => document.hidden && this.abandon());
+    window.addEventListener('blur', () => this.abandon());
     el.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
 
@@ -68,9 +75,14 @@ export class Gestures {
 
   down(ev) {
     this.onAnyDown?.(ev);
-    if (!this.enabled || this.active) return;
+    if (!this.enabled) return;
+    if (this.active) this.abandon(); // a new finger takes over from the old one
     ev.preventDefault();
-    this.el.setPointerCapture?.(ev.pointerId);
+    try {
+      this.el.setPointerCapture?.(ev.pointerId);
+    } catch {
+      // the pointer is already gone (or never really existed): go on without capture
+    }
     const hit = this.pick(this.ndc(ev));
     this.onPress?.(hit);
     const a = (this.active = {
@@ -214,10 +226,28 @@ export class Gestures {
   cancel(ev) {
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
+    this.abandon();
+  }
+
+  /** End the current gesture without a tap: whatever was dragged or held is let go where it is. */
+  abandon() {
+    const a = this.active;
+    if (!a) return;
     clearTimeout(a.holdTimer);
-    if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(ev, { velocity: { x: 0, y: 0 }, flick: false }));
-    if (a.mode === 'hold') this.onHoldEnd?.();
+    const at = { clientX: a.lastX, clientY: a.lastY };
+    if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(at, { velocity: { x: 0, y: 0 }, flick: false }));
+    else if (a.mode === 'hold') this.onHoldEnd?.();
+    else if (a.mode === 'stroke') {
+      if (a.reversals < tuning.input.rubReversals) a.entity.onRollEnd?.(this.event(at));
+      else a.entity.onRubEnd?.(this.event(at, { reversals: a.reversals }));
+    }
     this.active = null;
+    try {
+      if (this.el.hasPointerCapture?.(a.id)) this.el.releasePointerCapture(a.id);
+    } catch {
+      // the pointer is already gone
+    }
+    this.emit('let go', a.entity?.name ?? '');
   }
 
   /** Release velocity in CSS px per second, from the last ~100 ms. */
