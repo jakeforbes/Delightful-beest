@@ -149,7 +149,7 @@ export function secondEvolutionFrom(traits, belly, beest, random = Math.random) 
  * The third evolution (5.7, round three): the adult. Its family comes from the side the world
  * has taken (bone: the skin refused, the altar, the farm; garden: the skin given, cherubs'
  * gardens, the fountain), and its personality from what the world has been like round it:
- *   royalty  - worship: a great altar, a banner, the choir, a windmill; a content beest
+ *   royalty  - worship: a great altar, a banner, the choir, a windmill; a content, vain beest
  *   nurturer - growing things: gardens, the fountain, trees, the field; petting; a content beest
  *   tyrant   - violence: skeletons smashed, cherubs killed, pokes; a cross, meat-fed beest
  * Neglected (in poor health), it stays derpy; otherwise it comes out round and composed.
@@ -170,7 +170,7 @@ export function thirdEvolutionFrom(w, traits, belly, beest, random = Math.random
   };
   const family = Math.max(familyScores.bone, familyScores.garden) < 0.2 ? 'plain' : familyScores.bone >= familyScores.garden ? 'bone' : 'garden';
   const scores = {
-    royalty: 0.15 * w.altarTier + (w.bannered ? 0.3 : 0) + (traits.choir ? 0.5 : 0) + (beest.evolved?.sings ? 0.2 : 0) + 0.1 * w.fountainStage + (w.windmill ? 0.25 : 0) + 0.2 * content,
+    royalty: 0.15 * w.altarTier + (w.bannered ? 0.3 : 0) + (traits.choir ? 0.5 : 0) + (beest.evolved?.sings ? 0.2 : 0) + 0.1 * w.fountainStage + (w.windmill ? 0.25 : 0) + 0.2 * content + 0.6 * (traits.vanity ?? 0),
     nurturer: 0.12 * w.gardens + 0.005 * w.patches + 0.12 * w.fountainStage + 0.15 * w.trees + 0.01 * w.plots + w.petted / 4000 + 0.5 * content + 0.1 * (eaten.flower ?? 0),
     tyrant:
       0.08 * w.broken +

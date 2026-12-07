@@ -2,14 +2,15 @@
 //
 // The play space is the pool of light round the box. A candle set down out past it pushes the
 // edges out: the invisible walls that keep loose things in view move out round its light, and
-// the camera pulls back to take it in. Out in the dark lie things hidden in shadow (for now, a
-// small mirror): unseen and untouchable until a candle's light falls on them.
+// the camera pulls back to take it in. Out in the dark lie things hidden in shadow (a small
+// mirror, and three gold coins): unseen and untouchable until a candle's (or a torch's) light falls
+// on them.
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeMirror } from './models.js';
+import { makeMirror, makeCoin } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 
 // The play space with no candle out: where the invisible walls stand (before the beest evolves;
@@ -87,20 +88,104 @@ export class LitSpace {
     this.hidden.push(thing);
   }
 
-  /** A small hand mirror, lying somewhere out in the dark, waiting for a candle. */
+  /**
+   * Gold coins, lying here and there out in the dark, waiting for a candle or a torch: tapped, one
+   * goes into the purse (s.purse). Spread round the box, clear of the mirror.
+   */
+  placeCoins() {
+    const cfg = tuning.coins;
+    const mp = this.mirror?.body.translation();
+    const mirrorA = mp ? Math.atan2(mp.z, mp.x) : null;
+    const a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < cfg.hidden; i++) {
+      let a = a0 + (i / cfg.hidden) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+      if (mirrorA !== null && Math.abs(Math.atan2(Math.sin(a - mirrorA), Math.cos(a - mirrorA))) < 0.4) a += 0.8; // (not by the mirror)
+      const r = cfg.hiddenFrom + Math.random() * (cfg.hiddenTo - cfg.hiddenFrom);
+      this.placeCoin(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.9));
+    }
+  }
+
+  placeCoin(at) {
+    const s = this.s;
+    const mesh = makeCoin(Math.floor(Math.random() * 1000));
+    mesh.position.set(at.x, s.groundHeight(at.x, at.z) + 0.002, at.z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    s.scene.add(mesh);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    const coin = {
+      name: 'gold coin',
+      kind: 'coin',
+      mesh,
+      body: { translation: () => mesh.position }, // (it lies where it lies)
+      glintIn: Math.random() * 2,
+      pickPriority: true,
+      onTap: () => this.takeCoin(coin),
+      update: (dt) => {
+        // it glints when the light catches it
+        const glint = mesh.userData.glint;
+        coin.glintIn -= dt;
+        if (coin.glintIn <= 0) {
+          coin.glintIn = 1.2 + Math.random() * 2;
+          coin.flash = 1;
+        }
+        coin.flash = Math.max(0, (coin.flash ?? 0) - dt * 3);
+        glint.visible = coin.flash > 0 && !coin.hiddenNow;
+        glint.scale.setScalar(0.02 + 0.06 * Math.sin(Math.PI * coin.flash));
+      },
+    };
+    mesh.traverse((o) => (o.userData.entity = coin));
+    s.pickables.push(mesh);
+    this.coins ??= [];
+    this.coins.push(coin);
+    coin.hiddenNow = true;
+    this.hide(coin);
+    return coin;
+  }
+
+  /** Picked up: it flips up into the air, glinting, and is gone into the purse. */
+  takeCoin(coin) {
+    const s = this.s;
+    if (coin.taken || coin.hiddenNow) return;
+    coin.taken = true;
+    s.purse = (s.purse ?? 0) + 1;
+    s.coinsFound = (s.coinsFound ?? 0) + 1;
+    s.pickables = s.pickables.filter((x) => x !== coin.mesh);
+    this.coins = this.coins.filter((x) => x !== coin);
+    sfx.clink();
+    sfx.chime(0.5);
+    const m = coin.mesh;
+    const y0 = m.position.y;
+    let t = 0;
+    s.animations.push((dt) => {
+      t = Math.min(1, t + dt / 0.6);
+      m.position.y = y0 + Math.sin(Math.PI * t) * 0.12;
+      m.rotation.x += dt * 25;
+      m.scale.setScalar(1 - 0.8 * t * t);
+      m.userData.glint.visible = true;
+      m.userData.glint.scale.setScalar(0.06);
+      if (t < 1) return true;
+      m.removeFromParent();
+      return false;
+    });
+  }
+
+  /** A hand mirror, lying somewhere out in the dark, waiting for a candle. */
   placeMirror() {
     const s = this.s;
     const a = Math.random() * Math.PI * 2;
     const r = tuning.mirror.hiddenAt;
     const at = new THREE.Vector3(Math.cos(a) * r, 0.05, Math.sin(a) * r);
-    const mesh = makeMirror();
+    const cfg = tuning.mirror;
+    const mesh = makeMirror(cfg.reflectionPixels);
+    mesh.scale.setScalar(cfg.size); // (a big hand mirror: big enough to see the beest in)
     s.scene.add(mesh);
     const body = s.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5).setAngularDamping(2),
     );
     s.world.createCollider(
       // (it lies out past the invisible walls, so they mustn't sweep it away as they move out)
-      RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.055).setDensity(400).setCollisionGroups(groups(G_THROWN, G_WORLD | G_LOOSE | G_GROUND)),
+      RAPIER.ColliderDesc.cuboid(0.035 * cfg.size, 0.008 * cfg.size, 0.055 * cfg.size).setDensity(400).setCollisionGroups(groups(G_THROWN, G_WORLD | G_LOOSE | G_GROUND)),
       body,
     );
     s.synced.push({ body, object: mesh });
@@ -175,6 +260,7 @@ export class LitSpace {
       Math.min(1, Math.max(b.xMax - base.xMax, base.xMin - b.xMin, b.zMax - base.zMax, base.zMin - b.zMin) / (limit - base.xMax)),
     );
 
+    for (const c of this.coins ?? []) c.update(dt);
     // hidden things come to light
     for (const thing of [...this.hidden]) {
       const p = thing.body.translation();

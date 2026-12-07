@@ -3881,23 +3881,32 @@ export function makeTorch() {
 }
 
 /**
- * A small hand mirror: a round glass in a dark bronze rim with a short handle, lying face up.
- * userData.glint: a star of light that flashes on the glass.
+ * A hand mirror: a round glass in a dark bronze rim with a short handle, lying face up. Its glass
+ * shows a reflection, the PS1 way: a little camera of its own at the glass, at the height of
+ * whatever looks into it, renders that face (small and blocky, like everything else) and the
+ * glass shows it, flipped as a mirror flips it. Set userData.glass.userData.look to a point in the
+ * world (the beest's head) to have it reflected, or null for dark glass.
+ * userData.glint: a star of light that flashes on the glass; userData.glass: the glass.
  */
-export function makeMirror() {
+export function makeMirror(res = 96) {
   const g = new THREE.Group();
   const bronze = ps1Phong({ color: 0x6a4a20, specular: 0xd0a060, shininess: 40 });
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 12), bronze);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 16), bronze);
   g.add(rim);
-  const glass = new THREE.Mesh(
-    new THREE.CircleGeometry(0.03, 12),
-    ps1Phong({ color: 0x9ab0c0, specular: 0xffffff, shininess: 120, emissive: new THREE.Color(0x1a2430) }),
-  );
+  const glass = makeMirrorGlass(0.031, res);
   glass.rotation.x = -Math.PI / 2;
-  glass.position.y = 0.0045;
+  glass.position.y = 0.0042;
   g.add(glass);
-  // a pale reflected sky, and a darker smudge of age
-  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.012, 6), ps1Basic({ color: 0xd8e4ec, transparent: true, opacity: 0.6 }));
+  g.userData.glass = glass;
+  // an ornate bronze ring round the glass: little bosses
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.003, 4, 3), bronze);
+    boss.position.set(Math.cos(a) * 0.034, 0.005, Math.sin(a) * 0.034);
+    g.add(boss);
+  }
+  // a faint smudge of age on the glass
+  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.012, 6), ps1Basic({ color: 0xd8e4ec, transparent: true, opacity: 0.18 }));
   sheen.rotation.x = -Math.PI / 2;
   sheen.position.set(-0.01, 0.005, -0.008);
   sheen.scale.set(1.4, 0.6, 1);
@@ -3913,6 +3922,46 @@ export function makeMirror() {
   g.add(glint);
   g.userData.glint = glint;
   return g;
+}
+
+/** The mirror's glass, with its little camera (see makeMirror). */
+function makeMirrorGlass(radius, res) {
+  const rt = new THREE.WebGLRenderTarget(res, res, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  // (flipped left to right, as a mirror flips things)
+  rt.texture.wrapS = THREE.RepeatWrapping;
+  rt.texture.repeat.x = -1;
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(radius, 20), new THREE.MeshBasicMaterial({ map: rt.texture, color: 0x1a2028 }));
+  const cam = new THREE.PerspectiveCamera(42, 1, 0.01, 4);
+  const at = new THREE.Vector3();
+  glass.userData.look = null;
+  glass.onBeforeRender = (renderer, scene) => {
+    const look = glass.userData.look;
+    if (glass.userData.busy) return;
+    glass.userData.busy = true;
+    glass.getWorldPosition(at);
+    if (look) {
+      // at the glass, up at the height of the face looking into it, looking at the face
+      cam.position.set(at.x, Math.max(at.y + 0.02, look.y), at.z);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(look);
+      glass.material.color.setHex(0xd8e2ea); // (a bright old silvering)
+    } else glass.material.color.setHex(0x1a2028); // (nothing looking in: dark glass)
+    if (look) {
+      const was = renderer.getRenderTarget();
+      const xr = renderer.xr.enabled;
+      renderer.xr.enabled = false;
+      glass.visible = false;
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, cam);
+      renderer.setRenderTarget(was);
+      renderer.xr.enabled = xr;
+      glass.visible = true;
+    }
+    glass.userData.busy = false;
+  };
+  return glass;
 }
 
 /**
@@ -4727,5 +4776,39 @@ export function makeMinstrel(seed = 3) {
   blob(bell, iron, 0, -0.03, 0, 0.004, 0.004, 0.004); // the clapper
   bell.visible = false;
   g.userData = { body, head, mouth, teeth, brows, cheeks, arms, bell, horn, flare, legs };
+  return g;
+}
+
+/**
+ * A gold coin, old and thin, a little worn and bent: a cross stamped on it within a ring of dots.
+ * Lying flat, its middle at y = 0, about 0.03 across. userData: glint (a star sprite, hidden).
+ */
+export function makeCoin(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const gold = ps1Phong({ color: 0xd8a830, specular: 0xfff4c0, shininess: 90 });
+  const dark = ps1Lambert({ color: 0x8a6418 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.0025, 12), gold);
+  disc.rotation.z = (r() - 0.5) * 0.08; // (a little bent)
+  g.add(disc);
+  for (const [w, d] of [
+    [0.018, 0.003],
+    [0.003, 0.018],
+  ]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.001, d), dark);
+    bar.position.y = 0.0015;
+    g.add(bar);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const dot = new THREE.Mesh(new THREE.BoxGeometry(0.0018, 0.001, 0.0018), dark);
+    dot.position.set(Math.cos(a) * 0.0125, 0.0015, Math.sin(a) * 0.0125);
+    g.add(dot);
+  }
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), color: 0xfff4c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glint.position.y = 0.01;
+  glint.visible = false;
+  g.add(glint);
+  g.userData = { glint };
   return g;
 }

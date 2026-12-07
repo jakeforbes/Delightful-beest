@@ -88,7 +88,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5 | Evolution | Next prototype |
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
-| 5d | The minstrel (once, after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player rings his bell (he stays) or not; back to the hatchling |
+| 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | — | Death | Bosch's death lines, then tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -480,12 +480,37 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - **Hidden in shadow:** out in the dark lie things you can't see or touch until a candle's
   light (or a dropped torch's, or a cherub garden's, or the spreading light of an evolution)
   falls on them; then they appear with a soft chime. They're laid out at the start of every
-  run. To begin with, one:
-  - **A small mirror** (`mirror.hiddenAt` from the box, in a random direction): round glass in
-    a dark bronze rim with a handle. It glints now and then in the light. It can be nudged,
-    tapped, picked up and carried. Lying within `mirror.stareReach` of the beest (and the beest
-    not hungry), the beest stares into it: still, facing it, its head tilting slowly one way and
-    the other, with a soft chirp or peep now and then. **It wants to stand as its reflection
+  run:
+  - **Gold coins** (`coins.hidden` of them, between `coins.hiddenFrom` and `coins.hiddenTo` from
+    the box's middle, spread round it, clear of the mirror): thin old gold coins, a little bent,
+    a cross stamped on them in a ring of dots, lying flat; they glint now and then. Tap one and it
+    flips up into the air, spinning and glinting, with a clink and a chime, and is gone into the
+    purse. **Gold** is the player's money: the purse isn't shown, except where there's paying to
+    do (so far, the minstrel, 5d). More ways to come by it, and to spend it, are to come.
+  - **A hand mirror** (`mirror.hiddenAt` from the box, in a random direction; `mirror.size`
+    times a small one, its glass about 12 cm across): round glass in a dark bronze rim set with
+    little bosses, a handle. It glints now and then in the light. It can be nudged, tapped,
+    picked up and carried. **It reflects:** nothing looking in, the glass lies dark; when the
+    beest looks into it, its face looks back up out of the glass, flipped as a mirror flips it,
+    small and blocky (`mirror.reflectionPixels` across) like everything else. (Done the PS1 way:
+    the glass has a little camera of its own, at the height of the face looking in.) Lying
+    within `mirror.stareReach` of the beest (and the beest not hungry), the beest stares into
+    it: facing it, with a soft chirp or peep now and then.
+    - **Vanity:** it doesn't only stare, it poses, a new pose every `mirror.poseSec`: **gazing**
+      (head tilting slowly one way and the other), **turning** this way and that to see its
+      profile, **fluffing itself up** (puffed out, wings out a little, a shiver, a chirp),
+      **preening** (its head turned right round, pecking at its side), **striking a pose** (three
+      quarters on, the near wing raised high, chin up, a chirp). The vainer it is, the more it
+      poses and the less it merely gazes. **Dirty, it sulks:** with more than `mirror.sulkDirt`
+      of dirt on it (and any vanity), it first turns away from what it sees, head hung, with a
+      low peep, growing cross (`mirror.sulkCrosses` a second); then it preens, and preening
+      pecks the muck off it (`mirror.preenCleans` a second), the dirt spots going one by one,
+      till it's clean. Each second it stares builds its **vanity** (a trait, 0 … 1,
+      `mirror.vanityPerSec`; shown in the debug meter). A vain beest: goes looking for the
+      mirror (once its vanity's past `mirror.seekFrom`, each time it would hop, a chance of
+      `mirror.seekChance` times its vanity that it hops off toward the mirror instead, if the
+      mirror's in the light); minds being dirty anywhere (crosser by `mirror.mindsDirt` times its
+      vanity a second); and leans toward royalty as an adult (5.7, round three). **It wants to stand as its reflection
     stands:** as it stares it rises up on its legs, body tipped up, and every second of staring
     builds a hidden bipedal urge (`mirror.bipedPerSec`, up to 1; shown in the debug meter as
     "upright urge"). At its next evolution (5.7) an urge of `evolve.bipedFrom` or more makes it
@@ -711,16 +736,21 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   >
   > If it yow plese, lat me make it murier yet with a joly song.
   >
-  > I axe no hire. Musik is al my mede.
-  >
-  > Ryngeth a belle if I may dwelle.
+  > Al that I axe is but o peny.
 
-  At "I axe no hire" he grins: a wide grin, all pointed teeth. At the last line he holds out a
-  little brass hand-bell, which he jingles now and then as he waits, the line kept on screen.
-  - **Ring the bell** (poke it): it rings, and he grins and honks: "Lat us make murye and do
-    honour to youre beest!" He stays.
-  - **Poke him in the face, or anywhere but the bell:** his brows come down, his teeth bare, he
-    shakes his fist: "Yvel mote thou dye!" He goes, and doesn't come back.
+  At "o peny" he grins (a wide grin, all pointed teeth) and holds out his hand, empty, palm up;
+  the line stays on screen. **The purse** appears (only now, when there's paying to do): a little
+  open leather pouch down at the bottom left, above the words, with the player's coins (5.5,
+  gold) lying on it, tipped up to be seen.
+  - **Drag a coin into his palm** (let go within `minstrel.palmReach` of it): his fingers close on
+    it, he grins and honks: "Lat us make murye and do honour to youre beest!" He stays, and the
+    coin is spent. A coin let go anywhere else slides back into the purse. Tapping his empty palm
+    gets a nod toward the purse.
+  - **Poke him in the face, or tap anywhere but the purse and his hand:** his brows come down, his
+    teeth bare, he shakes his fist: "Yvel mote thou dye!" He goes, and doesn't come back.
+  - **With nothing in the purse,** he waits `minstrel.brokeWaitSec`, hand out, then shrugs (both
+    hands up), sighs through his horn, and goes, saying nothing. He may come again: once there's
+    a coin in the purse, after another quiet spell of `minstrel.quietSec`.
   - **Staying,** he waddles in out of the dark (`minstrel.walkSpeed`) to a front corner of the box
     and plants himself there, facing the beest. `minstrel.firstPlaySec` later, and every
     `minstrel.restSec` or so after, he strikes up his tune on the horn: low, blatting,
@@ -1058,7 +1088,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     and the highest wins (the debug panel can choose one).
     | Personality | Scores from | Looks | Does |
     |---|---|---|---|
-    | **Royalty** | The altar's tier, a banner on it, the windmill, the fountain's stage, the heavenly choir, a singer, a content beest | A crown (gold, or for the bone family set with finger bones) with a red jewel, a red mantle over its back trimmed with ermine | **Encourages worship.** Every `adult.courtEverySec` it **holds court**: a fanfare, its head held high, and for `adult.courtSec` every skeleton or naked soul not at work comes and kneels in a ring round it (`adult.courtRing`), bowing. Its subjects never lay hands on it. |
+    | **Royalty** | The altar's tier, a banner on it, the windmill, the fountain's stage, the heavenly choir, a singer, a content beest, vanity | A crown (gold, or for the bone family set with finger bones) with a red jewel, a red mantle over its back trimmed with ermine | **Encourages worship.** Every `adult.courtEverySec` it **holds court**: a fanfare, its head held high, and for `adult.courtSec` every skeleton or naked soul not at work comes and kneels in a ring round it (`adult.courtRing`), bowing. Its subjects never lay hands on it. |
     | **Nurturer** | Gardens, the unicorn's patches, the fountain's stage, apple trees, the field, petting (`handle`), flowers eaten, a content beest | A wreath of leaves and little flowers round its neck, big soft eyes | **Tends the land and blesses the folk.** Every `adult.tendEverySec` it either goes to a skeleton or naked soul and **blesses** it (touching it with its beak, in a shimmer of gold: it glows faintly gold from then on and never grabs at the beest), or **tends the land** for `adult.tendSec`: on the garden side, garden springs up round it as it goes (as in the unicorn's hoofprints); on the bone side, it stands in the wheat and the growing wheat within `adult.tendReach` grows `adult.tendBoost` times as fast. |
     | **Tyrant** | Skeletons smashed, cherubs killed, pokes, a cross beest, a meaty diet, skulls, bones and cherubs eaten, a second form that burns, pecks or grabs | A black crown of iron spikes, a spiked iron collar, tusks, red eyes, darker skin | **Eats skeletons and fleshies.** Every `adult.eatEverySec` (sooner if hungry) it picks one out and runs it down; the one it's hunting cowers, shaking, when it comes near, and within `adult.devourReach` it's **devoured** whole, with a crunch (a naked soul in a spray of red): `food.bone`, or `food.flesh` for a soul. The rest are afraid: they scatter from it (`adult.fearRange`). And when it squats, `adult.soulChance` of the time what comes out is not a dropping but a **little naked soul**, small and squealing, which runs off into the dark. |
 - Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
@@ -1268,7 +1298,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if the bell had been rung; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1381,6 +1411,7 @@ in `src/tuning.js`.
 | `stain.sickensPerSec` / `.crossesPerSec` / `.healsPerSec` / `.calmsPerSec` | 0.003 / 0.01 / 0.01 / 0.01 | Game time |
 | `stain.fliesFromArea` / `.flyEverySec` / `.maxFlies` | 0.15 m² / 20 / 10 | |
 | `minstrel.quietSec` / `.firstPlaySec` / `.restSec` | 60 / 4 / 14 | Game time |
+| `minstrel.palmReach` / `.brokeWaitSec` | 0.16 of the screen's height / 8 real s | |
 | `minstrel.size` / `.walkSpeed` | 1.0 / 0.1 m/s | |
 | `minstrel.tempo` / `.speedUp` / `.maxTempo` | 3.2 / 1.12 / 7 | Eighths a second |
 | `minstrel.danceRange` / `.danceChance` | 0.9 m / 0.4 | |
@@ -1530,7 +1561,12 @@ in `src/tuning.js`.
 | `song.shortSec` / `.longSec` / `.gapSec` / `.pauseSec` | 0.18 / 0.8 / 0.25 / 0.9 | Real time: its singing |
 | `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
 | `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
-| `mirror.hiddenAt` / `.stareReach` | 1.45 / 0.3 | m |
+| `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 3 / 1.15 / 1.55 m | |
+| `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
+| `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
+| `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |
+| `mirror.seekFrom` / `.seekChance` / `.mindsDirt` | 0.15 / 0.6 / 0.02 | |
+| `mirror.hiddenAt` | 1.45 | m |
 | `mirror.bipedPerSec` | 0.012 | Per second of staring, game time |
 | `evolve.bipedFrom` | 0.15 | |
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
