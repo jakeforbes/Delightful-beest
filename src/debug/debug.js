@@ -1,0 +1,306 @@
+// Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
+// Open with ?debug=1, or the small "dbg" button in the corner.
+
+import { STAGES } from '../game.js';
+import { tuning } from '../tuning.js';
+import { TRAIT_PRESETS } from '../sim/traits.js';
+
+const SPEEDS = [1, 5, 20];
+
+export class Debug {
+  constructor(root, game) {
+    this.game = game;
+    this.log = [];
+    this.frames = 0;
+    this.fpsTime = 0;
+    this.fps = 0;
+
+    root.innerHTML = `
+      <button class="dbg-toggle">dbg</button>
+      <div class="dbg-panel" hidden>
+        <div class="dbg-row speeds">
+          ${SPEEDS.map((s) => `<button data-speed="${s}">${s}×</button>`).join('')}
+          <button data-reset>reset</button>
+          <button data-restart>restart</button>
+        </div>
+        <div class="dbg-row">
+          <select data-stage>
+            ${Object.keys(STAGES)
+              .map((s) => `<option value="${s}">${s}</option>`)
+              .join('')}
+          </select>
+          <button data-jump>jump</button>
+        </div>
+        <div class="dbg-row">
+          <select data-traits>
+            ${Object.keys(TRAIT_PRESETS)
+              .map((s) => `<option value="${s}">${s}</option>`)
+              .join('')}
+          </select>
+          <button data-hatch>hatch as</button>
+        </div>
+        <div class="dbg-row">
+          <select data-evolve>
+            ${['straw', 'blood', 'calcium', 'sickly', 'flower', 'flies', 'fish'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-evolve-now>evolve on</button>
+        </div>
+        <div class="dbg-row">
+          <select data-path>
+            ${['(its life)', 'fire', 'ice', 'flight', 'flies', 'mushroom', 'blood', 'music', 'clockwork', 'poop'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-evolve2>evolve again</button>
+          <button data-banner>bannerman</button>
+          <button data-cherub>cherub</button>
+          <button data-skulls>skulls</button>
+          <button data-torch>torch</button>
+          <button data-hound>hound</button>
+          <button data-lure>lure</button>
+          <button data-unicorn>unicorn</button>
+          <button data-fountain>fountain</button>
+          <button data-bless>bless</button>
+        </div>
+        <div class="dbg-row">
+          <button data-boneside>bone side</button>
+          <button data-ripen>ripen</button>
+          <button data-reaper>reaper</button>
+          <button data-cow>cow</button>
+          <button data-mill>windmill</button>
+        </div>
+        <div class="dbg-row">
+          <button data-pond>pond</button>
+          <button data-fish>fish</button>
+          <button data-foul>foul</button>
+        </div>
+        <div class="dbg-row">
+          <select data-adultway>
+            ${['its world', 'royalty', 'nurturer', 'tyrant'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-adult>adult</button>
+        </div>
+        <div class="dbg-row">
+          <button data-plague>plague</button>
+          <button data-green>green</button>
+          <button data-hare>hare</button>
+        </div>
+        <div class="dbg-row">
+          <button data-gardenside>garden side</button>
+          <button data-orchard>orchard</button>
+          <button data-cat>cat</button>
+        </div>
+        <div class="dbg-row">
+          <button data-minstrel>minstrel</button>
+          <button data-minstrelstay>minstrel stays</button>
+          <button data-play>play</button>
+        </div>
+        <div class="dbg-row">
+          <button data-merchant>merchant now</button>
+          <button data-skin>skin now</button>
+          <select data-ware>
+            ${['bell', 'thimble', 'candle', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-give>give</button>
+          <button data-spark>spark</button>
+        </div>
+        <h4>state</h4>
+        <div class="dbg-kv" data-kv></div>
+        <h4>gestures</h4>
+        <div class="dbg-log" data-log></div>
+      </div>`;
+
+    this.panel = root.querySelector('.dbg-panel');
+    this.kv = root.querySelector('[data-kv]');
+    this.logEl = root.querySelector('[data-log]');
+    this.stageSel = root.querySelector('[data-stage]');
+
+    root.querySelector('.dbg-toggle').addEventListener('click', () => (this.panel.hidden = !this.panel.hidden));
+    root.querySelectorAll('[data-speed]').forEach((b) =>
+      b.addEventListener('click', () => this.setSpeed(Number(b.dataset.speed))),
+    );
+    root.querySelector('[data-reset]').addEventListener('click', () => game.reset());
+    // a whole new run: fade to black and back to the stranger's gift
+    root.querySelector('[data-restart]').addEventListener('click', () => game.restart());
+    root.querySelector('[data-jump]').addEventListener('click', () => game.goto(this.stageSel.value));
+    this.stageSel.addEventListener('change', () => game.goto(this.stageSel.value));
+    const traitSel = root.querySelector('[data-traits]');
+    const evoSel = root.querySelector('[data-evolve]');
+    root.querySelector('[data-evolve-now]').addEventListener('click', () => game.session?.debugEvolve(evoSel.value));
+    const pathSel = root.querySelector('[data-path]');
+    root.querySelector('[data-evolve2]').addEventListener('click', () => game.session?.debugEvolve2(pathSel.value));
+    root.querySelector('[data-cherub]').addEventListener('click', () => game.session?.cherubs.spawn());
+    root.querySelector('[data-skulls]').addEventListener('click', () => game.session?.shrine.debugSkulls());
+    root.querySelector('[data-hound]').addEventListener('click', () => game.session?.hounds.debugSummon());
+    root.querySelector('[data-unicorn]').addEventListener('click', () => game.session && !game.session.unicorns.u && game.session.unicorns.arrive());
+    root.querySelector('[data-fountain]').addEventListener('click', () => game.session && !game.session.fountain.f && game.session.fountain.raise());
+    // the age of bone: the skin refused (and skulls for an altar, if there's none)
+    root.querySelector('[data-boneside]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.shrine) return;
+      s.skinsAsked = true;
+      s.skinsAllowed = false;
+      if (!s.shrine.altar) s.shrine.debugAltar();
+      for (let i = 0; i < 3; i++) s.horde?.spawn('walk');
+    });
+    // the whole field sown and ripe
+    root.querySelector('[data-ripen]').addEventListener('click', () => game.session?.boneAge.debugRipen());
+    root.querySelector('[data-reaper]').addEventListener('click', () => {
+      const b = game.session?.boneAge;
+      if (b && !b.reaper && b.plots) b.summonReaper();
+    });
+    root.querySelector('[data-cow]').addEventListener('click', () => {
+      const b = game.session?.boneAge;
+      if (b && !b.cow) b.summonCow();
+    });
+    // water: a pond dug at once; a fish in it; its water fouled
+    root.querySelector('[data-pond]').addEventListener('click', () => game.session?.waters.debugPond());
+    root.querySelector('[data-fish]').addEventListener('click', () => {
+      const w = game.session?.waters;
+      const body = w?.bodies.find((b) => !b.fetid);
+      if (body) w.spawnFish(body);
+    });
+    root.querySelector('[data-foul]').addEventListener('click', () => {
+      const w = game.session?.waters;
+      const body = w?.bodies[0];
+      if (!body) return;
+      body.fetid = true;
+      body.cleanFor = 0;
+      body.lizardIn = 1;
+      w.tint(body);
+      for (const f of [...w.fish]) if (f.body === body) w.die(f);
+    });
+    // the adult (third evolution) at once, with a personality or whatever its world makes it
+    root.querySelector('[data-adult]').addEventListener('click', () => {
+      const way = root.querySelector('[data-adultway]').value;
+      game.session?.debugAdult(way === 'its world' ? null : way);
+    });
+    // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
+    const blot = (sign) => {
+      const s = game.session;
+      if (!s?.stain) return;
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.75 + Math.random() * 0.2;
+      s.stain.paint(Math.cos(a) * r, Math.sin(a) * r * 0.85, sign, 0.35, 1.2);
+    };
+    root.querySelector('[data-plague]').addEventListener('click', () => blot(-1));
+    root.querySelector('[data-green]').addEventListener('click', () => blot(1));
+    root.querySelector('[data-hare]').addEventListener('click', () => game.session && !game.session.hares.h && game.session.hares.arrive());
+    // the garden age: the skin given (and three of the naked folk in); the orchard grown; a cat
+    root.querySelector('[data-gardenside]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.horde) return;
+      s.skinsAsked = true;
+      s.skinsAllowed = true;
+      for (let i = 0; i < 3; i++) s.horde.spawn('walk');
+    });
+    root.querySelector('[data-orchard]').addEventListener('click', () => game.session?.gardenAge.debugGrow());
+    root.querySelector('[data-cat]').addEventListener('click', () => game.session?.cats.arrive());
+    // the minstrel: his scene at once; or skip it, and he's with us; or strike up the tune now
+    root.querySelector('[data-minstrel]').addEventListener('click', () => game.session?.beest && !game.session.visit && game.goto('minstrel'));
+    root.querySelector('[data-minstrelstay]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s || s.minstrel.m) return;
+      s.minstrelAsked = true;
+      s.minstrelStays = true;
+      s.minstrel.join();
+    });
+    root.querySelector('[data-play]').addEventListener('click', () => {
+      const s = game.session;
+      if (s?.minstrel.m && s.minstrel.playing <= 0) {
+        s.minstrel.m.state = 'rest';
+        s.minstrel.m.pos.copy(s.minstrel.m.post);
+        s.minstrel.play();
+      }
+    });
+    root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
+    // as much holiness as the fountain's next stage wants
+    root.querySelector('[data-bless]').addEventListener('click', () => {
+      const f = game.session?.fountain;
+      const next = f && tuning.fountain.stageAt[f.stage + 1];
+      if (next !== undefined) f.bless(next - f.holy + 0.01);
+    });
+    // the bell-ringing hand comes now (or as soon as the beest is out and idle)
+    root.querySelector('[data-lure]').addEventListener('click', () => {
+      const l = game.session?.lure;
+      if (!l) return;
+      l.age = Math.max(l.age, 9999);
+      l.nextIn = 0;
+    });
+    // a torchbearer walks in out of the dark
+    root.querySelector('[data-torch]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.horde) return;
+      const sk = s.horde.spawn('walk');
+      if (!sk.torch) s.torches.arm(sk);
+    });
+    root.querySelector('[data-banner]').addEventListener('click', () => {
+      const h = game.session?.horde;
+      if (h && !h.bannerman) h.spawn('walk', null, 'banner');
+    });
+    // the merchant comes at once, to this beest (or a fresh, evolving one)
+    // the skeleton caught slipping into a skin (as if the altar had reached its fifth tier)
+    root.querySelector('[data-skin]').addEventListener('click', () => game.goto('skins'));
+    root.querySelector('[data-merchant]').addEventListener('click', () =>
+      game.goto('merchant', { keepSession: game.stageName === 'hatchling', round: game.session?.beest?.evolved2 ? 2 : 1 }),
+    );
+    const wareSel = root.querySelector('[data-ware]');
+    // a spark in the straw beside the beest
+    root.querySelector('[data-spark]').addEventListener('click', () => {
+      const s = game.session;
+      const p = s?.beest?.pos;
+      if (p) s.fire.spark(p.clone().add({ x: 0.12, y: 0, z: 0.05 }));
+    });
+    root.querySelector('[data-give]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.spawnWare(wareSel.value);
+    });
+    root.querySelector('[data-hatch]').addEventListener('click', () =>
+      game.goto('hatchling', { traits: TRAIT_PRESETS[traitSel.value] }),
+    );
+    this.shownStage = '';
+    // Touches on the debug panel must not reach the game.
+    root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+
+    game.gestures.listeners.add((name, detail) => this.addLog(`${name} ${detail}`));
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('debug') === '1') this.panel.hidden = false;
+    this.setSpeed(Number(params.get('speed')) || 1);
+  }
+
+  setSpeed(s) {
+    this.game.speed = s;
+    this.panel.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
+  }
+
+  addLog(text) {
+    const t = (this.game.gameTime % 1000).toFixed(1).padStart(5, ' ');
+    this.log.unshift(`${t}  ${text}`);
+    this.log.length = Math.min(this.log.length, 8);
+  }
+
+  update(realDt) {
+    this.frames++;
+    this.fpsTime += realDt;
+    if (this.fpsTime >= 0.5) {
+      this.fps = Math.round(this.frames / this.fpsTime);
+      this.frames = 0;
+      this.fpsTime = 0;
+    }
+    if (this.panel.hidden) return;
+    const g = this.game;
+    const rows = {
+      fps: this.fps,
+      stage: g.stageName,
+      speed: `${g.speed}×`,
+      'game time': g.gameTime.toFixed(1),
+      ...g.meters(),
+    };
+    this.kv.innerHTML = Object.entries(rows)
+      .map(([k, v]) => `<span>${k}</span><span>${v}</span>`)
+      .join('');
+    this.logEl.innerHTML = this.log.map((l) => `<div>${l}</div>`).join('');
+    if (this.shownStage !== g.stageName) {
+      this.shownStage = g.stageName;
+      this.stageSel.value = g.stageName;
+    }
+  }
+}

@@ -1,0 +1,233 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#stage {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  /* width and height set from main.js to keep a portrait aspect */
+}
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+}
+
+/* Text overlays: title, cutscene, death */
+#overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'IM Fell English', Georgia, serif;
+  color: #e6d6b8;
+}
+
+#overlay.active {
+  pointer-events: auto;
+}
+
+.ov-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5em;
+  background: #000;
+  text-align: center;
+  transition: opacity 0.6s;
+}
+
+.ov-title h1 {
+  font-family: 'UnifrakturMaguntia', serif;
+  font-weight: normal;
+  font-size: clamp(2.2rem, 11vw, 3.4rem);
+  line-height: 1.05;
+  margin: 0 0.5em;
+  color: #d9c39a;
+  text-shadow: 0 0 12px #5a1e0e;
+}
+
+.ov-hint {
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* King's Field-style text box */
+.ov-textbox {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 7%;
+  min-height: 5.2em;
+  padding: 0.9em 1em;
+  background: rgba(6, 4, 3, 0.86);
+  border: 2px solid #6b5536;
+  box-shadow: inset 0 0 0 2px #1d140b;
+  font-size: clamp(1.05rem, 5vw, 1.35rem);
+  line-height: 1.35;
+}
+
+.ov-textbox .line {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.ov-textbox .line.shown {
+  opacity: 1;
+}
+
+.ov-textbox .more {
+  position: absolute;
+  right: 0.7em;
+  bottom: 0.3em;
+  font-size: 0.8em;
+  opacity: 0.6;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.ov-skip {
+  position: absolute;
+  top: 3%;
+  right: 4%;
+  font-size: 0.95rem;
+  opacity: 0.55;
+  padding: 0.6em;
+}
+
+.ov-death {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  transition: opacity 1s;
+}
+
+/* Debug tools */
+#debug-root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  color: #cfe8c0;
+}
+
+.dbg-toggle {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid #ffffff30;
+  background: #00000060;
+  color: #ffffff80;
+  font: inherit;
+  font-size: 11px;
+}
+
+.dbg-panel {
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+  right: 6px;
+  width: min(270px, 80vw);
+  max-height: 75vh;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: #000000c8;
+  border: 1px solid #ffffff25;
+  touch-action: pan-y;
+}
+
+.dbg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.dbg-panel button,
+.dbg-panel select {
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid #ffffff40;
+  background: #1c2418;
+  color: #cfe8c0;
+}
+
+.dbg-panel button.on {
+  background: #4b6b2e;
+}
+
+.dbg-panel h4 {
+  margin: 8px 0 2px;
+  font-weight: normal;
+  color: #8fa884;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.dbg-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+}
+
+.dbg-kv span:nth-child(odd) {
+  color: #8fa884;
+}
+
+.dbg-log div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* things the player has on (the thimble), top left */
+.hud {
+  position: absolute;
+  top: 3%;
+  left: 4%;
+  display: flex;
+  gap: 0.5em;
+  pointer-events: none;
+}
+
+.hud-thimble {
+  width: 18px;
+  height: 22px;
+  border-radius: 45% 45% 12% 12%;
+  background:
+    radial-gradient(circle at 30% 30%, #5a4018 1.5px, transparent 2px) 0 0 / 6px 6px,
+    linear-gradient(90deg, #7a5a20, #e0b860 45%, #8a6828);
+  box-shadow: 0 0 0 2px #1d140b;
+  opacity: 0.85;
+}

@@ -1,0 +1,863 @@
+// Every tunable number in the game lives here. Keep this in step with the
+// Tuning section of docs/design.md. Times are seconds of game time, so they
+// follow the debug time-speed control.
+
+export const tuning = {
+  input: {
+    tapMaxMs: 250, // longest press that still counts as a tap
+    slopPx: 10, // movement (CSS px) before a press becomes a drag, rub or roll
+    segmentPx: 14, // movement that makes one stroke segment, for spotting changes of direction
+    reversalDot: -0.3, // a new segment pointing this far against the last one is a change of direction
+    rubReversals: 2, // changes of direction before a stroke counts as a rub
+    flickPxPerSec: 900, // release speed that turns a drag into a flick
+    holdMs: 350, // press and hold still this long to pick something up (a quicker tap is a poke)
+  },
+
+  render: {
+    internalHeight: 480, // low internal resolution, scaled up with nearest-neighbour
+    minAspect: 0.45, // portrait game: wider screens get black bars
+    maxAspect: 0.62,
+    colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
+    contrast: 1.14, // final-pass contrast round the mid-tones
+    saturation: 1.12,
+  },
+
+  death: {
+    fadeOutSec: 2, // game time: after the last line, the view fades to black
+    fadeInSec: 1.5, // and the new run fades in
+  },
+
+  stranger: {
+    walkSpeed: 1.1, // m/s, lurching from foot to foot
+  },
+
+  cutscene: {
+    lineFadeSec: 0.8,
+    lineHoldSec: 4.0, // a line moves on by itself after this long
+  },
+
+  lock: {
+    tapsToBreak: 5,
+    tapsToSharpen: 4, // taps on the fallen lock (milestone 4)
+  },
+
+  box: {
+    wallTapsToFall: 6, // taps on a wall's inside face or top edge before it falls flat
+    // The sides come down first. Then the back falls to taps too (taking the lid), and
+    // the front is pulled down by dragging it toward you:
+    frontPullDegPerScreen: 300, // wall tilt per screen height of drag
+    frontFallsPastDeg: 40, // let go past this and it falls flat; short of it, it swings back
+  },
+
+  dark: {
+    lightRadius: 1.0, // the pool of light around the box; beyond it is darkness
+    graceSec: 3.2, // time in the dark before the hands close (real time)
+    retreatPerSec: 2, // how fast the hands sink back if it returns to the light
+    fleeAfterSec: 0.4, // in the dark this long, with the hands rising round it, it scrambles back toward the light
+    snatchSec: 1.2, // the hands dragging it away
+    warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
+    growPerEvolution: 0.25, // each evolution spreads the light (and the play space) this much further out
+    zoomPerEvolution: 0.2, // and the yard view pulls back this much further
+    growThird: 0.5, // the third evolution (the adult) opens it up by this much again (times what it was)
+    growSec: 4, // real time the light takes to spread
+  },
+
+  lid: {
+    openAngle: 100, // degrees; past this the lid stays open
+    maxAngle: 110, // degrees; the hinge stops here
+    lockedPlay: 2, // degrees the lid can rattle while locked
+    dragDegPerScreen: 300, // lid degrees per full screen height of finger travel
+  },
+
+  egg: {
+    // Physics feel (real time). A stroke drags the top of the egg along with the finger.
+    follow: 0.9, // egg speed as a share of finger speed while stroking
+    grip: 0.45, // how firmly the stroke takes hold each frame (lower = more resistance)
+    maxSpeed: 1.6, // m/s
+    density: 60,
+    friction: 1.0,
+    linearDamping: 1.0, // straw drag
+    angularDamping: 1.5,
+    tapLift: 0.25, // upward impulse per tap
+    tapSpin: 0.005, // random spin per tap
+    rubHoldSec: 0.35, // the egg is held still this long after each change of direction while rubbing
+    stirEverySec: [4, 7], // care 1: the creature stirs this often (game time)
+    shakeEverySec: [1.5, 3], // care 2: it shakes this often
+  },
+
+  shell: {
+    // Loose pieces of eggshell.
+    shrinkPerTap: 0.7, // each tap chips a piece this much smaller
+    dustBelow: 0.3, // below this size it crumbles to dust (4 taps)
+  },
+
+  fetus: {
+    // The dead creature from a broken egg (real time).
+    density: 300,
+    friction: 0.8,
+    linearDamping: 1.5,
+    angularDamping: 3,
+    follow: 0.9, // speed as a share of finger speed while nudging
+    grip: 0.6,
+    maxSpeed: 1.2,
+    pokeLift: 0.35, // upward jolt per poke, m/s
+    pokePush: 0.25, // push away from the viewer per poke, m/s
+    pokeSpin: 0.0006,
+    squishPerPoke: 6, // how hard a poke flattens it
+    squishSpring: 180,
+    squishDamping: 9,
+    pokesToPop: 4, // pokes before it bursts
+  },
+
+  fail: {
+    // Presentation, in real time.
+    breakToDeathSec: 8, // from the egg breaking to Bosch's return (time to poke what was inside)
+    burnSpreadSec: 2.5, // flames spread across the straw
+    burnCrackSec: 4.5, // the charred egg cracks open on its bones
+    burnToDeathSec: 8.5, // from ignition to Bosch's return
+  },
+
+  warmth: {
+    perReversal: 0.08,
+    decayPerSec: 0.012,
+    goodMin: 0.2,
+    cookStart: 0.75,
+    cookHard: 0.9,
+    smoulder: 1.0, // the straw under the egg smoulders: thick smoke and sparks, a last warning
+    fire: 1.25,
+  },
+
+  care: { minGapSec: 15 },
+
+  tap: {
+    cooldownSec: 10,
+    goodWit: 0.05,
+    harmfulMin: 4,
+    veryHarmfulMin: 7,
+    fatal: 10,
+  },
+
+  scramble: { stillborn: 4 },
+
+  hatch: {
+    baseSec: 65, // it always hatches after about a minute, warmed or not
+    secPerCare: 5,
+    minSec: 55,
+    // The hatching itself (real time, presentation):
+    pauseSec: 4, // between the first little crack and the piece falling off
+    tapsToOpen: 3, // taps on the holed egg to break the creature free
+    selfOpenSec: 20, // if nobody taps, it breaks out by itself after this long
+  },
+
+  turns: { tooMany: 6 }, // half-turns
+
+  traits: {
+    // How the egg's meters become traits (5.4). Traits run 0–1.
+    maniaPerCookSec: 0.08, // mania from time spent cooking
+    maniaPerHotRub: 0.15, // mania from each rub that ended in the cooking range
+    symmetryPerScramble: 0.2, // malformation from each point of scramble
+    lopsidedSymmetry: 0.35, // symmetry if the egg was never turned
+    balanceLossPerHalfTurn: 0.12, // balance lost per half-turn beyond turns.tooMany
+    cookedPerCookSec: 0.07, // how brown the beest comes out
+    colourPerScreen: 1, // screen heights of net rolling for the full colour shift (up/down, left/right)
+    dabsForFullSpots: 6, // blood dabbed on the egg this many times gives the most spots
+  },
+
+  beest: {
+    // The hatchling's idle behaviour (real time).
+    size: 1.3, // scale of the model
+    hopEverySec: [1.2, 3.5],
+    hopDistance: [0.05, 0.16],
+    hopHeight: 0.06,
+    hopSec: 0.32,
+    wobbleSec: 2.5, // newborn trembling after it breaks free
+    weakDieSec: 12, // a beest too weak to walk dies this long after hatching
+    coughEverySec: [4, 9], // sickly
+    fallChance: 0.7, // chance of toppling on landing at balance 0
+    fallSec: [0.8, 1.6], // time lying on its side before getting up
+  },
+
+  temper: {
+    // How it takes to being handled, once hatched: -1 content and docile … +1 cross and fierce.
+    perRub: 0.05, // each back-and-forth of a gentle rub soothes it this much
+    roughSec: 0.09, // real time: rubbed back and forth faster than this, it's too rough
+    perRough: 0.03, // and that annoys it a little instead
+    perPoke: 0.18, // each poke (a tap on it) annoys it this much
+    settleSec: 90, // game time for its temper to settle most of the way back to nothing
+    calmSlows: 1.2, // content, it rests longer between hops: up to (1 + this) times as long
+    calmStaysNear: 0.3, // and keeps nearer the middle of the light (up to this share nearer)
+    fierceAbove: 0.4, // cross past this, it goes after cherubs (and lizards, roaches) even when fed
+    docileBelow: -0.3, // content past this, it leaves them alone unless it's hungry
+    huffAbove: 0.5, // cross past this, it huffs and snorts now and then, and nips at a poke
+    huffEverySec: [3, 6], // real time
+  },
+
+  handle: {
+    // Handling the hatched beest (4, 5.5): petting, swiping, picking up
+    swipePxPerSec: 1000, // a stroke along it faster than this (CSS px/s) is a swipe: it's knocked flat
+    soothePerPx: 0.0003, // each px of a gentle stroke (petting) soothes it this much
+    leanPerPx: 0.004, // and it leans into the finger
+    purrEverySec: 1.3, // real time: petted, it purrs this often
+    perSwat: 0.25, // knocked flat, it's this much crosser
+    swatShove: 0.05, // m it's shoved along the swipe
+    swatFallTimes: 1.3, // it lies this many times as long as a fall from a bad landing
+    liftHeight: 0.12, // m it's lifted, picked up
+    throwPerPx: 1 / 700, // flicked as it's let go: m/s per px/s of the flick
+    throwMax: 1.4, // m/s at most
+    throwUp: 1.0, // m/s up as it leaves the finger
+    perThrow: 0.3, // thrown, it's this much crosser
+  },
+
+  hunger: {
+    firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
+    starveSec: 60, // hungry this long without food and it dies
+    fullBelow: 0.15, // it refuses food while hunger is below this
+    whimperEverySec: [3, 6], // real time, while hungry and past half of starveSec
+    begEverySec: [2.5, 5], // real time: begging cheeps while hungry, before it gets desperate
+    eagerReach: 0.4, // food held this close to a hungry beest's beak makes it eager
+    eagerBegEverySec: 0.8, // real time: cheeps while it's eager
+  },
+
+  food: {
+    // What each food does. hunger: how much it fills; nutrients go into the diet tally.
+    straw: { hunger: 0.4, plant: 1 },
+    fly: { hunger: 0.05, animal: 0.2 }, // a dead fly
+    flower: { hunger: 0.15, plant: 0.5 }, // and it gives the beest a new trait when it evolves
+    bone: { hunger: 0.25, calcium: 1 }, // from a broken skeleton
+    skull: { hunger: 0.3, calcium: 1.2 }, // a broken skeleton's skull
+    moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
+    mushroom: { hunger: 0.25, plant: 0.3 },
+    cog: { hunger: 0.05, iron: 0.5 },
+    roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
+    cherub: { hunger: 0.4, animal: 0.5 },
+    apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
+    stew: { hunger: 0.5, plant: 0.2, animal: 0.2 }, // from the kettle: it grows
+    lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
+    blood: { hunger: 0.3, animal: 1, iron: 1 },
+    shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
+    wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
+    milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
+    bread: { hunger: 0.5, plant: 1 }, // a loaf from the skeletons' windmill
+    flesh: { hunger: 0.5, animal: 1 }, // a naked soul, devoured by a tyrant
+    fish: { hunger: 0.35, animal: 0.6 }, // from the water dug with the thimble: fish traits at the next evolution
+    poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
+    gutPerMeal: 0.02, // a real meal settles the gut a little
+    reach: 0.12, // how close food must come to its beak to be eaten
+    seekRange: 0.45, // a hungry beest goes after food on the ground this close
+    chewSec: 1.6, // real time
+    burpChance: 0.35, // after a meal that leaves it content: a burp, otherwise a purr
+    purrSec: 1.6, // real time
+  },
+
+  poop: {
+    tapsToSquish: 3, // taps that squish a firm poop flat
+    goneBeyond: 1.7, // a poop thrown further than this from the box is gone (times the light's spread)
+    grabRadius: 0.085, // m: an invisible target round a firm poop, so a fingertip finds it
+    fliesAfterSec: 30, // game time a poop lies before flies come
+    fliesEverySec: 12, // then another fly this often
+    maxFliesPerPoop: 2,
+  },
+
+  flies: {
+    tooMany: 6, // with this many flies about, they start biting the beest
+    dirtyBeestDraws: 0.3, // a beest this dirty draws flies to bite it even when there are few
+    biteEverySec: [3, 6], // real time, per biting fly
+    maxBiters: 3, // at most this many go for the beest at once; the rest stay on the poop
+    maxSpeed: 1.1, // m/s
+    tapRadius: 0.08, // m: the invisible target round a fly
+    nearMiss: 0.045, // a tap this near a fly on screen (in screen heights) still swats it
+    steer: 3.5, // how hard they head for where they want to be
+    jitter: 1.4, // how erratic their flight is
+    buzzVolume: 0.012, // per fly (it grows with the square root of the count)
+    buzzMax: 0.035,
+    vigourPerBite: 0.015,
+    gutPerBite: 0.01,
+    maxWelts: 20,
+    scaredSec: 2.5, // a fly tapped once flies off this long, then comes back
+    size: 1.6, // scale of the fly model
+  },
+
+  seed: {
+    // The secret seed, under the straw once the box is flattened (all four walls down).
+    findRadius: 0.16, // rubbing the bare floor this close to it counts
+    hintRadius: 0.4, // closer than this, rubbing makes a faint glint
+    clearRadius: 0.1, // no straw tuft may lie this close to the rub
+    rubsToFind: 6, // changes of direction while rubbing on it
+    plantReach: 0.09, // drop the seed this close to a poop to plant it
+  },
+
+  plant: {
+    seedlingSec: 40, // game time from planting to a seedling
+    flowerSec: 100, // game time from planting to a flower
+  },
+
+  merchant: {
+    afterEvolveSec: 20, // game time after the first evolution that the merchant comes
+    snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
+    secondAfterSec: 60, // game time after the second evolution that he comes again
+    secondFinger: 3, // the finger he takes the second time
+  },
+
+  bell: {
+    jiggleRing: 0.5, // finger speed (screen heights per second) that rings a held bell
+    callSec: 5, // game time the beest keeps heading for where the bell rang
+  },
+
+  song: {
+    // The bell's secret game (real time: it's a rhythm). See 5.7b.
+    ringsToStart: 5, // rings it must hear before it starts the game
+    musicalPerRing: 0.1, // each ring heard makes it this much more musical (to 1)
+    shortSec: 0.18, // its short note
+    longSec: 0.8, // its long note
+    gapSec: 0.25, // between notes in a group
+    pauseSec: 0.9, // between groups
+    burstGapSec: 0.3, // the player's rings closer than this are one note
+    longRingSec: 0.4, // a note rung (jiggled) this long or longer is a long one
+    pauseHeardSec: 0.7, // quiet this long between the player's notes is a pause
+    answerEndSec: 1.8, // quiet this long and the answer is over
+    waitSec: 10, // no answer in this long: it gives up for now
+    nextSec: 2.5, // before the next pattern (or another try)
+    retrySec: 20, // after giving up, or three wrong answers in a row
+    failsBeforeRest: 3,
+  },
+
+  shrine: {
+    stackReach: 0.07, // m: a skull dropped this near another (or a stack) goes on top of it
+    skullsForAltar: 3, // a stack this tall (or this many lying together) becomes a mausoleum altar
+    clusterReach: 0.13, // m: skulls lying still this near one another count as together
+    skullReach: 0.32, // m (times the altar's size): a skull lying this near the altar joins it
+    growAt: [3, 5, 8, 13, 21, 34, 55, 89], // skulls in it at which the altar grows a size (Fibonacci)
+    growPerSize: 0.22, // each size, it's this much bigger (of its first size)
+    skullDropReach: 0.14, // m from the altar (or the windmill's pile) a skeleton tosses a skull it's brought
+    skullBearChance: 0.2, // share of skeletons walking in, once there's an altar, that bring a skull dug up in the dark
+    skinsAtTier: 5, // at this tier (the first is 1, at 3 skulls; the fifth at 21) a skeleton is caught slipping into a skin
+    skinsAfterSec: 2, // game time after the altar reaches it, once the beest is calm
+    gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
+    absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
+    poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
+    pickReach: 0.06, // m: a skeleton this near a poop picks it up
+    deliverReach: 0.18, // m: and this near the shrine tips it in
+    workSpeed: 1.3, // times the skeletons' walk speed, fetching and carrying
+    flagReach: 0.2, // m: the banner dropped this near the altar is planted on it
+    crew: 3, // with the banner planted, at least this many skeletons keep the shrine
+    recruitSec: 8, // game time between new skeletons rising to make up the crew
+  },
+
+  water: {
+    // Water dug with the thimble (5.5)
+    radius: 0.1, // m: each scrape, and the water in it
+    digsForWater: 10, // back-and-forths of the thimbled finger before water seeps up into a scrape
+    digsToExtend: 5, // beside water: the stream runs on into it sooner
+    firstFishSec: 20, // game time after water first fills before a fish comes up in it
+    fishEverySec: 40, // game time between fish, in clear water
+    fishPerSite: 1, // up to this many fish per scrape of water (rounded up)
+    fishSize: 1.3, // its model's scale
+    fishSpeed: 0.04, // m/s (real time)
+    flopSec: 25, // game time a fish out of water flops before it dies
+    clearsAfterSec: 240, // game time fetid water left with no more filth in it takes to clear
+  },
+
+  roach: {
+    // Roaches in the straw, from the start, and more coming up out of it.
+    count: 2,
+    size: 1.3, // its model's scale
+    disturbReach: 0.14, // m: straw stirred this near one sends it scurrying
+    speed: 0.4, // m/s (real time)
+    tapsToPlayDead: 2, // taps within quickSec: it flips over and plays dead
+    playDeadSec: 15, // game time
+    tapsToSquish: 5, // taps within quickSec squish it
+    quickSec: 2.5, // real time: taps this close together count together
+    fleeChance: 0.5, // with the lid open and a wall down, a disturbed roach runs off into the dark this often
+    breedEverySec: [30, 90], // game time between new ones crawling up out of the straw (until the box's floor is gone)
+    maxAlive: 6, // but no more than this about (not counting squished ones)
+  },
+
+  cherub: {
+    // After the second evolution, cherubs. Game time, but for flight.
+    firstAfterSec: 25, // after the second evolution
+    everySec: 50,
+    maxAlive: 1,
+    size: 1.6, // its model's scale
+    flySpeed: 0.5, // m/s (real time)
+    tendHeight: 0.13, // m above the ground it hovers while tending its spot
+    gardenStartSec: 4, // left alone this long over its spot, the ground starts to green
+    gardenSec: 14, // and the garden is grown in this long; then it flies away
+    gardenRadius: 0.2, // m
+    gardenLight: 0.5, // m: a grown garden lights this much round it, and the dark hands can't reach in
+    gardenGlow: 1.0, // its light's brightness
+    gardenGrowSec: 300, // game time a grown garden takes to spread to its widest
+    gardenMaxScale: 1.8, // its widest: this many times its first size
+    tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
+    singerEvery: 0.4, // a beest that sings draws them this much more often (times everySec)
+    singerMaxAlive: 3, // and more of them at once
+    songDraws: 12, // game time each of its songs brings the next one sooner
+    singerSpotNear: 0.45, // m: a cherub drawn by its singing tends a spot this near it
+    huntRange: 0.7, // a hungry or fierce beest goes after one this near
+    snapReach: 0.17, // and snaps it up this near its beak
+    flowerAfterGardens: 1, // once this many gardens have grown, a poop lying about draws a swarm
+    flowerSwarm: 3, // cherubs in the swarm, come one after another
+    flowerRing: 0.07, // m: the ring they circle the poop in
+    flowerHeight: 0.1, // m above it
+    flowerBlessSec: 6, // game time circling it (with two or more of them) before it's turned to flowers
+    flowerEverySec: 25, // game time after one blessing before the next swarm
+  },
+
+  apple: {
+    size: 2.2, // scale of the apple: a big one, eaten in bites
+    bites: 3, // the beest eats it in this many bites (each a share of it), leaving the core
+    poopReach: 0.09, // m: a core lying (or dropped) this near a poop takes root in it at once
+    saplingShare: 0.35, // the first part of its growing, it's a sapling
+    rootSec: 20, // game time a core must lie in a cherub's garden to take root
+    growSec: 60, // game time the tree takes to grow
+    fruitEverySec: 45, // then an apple falls from it this often
+  },
+
+  kettle: {
+    heatReach: 0.16, // m: a candle's flame (or a fiery beest) this near heats it
+    cookSec: 8, // game time heated, and what's in it is stew
+    mouthReach: 0.1, // m: dropped this near over its mouth, a thing goes in
+    growPerStew: 0.08, // each stew eaten, the beest grows this much bigger
+    maxGrowth: 0.4,
+    hatAtGrowth: 0.16, // grown this much, it puts the kettle on its head
+  },
+
+  shovel: {
+    digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
+    holeRadius: 0.13, // m
+    maxHoles: 2,
+  },
+
+  lizard: {
+    firstAfterSec: 15, // game time after a hole opens
+    everySec: 30, // then a chance of one crawling out this often
+    chance: 0.6,
+    maxOut: 2,
+    outSec: 40, // game time one stays out before it goes back down
+    speed: 0.35, // m/s
+    range: 0.6, // m from its hole
+  },
+
+  decay: {
+    // After the second evolution, what's left of the box goes to rot. Game time.
+    startAfterSec: 20,
+    sec: 150, // from the first moss to the last board rotted away
+    fallAt: 0.45, // walls still standing start to fall at this much of the way
+    rotAt: 0.8, // and the boards rot away from here
+  },
+
+  fight: {
+    // A beest of the second evolution fights skeletons that come near. Game time.
+    everySec: 2.2, // between blows
+    reach: { burn: 0.35, peck: 0.17, tongue: 0.45, grab: 0.18, charm: 0.6 }, // m from the beest
+    damage: { burn: 3, peck: 1, tongue: 2 }, // a grab flings it; a song charms it
+    throwDamage: 4, // a bannerman flung (by the beest or the player) loses this much instead of breaking
+    freezeSec: 5, // an icy peck freezes it this long
+    charmSec: 4, // charmed, it dances this long before it wanders off
+  },
+
+  thimble: {
+    tapsToSplinter: 3, // taps on a board of the box that break it into splinters
+    tapsToBreakLock: 6, // taps on the fallen lock that burst it open, with a cog inside
+  },
+
+  candle: {
+    radius: 0.55, // the circle of light round the candle; the hands can't reach into it
+    lightIntensity: 1.6,
+    sparkChancePerSec: 0.08, // game time: chance each second that a candle standing by straw drops a spark into it
+    strawReach: 0.12, // m: how near straw the candle must stand
+    mothAfterSec: 15, // game time a lit candle stands before a moth comes
+    mothEverySec: 30, // and again after one is gone
+  },
+
+  hound: {
+    cherubsPerHound: 3, // every third cherub killed (by a tap or the beest) summons a hound of Hell
+    maxAlive: 2, // at most this many at once (more summonings wait their turn)
+    summonDelaySec: 3, // game time from the killing to the ground splitting open
+    size: 1.3,
+    hp: 10, // a tap takes one (two with the thimble); the beest's blows as on skeletons
+    prowlSpeed: 0.13, // m/s
+    runSpeed: 0.6, // m/s, after prey
+    stalkSpeed: 0.1, // m/s, creeping up on the beest
+    lungeRange: 0.38, // m: this near the beest, it springs
+    lungeSpeed: 1.3, // m/s
+    biteReach: 0.11, // m
+    biteEverySec: 2.5, // game time between springs at the beest
+    biteInjury: 0.1, // on top of the yank's: the bite tears
+    huntRange: 1.8, // m: prey this near, it gives chase
+    killEverySec: 3, // game time it spends worrying a kill before it hunts again
+    weakBelow: 0.35, // vigour under this, the beest is weak: the hound turns on it
+    hurtAbove: 0.5, // injury over this, the beest is hurt: the hound turns on it
+    tapsToDriveOff: 3, // quick taps (within tapWindowSec) that send it off yelping
+    tapWindowSec: 3, // real time
+    fleeSec: 8, // game time it keeps off before it comes back
+    charmSec: 10, // game time a song keeps it calm
+  },
+
+  lure: {
+    // A hand in the dark that rings a little bell to lure the beest out to it.
+    firstAfterSec: 180, // game time from hatching before it first comes
+    cooldownSec: [45, 90], // game time between one going and the next coming
+    ringSec: 12, // game time it rings before it gives up and sinks away
+    ringEverySec: 0.9, // real time between rings
+    heedChance: 0.85, // chance a ring draws the beest (less for a content beest)
+    contentResists: 0.75, // a fully content beest is this much less likely to heed it
+    pastEdge: 0.16, // m: how far out past the edge of the light it rises
+    grabReach: 0.13, // m: the beest this near it, out in the dark, is taken
+  },
+
+  unicorn: {
+    gardensToSummon: 3, // cherubs' gardens grown before a unicorn comes
+    summonDelaySec: 4, // game time after the last of them
+    size: 1.25,
+    walkSpeed: 0.11, // m/s
+    grazeSec: 7, // game time it grazes at each garden
+    lightRadius: 0.45, // m: its horn's light (the hands keep out of it, as from a candle's)
+    glow: 0.9, // that light's brightness
+    shyRadius: 0.45, // m: skeletons and hounds keep this far from it
+    calmRadius: 0.6, // m: the beest this near it grows content
+    calms: 0.02, // per second (game time), toward content
+    tapsToShoo: 5, // quick pokes (within tapWindowSec) that send it away for good
+    tapWindowSec: 4, // real time
+    patchEvery: 0.07, // m walked between the patches of garden springing up in its hoofprints
+    patchRadius: 0.12, // m: each one
+    patchSpacing: 0.12, // m: none springs up this near another (or a cherub's garden)
+    patchLight: 0.18, // m: each lights this much round it (the hands keep out)
+    wanderChance: 0.6, // chance its next walk is out over fresh ground, not to a garden
+  },
+
+  stain: {
+    // The ground's stain: green against plague (5.6, pits and water)
+    size: 7.2, // m across: the grid laid over the ground
+    cells: 160, // pixels a side (about 4.5 cm each)
+    tickSec: 0.25, // game time between spreads (and repaints)
+    growPerSec: 0.006, // m a second (game time) each source's reach grows, to its most
+    density: 60, // pixels pushed a second, per m² of a source's reach
+    step: 0.34, // how far each push takes a pixel (−1 plague … 1 green)
+    pitReach: 1.1, // m: a pit into the abyss spreads plague this far, at most
+    pondReach: 0.45, // m: water (green if clear, plague if fetid)
+    fountainReach: 1.0, // m from the box's middle: the Fountain of Life's green
+    fountainPerStage: 0.15, // m more for each stage it's grown
+    gardenReach: 0.3, // m: a cherub's garden
+    sickensPerSec: 0.003, // vigour lost a second, the beest standing in plague
+    crossesPerSec: 0.01, // and crosser
+    healsPerSec: 0.01, // injury healed a second, standing in green
+    calmsPerSec: 0.01, // and calmer
+    fliesFromArea: 0.15, // m² of plague before it breeds flies
+    flyEverySec: 20, // game time between them
+    maxFlies: 10, // not while there are this many about
+  },
+
+  garden: {
+    // The garden age: the skin given, the naked folk tend the land (5.6)
+    treeSpacing: 0.28, // m between the orchard's tree spots (a grid of nine)
+    firstTrees: 3, // spots open to be planted at first
+    growEveryApples: 4, // another opens with every this many apples picked
+    plantSec: 4, // game time kneeling to plant a tree
+    pickSec: 2.5, // game time reaching up to pick an apple
+    offerReach: 0.14, // m from the beest an apple is laid
+    maxOffered: 2, // they don't pick more while this many lie by the beest
+    tendSec: 8, // game time kneeling in a garden
+    tendGrows: 4, // the garden spreads this many times as fast while they kneel in it
+    tendStain: 0.6, // and the green round it, pixel by pixel
+  },
+
+  cats: {
+    // The great cats: the orchard's guardians (5.6)
+    atTrees: [2, 5], // trees bearing in the orchard for the first cat, and the second
+    arriveDelaySec: 6, // game time
+    size: 1.4,
+    walkSpeed: 0.08, // m/s
+    runSpeed: 0.5, // m/s
+    prowlRadius: 0.5, // m round the orchard
+    restSec: 8, // game time lying in the shade
+    guardRange: 0.7, // m: a skeleton of bone (or a hound) this near the orchard or the beest is set on
+    pounceFrom: 0.16, // m
+    pounceSec: 0.35, // real time
+    clawEverySec: 1, // game time between blows landed on a hound
+    clawDamage: 1,
+  },
+
+  minstrel: {
+    // The minstrel (5d)
+    quietSec: 60, // game time after the second merchant with no skeleton dying before he comes
+    size: 1.0,
+    walkSpeed: 0.1, // m/s
+    firstPlaySec: 4, // game time after he's taken his place before he first plays
+    restSec: 14, // game time between tunes (more or less)
+    tempo: 3.2, // eighths a second, the first time through
+    speedUp: 1.12, // each time a little faster
+    maxTempo: 7, // and past this, back to slow
+    danceRange: 0.9, // m: skeletons this near him may be moved to dance
+    danceChance: 0.4, // each, each tune
+    learnRange: 0.45, // m: the beest this near him while he plays learns to dance
+    learnPerSec: 0.025, // game time: so a few tunes' worth
+    dancesFrom: 0.3, // once it's this good it dances whenever he plays
+    calms: 0.01, // his music calms the beest this much a second
+  },
+
+  hare: {
+    // The hell-hare: the unicorn's opposite (5.6)
+    plagueToSummon: 0.5, // m² of plague before it comes
+    summonDelaySec: 4,
+    size: 1.3,
+    walkSpeed: 0.12, // m/s
+    sniffSec: 6, // game time it sniffs at each spot
+    trailRadius: 0.1, // m: plague spreads in its tracks this wide
+    trailAmount: 0.35, // how much
+    hornEverySec: 30, // game time between blowing its horn (and a skeleton clawing up out of the plague)
+    shyRadius: 0.4, // m: cherubs this near it flee
+    crossRadius: 0.6, // m: the beest this near it grows cross
+    crosses: 0.02, // per second (game time)
+    tapsToShoo: 5, // quick pokes (within tapWindowSec) that send it away for good
+    tapWindowSec: 4, // real time
+  },
+
+  fountain: {
+    gardenArea: 0.9, // m² of garden grown (cherubs' and the unicorn's), with a unicorn about,
+    // and the floor of the box becomes the Fountain of Life
+    riseSec: 5, // real time it takes to rise
+    scale: 3, // the spire, its rock and its globe, full grown (the pool fills the box floor whatever)
+    // It comes up simple and grows more elaborate as holy things happen (the garden's things:
+    // cherubs, the unicorn, chimes, fruit; never skeletons): at each of these holiness totals,
+    // a stage: 0 a plain stump on its rock; 1 a second tier, ringed; 2 a third, the owl in its
+    // globe and four spouts; 3 a fourth, spiny crockets; 4 a fifth, curling budding branches
+    // from its top; 5 the crescent moon. Its size at each stage (of scale):
+    stageAt: [0, 3, 7, 12, 18, 25],
+    stageSize: [0.4, 0.52, 0.64, 0.76, 0.9, 1],
+    stageTiers: [1, 2, 3, 4, 5, 5],
+    holyCherub: 1, // a cherub comes
+    holyGarden: 2, // a cherub's garden grown
+    holyUnicorn: 0.5, // the unicorn settles to graze
+    holyPatch: 0.3, // a patch of garden in the unicorn's hoofprints
+    holyChime: 0.5, // the bell rung
+    holyFruit: 1, // an apple eaten to the core, or falling from a tree
+    holyTree: 2, // an apple tree sprouting
+    holyFlower: 1, // a poop turned to flowers by the cherubs
+    holySong: 1, // the beest singing
+    holyWadeSec: 0.1, // each second (game time) the beest wades in its pool
+    holyChoir: 3, // the beest gaining the heavenly choir
+    zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
+    heals: 0.03, // injury healed a second (game time), standing in its pool
+    calms: 0.02, // and toward content
+  },
+
+  adult: {
+    // The adult's ways, by its personality (5.7, round three)
+    courtEverySec: 60, // royalty: game time between holding court
+    courtSec: 15, // game time a court lasts: its subjects kneel round it
+    courtRing: 0.3, // m: the ring they kneel in
+    tendEverySec: 12, // nurturer: game time between tasks (blessing a soul, tending the land)
+    tendSec: 10, // game time it tends a spot
+    tendReach: 0.25, // m: wheat this near it grows the faster
+    tendBoost: 3, // times as fast
+    blessReach: 0.14, // m: near enough to bless a skeleton or soul
+    eatEverySec: 35, // tyrant: game time between hunts (sooner if it's hungry)
+    devourReach: 0.14, // m
+    fearRange: 0.3, // m: skeletons and souls this near a tyrant scatter
+    soulChance: 0.35, // chance a tyrant's dropping comes out a little naked soul instead
+  },
+
+  bone: {
+    // The age of bone: the skin refused, the skeletons farm (5.6 in the design doc)
+    plots: 10, // the wheat field: two rows of plots beside the altar
+    plotSpacing: 0.11, // m between plots
+    fieldOut: 0.32, // m from the altar, out away from the box, to the field's middle
+    tillSec: 2.5, // game time a skeleton kneels at a bare plot, tilling and sowing it
+    growSec: 40, // game time a sown plot takes to ripen
+    stubbleSec: 12, // game time cut stubble lies before the plot can be sown again
+    reaperAt: 6, // ripe plots that summon the reaper
+    reaperEverySec: 45, // game time before it can come again, after it leaves or falls
+    reaperSize: 1.9, // times an ordinary skeleton
+    reaperRiseIn: 0.2, // m in from the field's middle, toward the box, that it rises
+    reaperSpeed: 0.09, // m/s (real time)
+    reaperReach: 0.22, // m: the sweep of its scythe
+    reaperSwingSec: 1.4, // real time
+    reaperHurt: 0.35, // injury to the beest caught in the sweep
+    reaperHp: 10, // taps to bring it down (a thimbled finger counts double)
+    reaperTapsToDriveOff: 4, // taps within tapWindowSec drive it back into the earth
+    tapWindowSec: 2.5, // real time
+    sheafFireReach: 0.07, // m: a sheaf this close to fire catches
+    sheafBurnSec: 4, // game time a sheaf burns before it's ash
+    cowAt: 6, // sheaves cut, all told, before the cow comes
+    cowSize: 1.0,
+    cowSpeed: 0.05, // m/s (real time)
+    cowGrazeSec: 4, // game time it grazes a plot or a sheaf
+    milkReach: 0.12, // m from its udder for a hungry beest to drink
+    milkEverySec: 20, // game time between drinks
+    guardChance: 0.3, // share of ordinary skeletons walking in that come as guards (helmet and sword)
+    guardSpeed: 1.6, // times an ordinary skeleton's walk
+    guardPatrol: 0.22, // m: the ring they walk round the beest
+    guardRange: 0.4, // m: a cherub this near the beest is cut down
+    swingSec: 0.6, // real time
+    growEverySheaves: 6, // the field grows a column of two plots with every this many sheaves cut
+    maxPlots: 24,
+    pileSkulls: 12, // skulls heaped by the field that raise the windmill
+    pileReach: 0.14, // m: a skull lying still this near the heap rolls onto it
+    millFromAltar: 0.45, // m: the windmill goes at least this far from the altar, if there's room
+    millSize: 1.0,
+    millRiseSec: 2.5, // real time
+    millReach: 0.2, // m: a sheaf lying this near it is taken in
+    grindSec: 8, // game time to grind a sheaf into a loaf
+    sailSpeed: 0.4, // rad/s, turning idle in the wind
+    grindSailSpeed: 2.5, // and grinding
+  },
+
+  frog: {
+    summonAt: 5, // with this many flies about, a small frog hops in out of the dark to eat them
+    smallSize: 0.9, // it comes small
+    size: 1.6, // grown, after growAfterFlies flies
+    nunSize: 1.85, // and in its habit, after evolveAfterCherubs cherubs
+    growAfterFlies: 10, // flies eaten before it grows (only grown can it reach for cherubs)
+    evolveAfterCherubs: 3, // cherubs eaten before it takes the veil
+    tongueReach: 0.45, // m from its mouth (grown; it scales with its size)
+    reachHeight: 0.6, // m: flies and cherubs higher than this are out of its reach (grown; scales too)
+    catchEverySec: 1.1, // game time between snatches
+    cherubChance: 0.5, // chance its tongue gets a cherub (a miss sends it flitting off)
+    nunCherubChance: 0.8, // in its habit, it seldom misses
+    hopEverySec: 1.6, // game time between hops after flies out of reach
+    hopDistance: 0.16, // m
+    hopSec: 0.35, // real time in the air
+    tapsToShoo: 4, // quick pokes (within tapWindowSec) that send it off
+    tapWindowSec: 3, // real time
+    leaveAfterSec: 90, // game time with no flies about before it leaves
+    fountainHopEverySec: 0.5, // game time between hops on its way over to the Fountain of Life's pool
+    fountainPaddleSec: 7, // and, living in it, between hops about the pool
+    fountainSink: 0.02, // m it sits down in the water (grown; scales with it)
+  },
+
+  torch: {
+    burnSec: 30, // game time a dropped torch burns before it gutters out
+    sparkChancePerSec: 0.6, // game time: chance each second that a burning torch lying by straw drops a spark into it
+    strawReach: 0.1, // m: how near straw its burning head must lie
+    radius: 0.4, // the circle of light round a dropped torch (keeps the hands off, like a candle's)
+    lightIntensity: 1.3,
+    lights: 2, // real lights shared among the torches nearest the beest (made once, up front)
+    charredSec: 12, // game time the burnt-out stick lies before it crumbles
+  },
+
+  light: {
+    maxReach: 1.9, // m: how far out a candle can push the edges of the play space
+  },
+
+  mirror: {
+    hiddenAt: 1.45, // m from the box, out in the dark, until a candle lights it
+    stareReach: 0.3, // m: the beest this near the mirror stares into it
+    bipedPerSec: 0.012, // game time: each second it stares builds its urge to stand upright (to 1)
+  },
+
+  mushroom: {
+    growSec: 40, // game time a poop must lie untouched in the dark before a mushroom comes up
+    sproutSec: 12, // game time it takes to grow
+  },
+
+  fire: {
+    // Fire in the straw, after hatching (from a candle's spark or a belched ember). Game time.
+    smoulderSec: 5, // a smouldering spot can be tapped out this long; then it bursts into flame
+    spreadPerSec: 0.12, // m/s the flames spread across the straw
+    maxRadius: 0.9,
+    burnSec: 14, // a blaze burns this long before it has died down
+    tuftBurnSec: 1.5, // a loose tuft in the flames shrivels away in this long
+    burnBeestSec: 1.5, // in the flames this long, the beest burns (dies, or, if fireproof, turns to embers)
+  },
+
+  ember: {
+    // A fireproof beest that has burned: its skin smoulders and it belches embers.
+    belchEverySec: [10, 20], // real time
+    igniteChance: 0.3, // a belched ember landing in straw sets it smouldering
+  },
+
+  dirt: {
+    perRoll: 0.35, // dirt from toppling into runny poop
+    vigourPerRoll: 0.05,
+    gutPerRoll: 0.05,
+    rollReach: 0.08, // landing this close to runny poop rolls it in the mess
+  },
+
+  gut: {
+    digestSec: 25, // game time from a meal to the poop it becomes
+    poopsPerMeal: [1, 0.5, 0.34], // before evolving, after the first, after the second: bigger guts, fewer droppings
+    gurgleEverySec: [3, 7], // real time, while digesting
+    sicklyBelow: 0.5, // gut health under this gives runny, greenish poop
+  },
+
+  straw: {
+    tufts: 8, // loose tufts in the box; each is one meal later
+    tuftDensity: 25, // light, so the egg can shove them about
+  },
+
+  blood: {
+    cooldownSec: 5,
+    bleedSec: 25, // after a prick the finger bleeds this long (real time), smearing what it touches
+    poolGrowSec: 1.5, // real time: held down while bleeding, a pool of blood spreads to full size
+    poolRadius: 0.07, // m, a full pool
+    poolAmount: 1, // a full pool is this much of a blood meal (a smaller one, less)
+    poolStanchSec: 6, // a full pool uses up this much of the bleeding
+    maxPools: 4, // the oldest pool soaks away beyond this
+    maxSmears: 60, // oldest smears vanish beyond this
+  },
+
+  skeleton: {
+    firstAfterSec: 120, // game time after hatching, at the latest
+    firstAfterMeals: 2, // or sooner: this soon after the hatchling's second meal
+    firstAfterMealSec: 8, // game time after that meal
+    torchChance: 0.33, // share of (ordinary) skeletons that come carrying a burning torch
+    stunSec: 3, // real time
+    bones: 6,
+    reformSec: 30, // game time a heap of 3+ bones lies before it stands up again
+    spawnEverySec: 45, // game time
+    maxAlive: 4,
+    walkSpeed: 0.16, // m/s
+    grabReach: 0.12,
+    yankEverySec: 2.5, // real time
+    yankInjury: 0.12,
+    hp: 3, // blows from a fighting beest it can take (see fight)
+    banner: {
+      // The bannerman: a skeleton with a helmet and a banner. Hard to break; rallies the others.
+      chance: 0.3, // chance that a spawn is a bannerman, once afterSpawns have come and none is about
+      afterSpawns: 3,
+      hp: 12,
+      tapsToStun: 4,
+      tapsToBreak: 8,
+      standOff: 0.5, // m: he stops this far from the beest and rallies, waving the banner
+      rallyRate: 0.45, // while he stands, skeletons come this many times as often
+      rallyExtra: 2, // and this many more at once
+    },
+    tapsToStun: 2, // taps that stun a skeleton (with the thimble on: half, rounded up)
+    tapsToBreak: 3, // more taps on a stunned skeleton that scatter it (with the thimble: half, rounded up)
+    dragSpeed: 0.12, // two or more holding the beest drag it off this fast
+    dragAwayAt: 1.6, // dragged this far from the box, it's gone
+    riseChance: 0.5, // after the first, a skeleton may climb out of the ground instead of walking in
+    healPerSec: 0.01, // injury heals slowly (game time)
+    fleeSec: [2.5, 4], // after a poke wears off, it sneaks away this long before creeping back
+    fleeSpeed: 1.8, // times walkSpeed
+  },
+
+  evolve: {
+    afterMeals: 5, // it evolves once it has eaten this many times
+    scale: 1.35, // how much bigger the evolved form is
+    changeSec: 3.5, // real time the transformation takes
+    poorHealthBelow: 0.55, // below this its growth goes uneven
+    dietThreshold: 0.25, // share of the diet that starts to shape it (blood, calcium; straw at 0.35)
+    walkHealth: 0.5, // healthier than this, the evolved beest walks instead of only hopping
+    walkSpeed: 0.14, // m/s
+    songEverySec: [8, 16], // real time, for beests that sing
+    huntRange: 0.7, // flies this close draw a hunter
+    snapReach: 0.13, // a fly this close to its beak is snapped up
+    secondAfterMeals: 6, // meals after the first evolution before the second
+    scale2: 1.2, // how much bigger again the second form is
+    thirdAfterMeals: 8, // meals after the second evolution before the third (the adult)
+    scale3: 1.2, // how much bigger again the adult is
+    neglectedBelow: 0.45, // health below this: the adult stays lumpen and derpy
+    adultBalance: 0.85, // otherwise it grows steady on its feet (at least this),
+    adultCalms: 0.3, // its mania falls to this share,
+    adultWit: 0.55, // and it's at least this sharp
+    spongyPerMushroom: 0.5,
+    bugPerRoach: 0.5,
+    bipedFrom: 0.15, // a bipedal urge below this leaves no mark on its evolution // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
+    frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
+    fishShare: 0.25, // this share of its meals fish or more: scales, fins and gills
+    tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
+    tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue
+    croakEverySec: [7, 14], // real time: and swells its throat sac and croaks
+  },
+};
