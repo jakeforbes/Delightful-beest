@@ -65,6 +65,8 @@ import { addReptileTraits, addBugTraits, addFishTraits, makeKettle } from './mod
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
 import { Hares } from './hare.js';
+import { GardenAge } from './garden.js';
+import { Cats } from './cats.js';
 import { Shrine } from './shrine.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
@@ -167,6 +169,8 @@ export class Session {
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
+    this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
+    this.cats = new Cats(this); // the great cats that guard the orchard
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
@@ -4176,6 +4180,8 @@ export class Session {
     this.waters.update(realDt, dt);
     this.stain.update(realDt, dt);
     this.hares.update(realDt, dt);
+    this.gardenAge.update(realDt, dt);
+    this.cats.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);

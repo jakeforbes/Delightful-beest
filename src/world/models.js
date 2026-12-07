@@ -4443,3 +4443,107 @@ export function makeHellHare(seed = 11) {
   g.userData = { body, head, jaw, ears, legs, tail, horn, soul };
   return g;
 }
+
+/**
+ * A great cat, after the lean spotted cat in the Paradise panel of Bosch's Garden of Earthly
+ * Delights that slinks off with a rat in its jaws: long and low, tawny, dark-spotted, a small head
+ * with tall ears and pale eyes, a long ringed tail. Facing +x, feet at y = 0, about 0.3 long.
+ * userData: body, head, jaw, legs [{ hip, knee, front }], tail (segments), rat (in its jaws; hide it).
+ */
+export function makeGiantCat(seed = 7) {
+  const r = rng(seed);
+  const fur = ps1Lambert({ color: new THREE.Color(0xb08850).lerp(new THREE.Color(0x9a8a6a), r() * 0.6) });
+  const belly = ps1Lambert({ color: 0xd8c8a0 });
+  const spot = ps1Basic({ color: 0x3a2a18 });
+  const dark = ps1Basic({ color: 0x0c0806 });
+  const eye = ps1Basic({ color: 0xd8d090 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.11;
+  g.add(body);
+  const blob = (parent, mat, x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  };
+  // long and low
+  blob(body, fur, 0, 0, 0, 0.1, 0.036, 0.034);
+  blob(body, fur, 0.06, 0.004, 0, 0.04, 0.038, 0.034);
+  blob(body, fur, -0.065, 0.002, 0, 0.042, 0.04, 0.036);
+  blob(body, belly, 0, -0.02, 0, 0.085, 0.018, 0.026);
+  // dark spots, scattered over its back and flanks
+  for (let i = 0; i < 18; i++) {
+    const u = (r() - 0.5) * 0.17;
+    const a = r() * Math.PI * 0.9 - Math.PI * 0.45;
+    blob(body, spot, u, Math.cos(a) * 0.034, Math.sin(a) * 0.033, 0.006, 0.004, 0.006);
+  }
+  // the head: small, round, tall ears, pale eyes
+  const head = new THREE.Group();
+  head.position.set(0.1, 0.03, 0);
+  body.add(head);
+  blob(head, fur, 0, 0, 0, 0.028, 0.025, 0.026);
+  blob(head, belly, 0.022, -0.008, 0, 0.012, 0.01, 0.014); // muzzle
+  blob(head, dark, 0.033, -0.004, 0, 0.003, 0.003, 0.004); // nose
+  for (const sd of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.024, 4), fur);
+    ear.position.set(-0.004, 0.026, sd * 0.014);
+    ear.rotation.set(sd * 0.2, 0, -0.1);
+    head.add(ear);
+    blob(head, eye, 0.018, 0.007, sd * 0.014, 0.0045, 0.0035, 0.003);
+    blob(head, dark, 0.02, 0.007, sd * 0.0155, 0.0015, 0.003, 0.0015); // slit pupils
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0.018, -0.018, 0);
+  head.add(jaw);
+  blob(jaw, belly, 0.006, 0, 0, 0.012, 0.004, 0.01);
+  // the rat in its jaws, hanging by the scruff
+  const rat = new THREE.Group();
+  rat.position.set(0.03, -0.022, 0);
+  head.add(rat);
+  const ratFur = ps1Lambert({ color: 0x5a5048 });
+  blob(rat, ratFur, 0, -0.012, 0, 0.01, 0.018, 0.009);
+  blob(rat, ratFur, 0, -0.03, 0, 0.006, 0.006, 0.006);
+  const ratTail = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0008, 0.04, 3), ps1Lambert({ color: 0xb08080 }));
+  ratTail.position.set(0, -0.05, 0);
+  rat.add(ratTail);
+  // legs
+  const legs = [];
+  for (const [x, sd] of [[0.065, -1], [0.065, 1], [-0.07, -1], [-0.07, 1]]) {
+    const front = x > 0;
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.1, sd * 0.024);
+    g.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(front ? 0.009 : 0.013, 0.007, 0.055, 6), fur);
+    thigh.position.y = -0.027;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.054;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.005, 0.045, 5), fur);
+    shin.position.y = -0.022;
+    knee.add(shin);
+    blob(knee, belly, 0.004, -0.045, 0, 0.009, 0.004, 0.007); // paw
+    legs.push({ hip, knee, front });
+  }
+  // the long ringed tail, in segments
+  const tail = [];
+  let parent = body;
+  let at = new THREE.Vector3(-0.1, 0.01, 0);
+  for (let i = 0; i < 6; i++) {
+    const seg = new THREE.Group();
+    seg.position.copy(at);
+    seg.rotation.z = i === 0 ? 0.6 : 0.12;
+    parent.add(seg);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.005 - i * 0.0004, 0.0055 - i * 0.0004, 0.026, 5), i % 2 ? spot : fur);
+    m.rotation.z = Math.PI / 2;
+    m.position.x = -0.013;
+    seg.add(m);
+    tail.push(seg);
+    parent = seg;
+    at = new THREE.Vector3(-0.026, 0, 0);
+  }
+  g.userData = { body, head, jaw, legs, tail, rat };
+  return g;
+}

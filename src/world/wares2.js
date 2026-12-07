@@ -95,7 +95,7 @@ export function spawnApple(s, at) {
  * once and a sapling comes up out of it; lying long enough in a cherub's garden (or the green
  * over a rotted board), it takes root too.
  */
-function spawnCore(s, at) {
+export function spawnCore(s, at) {
   const cfg = tuning.apple;
   const mesh = makeAppleCore();
   mesh.scale.setScalar(cfg.size * 0.75);
@@ -156,7 +156,7 @@ function spawnCore(s, at) {
 }
 
 /** Something takes root: a sapling comes up, and in time grows into an apple tree. */
-function plantTree(s, at) {
+export function plantTree(s, at) {
   const y = s.groundHeight(at.x, at.z);
   const mesh = makeAppleTree(Math.floor(Math.random() * 1e6));
   mesh.position.set(at.x, y, at.z);
@@ -167,10 +167,12 @@ function plantTree(s, at) {
   sapling.position.set(at.x, y, at.z);
   sapling.scale.setScalar(0.5);
   s.scene.add(sapling);
-  s.wares2.trees.push({ mesh, sapling, at, t: 0, appleIn: tuning.apple.fruitEverySec });
+  const tree = { mesh, sapling, at, t: 0, appleIn: tuning.apple.fruitEverySec };
+  s.wares2.trees.push(tree);
   s.fountain?.bless(tuning.fountain.holyTree);
   s.dustPuff(new THREE.Vector3(at.x, y + 0.02, at.z), false, 5);
   sfx.chime(0.4);
+  return tree;
 }
 
 function updateTrees(s, dt, gameDt) {

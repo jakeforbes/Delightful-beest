@@ -84,6 +84,11 @@ export class Debug {
           <button data-hare>hare</button>
         </div>
         <div class="dbg-row">
+          <button data-gardenside>garden side</button>
+          <button data-orchard>orchard</button>
+          <button data-cat>cat</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
@@ -174,6 +179,16 @@ export class Debug {
     root.querySelector('[data-plague]').addEventListener('click', () => blot(-1));
     root.querySelector('[data-green]').addEventListener('click', () => blot(1));
     root.querySelector('[data-hare]').addEventListener('click', () => game.session && !game.session.hares.h && game.session.hares.arrive());
+    // the garden age: the skin given (and three of the naked folk in); the orchard grown; a cat
+    root.querySelector('[data-gardenside]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.horde) return;
+      s.skinsAsked = true;
+      s.skinsAllowed = true;
+      for (let i = 0; i < 3; i++) s.horde.spawn('walk');
+    });
+    root.querySelector('[data-orchard]').addEventListener('click', () => game.session?.gardenAge.debugGrow());
+    root.querySelector('[data-cat]').addEventListener('click', () => game.session?.cats.arrive());
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants
     root.querySelector('[data-bless]').addEventListener('click', () => {

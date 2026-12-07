@@ -817,6 +817,35 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     cap of hair (brown, gold, black or red; long, sometimes). They behave as skeletons in
     everything (they creep, grab, kneel, work for the shrine, carry torches) and smashed they
     fall apart into bones and a skull all the same. Bannermen stay bone.
+  - **The garden age (allowed):** the skin given, the naked folk are gentle things: they never
+    lay hands on the beest (they carry no torches, nor come as guards or skull-bearers), and
+    they tend the land. Each, with nothing better to do:
+    - **picks apples for the beest:** when an orchard tree is bearing (its next apple due within
+      `garden.pickSec`-ish: past 40% of `apple.fruitEverySec`) and fewer than `garden.maxOffered`
+      apples lie by the beest, it goes and stands under the tree, reaching up into the branches
+      for `garden.pickSec`, and picks one (the apple the tree would have dropped), carries it at
+      arm's length to the beest and lays it at its feet (`garden.offerReach`), with a faint chime;
+    - **plants the orchard:** an orchard of apple trees is laid out beside the box on bare earth
+      in the light (a grid of nine spots `garden.treeSpacing` apart, near the cherubs' gardens if
+      there are any, in front of the box if it can be; spots out in the dark come into use as the
+      light widens). At first `garden.firstTrees` trees are wanted, and one more with every
+      `garden.growEveryApples` apples picked. A soul kneels at a bare spot for `garden.plantSec`
+      and a sapling springs up there, to grow into an apple tree as one grown from a core does;
+    - **tends a garden:** it kneels in a cherub's garden (or a patch of the unicorn's) for
+      `garden.tendSec`, and the garden spreads `garden.tendGrows` times as fast while it does,
+      the green of the ground's stain spreading round it too.
+    Otherwise they gather round the beest. Knocked about while carrying an apple, one drops it.
+  - **The great cats:** with `cats.atTrees` trees of the orchard bearing (2, then 5), a great cat
+    comes slinking in out of the dark, `cats.arriveDelaySec` later, after the lean spotted cat in
+    the Paradise panel of Bosch's Garden that slinks off with a rat in its jaws: long and low,
+    tawny with dark spots, a small round head with tall ears and pale slit-pupilled eyes, a
+    long ringed tail; sometimes it has the rat. They prowl round the orchard (`cats.prowlRadius`)
+    and lie in the shade for about `cats.restSec`. A **skeleton of bone** (never the naked folk)
+    within `cats.guardRange` of the orchard or the beest, they stalk, low and slow, then rush and
+    **pounce** from `cats.pounceFrom` (over `cats.pounceSec`): it comes apart under them. A
+    **hound of Hell** there, they fly at, hissing and clawing (`cats.clawDamage` every
+    `cats.clawEverySec`; two at most on one hound). Stroked, a cat purrs; poked, it flattens its
+    ears and hisses.
   - **The age of bone (refused):** the skin refused, the skeletons organize.
     - **Wheat:** skeletons with nothing better to do (no poop to fetch) farm. A field of
       `bone.plots` plots, `bone.plotSpacing` apart in two rows, is laid out beside the altar
@@ -1197,7 +1226,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1295,6 +1324,14 @@ in `src/tuning.js`.
 | `food.shell.hunger` | 0.2 | Per whole piece |
 | `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
 | `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `garden.treeSpacing` / `.firstTrees` / `.growEveryApples` | 0.28 m / 3 / 4 | |
+| `garden.plantSec` / `.pickSec` / `.tendSec` | 4 / 2.5 / 8 | Game time |
+| `garden.offerReach` / `.maxOffered` | 0.14 m / 2 | |
+| `garden.tendGrows` / `.tendStain` | 4 / 0.6 | |
+| `cats.atTrees` / `.arriveDelaySec` / `.size` | 2, 5 / 6 / 1.4 | |
+| `cats.walkSpeed` / `.runSpeed` | 0.08 / 0.5 | m/s |
+| `cats.prowlRadius` / `.guardRange` / `.pounceFrom` | 0.5 / 0.7 / 0.16 | m |
+| `cats.restSec` / `.pounceSec` / `.clawEverySec` / `.clawDamage` | 8 / 0.35 / 1 / 1 | |
 | `stain.size` / `.cells` / `.tickSec` | 7.2 m / 160 / 0.25 | Game time |
 | `stain.growPerSec` / `.density` / `.step` | 0.006 m / 60 / 0.34 | |
 | `stain.pitReach` / `.pondReach` / `.gardenReach` | 1.1 / 0.45 / 0.3 | m |

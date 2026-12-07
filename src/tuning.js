@@ -547,6 +547,36 @@ export const tuning = {
     maxFlies: 10, // not while there are this many about
   },
 
+  garden: {
+    // The garden age: the skin given, the naked folk tend the land (5.6)
+    treeSpacing: 0.28, // m between the orchard's tree spots (a grid of nine)
+    firstTrees: 3, // spots open to be planted at first
+    growEveryApples: 4, // another opens with every this many apples picked
+    plantSec: 4, // game time kneeling to plant a tree
+    pickSec: 2.5, // game time reaching up to pick an apple
+    offerReach: 0.14, // m from the beest an apple is laid
+    maxOffered: 2, // they don't pick more while this many lie by the beest
+    tendSec: 8, // game time kneeling in a garden
+    tendGrows: 4, // the garden spreads this many times as fast while they kneel in it
+    tendStain: 0.6, // and the green round it, pixel by pixel
+  },
+
+  cats: {
+    // The great cats: the orchard's guardians (5.6)
+    atTrees: [2, 5], // trees bearing in the orchard for the first cat, and the second
+    arriveDelaySec: 6, // game time
+    size: 1.4,
+    walkSpeed: 0.08, // m/s
+    runSpeed: 0.5, // m/s
+    prowlRadius: 0.5, // m round the orchard
+    restSec: 8, // game time lying in the shade
+    guardRange: 0.7, // m: a skeleton of bone (or a hound) this near the orchard or the beest is set on
+    pounceFrom: 0.16, // m
+    pounceSec: 0.35, // real time
+    clawEverySec: 1, // game time between blows landed on a hound
+    clawDamage: 1,
+  },
+
   hare: {
     // The hell-hare: the unicorn's opposite (5.6)
     plagueToSummon: 0.5, // m² of plague before it comes

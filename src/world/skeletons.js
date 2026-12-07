@@ -297,7 +297,7 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      const duty = this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
+      const duty = this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.gardenAge?.tendDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
       if (duty) {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;
@@ -321,7 +321,7 @@ export class SkeletonHorde {
             speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
             sk.pos.addScaledVector(to.normalize(), Math.min(d, speed * dt));
           } else mood = 'pause';
-        } else if (!b.grabbedBy.has(sk) && b.state !== 'held' && !this.s.adult?.spares(sk)) {
+        } else if (!b.grabbedBy.has(sk) && b.state !== 'held' && !this.s.adult?.spares(sk) && !this.s.gardenAge?.spares(sk)) {
           sk.state = 'grab';
           sk.grabbing = true;
           b.grabbedBy.add(sk);

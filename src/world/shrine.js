@@ -9,6 +9,7 @@
 // crew of three on sanitation duty.
 
 import * as THREE from 'three';
+import { spawnApple } from './wares2.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
@@ -437,6 +438,7 @@ export class Shrine {
     sk.carrying = null;
     if (c.kind === 'skull') this.dropSkull(sk.pos.clone().setY(0));
     else if (c.kind === 'sheaf') this.s.boneAge?.spawnSheaf(sk.pos.clone().setY(0), false);
+    else if (c.kind === 'apple') spawnApple(this.s, sk.pos.clone().setY(0.06));
     else this.s.spawnPoop(sk.pos.clone(), c.quality);
   }
 
