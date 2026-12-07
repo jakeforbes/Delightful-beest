@@ -302,6 +302,10 @@ export class SkeletonHorde {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;
         mood = duty.mood;
+      } else if (beestOk && this.s.peace > 0) {
+        // the church bell's peace: it stands, and only looks
+        mood = 'pause';
+        sk.heading = Math.atan2(-(b.pos.z - sk.pos.z), b.pos.x - sk.pos.x);
       } else if (beestOk) {
         const to = b.pos.clone().sub(sk.pos).setY(0);
         const d = to.length();

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
+import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
 import { makeBell, makeThimble, makeCandle, makeMoth, makeSplinter } from './models.js';
 import { spawnApple, spawnKettle, spawnShovel } from './wares2.js';
@@ -90,6 +91,7 @@ function spawnBell(s, at) {
     },
   };
   s.holdable(bell, 0.2);
+  baggable(bell, 'bell');
   addTarget(s, mesh, bell, 0.045);
   s.nudgeables.add(bell);
   return bell;

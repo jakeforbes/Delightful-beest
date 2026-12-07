@@ -67,7 +67,7 @@ export function animateForms(s, b, dt) {
 /** Every frame: a second-evolution beest strikes at skeletons that come within its reach. dt game time. */
 export function fightBack(s, b, dt) {
   const e2 = b.evolved2;
-  if (!e2 || !s.horde) return;
+  if (!e2 || !s.horde || s.peace > 0) return; // (not in the church bell's peace)
   if (!['idle', 'wobble', 'fallen'].includes(b.state) || b.eating || b.tongue) return;
   b.fightIn = (b.fightIn ?? 0) - dt;
   if (b.fightIn > 0) return;

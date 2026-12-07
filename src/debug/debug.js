@@ -1,7 +1,9 @@
 // Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
 // Open with ?debug=1, or the small "dbg" button in the corner.
 
+import * as THREE from 'three';
 import { STAGES } from '../game.js';
+import { debugHole } from '../world/wares2.js';
 import { tuning } from '../tuning.js';
 import { TRAIT_PRESETS } from '../sim/traits.js';
 
@@ -106,6 +108,14 @@ export class Debug {
           </select>
           <button data-give>give</button>
           <button data-spark>spark</button>
+        </div>
+        <div class="dbg-row">
+          <button data-bagfill>fill bag</button>
+          <button data-hole>open hole</button>
+          <button data-peer>look in</button>
+          <button data-churchbell>church bell</button>
+          <button data-ring>ring</button>
+          <button data-spores>+3 shrooms down</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -278,6 +288,43 @@ export class Debug {
       const s = game.session;
       const p = s?.beest?.pos;
       if (p) s.fire.spark(p.clone().add({ x: 0.12, y: 0, z: 0.05 }));
+    });
+    // the bag (5.7d): a bell, a shovel and the mirror put straight in it
+    root.querySelector('[data-bagfill]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.bag.debugFill();
+    });
+    // a hole dug through at once, on bare ground in front of the box; and looking down it
+    const spot = (s) => {
+      for (let i = 0; i < 24; i++) {
+        const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
+        const r = s.lightRadius * 0.75;
+        const at = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+        if (s.groundHeight(at.x, at.z) > 0.002) continue;
+        if (s.wares2.holes.some((h) => h.at.distanceTo(at) < 0.4) || s.belfry.bells.some((b) => b.at.distanceTo(at) < 0.5)) continue;
+        return at;
+      }
+      return null;
+    };
+    root.querySelector('[data-hole]').addEventListener('click', () => {
+      const s = game.session;
+      const at = game.stageName === 'hatchling' && spot(s);
+      if (at) debugHole(s, at);
+    });
+    root.querySelector('[data-peer]').addEventListener('click', () => {
+      const s = game.session;
+      const h = s?.wares2?.holes.find((x) => x.open);
+      if (h && game.stageName === 'hatchling') s.belfry.peer(h);
+    });
+    root.querySelector('[data-churchbell]').addEventListener('click', () => {
+      const s = game.session;
+      const at = game.stageName === 'hatchling' && spot(s);
+      if (at) s.belfry.debugRaise(at);
+    });
+    // as if three more mushrooms had been dropped down a hole: the mushroom wood comes up (or spreads)
+    root.querySelector('[data-spores]').addEventListener('click', () => game.session?.fungus?.feed(tuning.fungus.perLevel));
+    root.querySelector('[data-ring]').addEventListener('click', () => {
+      const bell = game.session?.belfry?.bells[0];
+      if (bell) game.session.belfry.ring(bell);
     });
     root.querySelector('[data-give]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.spawnWare(wareSel.value);

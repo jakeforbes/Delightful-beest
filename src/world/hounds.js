@@ -97,7 +97,7 @@ export class Hounds {
   turned(h) {
     const b = this.s.beest;
     const cfg = tuning.hound;
-    if (h.calmFor > 0 || !b || ['dead', 'taken', 'evolving'].includes(b.state)) return false;
+    if (h.calmFor > 0 || this.s.peace > 0 || !b || ['dead', 'taken', 'evolving'].includes(b.state)) return false;
     return b.belly.hungry || b.traits.vigour < cfg.weakBelow || b.injury > cfg.hurtAbove;
   }
 
@@ -179,6 +179,7 @@ export class Hounds {
   /** Something to hunt, while the beest is well: skeletons, cherubs, lizards. */
   findPrey(h) {
     const s = this.s;
+    if (s.peace > 0) return null; // (the church bell's peace)
     const cands = [];
     for (const sk of s.horde?.list ?? []) if (!['held', 'thrown', 'charmed'].includes(sk.state)) cands.push({ kind: 'skeleton', it: sk, pos: sk.pos });
     for (const c of s.cherubs?.preys ?? []) if (c.pos.y < 0.6) cands.push({ kind: 'cherub', it: c, pos: c.pos });

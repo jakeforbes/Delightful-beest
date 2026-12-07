@@ -269,7 +269,7 @@ export class Adult {
     } else if (way === 'tyrant') {
       this.eatIn ??= cfg.eatEverySec * 0.5;
       this.eatIn -= gameDt;
-      if (!this.prey && (this.eatIn <= 0 || b.belly.hungry) && b.state === 'idle') {
+      if (!this.prey && !(this.s.peace > 0) && (this.eatIn <= 0 || b.belly.hungry) && b.state === 'idle') {
         const folk = (this.s.horde?.list ?? []).filter((sk) => ['walk', 'flee', 'stunned'].includes(sk.state) && !sk.guard && !sk.scared && Math.hypot(sk.pos.x, sk.pos.z) < this.s.lightRadius);
         if (folk.length) {
           let near = folk[0];

@@ -1228,8 +1228,11 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   earth. Standing there, each tap on it digs again (it heaves up and bites back in), and the pit
   of turned earth spreads. After `shovel.digsToOpen` it breaks through into the **abyss**: a black
   mouth in a spill of fresh earth, a red glow and a dark red breath rising from far below, and a
-  hollow exhale. The shovel comes out and lies beside it. (Up to `shovel.maxHoles` holes; press
-  and hold pulls a standing shovel up.)
+  hollow exhale. As it breaks through, the shovel's worn handle **snaps**, with a crack and a
+  spray of splinters: its two pieces fall by the hole, lie there `shovel.brokenLingerSec`, and
+  sink away into the earth. One shovel, one hole. (Up to `shovel.maxHoles` holes; press and hold
+  pulls a standing shovel up.)
+  - **Press and hold on an open hole** to look down it (5.7d).
   - Anything loose left lying over the hole falls in, tumbling and shrinking away, with a long
     fading whistle and, long after, a faint thud: gone for good. A skeleton that walks onto it,
     too.
@@ -1268,6 +1271,78 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   voices sings through it, swelling into a chord. Its game notes are sung by the choir too.
 - The beest doesn't wander off, or come to the bell's ring, while it's playing.
 
+### 5.7d The bag, looking down holes, the church bell and the mushroom wood
+
+#### The bag
+
+- Some things can be kept: **the shovel, the hand bell, the mirror and mushrooms** (for now). Press
+  and hold one to pick it up and use it as ever; then either let go over the ground to set it
+  down, or carry it to **the bag** and let go over it.
+- The bag is a fat, sagging leather sack with a drawstring, down in the **bottom right corner**,
+  in front of everything. It shows only when there's something in it, or while something it
+  would take is being carried (it comes up out of the bottom of the screen). Carried near it, it
+  gapes, the frill of its mouth spreading, and swells a little; let go within `bag.reach` of it
+  and the thing is stowed (a soft leathery flump): gone from the world, kept just as it was. It
+  holds `bag.capacity` things; full, it won't take more (a huff), and the thing drops where it is.
+- **Tap the bag** to open it: what's in it comes up and lies on a dark leather flap above it,
+  three to a row, little and turning slowly. **Drag a thing out** of it and it's back in the
+  world, in the finger, carried, to be set down or used. Tap the bag again, or anywhere else, to
+  shut it. Tapped, a thing in the open bag only wiggles.
+- Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
+- It's put away while the merchant, the minstrel or the skins scene has the screen.
+
+#### Looking down a hole
+
+- **Press and hold on an open hole** (5.7b, the shovel): the world holds still, and the view goes
+  down over it, looking straight down into it: a shaft of earth, layer below layer, darker and
+  narrower, down to the abyss's red glow (the shaft shifts as the view does, as a real one would).
+  The bag comes up, open.
+- **Drag a thing out of the bag** and let go over the hole's mouth (within `peer.dropReach` of
+  its radius, on the screen): it drops in, tumbling, falling away down the shaft and out of
+  sight over `peer.fallSec`, with a thin fading whistle. Then a long pause, and at `peer.landSec`
+  it's heard landing, far below: faint, and echoing back up the shaft (a clink for the mirror, a
+  wooden clatter for the shovel, a soft thump for a mushroom). It's gone for good. Let go
+  anywhere else and it goes back into the bag.
+- **Tap anywhere** but the bag to look up again (not while something's falling).
+
+#### The church bell
+
+- **Drop the hand bell down a hole:** when it lands, far below, it rings, and the ringing comes
+  back up the shaft and doesn't die away but swells, deeper and deeper, as if the earth had taken
+  up the note; the glow at the bottom turns gold. After `churchBell.quakeAfterSec` the ground
+  **shakes**: a grinding rumble, the view jolting, earth crumbling off the shaft's walls. After
+  `churchBell.quakeSec` the view pulls back, and where the hole was, a **church bell** in its
+  frame grinds up out of the ground over `churchBell.riseSec` (real time), still shaking, dust
+  everywhere: a great bronze bell hung from a beam between two braced posts, a little iron cross
+  on top, on a heap of earth. The hole's gone (and its lizards).
+- **Tap the church bell:** it swings on its beam and tolls, one deep stroke, the hum and the
+  strike note and the bell's minor third, ringing long; a ring of gold goes out over the ground
+  from it. **Whatever is fighting stops:** skeletons let go of the beest, hounds of Hell stop
+  hunting and calm, cats stop stalking and fighting, the adult tyrant stops hunting. For
+  `churchBell.peaceSec` after, **no one starts a fight**: skeletons only stand and look at the
+  beest (they still work at their duties), hounds and cats leave off, the beest doesn't strike at
+  skeletons or hunt for the fun of it (only when hungry), the tyrant doesn't hunt. It can't be
+  rung again for `churchBell.ringEverySec` (a tap before then only knocks).
+- It stands in the way of loose things.
+
+#### The mushroom wood
+
+- Mushrooms dropped down holes feed something down there. **The third** (counting every hole):
+  as it lands, spores well up the shaft out of the dark, and when the view pulls back, **giant
+  mushrooms** come up out of the ground round about (`fungus.giantsPerLevel`, one every second or
+  two, on bare ground in the light, clear of each other, of holes, bells and trees, and not
+  between the camera and the box), growing to their height over `fungus.growSec`: tall as
+  saplings, a long pale stem with a ragged skirt, a broad flecked cap, its gills a faint
+  green-grey. Grown, they stand in the way of loose things.
+- **Every third after that, it spreads** (a level for every `fungus.perLevel`): another
+  `fungus.giantsPerLevel` come up (up to `fungus.maxGiants`), and all of them grow taller
+  (`fungus.sizePerLevel` more for each level after the first).
+- **Spores** drift up off their caps, more with each level (`fungus.sporesPerSec` per level).
+- Every `fungus.shedEverySec` (divided by the level) a small **ripe mushroom** comes up at each
+  grown one's foot, rooted, to be plucked as one from a poop is (while fewer than
+  `fungus.shedMax` lie about): food for a pale, spongy evolution (5.5), or more for the holes.
+- From level `fungus.glowFromLevel` their gills and flecks **glow**, pulsing slowly, pale green.
+
 ### 5.8 Death
 
 On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
@@ -1300,7 +1375,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads).
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1532,6 +1607,19 @@ in `src/tuning.js`.
 | `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
 | `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
+| `shovel.brokenLingerSec` | 8 | Game time the broken pieces lie before they sink away |
+| `bag.capacity` / `.reach` | 6 / 0.08 | Things / screen heights |
+| `peer.fallSec` / `.landSec` | 3 / 4.5 | Game time, from the drop |
+| `peer.dropReach` | 1.3 | Hole radii, on the screen |
+| `churchBell.quakeAfterSec` / `.quakeSec` | 2.5 / 3 | Game time |
+| `churchBell.riseSec` | 4 | Real time (an animation) |
+| `churchBell.ringEverySec` / `.peaceSec` | 3 / 60 | Game time |
+| `fungus.perLevel` / `.giantsPerLevel` / `.maxGiants` | 3 / 3 / 15 | Mushrooms down the holes / giants |
+| `fungus.growSec` | 40 | Game time |
+| `fungus.size` / `.sizePerLevel` | 0.8 / 0.15 | About 0.55 m tall at 1 |
+| `fungus.sporesPerSec` | 1.5 | Per giant, per level |
+| `fungus.shedEverySec` / `.shedMax` | 90 / 6 | Game time (divided by the level) / small mushrooms lying about |
+| `fungus.glowFromLevel` | 3 | |
 | `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time |
 | `fight.everySec` | 2.2 | Game time |
 | `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
