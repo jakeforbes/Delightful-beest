@@ -110,6 +110,12 @@ export class Debug {
           <button data-spark>spark</button>
         </div>
         <div class="dbg-row">
+          <button data-closeup>up close</button>
+          <button data-pantry>pantry</button>
+          <button data-swordsman>swordsman</button>
+          <button data-poison>poison</button>
+        </div>
+        <div class="dbg-row">
           <button data-bagfill>fill bag</button>
           <button data-hole>open hole</button>
           <button data-peer>look in</button>
@@ -289,6 +295,28 @@ export class Debug {
       const s = game.session;
       const p = s?.beest?.pos;
       if (p) s.fire.spark(p.clone().add({ x: 0.12, y: 0, z: 0.05 }));
+    });
+    // up close to the beest (as a double-tap does); food in the bag to feed it there
+    root.querySelector('[data-closeup]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.closeup.open();
+    });
+    root.querySelector('[data-pantry]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.bag.debugFood();
+    });
+    // a skeleton with a sword, walking in at the edge of the light
+    root.querySelector('[data-swordsman]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s.horde) return;
+      const sk = s.horde.spawn('walk');
+      if (!sk.sword) {
+        s.torches?.drop?.(sk);
+        s.horde.armSword(sk);
+      }
+    });
+    // as if it had eaten a toadstool
+    root.querySelector('[data-poison]').addEventListener('click', () => {
+      const b = game.session?.beest;
+      if (b && game.stageName === 'hatchling') b.afterFood('toadstool');
     });
     // the bag (5.7d): a bell, a shovel and the mirror put straight in it
     root.querySelector('[data-bagfill]').addEventListener('click', () => {

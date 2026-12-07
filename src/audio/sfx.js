@@ -1686,3 +1686,21 @@ export function churchBell(strength = 1) {
   }
   noise(t, 0.05, { freq: 2000, q: 1, gain: 0.15 * strength, out }); // the clapper's clang
 }
+
+
+// ------------------------------------------------------------------ up close: a picky beest
+
+/** Sniffing at what's held out to it: two quick, wet little intakes of breath. */
+export function sniff(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const at of [0, 0.13]) noise(t + at, 0.07, { type: 'bandpass', freq: 2600, q: 2, gain: 0.08 * strength, attack: 0.02 });
+}
+
+/** Turning food down in disgust: a spitting "pthh" and a little sour grunt. */
+export function spurn() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.12, { type: 'highpass', freq: 1800, gain: 0.18, attack: 0.004 });
+  tone(t + 0.05, 0.16, { freq: 240, endFreq: 150, type: 'triangle', gain: 0.08 });
+}

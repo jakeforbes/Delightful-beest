@@ -76,7 +76,9 @@ import { LureHand } from './lure.js';
 import { Frogs } from './frog.js';
 import { Unicorns } from './unicorn.js';
 import { Fountain } from './fountain.js';
-import { Bag } from './bag.js';
+import { Bag, bagKindOf } from './bag.js';
+import { CloseUp } from './closeup.js';
+import { pickiness, groupOf } from '../sim/diet.js';
 import { Belfry } from './belfry.js';
 import { Fungus } from './fungus.js';
 import { Trapdoors } from './trapdoor.js';
@@ -184,6 +186,7 @@ export class Session {
     this.unicorns = new Unicorns(this); // comes to the cherubs' gardens
     this.fountain = new Fountain(this); // the box floor, once Paradise has spread enough
     this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
+    this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
     this.fungus = new Fungus(this); // the mushroom wood, fed by mushrooms dropped down holes
     this.trapdoors = new Trapdoors(this); // a trapdoor in the margins, for a world with no hole by the second evolution
@@ -1353,7 +1356,7 @@ export class Session {
     ent.onDragMove = (e) => {
       if (!ent.held) return;
       this.dragTarget(e.ndc, ent.held, ent.body.translation());
-      if (ent.bagKind && this.bag) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
+      if (this.bag && bagKindOf(ent)) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
       ent.onCarry?.(e);
     };
     ent.onDragEnd = (e) => {
@@ -1361,8 +1364,9 @@ export class Session {
       ent.held = null;
       if (!ent.gone && ent.heldGroups) ent.heldGroups.forEach((g, i) => ent.body.collider(i)?.setCollisionGroups(g));
       ent.heldGroups = null;
-      if (ent.bagKind && this.bag) this.bag.finger = null;
-      if (ent.bagKind && this.bag?.over(e?.ndc) && this.bag.stow(ent)) return; // into the bag (5.7d)
+      const bagKind = bagKindOf(ent);
+      if (bagKind && this.bag) this.bag.finger = null;
+      if (bagKind && this.bag?.over(e?.ndc) && this.bag.stow(ent)) return; // into the bag (5.7d)
       if (dropped(this, ent)) return; // into the kettle
       ent.onDrop?.();
     };
@@ -1417,6 +1421,17 @@ export class Session {
   onTapAt(ndc, hit) {
     // (a cutscene may want taps that land on nothing: the skin's "tap away")
     if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
+    // up close to the beest: a tap anywhere but on it or the bag looks up again
+    if (this.visit?.closeup && this.visit.onTapAt(ndc, hit)) return true;
+    // the second of a double-tap on the beest, near where it is now (the first poke makes it jump)
+    const b = this.beest;
+    if (b && !this.visit && hit?.entity !== b && b.tapUndo && this.time - (b.lastTapAt ?? -9) < tuning.closeup.doubleTapSec) {
+      const p = b.mesh.position.clone().add(new THREE.Vector3(0, 0.04, 0)).project(this.camera);
+      if (Math.hypot((p.x - ndc.x) * this.camera.aspect, p.y - ndc.y) / 2 < tuning.closeup.doubleTapReach) {
+        b.onTap();
+        return true;
+      }
+    }
     // the bag open, and a tap somewhere else: it shuts (and the tap goes on to what it's on)
     if (this.bag?.open && !this.bag.owns(hit?.entity)) this.bag.setOpen(false);
     // a near miss on a fly still swats it: the nearest one within a fingertip of the tap
@@ -2207,22 +2222,57 @@ export class Session {
       squat: 0,
       /** The tip of its beak, in the world. */
       mouth: () => parts.beak.getWorldPosition(new THREE.Vector3()),
-      /** Food close to the beak: eat it if hungry, turn away if not. */
+      /**
+       * Food close to the beak. It's fed up close now (the close-up): out here it only snatches
+       * food once it's very hungry, and only what it'll eat (see diet); held out to it otherwise,
+       * it gapes and cheeps for it (begging), or, full or picky, turns its beak away.
+       */
       checkFood: () => {
-        if (beest.eating || beest.hop || !['idle', 'wobble', 'fallen'].includes(beest.state)) return;
+        if (beest.eating || beest.hop || beest.tended || !['idle', 'wobble', 'fallen'].includes(beest.state)) return;
         const m = beest.mouth();
         for (const f of this.foods) {
           if (f.gone) continue;
           const p = f.body.translation();
           if (m.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) > food.reach) continue;
-          if (belly.wantsFood) return beest.eat(f);
-          if (f.held && this.time - beest.lastRefuse > 1.5) {
+          const v = beest.verdict(f.food.kind);
+          if (beest.veryHungry() && (v === 'eat' || v === 'relish')) return beest.eat(f);
+          if (f.held && this.time - beest.lastRefuse > 1.5 && v !== 'eat' && v !== 'relish') {
             beest.lastRefuse = this.time;
-            beest.refuse = 1;
-            sfx.huff();
+            beest.decline(v);
           }
           return;
         }
+      },
+      /** Will it eat this thing now (full, picky or sick, no)? */
+      takes: (f) => ['eat', 'relish'].includes(beest.verdict(f.food?.kind)),
+      /** Very hungry: it'll go after food lying about by itself (see diet.forageAfter). */
+      veryHungry: () => belly.hungry && belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.forageAfter,
+      /**
+       * Would it eat this, now? 'eat', 'relish' (its favourite), or why not: 'full', 'picky'
+       * (it has grown picky about this kind of food), 'sick' (poisoned: only medicine).
+       */
+      verdict: (kind) => {
+        if (kind === 'healcap') return 'eat'; // medicine it takes whatever
+        if (beest.poison > 0) return 'sick';
+        if (!belly.wantsFood) return 'full';
+        const d = pickiness(belly.eaten);
+        const g = groupOf(kind);
+        const desperate = belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.desperateAt;
+        if (d.refuses.has(g) && !desperate) return 'picky';
+        if (d.favourite && g === d.favourite) return 'relish';
+        return 'eat';
+      },
+      /** Turned down: full (beak shut, turning away), picky (a sniff, a recoil, a spit) or sick. */
+      decline: (why) => {
+        beest.refuse = 1;
+        if (why === 'picky') {
+          beest.jerk = 0.6;
+          sfx.sniff(0.6);
+          this.afterDelay(0.25, () => sfx.spurn());
+        } else if (why === 'sick') {
+          beest.jerk = 0.3;
+          sfx.gurgle(0.6);
+        } else sfx.huff();
       },
       eat: (f) => {
         const kind = f.food.kind;
@@ -2265,13 +2315,74 @@ export class Session {
           m.removeFromParent();
           return false;
         });
-        belly.eat(kind, amount);
+        belly.eat(kind, amount, kind !== 'healcap'); // (medicine is no meal)
         beest.eating = { t: 0, kind, chews: 0 };
         beest.peck = 1;
         if (kind === 'poop') beest.jerk = 0.6;
         sfx.chew(kind);
         f.afterEaten?.();
+        beest.afterFood(kind);
       },
+      /** What a food does besides fill it: a toadstool poisons it, a healcap treats it, a sword clanks. */
+      afterFood: (kind) => {
+        if (kind === 'toadstool') {
+          beest.poison += tuning.poison.perToadstool;
+          beest.retchIn = 2;
+          beest.refreshSkin();
+          this.afterDelay(1.5, () => beest.state !== 'dead' && sfx.gurgle(1));
+        } else if (kind === 'healcap') beest.treat();
+        else if (kind === 'sword') {
+          sfx.tink(1);
+          this.afterDelay(0.3, () => sfx.knock(0.6));
+          beest.jerk = 0.5;
+        }
+        if (beest.relishing) {
+          beest.squash = 1;
+          this.afterDelay(0.4, () => beest.state !== 'dead' && sfx.chirp(0.7));
+        }
+        beest.relishing = false;
+      },
+      /** Medicine: the poison's gone, wounds close, the gut settles. */
+      treat: () => {
+        const c = tuning.healcap;
+        beest.poison = Math.max(0, beest.poison - c.cures);
+        beest.poisonDeadly = 0;
+        beest.injury = Math.max(0, beest.injury - c.heals);
+        belly.gut = Math.min(1, belly.gut + c.gut);
+        t.vigour = Math.min(1, t.vigour + c.vigour);
+        beest.refreshSkin();
+        sfx.shimmer(0.5);
+        this.afterDelay(0.6, () => beest.state !== 'dead' && sfx.contentPurr(1));
+      },
+      /** Poisoned: it sickens, retches, won't eat, turns green; badly poisoned, it dies unless treated. */
+      updatePoison: (dt, gameDt) => {
+        if (beest.poison <= 0) {
+          beest.poisonDeadly = 0;
+          return;
+        }
+        const c = tuning.poison;
+        const was = beest.poison;
+        beest.poison = Math.max(0, beest.poison - gameDt / c.lastsSec);
+        t.vigour = Math.max(0.1, t.vigour - c.vigourPerSec * gameDt);
+        beest.retchIn -= dt;
+        if (beest.retchIn <= 0) {
+          beest.retchIn = c.retchEverySec[0] + Math.random() * (c.retchEverySec[1] - c.retchEverySec[0]);
+          beest.jerk = 1;
+          beest.squash = 0.5;
+          sfx.cough(0.9);
+          this.afterDelay(0.2, () => sfx.gurgle(0.8));
+        }
+        if (Math.floor(was * 10) !== Math.floor(beest.poison * 10)) beest.refreshSkin();
+        // poisoned past deadlyAt it's doomed: it dies deadlySec after, unless it's given medicine
+        if (beest.poison >= c.deadlyAt || beest.poisonDeadly > 0) {
+          beest.poisonDeadly += gameDt;
+          if (beest.poisonDeadly >= c.deadlySec) beest.die('poisoned');
+        }
+      },
+      poison: 0, // 0 well … poisoned (a toadstool is tuning.poison.perToadstool)
+      poisonDeadly: 0, // game time since it was poisoned past poison.deadlyAt (it dies at poison.deadlySec)
+      retchIn: 0,
+      tended: false, // up close (the close-up): it stays put and lets you see to it
       /** Stew: it grows; grown enough, it takes the kettle for a hat. */
       growOnStew: () => {
         const cfg = tuning.kettle;
@@ -2316,6 +2427,8 @@ export class Session {
         let bestD = food.seekRange;
         for (const f of this.foods) {
           if (f.gone || f.held || f.onMetal) continue;
+          const v = beest.verdict(f.food.kind);
+          if (v !== 'eat' && v !== 'relish') continue;
           const p = f.body.translation();
           const d = Math.hypot(p.x - pos.x, p.z - pos.z);
           if (d < bestD) {
@@ -2330,9 +2443,12 @@ export class Session {
       injury: 0,
       scratches: 0,
       /** A skeleton yanks at it: injury, a scratch, a little sicklier. */
-      yanked: () => {
+      yanked: (sk) => {
         const c = tuning.skeleton;
-        beest.injury = Math.min(0.9, beest.injury + c.yankInjury); // one skeleton alone can't kill it
+        // (a swordsman cuts deeper)
+        const cut = sk?.sword ? tuning.sword.cutInjury : 0;
+        beest.injury = Math.min(0.9, beest.injury + c.yankInjury + cut); // one skeleton alone can't kill it
+        if (cut) sfx.swish();
         t.vigour = Math.max(0.1, t.vigour - c.yankInjury * 0.15);
         beest.jerk = 1;
         sfx.squawk(1.1);
@@ -2346,6 +2462,7 @@ export class Session {
           scratch.position.copy(d.multiplyScalar(0.055));
           scratch.lookAt(d.multiplyScalar(2));
           parts.torso.add(scratch);
+          (beest.scratchMeshes ??= []).push(scratch);
         }
         beest.refreshSkin();
       },
@@ -2453,7 +2570,7 @@ export class Session {
       dirtSpots: 0,
       /** Skin colour follows vigour (sicklier is greener) as it changes after hatching. */
       refreshSkin: () => {
-        shapeBeestSkin(mesh, t);
+        shapeBeestSkin(mesh, t, beest.poison);
       },
       evolved: null, // its evolution, once it has happened
       changing: 0,
@@ -2627,7 +2744,7 @@ export class Session {
           beest.tongue = null;
           beest.snapJaw = 1;
           if (c && !c.gone) {
-            if (belly.wantsFood) beest.eat(c);
+            if (beest.takes(c)) beest.eat(c);
             else sfx.smack(); // not hungry: it spits it out where it is
           }
         }
@@ -2728,6 +2845,16 @@ export class Session {
       },
       onTap: () => {
         if (beest.state === 'dead') return sfx.squelch(0.3);
+        // a second tap close on the first: up close to it (and the first wasn't a poke after all)
+        if (!beest.tended && this.time - (beest.lastTapAt ?? -9) < tuning.closeup.doubleTapSec && beest.tapUndo) {
+          beest.temper = beest.tapUndo.temper;
+          this.tally.poked--;
+          beest.tapUndo = null;
+          beest.lastTapAt = -9;
+          if (this.closeup.open()) return;
+        }
+        beest.lastTapAt = this.time;
+        beest.tapUndo = { temper: beest.temper };
         this.tally.poked++;
         sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
         sfx.buzz(10);
@@ -2759,6 +2886,11 @@ export class Session {
           return;
         }
         if (beest.swatted) return; // (the rest of a swipe that's knocked it down)
+        // petting is up close (the close-up): out here a slow stroke only makes it look round
+        if (!beest.tended) {
+          beest.lookAt = Math.max(beest.lookAt, 0.6);
+          return;
+        }
         beest.pet(Math.hypot(e.dx, e.dy));
       },
       onRollEnd: () => {
@@ -2854,7 +2986,7 @@ export class Session {
         } else beest.drop = { y, vy: 0, vel: new THREE.Vector3(), thrown: false };
       },
       onRubReversal: (e) => {
-        if (beest.state === 'dead' || beest.state === 'taken') return;
+        if (beest.state === 'dead' || beest.state === 'taken' || !beest.tended) return; // (up close only)
         // a gentle rub soothes it; a frantic one is just another kind of poking
         const tc = tuning.temper;
         const rough = this.time - (beest.lastRub ?? -9) < tc.roughSec;
@@ -3129,6 +3261,13 @@ export class Session {
           belly.update(gameDt);
           if (!beest.grabbedBy.size) beest.checkFood();
           beest.injury = Math.max(0, beest.injury - tuning.skeleton.healPerSec * gameDt);
+          beest.updatePoison(dt, gameDt);
+          // its scratches close as its injury heals
+          const keep = Math.ceil(beest.injury / tuning.skeleton.yankInjury - 0.01); // (a scratch for each yank's worth)
+          while ((beest.scratchMeshes?.length ?? 0) > keep) {
+            beest.scratchMeshes.pop().removeFromParent();
+            beest.scratches = Math.max(0, beest.scratches - 1);
+          }
         }
         // chewing
         if (beest.eating) {
@@ -3283,6 +3422,12 @@ export class Session {
           }
           // playing the bell's game: it stays put, facing you
           if (['singing', 'waiting'].includes(this.song.state)) beest.hopIn = Math.max(beest.hopIn, 0.5);
+          // up close (the close-up): it stays put, facing you, and lets you see to it
+          if (beest.tended) {
+            beest.hopIn = Math.max(beest.hopIn, 0.5);
+            const c = this.camera.position;
+            beest.heading = Math.atan2(-(c.z - pos.z), c.x - pos.x);
+          }
           // an evolved singer (or one with the heavenly choir) lifts its head now and then and sings
           if ((beest.evolved?.sings || t.choir) && beest.singing <= 0 && this.song.state !== 'singing') {
             beest.songIn = (beest.songIn ?? 4) - dt;
@@ -3303,7 +3448,7 @@ export class Session {
           const tc = tuning.temper;
           const fierce =
             beest.temper > tc.fierceAbove || ((beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights)) && beest.temper > tc.docileBelow);
-          if (!beest.evolved?.hunts && (belly.hungry || (fierce && !(this.peace > 0))) && !beest.hop) {
+          if (!beest.evolved?.hunts && !beest.tended && (belly.hungry || (fierce && !(this.peace > 0))) && !beest.hop) {
             const m = beest.mouth();
             let ch = null;
             let best = tuning.cherub.huntRange;
@@ -3319,14 +3464,14 @@ export class Session {
               beest.peck = 1;
               beest.snapJaw = 1;
               const dead = ch.kill();
-              if (dead && belly.wantsFood) beest.eat(dead);
+              if (dead && beest.takes(dead)) beest.eat(dead);
             } else if (ch && beest.hopIn <= 0.6) {
               const dir = new THREE.Vector3(ch.pos.x - pos.x, 0, ch.pos.z - pos.z);
               beest.startHop(pos.clone().add(dir.clampLength(0, Math.max(0, dir.length() - 0.08)).clampLength(0, 0.2)), 1.2, false);
               beest.hopIn = 0.7;
             }
           }
-          if (beest.evolved?.tongue && !beest.hop) {
+          if (beest.evolved?.tongue && !beest.tended && !beest.hop) {
             // a froggish beest: its sticky tongue shoots out at a fly (or a dead one lying
             // about, if it's hungry), and reels it in
             const m = beest.mouth();
@@ -3361,7 +3506,7 @@ export class Session {
                 beest.shootTongue({ at: () => ahead, flick: true });
               }
             }
-          } else if (beest.evolved?.hunts && !beest.hop && preys.length) {
+          } else if (beest.evolved?.hunts && !beest.tended && !beest.hop && preys.length) {
             const m = beest.mouth();
             let prey = null;
             let best = tuning.evolve.huntRange;
@@ -3378,7 +3523,7 @@ export class Session {
               beest.peck = 1;
               beest.snapJaw = 1;
               const dead = prey.kill ? prey.kill() : this.killFly(prey);
-              if (dead && belly.wantsFood) beest.eat(dead);
+              if (dead && beest.takes(dead)) beest.eat(dead);
             } else if (prey && beest.hopIn <= 0.6) {
               // a leap at it: no walking when hunting
               const to = new THREE.Vector3(prey.pos.x, 0, prey.pos.z);
@@ -3416,13 +3561,13 @@ export class Session {
           // vain, it minds being dirty, wherever it is
           if ((t.vanity ?? 0) > 0 && beest.dirt > 0.2) beest.temper = Math.min(1, beest.temper + tuning.mirror.mindsDirt * t.vanity * gameDt);
           // eager for food held out: it hops after it
-          if (beest.lure && !beest.hop && beest.hopIn <= 0.6) {
+          if (beest.lure && !beest.tended && !beest.hop && beest.hopIn <= 0.6) {
             const dir = beest.lure.clone().sub(pos).setY(0);
             if (dir.length() > 0.14) beest.startHop(pos.clone().add(dir.clampLength(0, dir.length() - 0.1).clampLength(0, 0.15)), 0.8);
             beest.hopIn = 0.7;
           }
           // called by the bell: it heads for where it rang
-          if (beest.called) {
+          if (beest.called && !beest.tended) {
             beest.called.left -= dt;
             const dir = beest.called.at.clone().sub(pos).setY(0);
             if (beest.called.left <= 0 || dir.length() < 0.1) beest.called = null;
@@ -3438,7 +3583,7 @@ export class Session {
             const cross = Math.max(0, beest.temper);
             beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross);
             const roll = Math.random();
-            const snack = belly.hungry && beest.nearestFood();
+            const snack = beest.veryHungry() && !beest.tended && beest.nearestFood();
             if (snack) {
               // go after it: land with its beak over the food
               const p = snack.body.translation();
@@ -3449,7 +3594,7 @@ export class Session {
               else {
                 // there: it pecks it up
                 beest.heading = Math.atan2(-dir.z, dir.x);
-                if (belly.wantsFood) beest.eat(snack);
+                if (beest.takes(snack)) beest.eat(snack);
               }
               beest.hopIn = 0.4;
             } else if (beest.vainHop()) {

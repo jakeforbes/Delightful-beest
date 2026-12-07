@@ -227,7 +227,10 @@ export const tuning = {
     skull: { hunger: 0.3, calcium: 1.2 }, // a broken skeleton's skull
     moth: { hunger: 0.1, animal: 0.3 }, // a dead moth
     mushroom: { hunger: 0.25, plant: 0.3 },
+    toadstool: { hunger: 0.2, plant: 0.2 }, // the poisonous mushroom: fills it, and poisons it (see poison)
+    healcap: { hunger: 0.05 }, // the healing mushroom: medicine, not a meal (see healcap)
     cog: { hunger: 0.05, iron: 0.5 },
+    sword: { hunger: 0.15, iron: 1 }, // a skeleton's sword, gulped down blade and all
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
     apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
@@ -241,6 +244,7 @@ export const tuning = {
     flesh: { hunger: 0.5, animal: 1 }, // a naked soul, devoured by a tyrant
     fish: { hunger: 0.35, animal: 0.6 }, // from the water dug with the thimble: fish traits at the next evolution
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
+    // (lying about, it eats food only once it's this far into its hunger toward starving: see diet)
     gutPerMeal: 0.02, // a real meal settles the gut a little
     reach: 0.12, // how close food must come to its beak to be eaten
     seekRange: 0.45, // a hungry beest goes after food on the ground this close
@@ -438,8 +442,51 @@ export const tuning = {
     glow: 0.4, // m round an open trapdoor its red glow lights (so it stays in the play space)
   },
 
+  diet: {
+    // food groups and a picky beest (src/sim/diet.js)
+    pickyAfterMeals: 6, // meals of plant, flesh and bone before it can grow picky
+    pickyShare: 0.6, // its favourite group past this share of its meals: it refuses groups it has hardly eaten
+    refuseBelow: 0.15, // (a group under this share of its meals)
+    devotedShare: 0.85, // past this share it eats nothing but its favourite (and stew, and medicine)
+    forageAfter: 0.5, // it eats food lying about by itself only once this far into its hunger toward starving
+    desperateAt: 0.8, // this far, it takes anything
+  },
+
+  closeup: {
+    // the close-up: double-tap the beest to see it up close (5.5, up close)
+    doubleTapSec: 0.4, // real time between the two taps
+    doubleTapReach: 0.08, // screen heights: the second tap counts this near it (it may have jumped at the first)
+    distance: 4.6, // the camera's distance from its middle, in its own sizes (half its height): room round it
+    lookBelow: 1.1, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
+    tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
+    fov: 42,
+    mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it
+  },
+
+  poison: {
+    perToadstool: 0.6, // poison from each toadstool eaten
+    lastsSec: 120, // game time a dose of 1 takes to wear off
+    vigourPerSec: 0.002, // game time: it sickens while poisoned
+    deadlyAt: 1, // poisoned this much (two toadstools close together) and it dies deadlySec later, unless treated
+    deadlySec: 60, // game time
+    retchEverySec: [4, 8], // real time
+  },
+
+  healcap: {
+    // the healing mushroom: medicine
+    cures: 1, // poison taken away
+    heals: 0.6, // injury healed
+    gut: 0.25, // gut health given back
+    vigour: 0.05,
+  },
+
+  sword: {
+    chance: 0.2, // of a skeleton walking in out of the dark carrying a sword (not a torch)
+    cutInjury: 0.12, // more injury when a swordsman yanks at the beest
+  },
+
   bag: {
-    capacity: 6, // things it holds
+    capacity: 8, // things it holds
     reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
   },
 
@@ -813,6 +860,8 @@ export const tuning = {
   mushroom: {
     growSec: 40, // game time a poop must lie untouched in the dark before a mushroom comes up
     sproutSec: 12, // game time it takes to grow
+    toadstoolChance: 0.2, // of a mushroom coming up being a toadstool (poisonous: red, white-flecked)
+    healcapChance: 0.15, // of it being a healcap (medicine: pale blue, slender, glimmering)
   },
 
   fire: {

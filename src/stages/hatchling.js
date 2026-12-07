@@ -7,6 +7,16 @@
 
 import { TRAIT_PRESETS, describeTraits } from '../sim/traits.js';
 import { tuning } from '../tuning.js';
+import { pickiness, GROUP_NAME, STAPLES } from '../sim/diet.js';
+
+/** For the debug panel: its food groups, and how picky it has grown (src/sim/diet.js). */
+function dietMeters(b) {
+  const d = pickiness(b.belly.eaten);
+  if (!d.meals) return {};
+  const shares = STAPLES.map((g) => `${GROUP_NAME[g]} ${Math.round(d.shares[g] * 100)}%`).join(', ');
+  const picky = d.level ? `${d.level === 2 ? 'devoted to' : 'picky, loves'} ${GROUP_NAME[d.favourite]}; refuses ${[...d.refuses].map((g) => GROUP_NAME[g]).join(', ')}` : `not picky yet (${d.meals}/${tuning.diet.pickyAfterMeals} meals)`;
+  return { 'food groups': shares, picky };
+}
 
 export const hatchling = {
   enter(game, opts = {}) {
@@ -80,6 +90,9 @@ export const hatchling = {
         .map(([k, w]) => `${k[0]}${w.fallen ? '_' : w.taps}`)
         .join(' '),
       ...(b ? b.belly.meters() : {}),
+      ...(b ? dietMeters(b) : {}),
+      ...(b?.poison > 0 ? { poisoned: `${b.poison.toFixed(2)}${b.poisonDeadly > 0 ? `, dying in ${Math.ceil(tuning.poison.deadlySec - b.poisonDeadly)}s` : ''}` } : {}),
+      ...s.closeup.meters(),
       ...(b?.eating ? { eating: b.eating.kind } : {}),
       ...(b?.poopsDue.length ? { 'poops due': b.poopsDue.length } : {}),
       flies: s.flies?.length ?? 0,

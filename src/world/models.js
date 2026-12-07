@@ -741,10 +741,11 @@ export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
   return color;
 }
 
+const POISONED_SKIN = new THREE.Color(0x7a9a3a);
 const COLD_SKIN = new THREE.Color(0xc4ccd4);
 
 /** Skin: pale and greenish when sickly, flushed when manic, browned if it was cooked, tinted by rolling. */
-export function shapeBeestSkin(mesh, t) {
+export function shapeBeestSkin(mesh, t, poison = 0) {
   const p = mesh.userData;
   const skin = BASE_SKIN.clone()
     .lerp(SICKLY_SKIN, (1 - t.vigour) * 0.7)
@@ -752,6 +753,7 @@ export function shapeBeestSkin(mesh, t) {
     .lerp(COOKED_SKIN, t.cooked * 0.65);
   if (t.cold) skin.lerp(COLD_SKIN, 0.6); // never warmed: pale, grey-blue, bloodless
   rollTint(skin, t.hue, t.lightness);
+  if (poison > 0) skin.lerp(POISONED_SKIN, Math.min(0.7, poison * 0.6)); // poisoned: a bilious green
   p.skin.color.copy(skin);
   p.shin.color.copy(skin).multiplyScalar(0.88);
 }
@@ -3176,17 +3178,9 @@ export function armGuard(g) {
   nose.position.set(0.04, -0.004, 0);
   p.skull.add(nose);
   // the sword, in the right hand, pointing out along the forearm
-  const sword = new THREE.Group();
+  const sword = makeSword();
   sword.position.set(0, -0.09, 0);
   p.elbows[1].add(sword);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.025, 4), ps1Lambert({ color: 0x3a2a1a }));
-  sword.add(grip);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.04), iron);
-  guard.position.y = -0.014;
-  sword.add(guard);
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.11, 0.012), ps1Phong({ color: 0xb8b8c0, specular: 0xffffff, shininess: 70 }));
-  blade.position.y = -0.072;
-  sword.add(blade);
   g.userData.sword = sword;
   return g;
 }
@@ -3965,13 +3959,39 @@ function makeMirrorGlass(radius, res) {
 }
 
 /**
- * A mushroom risen from a poop in the dark: a thick cream stem, a broad brown dome of a cap
- * overhanging dark gills, pale flecks on it, and a faint cold glow. Origin at the foot of the stem.
+ * A mushroom, about 8 cm tall, origin at its foot. kind:
+ * - 'mushroom': the common one, a brown cap flecked with cream over a cream stem and skirt
+ * - 'toadstool': poisonous, a bright red cap thick with white warts over a white stem
+ * - 'healcap': medicine, a slender pale stem under a small pale-blue bell of a cap that glimmers
+ *   (userData.glimmer: a sprite to twinkle)
  */
-export function makeMushroom(seed = 1) {
+export function makeMushroom(seed = 1, kind = 'mushroom') {
   const r = rng(seed);
   const g = new THREE.Group();
-  const cream = ps1Lambert({ color: 0xe8dcc0, emissive: new THREE.Color(0x1c2214), flatShading: false });
+  if (kind === 'healcap') {
+    const pale = ps1Lambert({ color: 0xdce4ec, emissive: new THREE.Color(0x1a2230), flatShading: false });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.085, 7), pale);
+    stem.position.y = 0.0425;
+    stem.rotation.z = (r() - 0.5) * 0.25;
+    g.add(stem);
+    const capMat = ps1Lambert({ color: new THREE.Color(0x8aa4d8).lerp(new THREE.Color(0xa898d0), r() * 0.5), emissive: new THREE.Color(0x24305a) });
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.04, 10, 1, true), capMat);
+    cap.material.side = THREE.DoubleSide;
+    cap.position.y = 0.095;
+    g.add(cap);
+    const gills = new THREE.Mesh(new THREE.CircleGeometry(0.029, 10), ps1Basic({ color: 0x5a6a9a, side: THREE.DoubleSide }));
+    gills.rotation.x = Math.PI / 2;
+    gills.position.y = 0.076;
+    g.add(gills);
+    const glimmer = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), color: 0xc8e0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    glimmer.position.set(0.01, 0.11, 0.01);
+    glimmer.scale.setScalar(0.03);
+    g.add(glimmer);
+    g.userData.glimmer = glimmer;
+    return g;
+  }
+  const toad = kind === 'toadstool';
+  const cream = ps1Lambert({ color: toad ? 0xf2eee4 : 0xe8dcc0, emissive: new THREE.Color(0x1c2214), flatShading: false });
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.07, 8), cream);
   stem.position.y = 0.035;
   stem.rotation.z = (r() - 0.5) * 0.3;
@@ -3980,31 +4000,66 @@ export function makeMushroom(seed = 1) {
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.006, 8), cream);
   ring.position.y = 0.055;
   g.add(ring);
-  const capMat = ps1Lambert({ color: new THREE.Color(0xa87840).lerp(new THREE.Color(0x8a5a30), r()), emissive: new THREE.Color(0x16140c) });
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  const capColor = toad ? new THREE.Color(0xc8200c).lerp(new THREE.Color(0xe04010), r() * 0.5) : new THREE.Color(0xa87840).lerp(new THREE.Color(0x8a5a30), r());
+  const capMat = ps1Lambert({ color: capColor, emissive: new THREE.Color(toad ? 0x2a0604 : 0x16140c) });
+  const R = toad ? 0.056 : 0.05;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(R, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
   cap.position.y = 0.066;
-  cap.scale.set(1, 0.68 + r() * 0.15, 1);
+  cap.scale.set(1, (toad ? 0.6 : 0.68) + r() * 0.15, 1);
   cap.rotation.z = (r() - 0.5) * 0.25;
   g.add(cap);
-  // the dark gills underneath, and the rim of the cap
-  const gills = new THREE.Mesh(new THREE.CircleGeometry(0.049, 12), ps1Basic({ color: 0x3a2a1c, side: THREE.DoubleSide }));
+  // the gills underneath, and the rim of the cap
+  const gills = new THREE.Mesh(new THREE.CircleGeometry(R - 0.001, 12), ps1Basic({ color: toad ? 0xe8e0c8 : 0x3a2a1c, side: THREE.DoubleSide }));
   gills.rotation.x = Math.PI / 2;
   gills.position.y = 0.0655;
   g.add(gills);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.004, 4, 14), capMat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.001, 0.004, 4, 14), capMat);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.066;
   g.add(rim);
-  const fleck = ps1Basic({ color: 0xf0e6d0 });
-  for (let i = 0; i < 7; i++) {
+  const fleck = ps1Basic({ color: toad ? 0xffffff : 0xf0e6d0 });
+  for (let i = 0; i < (toad ? 14 : 7); i++) {
     const a = r() * Math.PI * 2;
     const v = 0.35 + r() * 0.9;
-    const d = new THREE.Mesh(new THREE.SphereGeometry(0.005 + r() * 0.003, 4, 3), fleck);
-    d.position.set(Math.cos(a) * Math.cos(v) * 0.05, Math.sin(v) * 0.05, Math.sin(a) * Math.cos(v) * 0.05);
-    d.scale.set(1, 0.4, 1);
+    const d = new THREE.Mesh(new THREE.SphereGeometry((toad ? 0.006 : 0.005) + r() * 0.003, 4, 3), fleck);
+    d.position.set(Math.cos(a) * Math.cos(v) * R, Math.sin(v) * R, Math.sin(a) * Math.cos(v) * R);
+    d.scale.set(1, toad ? 0.6 : 0.4, 1);
     cap.add(d);
   }
   return g;
+}
+
+/**
+ * A skeleton's short sword: a rusty iron blade, a crossguard and a bound grip. Held, it hangs
+ * point down from the grip at its origin (as in a skeleton's hand); userData.length.
+ */
+export function makeSword() {
+  const sword = new THREE.Group();
+  const iron = ps1Phong({ color: 0x6a6a6e, specular: 0x9a9aa0, shininess: 40 });
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.025, 4), ps1Lambert({ color: 0x3a2a1a }));
+  sword.add(grip);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.005, 5, 4), iron);
+  pommel.position.y = 0.014;
+  sword.add(pommel);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.04), iron);
+  guard.position.y = -0.014;
+  sword.add(guard);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.11, 0.012), ps1Phong({ color: 0xa8a49c, specular: 0xffffff, shininess: 70 }));
+  blade.position.y = -0.072;
+  sword.add(blade);
+  // spots of rust along it
+  const rust = ps1Lambert({ color: 0x7a3a18 });
+  for (const [y, z] of [
+    [-0.05, 0.003],
+    [-0.09, -0.002],
+    [-0.11, 0.002],
+  ]) {
+    const spot = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.01, 0.005), rust);
+    spot.position.set(0, y, z);
+    sword.add(spot);
+  }
+  sword.userData.length = 0.14;
+  return sword;
 }
 
 /** A pale, dusty moth: a furry body and two broad wings (userData.wings: [{ wing, s }]). */

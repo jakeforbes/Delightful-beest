@@ -201,10 +201,10 @@ export class Peering {
           sfx.bellBelow(tuning.churchBell.quakeAfterSec + tuning.churchBell.quakeSec);
           this.phase = 'swell';
         } else {
-          sfx.farLanding({ shovel: 'wood', mirror: 'metal', mushroom: 'soft' }[kind] ?? 'soft');
+          sfx.farLanding({ shovel: 'wood', mirror: 'metal', bell: 'metal', sword: 'metal', cog: 'metal', bone: 'wood', skull: 'wood' }[kind] ?? 'soft');
           this.phase = 'look';
           // mushrooms feed something down there; enough, and up it comes (src/world/fungus.js)
-          if (kind === 'mushroom' && s.fungus.feed()) this.spores = 3;
+          if (['mushroom', 'toadstool', 'healcap'].includes(kind) && s.fungus.feed()) this.spores = 3;
         }
         this.t = 0;
       }
