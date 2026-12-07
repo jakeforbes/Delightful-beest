@@ -304,11 +304,13 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 
 - **Double-tap the beest** and the view comes down close to it, in along the line it was seen
   along (so the box's walls are never in the way), `closeup.distance` of its own half-height from
-  its middle, a little less steeply (`closeup.tipDown`), at `closeup.fov`. It stops what it's
-  doing and stays put, facing you; the world goes on meanwhile.
+  its middle, a little less steeply (`closeup.tipDown`), at `closeup.fov`, aimed `closeup.lookBelow`
+  below its middle so that it sits in the upper part of the view, with room round it, clear of
+  the bag along the bottom. It stops what it's doing and stays put, facing you; the world goes on
+  meanwhile.
 - **Up close is where it's cared for:**
   - **Petting** (stroking and rubbing) works only here (handling, above).
-  - **Feeding:** the bag comes up open (5.7d), in two columns up the right-hand side. Drag a food
+  - **Feeding:** the bag comes up open (5.7d), its contents in a strip along the bottom. Drag a food
     out of it to its beak and let go within `closeup.mouthReach` of it: if it'll eat it, it does;
     if it's its favourite group (below), gladly, with a bounce and a chirp. If it won't, the food
     goes back into the bag and it shows why: **full** (it turns its beak away with a huff),
@@ -1356,8 +1358,9 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   gapes, the frill of its mouth spreading, and swells a little; let go within `bag.reach` of it
   and the thing is stowed (a soft leathery flump): gone from the world, kept just as it was. It
   holds `bag.capacity` things; full, it won't take more (a huff), and the thing drops where it is.
-- **Tap the bag** to open it: what's in it comes up and lies on a dark leather flap above it,
-  in two columns of four up the right-hand side, little and turning slowly. **Drag a thing out** of it and it's back in the
+- **Tap the bag** to open it: what's in it comes up and lies on a dark leather flap beside it, in
+  a strip along the bottom of the screen (a row of four, and a second row above if need be),
+  little and turning slowly. **Drag a thing out** of it and it's back in the
   world, in the finger, carried, to be set down or used. Tap the bag again, or anywhere else, to
   shut it. Tapped, a thing in the open bag only wiggles.
 - Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
@@ -1710,7 +1713,8 @@ in `src/tuning.js`.
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
 | `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
-| `closeup.distance` / `.tipDown` / `.fov` | 3.2 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
+| `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
+| `closeup.lookBelow` | 1.1 | Its half-heights below its middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
 | `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |
 | `diet.pickyShare` / `.refuseBelow` / `.devotedShare` | 0.6 / 0.15 / 0.85 | Shares of those meals |

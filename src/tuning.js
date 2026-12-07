@@ -456,7 +456,8 @@ export const tuning = {
     // the close-up: double-tap the beest to see it up close (5.5, up close)
     doubleTapSec: 0.4, // real time between the two taps
     doubleTapReach: 0.08, // screen heights: the second tap counts this near it (it may have jumped at the first)
-    distance: 3.2, // the camera's distance from its middle, in its own sizes (half its height)
+    distance: 4.6, // the camera's distance from its middle, in its own sizes (half its height): room round it
+    lookBelow: 1.1, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,
     mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it

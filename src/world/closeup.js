@@ -150,7 +150,9 @@ export class CloseUp {
     const cfg = tuning.closeup;
     const mid = b.mesh.position.clone().addScaledVector(UP, this.r * 0.8);
     const pos = mid.clone().addScaledVector(this.dir, this.r * cfg.distance);
-    s.camGoal = { pos, look: mid, fov: cfg.fov, rate: 4 };
+    // looking a little below it, so it sits in the upper part of the view, clear of the bag
+    const look = mid.clone().addScaledVector(UP, -this.r * cfg.lookBelow);
+    s.camGoal = { pos, look, fov: cfg.fov, rate: 4 };
   }
 
   dispose() {
