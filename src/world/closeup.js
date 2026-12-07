@@ -8,6 +8,10 @@
 // (a sniff, a recoil, a spit: see src/sim/diet.js) or sick (poisoned: only medicine). Up close you
 // can see what's wrong with it too: its scratches, the dirt on it, a poisoned green.
 //
+// With a bleeding finger (pricked on the lock's spike, in the world or in the bag), press and hold
+// on it up close: it licks the blood from your finger, a little at a time, so long as it'll take
+// blood (full, picky or sick, it turns away), until the finger stops bleeding or is lifted.
+//
 // The world goes on meanwhile. Tap anywhere else to look up again; and if it's picked up, grabbed,
 // or taken, or it starts to change, the view pulls back by itself.
 
@@ -88,6 +92,7 @@ export class CloseUp {
   leave() {
     const s = this.s;
     if (!this.active) return;
+    this.withdrawFinger();
     this.active = false;
     if (s.beest) s.beest.tended = false;
     s.bag.unpeer();
@@ -140,12 +145,70 @@ export class CloseUp {
     return true;
   }
 
+  /** A bleeding finger held on it: it licks the blood from it (if it'll take blood). Returns true. */
+  offerFinger() {
+    const b = this.s.beest;
+    if (!this.active || !b) return false;
+    const v = b.verdict('blood');
+    if (v !== 'eat' && v !== 'relish') {
+      b.decline(v);
+      return true; // (the hold's taken all the same: it isn't picked up)
+    }
+    b.relishing = v === 'relish';
+    this.licking = { next: 0.25, sipped: 0 };
+    b.lookAt = 1.5;
+    sfx.sniff(0.5);
+    return true;
+  }
+
+  /** The finger lifted (or no longer bleeding): it stops licking. */
+  withdrawFinger() {
+    const l = this.licking;
+    if (!l) return;
+    this.licking = null;
+    const b = this.s.beest;
+    if (b && l.sipped > 0) {
+      b.lick = 0;
+      if (b.relishing) {
+        b.squash = 1;
+        sfx.chirp(0.7);
+      } else sfx.smack();
+      b.relishing = false;
+    }
+  }
+
+  /** Each lick: a little blood, a little less bleeding; four licks make a meal of blood. */
+  lick(realDt) {
+    const s = this.s;
+    const b = s.beest;
+    const l = this.licking;
+    const cfg = tuning.blood;
+    if (!s.bleeding || !['eat', 'relish'].includes(b.verdict('blood'))) return this.withdrawFinger();
+    l.next -= realDt;
+    if (l.next > 0) return;
+    l.next = cfg.lickEverySec;
+    b.lick = 1;
+    b.peck = 0.6;
+    b.lookAt = 1;
+    sfx.slurp();
+    sfx.buzz(6);
+    s.bleedUntil -= cfg.lickStanchSec;
+    b.belly.eat('blood', cfg.lickAmount, false);
+    l.sipped += cfg.lickAmount;
+    // a whole meal's worth: it counts as a meal of blood (for its diet, and toward evolving)
+    if (l.sipped >= 1 - 1e-6) {
+      l.sipped -= 1;
+      b.belly.eat('blood', 0, true);
+    }
+  }
+
   /** Every frame (non-blocking: the world goes on). realDt for the camera. */
-  update() {
+  update(realDt) {
     const s = this.s;
     const b = s.beest;
     if (!this.active) return;
     if (!this.canTend(b)) return this.leave();
+    if (this.licking) this.lick(realDt);
     // in front of it, a little above, looking at its middle
     const cfg = tuning.closeup;
     const mid = b.mesh.position.clone().addScaledVector(UP, this.r * 0.8);
