@@ -577,6 +577,24 @@ export const tuning = {
     clawDamage: 1,
   },
 
+  minstrel: {
+    // The minstrel (5d)
+    quietSec: 60, // game time after the second merchant with no skeleton dying before he comes
+    size: 1.0,
+    walkSpeed: 0.1, // m/s
+    firstPlaySec: 4, // game time after he's taken his place before he first plays
+    restSec: 14, // game time between tunes (more or less)
+    tempo: 3.2, // eighths a second, the first time through
+    speedUp: 1.12, // each time a little faster
+    maxTempo: 7, // and past this, back to slow
+    danceRange: 0.9, // m: skeletons this near him may be moved to dance
+    danceChance: 0.4, // each, each tune
+    learnRange: 0.45, // m: the beest this near him while he plays learns to dance
+    learnPerSec: 0.025, // game time: so a few tunes' worth
+    dancesFrom: 0.3, // once it's this good it dances whenever he plays
+    calms: 0.01, // his music calms the beest this much a second
+  },
+
   hare: {
     // The hell-hare: the unicorn's opposite (5.6)
     plagueToSummon: 0.5, // m² of plague before it comes

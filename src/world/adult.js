@@ -166,6 +166,7 @@ export class Adult {
     const b = this.beest;
     const at = sk.pos.clone().add(new THREE.Vector3(0, 0.1, 0));
     s.horde.remove(sk);
+    s.quietFor = 0;
     b.peck = 1;
     b.snapJaw = 1;
     sfx.crunch(1);

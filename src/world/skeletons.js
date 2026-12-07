@@ -297,7 +297,7 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      const duty = this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.gardenAge?.tendDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
+      const duty = this.s.minstrel?.drive(sk, dt) ?? this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.gardenAge?.tendDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
       if (duty) {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;
@@ -593,6 +593,7 @@ export class SkeletonHorde {
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
   breakApart(sk, charred = false) {
     if (this.s.tally) this.s.tally.broken++;
+    this.s.quietFor = 0; // (a skeleton's died: the minstrel waits on a quiet spell, 5d)
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
     // its torch falls, still burning

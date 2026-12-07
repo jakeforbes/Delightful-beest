@@ -1482,3 +1482,72 @@ export function horn(strength = 1) {
   }
 }
 
+
+/**
+ * One brassy note on a big horn, a tuba-like blat: a quick scoop up into the pitch, a fat buzzing
+ * tone through a mouth that opens and closes, a short fall.
+ */
+function tubaNote(t, freq, dur, strength) {
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(freq * 0.94, t);
+  o.frequency.exponentialRampToValueAtTime(freq, t + 0.03);
+  const sub = ctx.createOscillator();
+  sub.type = 'square';
+  sub.frequency.setValueAtTime(freq * 0.5 * 0.94, t);
+  sub.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.03);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 3;
+  f.frequency.setValueAtTime(250, t);
+  f.frequency.linearRampToValueAtTime(900 + freq * 2, t + 0.04);
+  f.frequency.exponentialRampToValueAtTime(320, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.16 * strength, t + 0.02);
+  g.gain.setValueAtTime(0.13 * strength, t + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const sg = ctx.createGain();
+  sg.gain.value = 0.35;
+  o.connect(f);
+  sub.connect(sg).connect(f);
+  f.connect(g).connect(master);
+  o.start(t);
+  sub.start(t);
+  o.stop(t + dur + 0.05);
+  sub.stop(t + dur + 0.05);
+}
+
+// The tune: the creeping theme of Grieg's "In the Hall of the Mountain King" (1875, public
+// domain), low on the minstrel's horn. [semitones above B1, length in eighths]
+const MOUNTAIN_KING = [
+  [0, 1], [2, 1], [3, 1], [5, 1], [7, 1], [3, 1], [7, 2],
+  [6, 1], [2, 1], [6, 2], [5, 1], [1, 1], [5, 2],
+  [0, 1], [2, 1], [3, 1], [5, 1], [7, 1], [3, 1], [7, 1], [12, 1],
+  [10, 1], [7, 1], [3, 1], [7, 1], [10, 2], [-1, 2],
+];
+
+/**
+ * The minstrel plays the tune once through on his horn, `eighthsPerSec` fast. Returns how long it
+ * takes (seconds), and calls onBeat(i, at) for each note as it's scheduled (at: seconds from now).
+ */
+export function tubaRiff(eighthsPerSec = 4, strength = 1, onBeat = null) {
+  if (!ready()) return (MOUNTAIN_KING.reduce((n, [, l]) => n + l, 0) / eighthsPerSec);
+  const t0 = ctx.currentTime + 0.05;
+  let at = 0;
+  for (const [i, [step, len]] of MOUNTAIN_KING.entries()) {
+    const dur = len / eighthsPerSec;
+    if (step >= 0) tubaNote(t0 + at, 61.74 * 2 ** (step / 12), dur * 0.82, strength);
+    onBeat?.(i, at);
+    at += dur;
+  }
+  return at;
+}
+
+/** A short honk on the horn: one blat, and a lower one. */
+export function hornHonk(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tubaNote(t, 92.5, 0.18, strength);
+  tubaNote(t + 0.2, 61.74, 0.3, strength);
+}

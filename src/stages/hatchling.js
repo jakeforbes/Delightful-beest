@@ -53,6 +53,11 @@ export const hatchling = {
       s.sinceEvolved2 = (s.sinceEvolved2 ?? 0) + dt;
       if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
     }
+    // after the second merchant, once a while's gone by with no skeleton dying: the minstrel (5d)
+    if (s.merchantCame2 && !s.minstrelAsked) {
+      s.quietFor = (s.quietFor ?? 0) + dt;
+      if (s.quietFor >= tuning.minstrel.quietSec && calm && !s.visit) game.goto('minstrel');
+    }
   },
   exit(game) {
     game.session.yardView = false;
@@ -100,6 +105,7 @@ export const hatchling = {
       ...s.hares.meters(),
       ...s.gardenAge.meters(),
       ...s.cats.meters(),
+      ...s.minstrel.meters(),
       ...s.torches.meters(),
       ...s.hounds.meters(),
       ...s.frogs.meters(),

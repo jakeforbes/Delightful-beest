@@ -44,3 +44,15 @@ export const SKIN_PLEA = ['Mercy! Spare me!', 'I felte shame under the beestes e
 export const SKIN_YES = ['Wel mote oure newe skyn plese the beest.'];
 
 export const SKIN_NO = ['Nakede bones. As yow list.'];
+
+// The minstrel (5d), after the second merchant, when no skeleton has died for a while.
+export const MINSTREL_OFFER = [
+  'Lo, what a joyeful place han ye maad!',
+  'If it yow plese, lat me make it murier yet with a joly song.',
+  'I axe no hire. Musik is al my mede.',
+  'Ryngeth a belle if I may dwelle.',
+];
+
+export const MINSTREL_YES = ['Lat us make murye and do honour to youre beest!'];
+
+export const MINSTREL_NO = ['Yvel mote thou dye!'];

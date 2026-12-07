@@ -67,6 +67,7 @@ import { Stain } from './stain.js';
 import { Hares } from './hare.js';
 import { GardenAge } from './garden.js';
 import { Cats } from './cats.js';
+import { Minstrel } from './minstrel.js';
 import { Shrine } from './shrine.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
@@ -171,6 +172,7 @@ export class Session {
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
+    this.minstrel = new Minstrel(this); // the minstrel, if he's let stay (5d)
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
@@ -3517,6 +3519,18 @@ export class Session {
           0.15 * purring -
           upright; // (it holds its head level as it stands up)
         parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
+        // dancing to the minstrel's tune (once it's learned how): a bounce on the beat, a sway
+        // from side to side, its head bobbing, now and then a twirl; the better it's learned, the
+        // more in time and the bigger
+        if (beest.dancing) {
+          const { beat, skill } = beest.dancing;
+          const off = (1 - skill) * Math.sin(beest.t * 3.1) * 0.8; // (out of time, while it's still learning)
+          const ph = ((beat + off) * Math.PI) / 2;
+          mesh.position.y += (0.01 + 0.012 * skill) * Math.abs(Math.sin(ph));
+          parts.body.rotation.x += Math.sin(ph / 2) * (0.12 + 0.18 * skill);
+          parts.head.rotation.z += Math.sin(ph) * 0.2;
+          if (skill > 0.6 && Math.floor(beat) % 16 >= 12) beest.heading += dt * 4 * skill; // (a twirl)
+        }
         if (ev?.longNeck) {
           // a long neck too weak to hold the head up: it hangs, nearly to the ground
           parts.head.position.set(0.085, -0.03 + 0.01 * Math.sin(beest.t * 1.3), 0);
@@ -4182,6 +4196,7 @@ export class Session {
     this.hares.update(realDt, dt);
     this.gardenAge.update(realDt, dt);
     this.cats.update(realDt, dt);
+    this.minstrel.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);

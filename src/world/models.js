@@ -4547,3 +4547,185 @@ export function makeGiantCat(seed = 7) {
   g.userData = { body, head, jaw, legs, tail, rat };
   return g;
 }
+
+/**
+ * The minstrel, a musician out of the Hell panel of Bosch's Garden of Earthly Delights, where the
+ * damned are played upon by their own monstrous instruments: a squat, pot-bellied, grey-green
+ * creature on bandy clawed legs, a fat head with a long drooping nose, small sly eyes under heavy
+ * brows, a wide lipped mouth (with a row of pointed teeth for when it grins), stubby horns and an
+ * upturned funnel for a hat; and coiled round its belly a huge brass horn, its mouthpiece at its
+ * lips and its great flared bell rearing up over its shoulder. Facing +x, feet at y = 0, about
+ * 0.4 tall. userData: body, head, mouth, teeth, brows [l, r], cheeks [l, r], arms [{ shoulder,
+ * elbow, hand }] (0 left, 1 right), bell (a little hand-bell in its left hand; hidden), horn,
+ * flare, legs [hip, hip].
+ */
+export function makeMinstrel(seed = 3) {
+  const r = rng(seed);
+  const skin = ps1Lambert({ color: new THREE.Color(0x7a8a6a).lerp(new THREE.Color(0x8a7a6a), r() * 0.5) });
+  const pale = ps1Lambert({ color: 0xb8b090 });
+  const dark = ps1Basic({ color: 0x0c0806 });
+  const lip = ps1Lambert({ color: 0x8a3a3a });
+  const brass = ps1Phong({ color: 0xb8902a, specular: 0xfff0a0, shininess: 80 });
+  const iron = ps1Lambert({ color: 0x4a4038 });
+  const tooth = ps1Basic({ color: 0xece4c8 });
+  const g = new THREE.Group();
+  const blob = (parent, mat, x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  };
+  const body = new THREE.Group();
+  body.position.y = 0.14;
+  g.add(body);
+  // the pot belly
+  blob(body, skin, 0, 0.05, 0, 0.075, 0.085, 0.07);
+  blob(body, pale, 0.03, 0.03, 0, 0.05, 0.06, 0.055);
+  blob(body, dark, 0.075, 0.03, 0, 0.004, 0.004, 0.004); // its navel
+  // bandy legs, clawed feet
+  const legs = [];
+  for (const sd of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(0, 0, sd * 0.035);
+    body.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.08, 6), skin);
+    thigh.position.set(0, -0.04, sd * 0.01);
+    thigh.rotation.x = sd * 0.25;
+    hip.add(thigh);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.07, 5), skin);
+    shin.position.set(0, -0.1, sd * 0.012);
+    shin.rotation.x = -sd * 0.2;
+    hip.add(shin);
+    for (let i = -1; i <= 1; i++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.022, 4), iron);
+      claw.rotation.z = -Math.PI / 2;
+      claw.position.set(0.012, -0.136, sd * 0.012 + i * 0.008);
+      hip.add(claw);
+    }
+    legs.push(hip);
+  }
+  // the head, sunk on the shoulders
+  const head = new THREE.Group();
+  head.position.set(0.01, 0.15, 0);
+  body.add(head);
+  blob(head, skin, 0, 0, 0, 0.052, 0.048, 0.05);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.06, 6), skin);
+  nose.rotation.z = -Math.PI / 2 - 0.6;
+  nose.position.set(0.058, -0.004, 0);
+  head.add(nose);
+  const cheeks = [];
+  for (const sd of [-1, 1]) {
+    cheeks.push(blob(head, skin, 0.03, -0.02, sd * 0.03, 0.02, 0.018, 0.018));
+    // small sly eyes, yellow, under heavy brows
+    blob(head, ps1Basic({ color: 0xd8c860 }), 0.042, 0.016, sd * 0.02, 0.006, 0.005, 0.004);
+    blob(head, dark, 0.046, 0.016, sd * 0.021, 0.0025, 0.003, 0.0025);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.024, 5), pale);
+    horn.position.set(-0.01, 0.045, sd * 0.03);
+    horn.rotation.x = sd * 0.5;
+    head.add(horn);
+  }
+  const brows = [-1, 1].map((sd) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.012), iron);
+    b.position.set(0.044, 0.026, sd * 0.02);
+    head.add(b);
+    return b;
+  });
+  // the mouth: wide lips, and a row of pointed teeth behind them (shown when it grins)
+  const mouth = new THREE.Group();
+  mouth.position.set(0.045, -0.026, 0);
+  head.add(mouth);
+  const upper = blob(mouth, lip, 0, 0.004, 0, 0.008, 0.004, 0.026);
+  const lower = blob(mouth, lip, 0, -0.005, 0, 0.008, 0.005, 0.024);
+  const gap = blob(mouth, dark, -0.001, 0, 0, 0.006, 0.003, 0.022);
+  const teeth = new THREE.Group();
+  mouth.add(teeth);
+  for (let i = -4; i <= 4; i++) {
+    for (const row of [1, -1]) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.0025, 0.007, 3), tooth);
+      t.position.set(0.004, row * 0.0015, i * 0.0052);
+      t.rotation.z = row > 0 ? Math.PI : 0;
+      teeth.add(t);
+    }
+  }
+  teeth.visible = false;
+  mouth.userData = { upper, lower, gap };
+  // the funnel hat, upturned
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.04, 0.06, 8, 1, true), iron);
+  hat.position.set(-0.008, 0.072, 0);
+  hat.rotation.z = 0.25;
+  head.add(hat);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.008, 0.05, 6), iron);
+  spout.position.set(-0.016, 0.126, 0);
+  spout.rotation.z = 0.35;
+  head.add(spout);
+  // the horn: a great brass coil round its belly, the mouthpiece at its lips, the flared bell
+  // rearing up behind its shoulder
+  const horn = new THREE.Group();
+  body.add(horn);
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.01, 6, 16), brass);
+  coil.rotation.x = Math.PI / 2;
+  coil.position.y = 0.05;
+  coil.scale.set(1, 0.85, 1);
+  horn.add(coil);
+  // (the lead pipe, from the corner of its mouth down to the coil)
+  const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.08, 5), brass);
+  lead.position.set(0.07, 0.088, 0.024);
+  lead.rotation.set(0, 0, 0.35);
+  horn.add(lead);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.14, 7), brass);
+  neck.position.set(-0.06, 0.13, -0.05);
+  neck.rotation.set(-0.35, 0, -0.3);
+  horn.add(neck);
+  const flare = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.016, 0.08, 12, 1, true), brass);
+  flare.material = brass.clone();
+  flare.material.side = THREE.DoubleSide;
+  flare.position.set(-0.085, 0.22, -0.075);
+  flare.rotation.set(-0.45, 0, -0.35);
+  horn.add(flare);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.066, 12), dark);
+  hole.position.set(0, 0.035, 0);
+  hole.rotation.x = -Math.PI / 2;
+  flare.add(hole);
+  // long thin arms: the right at the horn's valves, the left free
+  const arms = [-1, 1].map((sd) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(0.005, 0.11, sd * 0.07);
+    body.add(shoulder);
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.007, 0.07, 5), skin);
+    upperArm.position.y = -0.035;
+    shoulder.add(upperArm);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.07;
+    shoulder.add(elbow);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.006, 0.065, 5), skin);
+    fore.position.y = -0.032;
+    elbow.add(fore);
+    const hand = new THREE.Group();
+    hand.position.y = -0.066;
+    elbow.add(hand);
+    blob(hand, skin, 0, 0, 0, 0.012, 0.01, 0.01);
+    for (let i = -1; i <= 1; i++) {
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0015, 0.024, 3), skin);
+      finger.position.set(0.006, -0.012, i * 0.005);
+      finger.rotation.z = 0.3;
+      hand.add(finger);
+    }
+    return { shoulder, elbow, hand };
+  });
+  // the little hand-bell it holds out (hidden till then)
+  const bell = new THREE.Group();
+  bell.position.set(0.012, -0.03, 0);
+  bell.scale.setScalar(1.6); // (big enough to find with a fingertip)
+  arms[0].hand.add(bell);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 0.028, 10, 1, true), brass);
+  cup.position.y = -0.016;
+  bell.add(cup);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.02, 5), ps1Lambert({ color: 0x3a2818 }));
+  handle.position.y = 0.006;
+  bell.add(handle);
+  blob(bell, iron, 0, -0.03, 0, 0.004, 0.004, 0.004); // the clapper
+  bell.visible = false;
+  g.userData = { body, head, mouth, teeth, brows, cheeks, arms, bell, horn, flare, legs };
+  return g;
+}

@@ -89,6 +89,11 @@ export class Debug {
           <button data-cat>cat</button>
         </div>
         <div class="dbg-row">
+          <button data-minstrel>minstrel</button>
+          <button data-minstrelstay>minstrel stays</button>
+          <button data-play>play</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
@@ -189,6 +194,23 @@ export class Debug {
     });
     root.querySelector('[data-orchard]').addEventListener('click', () => game.session?.gardenAge.debugGrow());
     root.querySelector('[data-cat]').addEventListener('click', () => game.session?.cats.arrive());
+    // the minstrel: his scene at once; or skip it, and he's with us; or strike up the tune now
+    root.querySelector('[data-minstrel]').addEventListener('click', () => game.session?.beest && !game.session.visit && game.goto('minstrel'));
+    root.querySelector('[data-minstrelstay]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s || s.minstrel.m) return;
+      s.minstrelAsked = true;
+      s.minstrelStays = true;
+      s.minstrel.join();
+    });
+    root.querySelector('[data-play]').addEventListener('click', () => {
+      const s = game.session;
+      if (s?.minstrel.m && s.minstrel.playing <= 0) {
+        s.minstrel.m.state = 'rest';
+        s.minstrel.m.pos.copy(s.minstrel.m.post);
+        s.minstrel.play();
+      }
+    });
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants
     root.querySelector('[data-bless]').addEventListener('click', () => {

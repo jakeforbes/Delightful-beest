@@ -88,6 +88,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5 | Evolution | Next prototype |
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
+| 5d | The minstrel (once, after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player rings his bell (he stays) or not; back to the hatchling |
 | — | Death | Bosch's death lines, then tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -697,6 +698,47 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     it heals (`stain.healsPerSec`) and calms (`stain.calmsPerSec`). With `stain.fliesFromArea`
     of plague, a fly comes up out of it every `stain.flyEverySec` (while there are fewer than
     `stain.maxFlies`).
+- **The minstrel (5d):** once the second merchant has been and gone, and no skeleton has died
+  (smashed, burned, pounced on or eaten) for `minstrel.quietSec` of game time, once the beest is
+  calm, the scene cuts away to a close-up, as for the merchant: a musician out of the Hell panel
+  of Bosch's Garden, where the damned are played on their own monstrous instruments, lit warm
+  from below against black. He's squat and pot-bellied, grey-green, on bandy clawed legs, with a
+  fat head, a long drooping nose, small sly yellow eyes under heavy brows, a wide red-lipped
+  mouth, stubby horns and an upturned funnel for a hat; a huge brass horn is coiled round his
+  belly, its mouthpiece at his lips and its great flared bell rearing up behind his shoulder. He
+  honks, rocks merrily from foot to foot, and says (exactly):
+  > Lo, what a joyeful place han ye maad!
+  >
+  > If it yow plese, lat me make it murier yet with a joly song.
+  >
+  > I axe no hire. Musik is al my mede.
+  >
+  > Ryngeth a belle if I may dwelle.
+
+  At "I axe no hire" he grins: a wide grin, all pointed teeth. At the last line he holds out a
+  little brass hand-bell, which he jingles now and then as he waits, the line kept on screen.
+  - **Ring the bell** (poke it): it rings, and he grins and honks: "Lat us make murye and do
+    honour to youre beest!" He stays.
+  - **Poke him in the face, or anywhere but the bell:** his brows come down, his teeth bare, he
+    shakes his fist: "Yvel mote thou dye!" He goes, and doesn't come back.
+  - **Staying,** he waddles in out of the dark (`minstrel.walkSpeed`) to a front corner of the box
+    and plants himself there, facing the beest. `minstrel.firstPlaySec` later, and every
+    `minstrel.restSec` or so after, he strikes up his tune on the horn: low, blatting,
+    tuba-like, the creeping theme of Grieg's "In the Hall of the Mountain King" (1875), at
+    `minstrel.tempo` eighths a second, each time `minstrel.speedUp` faster than the last (and
+    back to slow once it passes `minstrel.maxTempo`). As he plays he bounces on the beat, his
+    cheeks puffed out, and little dark notes rise out of the horn's bell. Tapped, he bows and
+    honks.
+  - **Skeletons dance:** each time he strikes up, each skeleton (or naked soul) within
+    `minstrel.danceRange` of him, `minstrel.danceChance` of the time, is moved to dance for the
+    rest of the tune: it stops what it's doing (one clinging to the beest lets go), throws its
+    arms up and turns round and round, bobbing. Bannermen don't dance.
+  - **The beest learns to dance:** kept within `minstrel.learnRange` of him while he plays, it
+    learns (`minstrel.learnPerSec`). Once it's `minstrel.dancesFrom` good, it dances whenever he
+    plays, wherever it is (if it's free: not eating, hopping, squatting or held): a bounce on the
+    beat, a sway, its head bobbing; out of time at first, and the better it's learned, the more
+    in time and the bigger; good at it, it twirls at the end of each phrase. His music calms it
+    (`minstrel.calms` a second).
 - **The hell-hare** (the unicorn's opposite): when `hare.plagueToSummon` m² of the ground has gone
   to plague, `hare.summonDelaySec` later a monstrous hare comes lolloping in out of the dark with
   the call of a hunting horn, after the hare in the Hell panel of Bosch's Garden that goes hunting
@@ -1220,13 +1262,13 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
   the stranger's gift, as after a death.
-- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|death` so far (`merchant`
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|death` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if the bell had been rung; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1338,6 +1380,11 @@ in `src/tuning.js`.
 | `stain.fountainReach` / `.fountainPerStage` | 1.0 / 0.15 | m |
 | `stain.sickensPerSec` / `.crossesPerSec` / `.healsPerSec` / `.calmsPerSec` | 0.003 / 0.01 / 0.01 / 0.01 | Game time |
 | `stain.fliesFromArea` / `.flyEverySec` / `.maxFlies` | 0.15 m² / 20 / 10 | |
+| `minstrel.quietSec` / `.firstPlaySec` / `.restSec` | 60 / 4 / 14 | Game time |
+| `minstrel.size` / `.walkSpeed` | 1.0 / 0.1 m/s | |
+| `minstrel.tempo` / `.speedUp` / `.maxTempo` | 3.2 / 1.12 / 7 | Eighths a second |
+| `minstrel.danceRange` / `.danceChance` | 0.9 m / 0.4 | |
+| `minstrel.learnRange` / `.learnPerSec` / `.dancesFrom` / `.calms` | 0.45 m / 0.025 / 0.3 / 0.01 | |
 | `hare.plagueToSummon` / `.summonDelaySec` | 0.5 m² / 4 | |
 | `hare.size` / `.walkSpeed` / `.sniffSec` / `.hornEverySec` | 1.3 / 0.12 / 6 / 30 | m/s; game time |
 | `hare.trailRadius` / `.trailAmount` | 0.1 / 0.35 | |
