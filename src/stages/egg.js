@@ -8,7 +8,16 @@ export const egg = {
   enter(game, opts = {}) {
     if (!opts.keepSession) game.newSession('opened');
     const s = game.session;
-    s.setCamera('egg', opts.keepSession ? 2.5 : 0);
+    // Once a wall is down the egg can roll out of the box, so pull back to the yard view
+    // then, as the hatchling stage does (otherwise the egg can roll out of frame).
+    const anyDown = Object.values(s.openSides).some(Boolean);
+    s.setCamera(anyDown ? 'yard' : 'egg', opts.keepSession ? 2.5 : 0);
+    s.yardView = anyDown;
+    this.onWall = () => {
+      s.setCamera('yard', 2.5);
+      s.yardView = true;
+    };
+    s.events.addEventListener('wallFalling', this.onWall);
     s.egg.active = true;
     game.gestures.enabled = true;
     this.onDead = (ev) => game.goto('death', { how: ev.how });
@@ -17,6 +26,8 @@ export const egg = {
     s.events.addEventListener('hatched', this.onHatched);
   },
   exit(game) {
+    game.session.yardView = false; // the next stage sets its own view
+    game.session.events.removeEventListener('wallFalling', this.onWall);
     game.session.events.removeEventListener('eggDead', this.onDead);
     game.session.events.removeEventListener('hatched', this.onHatched);
   },

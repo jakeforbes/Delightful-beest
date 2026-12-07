@@ -118,7 +118,9 @@ A mysterious stranger, modelled on Bosch, gives the player a box:
      past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
   3. Also once both sides are down, the back wall falls to taps like the sides did. The lid's
      hinge tears free and the lid topples off behind the box.
-  Once a wall is down, the egg, the straw and the beest can leave the box on that side.
+  Once a wall is down, the egg, the straw and the beest can leave the box on that side, and the
+  camera pulls back to the yard view, even before the egg hatches, so an egg rolled out of the
+  box stays in sight.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
 - **Roaches:** `roach.count` roaches hide under the straw, out of sight. Disturbing the straw near
