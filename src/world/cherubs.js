@@ -46,7 +46,7 @@ export class Cherubs {
         ? new THREE.Vector3(near.x + Math.cos(a) * r, 0, near.z + Math.sin(a) * r * 0.85)
         : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
       if (avoid && p.distanceTo(avoid) < 0.3) continue;
-      if (this.gardens.some((g) => g.pos.distanceTo(p) < tuning.cherub.gardenRadius * 2)) continue;
+      if (this.gardens.some((g) => g.pos.distanceTo(p) < tuning.cherub.gardenRadius * (1 + (g.scale ?? 1)))) continue;
       return p;
     }
     return new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 0.8);
@@ -117,6 +117,7 @@ export class Cherubs {
     const s = this.s;
     // killed by a tap or the beest (not by a hound or the frog): every third summons a hound of Hell
     if (!c.byWild && this.list.includes(c)) s.hounds?.cherubKilled();
+    if (this.list.includes(c) && s.tally) s.tally.cherubsKilled++;
     if (!quiet) {
       sfx.featherPop();
       sfx.coo(true);
@@ -180,7 +181,15 @@ export class Cherubs {
     }
     this.updateBlessing(dt, gameDt);
     for (const c of [...this.list]) this.updateOne(c, dt, gameDt);
-    for (const g of this.gardens) g.update?.(dt);
+    // grown gardens keep spreading, slowly, up to gardenMaxScale their first size
+    for (const g of this.gardens) {
+      g.update?.(dt);
+      g.scale ??= 1;
+      if (g.scale < cfg.gardenMaxScale) {
+        g.scale = Math.min(cfg.gardenMaxScale, g.scale + (gameDt / cfg.gardenGrowSec) * (cfg.gardenMaxScale - 1));
+        g.mesh?.scale.setScalar(g.scale);
+      }
+    }
   }
 
   /** A poop they could turn to flowers: lying loose, in the light, not rooted or carried off. */

@@ -142,3 +142,62 @@ export function secondEvolutionFrom(traits, belly, beest, random = Math.random) 
   }
   return { path, ...PATHS[path], scores };
 }
+
+// ------------------------------------------------------------------ round three: the adult
+
+/**
+ * The third evolution (5.7, round three): the adult. Its family comes from the side the world
+ * has taken (bone: the skin refused, the altar, the farm; garden: the skin given, cherubs'
+ * gardens, the fountain), and its personality from what the world has been like round it:
+ *   royalty  - worship: a great altar, a banner, the choir, a windmill; a content beest
+ *   nurturer - growing things: gardens, the fountain, trees, the field; petting; a content beest
+ *   tyrant   - violence: skeletons smashed, cherubs killed, pokes; a cross, meat-fed beest
+ * Neglected (in poor health), it stays derpy; otherwise it comes out round and composed.
+ * @param {object} w  what the world is like (Session.worldSummary)
+ * @returns {{ family, personality, neglected, health, name, scores, familyScores }}
+ */
+export function thirdEvolutionFrom(w, traits, belly, beest, random = Math.random) {
+  const cfg = tuning.evolve;
+  const eaten = belly.eaten ?? {};
+  const d = belly.diet;
+  const total = d.plant + d.animal + d.calcium || 1;
+  const animal = (d.animal + d.iron * 0.5) / total;
+  const content = Math.max(0, -w.temper);
+  const cross = Math.max(0, w.temper);
+  const familyScores = {
+    bone: (w.skinsAsked && !w.skinsAllowed ? 1 : 0) + 0.2 * w.altarTier + (w.windmill ? 0.5 : 0) + 0.02 * w.plots,
+    garden: (w.skinsAllowed ? 1 : 0) + 0.2 * w.gardens + 0.01 * w.patches + 0.2 * w.fountainStage + 0.2 * w.trees,
+  };
+  const family = Math.max(familyScores.bone, familyScores.garden) < 0.2 ? 'plain' : familyScores.bone >= familyScores.garden ? 'bone' : 'garden';
+  const scores = {
+    royalty: 0.15 * w.altarTier + (w.bannered ? 0.3 : 0) + (traits.choir ? 0.5 : 0) + (beest.evolved?.sings ? 0.2 : 0) + 0.1 * w.fountainStage + (w.windmill ? 0.25 : 0) + 0.2 * content,
+    nurturer: 0.12 * w.gardens + 0.005 * w.patches + 0.12 * w.fountainStage + 0.15 * w.trees + 0.01 * w.plots + w.petted / 4000 + 0.5 * content + 0.1 * (eaten.flower ?? 0),
+    tyrant:
+      0.08 * w.broken +
+      0.15 * w.cherubsKilled +
+      0.02 * w.poked +
+      0.5 * cross +
+      0.5 * animal +
+      0.05 * ((eaten.skull ?? 0) + (eaten.bone ?? 0) + (eaten.cherub ?? 0)) +
+      (['burn', 'peck', 'grab'].includes(beest.evolved2?.fights) ? 0.1 : 0),
+  };
+  let personality = 'nurturer';
+  let best = -1;
+  for (const [k, v] of Object.entries(scores)) {
+    const jittered = v + random() * 0.01;
+    if (jittered > best) {
+      best = jittered;
+      personality = k;
+    }
+  }
+  const marks = { welts: beest.welts ?? 0, dirt: beest.dirt ?? 0, injury: beest.injury ?? 0 };
+  const health = clamp((traits.vigour + belly.gut) / 2 - marks.welts * 0.01 - marks.dirt * 0.25 - marks.injury * 0.2 - d.poop * 0.03);
+  const neglected = health < cfg.neglectedBelow;
+  const titles = {
+    royalty: { bone: 'bone monarch', garden: 'garden sovereign', plain: 'monarch' },
+    nurturer: { bone: 'keeper of the field', garden: 'gardener', plain: 'nurse' },
+    tyrant: { bone: 'ossuary tyrant', garden: 'garden tyrant', plain: 'tyrant' },
+  };
+  const name = (neglected ? 'lumpen ' : '') + titles[personality][family];
+  return { family, personality, neglected, health, name, scores, familyScores };
+}

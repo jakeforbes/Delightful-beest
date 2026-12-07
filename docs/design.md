@@ -382,8 +382,10 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - **The light spreads as the beest grows:** each evolution widens the pool of light (and the
   dusk past it, the shadow hands' edge, and the play space's invisible walls) by
   `dark.growPerEvolution` of its first size, spreading out over `dark.growSec`, and the yard view
-  pulls back by `dark.zoomPerEvolution`. Anything hidden in the dark (the mirror) that the
-  spreading light reaches comes to light, as under a candle.
+  pulls back by `dark.zoomPerEvolution`. The third evolution (the adult) opens it all up by
+  `dark.growThird` again (half as wide again as it was), the yard view pulling back to match.
+  Anything hidden in the dark (the mirror) that the spreading light reaches comes to light, as
+  under a candle.
 - While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
   A clever beest turns back before the dark; a witless or manic one doesn't.
 - **The dark isn't quite black:** past the edge of the light the ground has a dim dusk of its
@@ -598,6 +600,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
   garden stays. A grown garden gives a soft green-gold light: within `cherub.gardenLight` of it
   the dark can't take the beest, and, like a candle's, its light pushes the play space out.
+  A grown garden keeps spreading, slowly, to `cherub.gardenMaxScale` of its first size over
+  `cherub.gardenGrowSec` (and counts for that much more garden, for the fountain).
   - **Tap it:** the first tap startles it with a squeak: it flits off to another spot, and its
     half-grown garden withers. `cherub.tapsToKill` taps in all kill it: it bursts into a puff of
     white feathers and pink petals.
@@ -929,6 +933,26 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   take `fight.damage` of a skeleton's hit points (`skeleton.hp`); one that's left standing is
   knocked back and stunned. Flung, a skeleton breaks where it lands (a bannerman instead loses
   `fight.throwDamage`). Charmed ones dance for `fight.charmSec`, then go.
+- **Round three: the adult.** After `evolve.thirdAfterMeals` more meals it evolves a third time,
+  `evolve.scale3` bigger again, into its adult form: rounder and fuller (a broad round body, a
+  bigger head, thick legs). The world opens up round it (`dark.growThird`).
+  - **Composed, unless neglected:** in good health it comes out steadier and calmer: its balance
+    rises to at least `evolve.adultBalance`, its mania falls to `evolve.adultCalms` of what it
+    was, its wit to at least `evolve.adultWit`, so it sways, jitters and stumbles far less. If
+    it's been neglected (health, as in round one, below `evolve.neglectedBelow`) it stays derpy:
+    lumpy, one leg short, one eye bigger than the other, its name "lumpen".
+  - **Its family, from the side the world is on:** **bone** (the skin refused, the altar's
+    tier, the windmill, the field): pale and bony, with a ridge of knuckled vertebrae down its
+    back and plates at its shoulders; **garden** (the skin given, cherubs' gardens, the fountain's
+    stage, apple trees): a mantle of moss and leaves over its back, with a few flowers in it; or,
+    with neither, **plain**.
+  - **Its personality, from what the world has been like round it:** each scores from the world,
+    and the highest wins (the debug panel can choose one).
+    | Personality | Scores from | Looks | Does |
+    |---|---|---|---|
+    | **Royalty** | The altar's tier, a banner on it, the windmill, the fountain's stage, the heavenly choir, a singer, a content beest | A crown (gold, or for the bone family set with finger bones) with a red jewel, a red mantle over its back trimmed with ermine | **Encourages worship.** Every `adult.courtEverySec` it **holds court**: a fanfare, its head held high, and for `adult.courtSec` every skeleton or naked soul not at work comes and kneels in a ring round it (`adult.courtRing`), bowing. Its subjects never lay hands on it. |
+    | **Nurturer** | Gardens, the unicorn's patches, the fountain's stage, apple trees, the field, petting (`handle`), flowers eaten, a content beest | A wreath of leaves and little flowers round its neck, big soft eyes | **Tends the land and blesses the folk.** Every `adult.tendEverySec` it either goes to a skeleton or naked soul and **blesses** it (touching it with its beak, in a shimmer of gold: it glows faintly gold from then on and never grabs at the beest), or **tends the land** for `adult.tendSec`: on the garden side, garden springs up round it as it goes (as in the unicorn's hoofprints); on the bone side, it stands in the wheat and the growing wheat within `adult.tendReach` grows `adult.tendBoost` times as fast. |
+    | **Tyrant** | Skeletons smashed, cherubs killed, pokes, a cross beest, a meaty diet, skulls, bones and cherubs eaten, a second form that burns, pecks or grabs | A black crown of iron spikes, a spiked iron collar, tusks, red eyes, darker skin | **Eats skeletons and fleshies.** Every `adult.eatEverySec` (sooner if hungry) it picks one out and runs it down; the one it's hunting cowers, shaking, when it comes near, and within `adult.devourReach` it's **devoured** whole, with a crunch (a naked soul in a spray of red): `food.bone`, or `food.flesh` for a soul. The rest are afraid: they scatter from it (`adult.fearRange`). And when it squats, `adult.soulChance` of the time what comes out is not a dropping but a **little naked soul**, small and squealing, which runs off into the dark. |
 - Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
   be designed.
 
@@ -1136,7 +1160,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1157,6 +1181,7 @@ in `src/tuning.js`.
 | `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
 | `dark.lightRadius` | 1.0 | Metres from the box's centre, before evolving |
 | `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
+| `dark.growThird` | 0.5 | The adult: times what it was, again |
 | `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
 | `lure.firstAfterSec` | 180 | Game time from hatching |
@@ -1239,6 +1264,15 @@ in `src/tuning.js`.
 | `water.fishPerSite` / `.fishSize` / `.fishSpeed` | 1 / 1.3 / 0.04 | / / m/s |
 | `food.fish` | hunger 0.35, animal 0.6 | |
 | `evolve.fishShare` | 0.25 | Share of meals that are fish |
+| `evolve.thirdAfterMeals` / `.scale3` | 8 / 1.2 | |
+| `evolve.neglectedBelow` | 0.45 | Health |
+| `evolve.adultBalance` / `.adultCalms` / `.adultWit` | 0.85 / 0.3 / 0.55 | |
+| `adult.courtEverySec` / `.courtSec` / `.courtRing` | 60 / 15 / 0.3 m | Game time |
+| `adult.tendEverySec` / `.tendSec` / `.tendReach` / `.tendBoost` | 12 / 10 / 0.25 m / 3 | Game time |
+| `adult.blessReach` / `.devourReach` / `.fearRange` | 0.14 / 0.14 / 0.3 | m |
+| `adult.eatEverySec` / `.soulChance` | 35 / 0.35 | Game time / |
+| `food.flesh` | hunger 0.5, animal 1 | |
+| `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
 | `roach.count` / `.size` | 2 / 1.3 | |
 | `roach.disturbReach` | 0.14 | m |

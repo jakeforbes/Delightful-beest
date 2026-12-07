@@ -26,6 +26,7 @@ import {
   makeBeest,
   evolveBeestModel,
   evolveBeestModel2,
+  evolveBeestModel3,
   makeCog,
   shapeBeest,
   shapeBeestSkin,
@@ -73,7 +74,8 @@ import { Fountain } from './fountain.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
-import { evolutionFrom, secondEvolutionFrom, PATHS } from '../sim/evolution.js';
+import { evolutionFrom, secondEvolutionFrom, thirdEvolutionFrom, PATHS } from '../sim/evolution.js';
+import { Adult } from './adult.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -118,6 +120,8 @@ export class Session {
     this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
     this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
     this.lightScale = 1; // each evolution spreads the light round the box further out
+    // what the world has seen, for the adult's personality (5.7, round three)
+    this.tally = { broken: 0, cherubsKilled: 0, petted: 0, poked: 0 };
     this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
     this.smears = [];
     resetMaterials();
@@ -159,6 +163,7 @@ export class Session {
     this.roaches = new Roaches(this); // under the straw
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
+    this.adult = new Adult(this); // the adult beest's ways (round three)
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
@@ -184,8 +189,9 @@ export class Session {
   updateLightSpread(realDt) {
     const b = this.beest;
     const evolutions = (b?.evolved ? 1 : 0) + (b?.evolved2 ? 1 : 0);
-    if (b?.belly) b.belly.stage = evolutions; // an evolved gut makes fewer droppings
-    const goal = 1 + tuning.dark.growPerEvolution * evolutions;
+    if (b?.belly) b.belly.stage = evolutions + (b?.evolved3 ? 1 : 0); // an evolved gut makes fewer droppings
+    // (the adult opens the world up by half again)
+    const goal = (1 + tuning.dark.growPerEvolution * evolutions) * (b?.evolved3 ? 1 + tuning.dark.growThird : 1);
     if (Math.abs(goal - this.lightScale) < 1e-4) return;
     this.lightScale += (goal - this.lightScale) * Math.min(1, realDt * (3 / tuning.dark.growSec));
     if (Math.abs(goal - this.lightScale) < 1e-3) this.lightScale = goal;
@@ -1592,6 +1598,40 @@ export class Session {
     b.evolutionDue = true;
   }
 
+  /** What the world's like, for the adult's family and personality (5.7, round three). */
+  worldSummary() {
+    const altar = this.shrine?.altar;
+    return {
+      skinsAsked: !!this.skinsAsked,
+      skinsAllowed: !!this.skinsAllowed,
+      altarTier: altar ? altar.size + 1 : 0,
+      bannered: !!this.shrine?.flagged,
+      windmill: !!this.boneAge?.mill,
+      plots: this.boneAge?.plots?.length ?? 0,
+      gardens: this.cherubs?.gardens.length ?? 0,
+      patches: this.unicorns?.patches.length ?? 0,
+      fountainStage: this.fountain?.f ? this.fountain.stage + 1 : 0,
+      trees: this.wares2?.trees.length ?? 0,
+      temper: this.beest?.temper ?? 0,
+      ...this.tally,
+    };
+  }
+
+  /**
+   * Debug: the adult at once (giving it its first two evolutions first, if need be). personality
+   * royalty | nurturer | tyrant, or null for whatever its world makes it.
+   */
+  debugAdult(personality = null) {
+    const b = this.beest;
+    if (!b || b.evolved3 || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    if (!b.evolved) b.finishEvolution();
+    if (!b.evolved2) b.finishEvolution();
+    b.forcePersonality = personality;
+    b.belly.meals = Math.max(b.belly.meals, tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals + tuning.evolve.thirdAfterMeals);
+    b.state = ['wobble', 'fallen'].includes(b.state) ? 'idle' : b.state;
+    b.evolutionDue = true;
+  }
+
   /** Its beak, fallen off as it evolved: a loose thing lying in the straw. */
   dropBeak(beest) {
     const beak = beest.mesh.userData.beak ?? beest.mesh.children[0];
@@ -2334,6 +2374,7 @@ export class Session {
         sfx.buzz(40);
       },
       finishEvolution: () => {
+        if (beest.evolved2) return beest.finishThirdEvolution();
         if (beest.evolved) return beest.finishSecondEvolution();
         const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
         const notes = evolveBeestModel(mesh, evo, Math.floor(Math.random() * 1e6));
@@ -2530,6 +2571,43 @@ export class Session {
         }
         this.events.dispatchEvent({ type: 'evolved', form: evo2.name, round: 2 });
       },
+      /**
+       * Round three: the adult. Its family from the side the world's on, its personality from
+       * what the world's been like; rounder, and (unless it's been neglected) composed.
+       */
+      finishThirdEvolution: () => {
+        const evo3 = thirdEvolutionFrom(this.worldSummary(), t, belly, beest);
+        if (beest.forcePersonality) evo3.personality = beest.forcePersonality;
+        if (beest.forcePersonality) evo3.name = (evo3.neglected ? 'lumpen ' : '') + { royalty: 'monarch', nurturer: 'nurse', tyrant: 'tyrant' }[evo3.personality];
+        const notes = evolveBeestModel3(mesh, evo3, Math.floor(Math.random() * 1e6));
+        if (notes.eyeScale) look.eyeScale = look.eyeScale.map((s) => s * notes.eyeScale);
+        if (evo3.neglected) look.eyeScale = look.eyeScale.map((s, i) => s * (i ? 0.8 : 1.3)); // lopsided
+        else {
+          // grown up: steadier, calmer, sharper
+          t.balance = Math.max(t.balance, tuning.evolve.adultBalance);
+          t.mania *= tuning.evolve.adultCalms;
+          t.wit = Math.max(t.wit, tuning.evolve.adultWit);
+        }
+        beest.evolved3 = { ...evo3, ...notes };
+        t.form = `${evo3.name} (was ${t.form})`;
+        beest.state = 'idle';
+        parts.skin.emissive?.setRGB(0, 0, 0);
+        sfx.bellow();
+        this.afterDelay(0.4, () => sfx.bellow());
+        sfx.chime(0.9);
+        const at = mesh.position.clone().add(new THREE.Vector3(0, 0.18, 0));
+        for (let i = 0; i < 40; i++) {
+          this.flames.spawn({
+            pos: at.clone(),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, Math.random() * 0.9, (Math.random() - 0.5) * 1.1),
+            life: 1,
+            size: 0.05,
+            grow: -0.5,
+            colors: evo3.personality === 'tyrant' ? [new THREE.Color(0xff6040), new THREE.Color(0x400808)] : [new THREE.Color(0xfff4d0), new THREE.Color(0xc89040)],
+          });
+        }
+        this.events.dispatchEvent({ type: 'evolved', form: evo3.name, round: 3 });
+      },
       /** A little puff of something from its evolved form: ember, frost (breath), spore, stink. */
       puff: (kind) => {
         const m = kind === 'frost' ? beest.mouth() : mesh.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.16, (Math.random() - 0.5) * 0.08));
@@ -2558,6 +2636,7 @@ export class Session {
       },
       onTap: () => {
         if (beest.state === 'dead') return sfx.squelch(0.3);
+        this.tally.poked++;
         sfx.squawk(beest.state === 'weak' ? 0.3 : 1);
         sfx.buzz(10);
         beest.startle = 1;
@@ -2599,6 +2678,7 @@ export class Session {
       /** Petted: soothed by every bit of the stroke, and purring now and then as it goes. */
       pet: (px) => {
         const hc = tuning.handle;
+        this.tally.petted += px;
         beest.temper = Math.max(-1, beest.temper - hc.soothePerPx * px);
         beest.lean = Math.min(1, beest.lean + hc.leanPerPx * px);
         beest.pleased = 1;
@@ -2991,6 +3071,8 @@ export class Session {
             if (!beest.evolved && belly.meals >= tuning.evolve.afterMeals && !beest.grabbedBy.size) beest.evolutionDue = true;
             // and again, further on
             if (beest.evolved && !beest.evolved2 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals) beest.evolutionDue = true;
+            // and a third time: the adult
+            if (beest.evolved2 && !beest.evolved3 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals + tuning.evolve.thirdAfterMeals) beest.evolutionDue = true;
           }
         }
         if (alive && !beest.eating) {
@@ -3069,7 +3151,8 @@ export class Session {
             const q = beest.poopsDue.shift();
             const back = new THREE.Vector3(-Math.cos(beest.heading), 0, Math.sin(beest.heading)).multiplyScalar(0.1);
             sfx.fart(1 - q);
-            this.spawnPoop(pos.clone().add(back).setY(pos.y), q);
+            // (a tyrant sometimes squats out a little naked soul instead)
+            if (!this.adult.birth(pos.clone().add(back))) this.spawnPoop(pos.clone().add(back).setY(pos.y), q);
             beest.jerk = 0.5;
             // and relief
             this.afterDelay(0.7, () => {
@@ -3393,7 +3476,7 @@ export class Session {
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         const ev = beest.evolved;
-        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (1 + (beest.growth ?? 0));
+        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (beest.evolved3 ? tuning.evolve.scale3 : 1) * (1 + (beest.growth ?? 0));
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
         // staring into the mirror: its head tilts slowly one way, then the other
@@ -4086,6 +4169,7 @@ export class Session {
     this.shrine.update(realDt, dt);
     this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
+    this.adult.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);
     this.lure.update(realDt, dt);

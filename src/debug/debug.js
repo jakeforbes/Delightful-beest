@@ -73,6 +73,12 @@ export class Debug {
           <button data-foul>foul</button>
         </div>
         <div class="dbg-row">
+          <select data-adultway>
+            ${['its world', 'royalty', 'nurturer', 'tyrant'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-adult>adult</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
@@ -146,6 +152,11 @@ export class Debug {
       body.lizardIn = 1;
       w.tint(body);
       for (const f of [...w.fish]) if (f.body === body) w.die(f);
+    });
+    // the adult (third evolution) at once, with a personality or whatever its world makes it
+    root.querySelector('[data-adult]').addEventListener('click', () => {
+      const way = root.querySelector('[data-adultway]').value;
+      game.session?.debugAdult(way === 'its world' ? null : way);
     });
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants

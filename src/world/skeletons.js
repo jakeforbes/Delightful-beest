@@ -81,13 +81,13 @@ export class SkeletonHorde {
    * kind 'banner': a bannerman, helmed, carrying a tattered banner: much harder to break, and
    * while it stands, more skeletons come, sooner, gathering to it.
    */
-  spawn(mode, at = null, kind = 'common') {
+  spawn(mode, at = null, kind = 'common', opts = {}) {
     const a = Math.random() * Math.PI * 2;
     const r = mode === 'rise' ? 0.75 + Math.random() * 0.2 : this.s.lightRadius + 0.6;
     const pos = at ? at.clone() : new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
     const mesh = kind === 'banner' ? makeBannerman() : makeSkeleton();
     // once the skeleton at the altar was let have its skin, they come as naked folk (5.6, the skin)
-    const skinned = this.s.skinsAllowed && kind === 'common';
+    const skinned = opts.skinned ?? (this.s.skinsAllowed && kind === 'common');
     if (skinned) dressInSkin(mesh, nextId * 13 + 5);
     // bones are thin: give a fingertip something to hit
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
@@ -140,7 +140,7 @@ export class SkeletonHorde {
     this.list.push(sk);
     this.spawned++;
     // one in three walking in out of the dark carries a torch (never one clawing up out of the ground)
-    if (kind === 'common' && mode === 'walk' && !sk.skinned) {
+    if (kind === 'common' && mode === 'walk' && !sk.skinned && !opts.skinned) {
       // in the age of bone, some come armed, as guards for the beest; otherwise one in three carries a torch
       if (this.s.boneAge?.active && Math.random() < tuning.bone.guardChance) this.s.boneAge.arm(sk);
       else if (Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
@@ -297,7 +297,7 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      const duty = this.s.boneAge?.guardDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
+      const duty = this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
       if (duty) {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;
@@ -321,7 +321,7 @@ export class SkeletonHorde {
             speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
             sk.pos.addScaledVector(to.normalize(), Math.min(d, speed * dt));
           } else mood = 'pause';
-        } else if (!b.grabbedBy.has(sk) && b.state !== 'held') {
+        } else if (!b.grabbedBy.has(sk) && b.state !== 'held' && !this.s.adult?.spares(sk)) {
           sk.state = 'grab';
           sk.grabbing = true;
           b.grabbedBy.add(sk);
@@ -350,6 +350,8 @@ export class SkeletonHorde {
       sk.heading = Math.atan2(-away.z, away.x);
       sk.pos.y += (this.footHeight(sk.pos.x, sk.pos.z) - sk.pos.y) * Math.min(1, dt * 6);
       mood = 'flee';
+      // a little soul the tyrant squatted out runs right off into the dark
+      if (sk.scared && Math.hypot(sk.pos.x, sk.pos.z) > this.s.lightRadius + 0.6) return this.remove(sk);
       if (sk.flee <= 0) {
         sk.state = 'walk';
         sk.move = 'pause';
@@ -590,6 +592,7 @@ export class SkeletonHorde {
 
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
   breakApart(sk, charred = false) {
+    if (this.s.tally) this.s.tally.broken++;
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
     // its torch falls, still burning

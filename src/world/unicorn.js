@@ -26,7 +26,8 @@ export class Unicorns {
   gardenArea() {
     const cr = tuning.cherub.gardenRadius;
     const pr = tuning.unicorn.patchRadius;
-    return Math.PI * ((this.s.cherubs?.gardens.length ?? 0) * cr * cr + this.patches.length * pr * pr);
+    const gardens = (this.s.cherubs?.gardens ?? []).reduce((n, g) => n + (cr * (g.scale ?? 1)) ** 2, 0); // (they spread as they age)
+    return Math.PI * (gardens + this.patches.length * pr * pr);
   }
 
   /** A patch of garden springs up where it's stepped, if there's none there already. */

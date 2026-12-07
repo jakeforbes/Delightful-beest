@@ -4193,3 +4193,128 @@ export function addFishTraits(mesh, amount = 1, seed = 1) {
   // round, lidless, staring eyes
   for (const eye of p.eyes) eye.scale.multiplyScalar(1 + 0.3 * amount);
 }
+
+/**
+ * The adult (5.7, round three). Rounder and fuller: a broad round body, a bigger head, thick legs.
+ * Its family shows (bone: pale plates and a ridge of knuckled vertebrae down its back; garden: a
+ * mantle of moss and leaves with a few flowers in it), and so does its personality:
+ *   royalty  - a crown (gold, or for the bone family a crown of finger bones) and a red mantle
+ *              trimmed with ermine
+ *   nurturer - a wreath of leaves and small flowers round its neck
+ *   tyrant   - a black crown of iron spikes, a spiked collar, tusks, red eyes, darker skin
+ * Neglected, it stays lumpen and lopsided. Returns notes: { crown, mantle, eyeScale }.
+ */
+export function evolveBeestModel3(mesh, evo3, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = {};
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+  // rounder and fuller
+  p.torso.scale.x *= 1.18;
+  p.torso.scale.z *= 1.28;
+  p.torso.userData.baseY = (p.torso.userData.baseY ?? p.torso.scale.y) * 1.14;
+  p.torso.scale.y = p.torso.userData.baseY;
+  p.head.scale.multiplyScalar(1.12);
+  for (const leg of p.legs) {
+    leg.scale.x *= 1.4;
+    leg.scale.z *= 1.4;
+  }
+  const bone = ps1Lambert({ color: 0xd8cdb0 });
+  if (evo3.family === 'bone') {
+    p.skin.color.lerp(new THREE.Color(0xcfc4a8), 0.25);
+    for (let i = 0; i < 6; i++) add(p.torso, new THREE.SphereGeometry(0.009, 5, 4), bone, [0.03 - i * 0.014, 0.056 - Math.abs(i - 2.5) * 0.003, 0], [0, 0, 0], [1, 0.8, 1.3]);
+    for (const s of [-1, 1]) add(p.torso, new THREE.SphereGeometry(0.022, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), bone, [0.015, 0.03, s * 0.035], [s * 0.6, 0, 0], [1.2, 0.4, 0.8]);
+  } else if (evo3.family === 'garden') {
+    p.skin.color.lerp(new THREE.Color(0x8a9a5a), 0.15);
+    const moss = ps1Lambert({ color: 0x4a6a2a });
+    const leaf = ps1Lambert({ color: 0x5a8a3a, side: THREE.DoubleSide });
+    for (let i = 0; i < 9; i++) {
+      const u = r() * Math.PI * 2;
+      const v = 0.5 + r() * 0.9;
+      add(p.torso, new THREE.SphereGeometry(0.014, 5, 3), moss, [Math.cos(u) * Math.cos(v) * 0.05, Math.sin(v) * 0.05, Math.sin(u) * Math.cos(v) * 0.052], [0, 0, 0], [1.2, 0.45, 1.2]);
+    }
+    for (let i = 0; i < 6; i++) {
+      const u = r() * Math.PI * 2;
+      add(p.torso, new THREE.CircleGeometry(0.012, 4), leaf, [Math.cos(u) * 0.04, 0.045, Math.sin(u) * 0.04], [-1.2 + r() * 0.4, u, 0], [1.6, 0.7, 1]);
+    }
+    const petal = [ps1Basic({ color: 0xf0c8d8 }), ps1Basic({ color: 0xf4f0e0 })];
+    for (let i = 0; i < 4; i++) {
+      const u = r() * Math.PI * 2;
+      add(p.torso, new THREE.SphereGeometry(0.006, 5, 3), petal[i % 2], [Math.cos(u) * 0.035, 0.055, Math.sin(u) * 0.035]);
+    }
+  }
+  // its personality
+  if (evo3.personality === 'royalty') {
+    const gold = ps1Phong({ color: 0xd8a830, specular: 0xfff0a0, shininess: 80 });
+    const crown = new THREE.Group();
+    crown.position.set(-0.004, 0.036, 0);
+    p.skull.add(crown);
+    add(crown, new THREE.CylinderGeometry(0.022, 0.024, 0.01, 10, 1, true), gold, [0, 0, 0]);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      add(crown, new THREE.ConeGeometry(0.004, 0.016, 4), evo3.family === 'bone' ? bone : gold, [Math.cos(a) * 0.022, 0.012, Math.sin(a) * 0.022]);
+    }
+    add(crown, new THREE.SphereGeometry(0.004, 5, 4), ps1Basic({ color: 0xc01020 }), [0.023, 0.002, 0]);
+    notes.crown = crown;
+    // a red mantle over its back, trimmed with ermine
+    const red = ps1Lambert({ color: 0x8a1018, side: THREE.DoubleSide });
+    const mantle = add(p.torso, new THREE.SphereGeometry(0.061, 10, 5, Math.PI * 0.5, Math.PI, 0, Math.PI * 0.55), red, [-0.012, 0.004, 0], [0, 0, 0], [1.05, 1, 1.05]);
+    const ermine = ps1Basic({ color: 0xf4f0e8 });
+    const spot = ps1Basic({ color: 0x101010 });
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * 0.5 + (i / 8) * Math.PI;
+      const at = [Math.cos(a) * 0.058 - 0.012, -0.018, -Math.sin(a) * 0.06];
+      add(p.torso, new THREE.SphereGeometry(0.007, 5, 3), ermine, at, [0, 0, 0], [1, 0.7, 1]);
+      if (i % 2) add(p.torso, new THREE.SphereGeometry(0.002, 3, 2), spot, [at[0] * 1.08, at[1], at[2] * 1.08]);
+    }
+    notes.mantle = mantle;
+  } else if (evo3.personality === 'nurturer') {
+    const green = ps1Lambert({ color: 0x4a7a2a });
+    const wreath = add(p.head, new THREE.TorusGeometry(0.03, 0.006, 4, 10), green, [-0.03, -0.02, 0], [0, Math.PI / 2, 0.3]);
+    const flower = [ps1Basic({ color: 0xf0e080 }), ps1Basic({ color: 0xe8a0c0 }), ps1Basic({ color: 0xf4f0e0 })];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      add(wreath, new THREE.SphereGeometry(0.005, 4, 3), flower[i % 3], [Math.cos(a) * 0.03, Math.sin(a) * 0.03, 0.004]);
+    }
+    notes.eyeScale = 1.12; // big soft eyes
+  } else {
+    const iron = ps1Phong({ color: 0x1a1816, specular: 0x605a50, shininess: 50 });
+    p.skin.color.lerp(new THREE.Color(0x4a2a22), 0.25);
+    const crown = new THREE.Group();
+    crown.position.set(-0.004, 0.036, 0);
+    p.skull.add(crown);
+    add(crown, new THREE.CylinderGeometry(0.022, 0.025, 0.008, 8, 1, true), iron, [0, 0, 0]);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      add(crown, new THREE.ConeGeometry(0.004, 0.025 + r() * 0.01, 4), iron, [Math.cos(a) * 0.022, 0.016, Math.sin(a) * 0.022], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3]);
+    }
+    notes.crown = crown;
+    const collar = add(p.head, new THREE.TorusGeometry(0.034, 0.006, 4, 10), iron, [-0.03, -0.022, 0], [0, Math.PI / 2, 0.3]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      add(collar, new THREE.ConeGeometry(0.003, 0.014, 3), iron, [Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0], [0, 0, a - Math.PI / 2]);
+    }
+    const tusk = ps1Basic({ color: 0xf0e8d0 });
+    for (const s of [-1, 1]) add(p.head, new THREE.ConeGeometry(0.004, 0.022, 4), tusk, [0.03, -0.022, s * 0.016], [0, 0, -0.5]);
+    for (const pupil of p.pupils) pupil.material = ps1Basic({ color: 0xd01010 });
+  }
+  // neglected: lumpen and lopsided still
+  if (evo3.neglected) {
+    const lump = p.skin;
+    for (let i = 0; i < 5; i++) {
+      const u = r() * Math.PI * 2;
+      const v = (r() - 0.3) * 1.2;
+      add(p.torso, new THREE.SphereGeometry(0.012 + r() * 0.01, 5, 4), lump, [Math.cos(u) * Math.cos(v) * 0.05, Math.sin(v) * 0.05, Math.sin(u) * Math.cos(v) * 0.05]);
+    }
+    p.legs[0].scale.y *= 0.85;
+    notes.lopsided = true;
+  }
+  return notes;
+}

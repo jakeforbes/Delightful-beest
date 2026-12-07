@@ -58,6 +58,7 @@ export const tuning = {
     warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
     growPerEvolution: 0.25, // each evolution spreads the light (and the play space) this much further out
     zoomPerEvolution: 0.2, // and the yard view pulls back this much further
+    growThird: 0.5, // the third evolution (the adult) opens it up by this much again (times what it was)
     growSec: 4, // real time the light takes to spread
   },
 
@@ -237,6 +238,7 @@ export const tuning = {
     wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
     milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
     bread: { hunger: 0.5, plant: 1 }, // a loaf from the skeletons' windmill
+    flesh: { hunger: 0.5, animal: 1 }, // a naked soul, devoured by a tyrant
     fish: { hunger: 0.35, animal: 0.6 }, // from the water dug with the thimble: fish traits at the next evolution
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
     gutPerMeal: 0.02, // a real meal settles the gut a little
@@ -383,6 +385,8 @@ export const tuning = {
     gardenRadius: 0.2, // m
     gardenLight: 0.5, // m: a grown garden lights this much round it, and the dark hands can't reach in
     gardenGlow: 1.0, // its light's brightness
+    gardenGrowSec: 300, // game time a grown garden takes to spread to its widest
+    gardenMaxScale: 1.8, // its widest: this many times its first size
     tapsToKill: 3, // the first startles it off to another spot (its garden starts over)
     singerEvery: 0.4, // a beest that sings draws them this much more often (times everySec)
     singerMaxAlive: 3, // and more of them at once
@@ -548,6 +552,22 @@ export const tuning = {
     zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
     heals: 0.03, // injury healed a second (game time), standing in its pool
     calms: 0.02, // and toward content
+  },
+
+  adult: {
+    // The adult's ways, by its personality (5.7, round three)
+    courtEverySec: 60, // royalty: game time between holding court
+    courtSec: 15, // game time a court lasts: its subjects kneel round it
+    courtRing: 0.3, // m: the ring they kneel in
+    tendEverySec: 12, // nurturer: game time between tasks (blessing a soul, tending the land)
+    tendSec: 10, // game time it tends a spot
+    tendReach: 0.25, // m: wheat this near it grows the faster
+    tendBoost: 3, // times as fast
+    blessReach: 0.14, // m: near enough to bless a skeleton or soul
+    eatEverySec: 35, // tyrant: game time between hunts (sooner if it's hungry)
+    devourReach: 0.14, // m
+    fearRange: 0.3, // m: skeletons and souls this near a tyrant scatter
+    soulChance: 0.35, // chance a tyrant's dropping comes out a little naked soul instead
   },
 
   bone: {
@@ -738,6 +758,12 @@ export const tuning = {
     snapReach: 0.13, // a fly this close to its beak is snapped up
     secondAfterMeals: 6, // meals after the first evolution before the second
     scale2: 1.2, // how much bigger again the second form is
+    thirdAfterMeals: 8, // meals after the second evolution before the third (the adult)
+    scale3: 1.2, // how much bigger again the adult is
+    neglectedBelow: 0.45, // health below this: the adult stays lumpen and derpy
+    adultBalance: 0.85, // otherwise it grows steady on its feet (at least this),
+    adultCalms: 0.3, // its mania falls to this share,
+    adultWit: 0.55, // and it's at least this sharp
     spongyPerMushroom: 0.5,
     bugPerRoach: 0.5,
     bipedFrom: 0.15, // a bipedal urge below this leaves no mark on its evolution // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
