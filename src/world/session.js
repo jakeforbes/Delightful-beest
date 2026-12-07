@@ -134,6 +134,7 @@ export class Session {
     // what the world has seen, for the adult's personality (5.7, round three)
     this.tally = { broken: 0, cherubsKilled: 0, petted: 0, poked: 0 };
     this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
+    this.fingerBlood = false; // a bead of blood on the fingertip (pricked in the bag), for the next thing touched
     this.smears = [];
     resetMaterials();
 
@@ -634,7 +635,15 @@ export class Session {
         lock.shake = 0.5;
         this.bleedUntil = Math.max(this.bleedUntil, this.time) + tuning.blood.bleedSec * 0.5;
         this.bleedUntil = Math.min(this.bleedUntil, this.time + tuning.blood.bleedSec);
-        if (inBag || lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
+        if (inBag) {
+          // pricked in the bag: a bead of blood on the fingertip, left on the next thing it touches
+          // (the beest: it's fed it; see Session.onTapAt)
+          if (this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
+          lock.lastPrick = this.time;
+          this.fingerBlood = true;
+          return;
+        }
+        if (lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
         lock.lastPrick = this.time;
         lock.drop = this.spawnBloodDrop(lock);
       },
@@ -651,19 +660,18 @@ export class Session {
         }
       },
       /**
-       * Tapped in the open bag: once its spike is out, a prick (the finger bleeds, to feed the
-       * beest from up close); before that, a tap toward breaking the spike out. Returns true if
-       * it looks different now (so the bag redraws it).
+       * Tapped in the open bag: a prick (its spike broken out first, if it isn't yet). The finger
+       * bleeds, and a bead of blood on its tip goes onto the next thing it touches: the beest, to
+       * feed it. Returns true if it looks different now (so the bag redraws it).
        */
       onBagTap: () => {
         if (lock.sharp) {
           lock.prick(true);
           return false;
         }
-        lock.looseTaps++;
-        sfx.tink(1);
-        if (lock.looseTaps < tuning.lock.tapsToSharpen) return false;
+        // (its spike breaks out, and pricks the finger in the same tap)
         lock.sharpen();
+        lock.prick(true);
         return true;
       },
       holdToPick: () => !lock.attached, // once loose it's picked up like anything else
@@ -1457,6 +1465,16 @@ export class Session {
     if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
     // up close to the beest: a tap anywhere but on it or the bag looks up again
     if (this.visit?.closeup && this.visit.onTapAt(ndc, hit)) return true;
+    // a bead of blood on the fingertip (pricked on the lock in the bag): it goes onto whatever's
+    // touched next. The beest: it's fed it (if it'll take it; if not, the bead stays). Anything
+    // else: it's left there, a smear (see onPress), and the tap goes on as ever.
+    if (this.fingerBlood && hit?.entity && !this.bag?.owns(hit.entity) && hit.entity !== this.lock) {
+      if (hit.entity === this.beest && this.beest.state !== 'dead') {
+        this.beest.offerBlood();
+        return true;
+      }
+      this.fingerBlood = false;
+    }
     // the second of a double-tap on the beest, near where it is now (the first poke makes it jump)
     const b = this.beest;
     if (b && !this.visit && hit?.entity !== b && b.tapUndo && this.time - (b.lastTapAt ?? -9) < tuning.closeup.doubleTapSec) {
@@ -2298,7 +2316,10 @@ export class Session {
         if (d.favourite && g === d.favourite) return 'relish';
         return 'eat';
       },
-      /** Turned down: full (beak shut, turning away), picky (a sniff, a recoil, a spit) or sick. */
+      /**
+       * Turned down: full (beak shut, a shake of the head, a closed-mouthed "mm-mm"), picky (a
+       * sniff, a recoil, a spit) or sick (a weak shake and a gurgle).
+       */
       decline: (why) => {
         beest.refuse = 1;
         if (why === 'picky') {
@@ -2307,9 +2328,31 @@ export class Session {
           this.afterDelay(0.25, () => sfx.spurn());
         } else if (why === 'sick') {
           beest.jerk = 0.3;
+          beest.noShake = 0.6;
           sfx.gurgle(0.6);
-        } else sfx.huff();
+        } else {
+          beest.noShake = 1;
+          sfx.refuseFood();
+        }
       },
+      /** A bead of blood on the fingertip touched to it: it licks it off (or won't: see decline). */
+      offerBlood: () => {
+        const v = beest.verdict('blood');
+        if (v !== 'eat' && v !== 'relish') return beest.decline(v);
+        this.fingerBlood = false;
+        beest.lookAt = 1.2;
+        beest.lick = 1;
+        beest.peck = 0.6;
+        belly.eat('blood', tuning.blood.fingerAmount);
+        beest.eating = { t: 0, kind: 'blood', chews: 0, lap: true };
+        sfx.slurp();
+        sfx.buzz(8);
+        if (v === 'relish') {
+          beest.squash = 1;
+          this.afterDelay(0.5, () => beest.state !== 'dead' && sfx.chirp(0.7));
+        }
+      },
+      noShake: 0, // a shake of the head (1 … 0): no
       eat: (f) => {
         const kind = f.food.kind;
         const amount = f.food.amount;
@@ -3765,6 +3808,9 @@ export class Session {
           (beest.tongue ? 0.45 : 0)
         );
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
+        // a shake of the head: no
+        beest.noShake = Math.max(0, beest.noShake - dt * 1.1);
+        parts.head.rotation.y += 0.5 * Math.sin(beest.t * 26) * beest.noShake;
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
         // vain at the mirror: fluffed up, preening, posing, sulking (see preen)
         const vp = beest.staring ? beest.vain : null;

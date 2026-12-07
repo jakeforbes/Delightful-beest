@@ -908,6 +908,7 @@ export const tuning = {
     poolStanchSec: 6, // a full pool uses up this much of the bleeding
     maxPools: 4, // the oldest pool soaks away beyond this
     maxSmears: 60, // oldest smears vanish beyond this
+    fingerAmount: 1, // a prick on the lock in the bag beads the fingertip with this much of a blood meal
     lickEverySec: 0.5, // real time: up close, a bleeding finger held on the beest, it licks at it this often
     lickAmount: 0.25, // of a blood meal, each lick (four licks make a meal)
     lickStanchSec: 1.2, // each lick uses up this much of the bleeding

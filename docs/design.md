@@ -313,7 +313,8 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   - **Feeding:** the bag comes up open (5.7d), its contents in a strip along the bottom. Drag a food
     out of it to its beak and let go within `closeup.mouthReach` of it: if it'll eat it, it does;
     if it's its favourite group (below), gladly, with a bounce and a chirp. If it won't, the food
-    goes back into the bag and it shows why: **full** (it turns its beak away with a huff),
+    goes back into the bag and it shows why: **full** (it turns its beak away and shakes its head,
+    with a closed-mouthed, falling "mm-mm"),
     **picky** (a sniff, a recoil, a spitting "pthh"), or **sick** (poisoned: a gurgle; it'll take
     only medicine). Something that isn't food (a bell, a shovel) gets a puzzled sniff. While it's
     still chewing, its mouth's full (a huff).
@@ -505,7 +506,7 @@ Every food belongs to a group (`src/sim/diet.js`):
   wet chewing sounds depending on the food, and a lip-smack at the end. Then, if it's no
   longer hungry, it's content: a burp (one time in `food.burpChance`) with its head tossed up,
   or a soft purr for `food.purrSec`, eyes half shut. Still hungry, it cheeps for more.
-  Otherwise it turns its head away with a huff.
+  Not hungry, it turns its head away and shakes it, with a closed-mouthed "mm-mm".
 - **Digestion:** each meal takes `gut.digestSec` to pass through. Meanwhile its belly gurgles
   and jiggles every `gut.gurgleEverySec`. Then it squats, tail up, with a strained little grunt,
   breaks wind (a dry toot from a healthy gut, a wet sputter from a sick one) and leaves a
@@ -1371,9 +1372,13 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   shut it. Tapped, a thing in the open bag only wiggles.
 - Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
 - **The lock in the bag:** blood left on its iron is wiped off as it goes in. Tapped in the open
-  bag, it does what it would lying loose: taps toward breaking its spike out
-  (`lock.tapsToSharpen`), and once the spike's out, a tap pricks the finger, which bleeds
-  (`blood.bleedSec`) without leaving a drop: blood to feed the beest from up close (5.5).
+  bag, it pricks the finger (its spike breaking out first, in the same tap, if it isn't out yet):
+  the finger bleeds (`blood.bleedSec`), and **a bead of blood sits on the fingertip** (one per
+  `blood.cooldownSec`). The next thing the finger touches gets it: **the beest** (in the
+  pulled-back view or up close), and it licks it off, `blood.fingerAmount` of a blood meal,
+  instead of being poked; if it won't take blood (full, picky, sick) it turns it down (5.5, up
+  close) and the bead stays on the finger. **Anything else** touched keeps it, a smear of blood,
+  and the touch does what it always would. (The bag, and the lock itself, don't take it.)
 - A bleeding finger leaves no smear on the bag.
 - It's put away while the merchant, the minstrel or the skins scene has the screen.
 
@@ -1727,6 +1732,7 @@ in `src/tuning.js`.
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` | 1.1 | Its half-heights below its middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
+| `blood.fingerAmount` | 1 | Of a blood meal: the bead on the fingertip |
 | `blood.lickEverySec` / `.lickAmount` / `.lickStanchSec` | 0.5 / 0.25 / 1.2 | Real time / of a blood meal / of the bleeding |
 | `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |
 | `diet.pickyShare` / `.refuseBelow` / `.devotedShare` | 0.6 / 0.15 / 0.85 | Shares of those meals |

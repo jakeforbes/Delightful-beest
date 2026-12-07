@@ -1704,3 +1704,18 @@ export function spurn() {
   noise(t, 0.12, { type: 'highpass', freq: 1800, gain: 0.18, attack: 0.004 });
   tone(t + 0.05, 0.16, { freq: 240, endFreq: 150, type: 'triangle', gain: 0.08 });
 }
+
+
+/** Turning down food it doesn't want: a closed-mouthed, falling "mm-mm" and a little huff. */
+export function refuseFood() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [at, f] of [
+    [0, 330],
+    [0.2, 250],
+  ]) {
+    tone(t + at, 0.14, { freq: f, endFreq: f * 0.85, type: 'triangle', gain: 0.09, attack: 0.02 });
+    noise(t + at, 0.1, { type: 'lowpass', freq: 600, gain: 0.03, attack: 0.02 });
+  }
+  noise(t + 0.38, 0.12, { type: 'bandpass', freq: 1200, q: 1.5, gain: 0.06 });
+}
