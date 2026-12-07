@@ -89,6 +89,10 @@ export class Debug {
           <button data-cat>cat</button>
         </div>
         <div class="dbg-row">
+          <button data-mirror>mirror here</button>
+          <button data-vain>vain</button>
+        </div>
+        <div class="dbg-row">
           <button data-minstrel>minstrel</button>
           <button data-minstrelstay>minstrel stays</button>
           <button data-play>play</button>
@@ -210,6 +214,26 @@ export class Debug {
         s.minstrel.m.pos.copy(s.minstrel.m.post);
         s.minstrel.play();
       }
+    });
+    // the mirror: brought into the light and laid by the beest; vanity, all at once
+    root.querySelector('[data-mirror]').addEventListener('click', () => {
+      const s = game.session;
+      const mir = s?.light?.mirror;
+      const b = s?.beest;
+      if (!mir || !b) return;
+      const at = b.pos.clone().add({ x: 0.2, y: 0.05, z: 0.12 });
+      mir.body.setTranslation(at, true);
+      mir.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      if (mir.hiddenNow) {
+        s.light.hidden = s.light.hidden.filter((x) => x !== mir);
+        mir.mesh.visible = true;
+        mir.pickable = true;
+        mir.hiddenNow = false;
+      }
+    });
+    root.querySelector('[data-vain]').addEventListener('click', () => {
+      const b = game.session?.beest;
+      if (b) b.traits.vanity = Math.min(1, (b.traits.vanity ?? 0) + 0.5);
     });
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants

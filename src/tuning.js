@@ -741,8 +741,19 @@ export const tuning = {
 
   mirror: {
     hiddenAt: 1.45, // m from the box, out in the dark, until a candle lights it
-    stareReach: 0.3, // m: the beest this near the mirror stares into it
+    size: 2, // times its first size (a big hand mirror, glass about 12 cm across)
+    reflectionPixels: 96, // the reflection's resolution (blocky, like the rest of the world)
+    stareReach: 0.36, // m: the beest this near the mirror stares into it
     bipedPerSec: 0.012, // game time: each second it stares builds its urge to stand upright (to 1)
+    // vanity (a trait, 0 … 1): it grows as the beest stares into the mirror
+    vanityPerSec: 0.008, // game time
+    poseSec: [2, 5], // game time it holds each pose before the next
+    preenCleans: 0.04, // dirt it preens off a second (game time)
+    sulkDirt: 0.25, // dirtier than this, a vain beest sulks at what it sees first
+    sulkCrosses: 0.03, // and grows cross, a second, sulking
+    seekFrom: 0.15, // vanity from which it goes looking for the mirror
+    seekChance: 0.6, // times its vanity: the chance, each time it would hop, that it hops to the mirror
+    mindsDirt: 0.02, // times its vanity: crossness a second at being dirty, anywhere
   },
 
   mushroom: {

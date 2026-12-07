@@ -2347,6 +2347,66 @@ export class Session {
         }
         beest.refreshSkin();
       },
+      /**
+       * At the mirror, it doesn't only stare: it poses. Every few seconds, another: gazing (head
+       * tilting), turning this way and that to see its profile, fluffing itself up, preening (and
+       * preening dirt off itself), striking a pose (a wing lifted, chest out, head high). Dirty
+       * and vain, it first sulks at what it sees, turning away, and then preens. Returns how far
+       * to turn from facing the glass.
+       */
+      preen: (gameDt) => {
+        const c = tuning.mirror;
+        const vanity = t.vanity ?? 0;
+        let v = beest.vain;
+        if (!v || v.t >= v.for) {
+          const was = v?.kind;
+          let kind;
+          if (beest.dirt > c.sulkDirt && vanity > 0.1 && was !== 'sulk' && was !== 'preen') kind = 'sulk';
+          else if (was === 'sulk' || beest.dirt > 0.05) kind = 'preen';
+          else {
+            // the vainer it is, the more it poses
+            const kinds = ['gaze', 'turn', 'fluff', 'preen', 'pose'];
+            const weights = [1.2 - vanity, 0.5 + vanity, 0.3 + vanity, 0.5, 0.2 + 1.5 * vanity];
+            let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+            kind = kinds.find((_, i) => (r -= weights[i]) < 0) ?? 'gaze';
+          }
+          v = beest.vain = { kind, t: 0, for: rand(c.poseSec), side: Math.random() < 0.5 ? -1 : 1 };
+          if (kind === 'fluff') sfx.chirp(0.5);
+          if (kind === 'pose') sfx.chirp(0.7);
+          if (kind === 'sulk') sfx.peep(0.3);
+        }
+        v.t += gameDt;
+        if (v.kind === 'sulk') beest.temper = Math.min(1, beest.temper + c.sulkCrosses * gameDt);
+        if (v.kind === 'preen' && beest.dirt > 0) {
+          // pecking the muck off itself, spot by spot
+          beest.dirt = Math.max(0, beest.dirt - c.preenCleans * gameDt);
+          while (beest.dirtSpots > Math.round(beest.dirt * 10)) {
+            const spot = parts.torso.children.findLast((o) => o.userData.dirtSpot);
+            if (!spot) break;
+            spot.removeFromParent();
+            beest.dirtSpots--;
+            sfx.peck?.(0.3);
+          }
+        }
+        const k = Math.min(1, v.t / 0.6);
+        if (v.kind === 'turn') return 0.7 * Math.sin(v.t * 1.3) * v.side; // (this way, that way: its profile)
+        if (v.kind === 'sulk') return 2.2 * v.side * k; // (turned away from it)
+        if (v.kind === 'pose') return 0.35 * v.side * k; // (three-quarters on)
+        return 0;
+      },
+      /** Vain enough, and nothing better to do: it hops off to the mirror, to look at itself. */
+      vainHop: () => {
+        const c = tuning.mirror;
+        const vanity = t.vanity ?? 0;
+        const mir = this.light.mirror;
+        if (vanity < c.seekFrom || belly.hungry || !mir || mir.hiddenNow || mir.gone || mir.held) return false;
+        if (Math.random() > vanity * c.seekChance) return false;
+        const q = mir.body.translation();
+        const dir = new THREE.Vector3(q.x - pos.x, 0, q.z - pos.z);
+        if (dir.length() < c.stareReach * 0.8 || Math.hypot(q.x, q.z) > this.lightRadius + 0.3) return false;
+        beest.startHop(pos.clone().add(dir.clampLength(0, Math.min(0.2, dir.length() - c.stareReach * 0.6))));
+        return true;
+      },
       /** Toppled into runny poop: dirty, and less well. */
       rollInMess: () => {
         const c = tuning.dirt;
@@ -2364,6 +2424,7 @@ export class Session {
           const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize();
           spot.position.copy(d.multiplyScalar(0.054));
           spot.lookAt(d.multiplyScalar(2));
+          spot.userData.dirtSpot = true;
           parts.torso.add(spot);
           beest.dirtSpots++;
         }
@@ -3314,15 +3375,26 @@ export class Session {
             const dir = new THREE.Vector3(q.x - pos.x, 0, q.z - pos.z);
             if (dir.length() < tuning.mirror.stareReach) {
               beest.staring = true;
-              beest.heading = Math.atan2(-dir.z, dir.x);
+              const facing = Math.atan2(-dir.z, dir.x);
               beest.hopIn = Math.max(beest.hopIn, 0.5);
               beest.stareSec = (beest.stareSec ?? 0) + dt;
               // it wants to stand as its reflection stands: the urge builds (5.5, the mirror)
               t.biped = Math.min(1, (t.biped ?? 0) + tuning.mirror.bipedPerSec * gameDt);
+              // and it grows vain
+              t.vanity = Math.min(1, (t.vanity ?? 0) + tuning.mirror.vanityPerSec * gameDt);
+              beest.heading = facing + beest.preen(gameDt);
               if (Math.random() < dt * 0.25) (Math.random() < 0.5 ? sfx.chirp : sfx.peep)(0.35);
             }
           }
-          if (!beest.staring) beest.stareSec = 0;
+          if (!beest.staring) {
+            beest.stareSec = 0;
+            beest.vain = null;
+          }
+          // its face in the glass, while it looks in
+          const glass = mir?.mesh.userData.glass;
+          if (glass) glass.userData.look = beest.staring ? parts.head.getWorldPosition(glass.userData.lookAt ?? (glass.userData.lookAt = new THREE.Vector3())) : null;
+          // vain, it minds being dirty, wherever it is
+          if ((t.vanity ?? 0) > 0 && beest.dirt > 0.2) beest.temper = Math.min(1, beest.temper + tuning.mirror.mindsDirt * t.vanity * gameDt);
           // eager for food held out: it hops after it
           if (beest.lure && !beest.hop && beest.hopIn <= 0.6) {
             const dir = beest.lure.clone().sub(pos).setY(0);
@@ -3360,6 +3432,8 @@ export class Session {
                 if (belly.wantsFood) beest.eat(snack);
               }
               beest.hopIn = 0.4;
+            } else if (beest.vainHop()) {
+              // (off to the mirror, to look at itself)
             } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
               sfx.rustle(0.3);
@@ -3468,6 +3542,10 @@ export class Session {
           wing.userData.restX ??= wing.rotation.x;
           const side = Math.sign(wing.userData.restX) || 1;
           wing.rotation.x = wing.userData.restX + side * 0.7 * begging * Math.abs(Math.sin(beest.t * 38));
+          // (fluffed up at the mirror: wings out a little; posing: the near one raised high)
+          const vv = beest.staring ? beest.vain : null;
+          if (vv?.kind === 'fluff') wing.rotation.x += side * 0.35 * Math.min(1, vv.t * 2);
+          if (vv?.kind === 'pose' && side === vv.side) wing.rotation.x += side * 1.0 * Math.min(1, vv.t * 2);
         }
         beest.lick = Math.max(0, beest.lick - dt * 2);
         const licking = beest.lick > 0 ? Math.abs(Math.sin(beest.lick * 14)) : 0;
@@ -3486,12 +3564,28 @@ export class Session {
         );
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
         parts.torso.scale.y = parts.torso.userData.baseY * (1 + 0.08 * Math.sin(beest.t * 30) * beest.gurgle);
+        // vain at the mirror: fluffed up, preening, posing, sulking (see preen)
+        const vp = beest.staring ? beest.vain : null;
+        const vk = vp ? Math.min(1, vp.t / 0.5) * Math.min(1, Math.max(0, vp.for - vp.t) / 0.4) : 0;
+        parts.torso.userData.baseXZ ??= { x: parts.torso.scale.x, z: parts.torso.scale.z };
+        const fluff = vp?.kind === 'fluff' ? vk * (1 + 0.15 * Math.sin(beest.t * 40) * Math.max(0, 1 - vp.t)) : 0;
+        parts.torso.scale.x = parts.torso.userData.baseXZ.x * (1 + 0.12 * fluff);
+        parts.torso.scale.z = parts.torso.userData.baseXZ.z * (1 + 0.16 * fluff);
+        parts.torso.scale.y *= 1 + 0.1 * fluff;
         const ev = beest.evolved;
         const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (beest.evolved3 ? tuning.evolve.scale3 : 1) * (1 + (beest.growth ?? 0));
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
-        // staring into the mirror: its head tilts slowly one way, then the other
-        parts.head.rotation.x += ((beest.staring ? 0.35 * Math.sin((beest.stareSec ?? 0) * 0.9) : 0) - parts.head.rotation.x) * Math.min(1, dt * 4);
+        // staring into the mirror: its head tilts slowly one way, then the other; preening, it
+        // turns its head right round to peck at its side; posing, chin up; sulking, head hung
+        const vpose = beest.staring ? beest.vain?.kind : null;
+        const tiltGoal = beest.staring ? (vpose === 'preen' ? 0.5 * (beest.vain.side ?? 1) : 0.35 * Math.sin((beest.stareSec ?? 0) * 0.9)) : 0;
+        parts.head.rotation.x += (tiltGoal - parts.head.rotation.x) * Math.min(1, dt * 4);
+        beest.preenTurn = (beest.preenTurn ?? 0) + ((vpose === 'preen' ? 1.6 * (beest.vain.side ?? 1) : 0) - (beest.preenTurn ?? 0)) * Math.min(1, dt * 5);
+        parts.head.rotation.y += beest.preenTurn;
+        if (vpose === 'preen' && Math.sin(beest.t * 9) > 0.7) parts.head.rotation.z -= 0.35; // (a peck)
+        if (vpose === 'pose') parts.head.rotation.z += 0.35;
+        if (vpose === 'sulk') parts.head.rotation.z -= 0.45;
         mesh.scale.set(sz * (1 + 0.15 * beest.squash * give), sz * (1 - 0.18 * beest.squash * give), sz * (1 + 0.15 * beest.squash * give));
 
         // lying on its side when fallen, weak or dead; leaning to its short leg when limping

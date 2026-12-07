@@ -87,20 +87,22 @@ export class LitSpace {
     this.hidden.push(thing);
   }
 
-  /** A small hand mirror, lying somewhere out in the dark, waiting for a candle. */
+  /** A hand mirror, lying somewhere out in the dark, waiting for a candle. */
   placeMirror() {
     const s = this.s;
     const a = Math.random() * Math.PI * 2;
     const r = tuning.mirror.hiddenAt;
     const at = new THREE.Vector3(Math.cos(a) * r, 0.05, Math.sin(a) * r);
-    const mesh = makeMirror();
+    const cfg = tuning.mirror;
+    const mesh = makeMirror(cfg.reflectionPixels);
+    mesh.scale.setScalar(cfg.size); // (a big hand mirror: big enough to see the beest in)
     s.scene.add(mesh);
     const body = s.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5).setAngularDamping(2),
     );
     s.world.createCollider(
       // (it lies out past the invisible walls, so they mustn't sweep it away as they move out)
-      RAPIER.ColliderDesc.cuboid(0.035, 0.008, 0.055).setDensity(400).setCollisionGroups(groups(G_THROWN, G_WORLD | G_LOOSE | G_GROUND)),
+      RAPIER.ColliderDesc.cuboid(0.035 * cfg.size, 0.008 * cfg.size, 0.055 * cfg.size).setDensity(400).setCollisionGroups(groups(G_THROWN, G_WORLD | G_LOOSE | G_GROUND)),
       body,
     );
     s.synced.push({ body, object: mesh });

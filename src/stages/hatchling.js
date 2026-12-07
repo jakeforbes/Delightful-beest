@@ -106,6 +106,7 @@ export const hatchling = {
       ...s.gardenAge.meters(),
       ...s.cats.meters(),
       ...s.minstrel.meters(),
+      ...(s.beest?.traits.vanity ? { vanity: `${s.beest.traits.vanity.toFixed(2)}${s.beest.staring && s.beest.vain ? ` (${s.beest.vain.kind})` : ''}` } : {}),
       ...s.torches.meters(),
       ...s.hounds.meters(),
       ...s.frogs.meters(),
