@@ -676,6 +676,43 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - The beest grows content near it (`unicorn.calmRadius`; `unicorn.calms` a second).
   - Poked, it tosses its head and whinnies; `unicorn.tapsToShoo` pokes within
     `unicorn.tapWindowSec` and it walks off into the dark for good.
+- **Pits and water: heaven's green against hell's plague.** The ground round the box keeps a
+  stain, laid over it in coarse pixels (a grid `stain.cells` across `stain.size` m), each
+  somewhere between plague (brown, flecked with sickly yellow) and garden (shades of grass green),
+  with a faint glow of its own in the dark; now and then one glints brighter. A quarter of the
+  pixels only ever take a stain faintly, so it lies speckled, never flat. The box's own floor is
+  never stained.
+  - **What spreads it:** each spreads outward a pixel at a time, its reach growing by
+    `stain.growPerSec` up to its most, pushing `stain.density` pixels a second per m² of its
+    reach `stain.step` its way, thickest near it:
+    - plague: an open **pit** into the abyss (to `stain.pitReach`), **fetid water** (to
+      `stain.pondReach`), and the **hell-hare's** tracks;
+    - green: **clear water** (to `stain.pondReach`), the **Fountain of Life** (from the box's edge
+      out to `stain.fountainReach`, and `stain.fountainPerStage` more for each stage it's grown),
+      and each **cherub's garden** (to `stain.gardenReach`).
+  - **Where they meet** they eat into each other, pixel by pixel: the line between them shifts as
+    one side or the other is stronger.
+  - **What it does:** the beest standing in plague grows sickly (`stain.sickensPerSec` of its
+    vigour a second) and cross (`stain.crossesPerSec`), coughing now and then; standing in green,
+    it heals (`stain.healsPerSec`) and calms (`stain.calmsPerSec`). With `stain.fliesFromArea`
+    of plague, a fly comes up out of it every `stain.flyEverySec` (while there are fewer than
+    `stain.maxFlies`).
+- **The hell-hare** (the unicorn's opposite): when `hare.plagueToSummon` m² of the ground has gone
+  to plague, `hare.summonDelaySec` later a monstrous hare comes lolloping in out of the dark with
+  the call of a hunting horn, after the hare in the Hell panel of Bosch's Garden that goes hunting
+  with a horn and a sinner trussed to a pole: a great gaunt hare, grey-brown, ribs showing, huge
+  haunches and short forelegs, long ears, red eyes and buck teeth, a brass hunting horn slung at
+  its chest, and over its back a pole with a small pale naked soul bound to it, hanging and
+  swinging as it goes. Once a run.
+  - It hops (`hare.walkSpeed`) to the edge of a pit, or out over fresh ground, and sniffs there
+    for about `hare.sniffSec`; **plague spreads in its tracks** (`hare.trailRadius` wide) and
+    where it sniffs.
+  - Every `hare.hornEverySec` or so it stops, rears up and **blows its horn**: a long low call,
+    and out of the plague near it a skeleton claws its way up.
+  - Cherubs within `hare.shyRadius` of it startle and flee; the beest near it
+    (`hare.crossRadius`) grows cross (`hare.crosses` a second).
+  - Poked, it flinches and squeals; `hare.tapsToShoo` pokes within `hare.tapWindowSec` and it
+    lollops off into the dark for good. The plague stays.
 - **Hounds of Hell:** every `hound.cherubsPerHound`th cherub killed (by the player's taps, or
   the beest snapping one up; a hound's own kills don't count) summons one, `hound.summonDelaySec`
   later. The ground splits open at the edge of the light, toward the front or the sides, in a
@@ -1160,7 +1197,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1258,6 +1295,17 @@ in `src/tuning.js`.
 | `food.shell.hunger` | 0.2 | Per whole piece |
 | `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
 | `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `stain.size` / `.cells` / `.tickSec` | 7.2 m / 160 / 0.25 | Game time |
+| `stain.growPerSec` / `.density` / `.step` | 0.006 m / 60 / 0.34 | |
+| `stain.pitReach` / `.pondReach` / `.gardenReach` | 1.1 / 0.45 / 0.3 | m |
+| `stain.fountainReach` / `.fountainPerStage` | 1.0 / 0.15 | m |
+| `stain.sickensPerSec` / `.crossesPerSec` / `.healsPerSec` / `.calmsPerSec` | 0.003 / 0.01 / 0.01 / 0.01 | Game time |
+| `stain.fliesFromArea` / `.flyEverySec` / `.maxFlies` | 0.15 m² / 20 / 10 | |
+| `hare.plagueToSummon` / `.summonDelaySec` | 0.5 m² / 4 | |
+| `hare.size` / `.walkSpeed` / `.sniffSec` / `.hornEverySec` | 1.3 / 0.12 / 6 / 30 | m/s; game time |
+| `hare.trailRadius` / `.trailAmount` | 0.1 / 0.35 | |
+| `hare.shyRadius` / `.crossRadius` / `.crosses` | 0.4 / 0.6 / 0.02 | m |
+| `hare.tapsToShoo` / `.tapWindowSec` | 5 / 4 | |
 | `water.radius` | 0.1 | m |
 | `water.digsForWater` / `.digsToExtend` | 10 / 5 | Changes of direction |
 | `water.firstFishSec` / `.fishEverySec` / `.flopSec` / `.clearsAfterSec` | 20 / 40 / 25 / 240 | Game time |

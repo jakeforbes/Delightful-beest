@@ -63,6 +63,8 @@ import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addBugTraits, addFishTraits, makeKettle } from './models.js';
 import { Waters } from './water.js';
+import { Stain } from './stain.js';
+import { Hares } from './hare.js';
 import { Shrine } from './shrine.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
@@ -164,6 +166,7 @@ export class Session {
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
+    this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.torches = new Torches(this); // carried in by skeletons, dropped burning
     this.hounds = new Hounds(this); // summoned by killing cherubs
     this.lure = new LureHand(this); // a hand in the dark with a bell
@@ -231,6 +234,8 @@ export class Session {
     this.waters = new Waters(this);
     ground.userData.entity = this.waters.ground;
     this.pickables.push(ground);
+    // green against plague, pixel by pixel, over the ground (stain.js)
+    this.stain = new Stain(this);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const c = RAPIER.ColliderDesc.cuboid(15, 0.5, 15).setTranslation(0, -0.5, 0).setFriction(0.9);
     this.world.createCollider(c.setCollisionGroups(groups(G_WORLD | G_GROUND, 0xffff)), body);
@@ -4169,6 +4174,8 @@ export class Session {
     this.shrine.update(realDt, dt);
     this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
+    this.stain.update(realDt, dt);
+    this.hares.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);

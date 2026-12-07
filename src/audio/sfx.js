@@ -1449,3 +1449,35 @@ export function shimmer(strength = 1) {
   }
   noise(t, 0.8, { type: 'highpass', freq: 6000, gain: 0.05 * strength, attack: 0.2 });
 }
+
+/** A hunting horn: a long, low, brassy call, rising a little and falling away. */
+export function horn(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const dur = 1.4;
+  for (const [mult, gain] of [
+    [1, 0.14],
+    [2, 0.06],
+    [3, 0.03],
+  ]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(150 * mult, t);
+    o.frequency.linearRampToValueAtTime(172 * mult, t + 0.25);
+    o.frequency.linearRampToValueAtTime(165 * mult, t + dur * 0.8);
+    o.frequency.exponentialRampToValueAtTime(120 * mult, t + dur);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.linearRampToValueAtTime(1400, t + 0.3);
+    f.frequency.linearRampToValueAtTime(600, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain * strength, t + 0.12);
+    g.gain.setValueAtTime(gain * strength, t + dur * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+}

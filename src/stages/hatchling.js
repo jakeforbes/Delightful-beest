@@ -96,6 +96,8 @@ export const hatchling = {
       ...s.boneAge.meters(),
       ...s.waters.meters(),
       ...s.adult.meters(),
+      ...s.stain.meters(),
+      ...s.hares.meters(),
       ...s.torches.meters(),
       ...s.hounds.meters(),
       ...s.frogs.meters(),

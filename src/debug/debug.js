@@ -79,6 +79,11 @@ export class Debug {
           <button data-adult>adult</button>
         </div>
         <div class="dbg-row">
+          <button data-plague>plague</button>
+          <button data-green>green</button>
+          <button data-hare>hare</button>
+        </div>
+        <div class="dbg-row">
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
@@ -158,6 +163,17 @@ export class Debug {
       const way = root.querySelector('[data-adultway]').value;
       game.session?.debugAdult(way === 'its world' ? null : way);
     });
+    // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
+    const blot = (sign) => {
+      const s = game.session;
+      if (!s?.stain) return;
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.75 + Math.random() * 0.2;
+      s.stain.paint(Math.cos(a) * r, Math.sin(a) * r * 0.85, sign, 0.35, 1.2);
+    };
+    root.querySelector('[data-plague]').addEventListener('click', () => blot(-1));
+    root.querySelector('[data-green]').addEventListener('click', () => blot(1));
+    root.querySelector('[data-hare]').addEventListener('click', () => game.session && !game.session.hares.h && game.session.hares.arrive());
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants
     root.querySelector('[data-bless]').addEventListener('click', () => {

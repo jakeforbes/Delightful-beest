@@ -525,6 +525,45 @@ export const tuning = {
     wanderChance: 0.6, // chance its next walk is out over fresh ground, not to a garden
   },
 
+  stain: {
+    // The ground's stain: green against plague (5.6, pits and water)
+    size: 7.2, // m across: the grid laid over the ground
+    cells: 160, // pixels a side (about 4.5 cm each)
+    tickSec: 0.25, // game time between spreads (and repaints)
+    growPerSec: 0.006, // m a second (game time) each source's reach grows, to its most
+    density: 60, // pixels pushed a second, per m² of a source's reach
+    step: 0.34, // how far each push takes a pixel (−1 plague … 1 green)
+    pitReach: 1.1, // m: a pit into the abyss spreads plague this far, at most
+    pondReach: 0.45, // m: water (green if clear, plague if fetid)
+    fountainReach: 1.0, // m from the box's middle: the Fountain of Life's green
+    fountainPerStage: 0.15, // m more for each stage it's grown
+    gardenReach: 0.3, // m: a cherub's garden
+    sickensPerSec: 0.003, // vigour lost a second, the beest standing in plague
+    crossesPerSec: 0.01, // and crosser
+    healsPerSec: 0.01, // injury healed a second, standing in green
+    calmsPerSec: 0.01, // and calmer
+    fliesFromArea: 0.15, // m² of plague before it breeds flies
+    flyEverySec: 20, // game time between them
+    maxFlies: 10, // not while there are this many about
+  },
+
+  hare: {
+    // The hell-hare: the unicorn's opposite (5.6)
+    plagueToSummon: 0.5, // m² of plague before it comes
+    summonDelaySec: 4,
+    size: 1.3,
+    walkSpeed: 0.12, // m/s
+    sniffSec: 6, // game time it sniffs at each spot
+    trailRadius: 0.1, // m: plague spreads in its tracks this wide
+    trailAmount: 0.35, // how much
+    hornEverySec: 30, // game time between blowing its horn (and a skeleton clawing up out of the plague)
+    shyRadius: 0.4, // m: cherubs this near it flee
+    crossRadius: 0.6, // m: the beest this near it grows cross
+    crosses: 0.02, // per second (game time)
+    tapsToShoo: 5, // quick pokes (within tapWindowSec) that send it away for good
+    tapWindowSec: 4, // real time
+  },
+
   fountain: {
     gardenArea: 0.9, // m² of garden grown (cherubs' and the unicorn's), with a unicorn about,
     // and the floor of the box becomes the Fountain of Life

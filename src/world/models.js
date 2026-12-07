@@ -4318,3 +4318,128 @@ export function evolveBeestModel3(mesh, evo3, seed = 1) {
   }
   return notes;
 }
+
+/**
+ * The hell-hare, after the monstrous hare in the Hell panel of Bosch's Garden of Earthly Delights
+ * that goes about with a hunting horn and a sinner trussed to a pole: a great gaunt hare, grey-brown,
+ * long-eared, red-eyed, its haunches huge, a brass hunting horn slung at its chest on a cord, and
+ * over its back a pole with a pale naked soul bound to it by wrists and ankles, hanging. Facing +x,
+ * feet at y = 0, about 0.32 long. userData: body, head, jaw, ears, legs [{ hip, knee, front }],
+ * tail, horn, soul (to sway).
+ */
+export function makeHellHare(seed = 11) {
+  const r = rng(seed);
+  const fur = ps1Lambert({ color: new THREE.Color(0x6a5a4a).lerp(new THREE.Color(0x5a5048), r()) });
+  const pale = ps1Lambert({ color: 0x9a8a78 });
+  const dark = ps1Basic({ color: 0x100a08 });
+  const red = ps1Basic({ color: 0xc01810 });
+  const brass = ps1Phong({ color: 0xa8802a, specular: 0xffe090, shininess: 70 });
+  const wood = ps1Lambert({ color: 0x4a3420 });
+  const flesh = ps1Lambert({ color: 0xe8c8b0 });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.145;
+  g.add(body);
+  const blob = (parent, mat, x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  };
+  // a gaunt back, huge haunches, a narrow chest; the ribs show
+  blob(body, fur, 0, 0.01, 0, 0.09, 0.05, 0.045);
+  blob(body, fur, -0.07, 0.0, 0, 0.065, 0.065, 0.055); // haunches
+  blob(body, pale, 0.06, -0.01, 0, 0.04, 0.042, 0.034); // chest
+  for (let i = 0; i < 4; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.0025, 3, 8, Math.PI), fur);
+    rib.position.set(0.03 - i * 0.017, 0.0, 0);
+    rib.rotation.set(0, Math.PI / 2, Math.PI);
+    body.add(rib);
+  }
+  // the head, up on a short thick neck: a hare's, but too big, red-eyed, buck-toothed
+  const head = new THREE.Group();
+  head.position.set(0.1, 0.05, 0);
+  body.add(head);
+  blob(head, fur, 0, 0, 0, 0.04, 0.032, 0.03);
+  blob(head, pale, 0.035, -0.012, 0, 0.018, 0.016, 0.02); // muzzle
+  blob(head, dark, 0.052, -0.006, 0, 0.004, 0.004, 0.005); // nose
+  for (const sd of [-1, 1]) {
+    blob(head, red, 0.016, 0.01, sd * 0.024, 0.008, 0.008, 0.004);
+    blob(head, dark, 0.019, 0.01, sd * 0.027, 0.003, 0.004, 0.002);
+  }
+  const ears = [];
+  for (const sd of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(-0.01, 0.026, sd * 0.014);
+    ear.rotation.set(sd * 0.25, 0, 0.45);
+    head.add(ear);
+    blob(ear, fur, 0, 0.055, 0, 0.012, 0.055, 0.005);
+    blob(ear, ps1Lambert({ color: 0x9a6a6a }), 0, 0.055, sd * 0.002, 0.007, 0.045, 0.003);
+    ears.push(ear);
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0.03, -0.026, 0);
+  head.add(jaw);
+  blob(jaw, pale, 0.006, -0.003, 0, 0.014, 0.006, 0.012);
+  for (const sd of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, 0.005), ps1Basic({ color: 0xe8dcb8 }));
+    tooth.position.set(0.045, -0.026, sd * 0.003);
+    head.add(tooth);
+  }
+  // the hunting horn, brass, slung at its chest on a cord
+  const horn = new THREE.Group();
+  horn.position.set(0.075, -0.035, 0.03);
+  body.add(horn);
+  const hornTube = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 4, 10, Math.PI * 1.2), brass);
+  horn.add(hornTube);
+  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.02, 8, 1, true), brass);
+  bell.position.set(0.022, -0.006, 0);
+  bell.rotation.z = Math.PI;
+  horn.add(bell);
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.0015, 3, 10), wood);
+  cord.position.set(0.06, 0.01, 0);
+  cord.rotation.y = Math.PI / 2;
+  body.add(cord);
+  // the pole over its back, a pale soul bound to it, hanging
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.34, 5), wood);
+  pole.rotation.z = Math.PI / 2 + 0.25;
+  pole.position.set(-0.01, 0.07, 0.025);
+  body.add(pole);
+  const soul = new THREE.Group();
+  soul.position.set(-0.09, 0.05, 0.025);
+  body.add(soul);
+  blob(soul, flesh, 0, -0.03, 0, 0.012, 0.028, 0.01); // the body, hanging
+  blob(soul, flesh, 0, -0.065, 0, 0.009, 0.009, 0.009); // the head, lolling
+  for (const sd of [-1, 1]) {
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4), flesh);
+    limb.position.set(sd * 0.012, -0.002, 0);
+    limb.rotation.z = sd * 0.5;
+    soul.add(limb);
+  }
+  // legs: thin forelegs, the hind ones long and folded
+  const legs = [];
+  for (const [x, sd, front] of [[0.07, -1, true], [0.07, 1, true], [-0.075, -1, false], [-0.075, 1, false]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, front ? 0.11 : 0.15, sd * 0.032);
+    g.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(front ? 0.009 : 0.022, 0.007, front ? 0.05 : 0.06, 6), fur);
+    thigh.position.y = front ? -0.025 : -0.03;
+    if (!front) thigh.rotation.z = 0.6;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.set(front ? 0 : -0.03, front ? -0.05 : -0.055, 0);
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.005, front ? 0.05 : 0.08, 5), fur);
+    shin.position.y = front ? -0.025 : -0.04;
+    if (!front) shin.rotation.z = -0.9;
+    knee.add(shin);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(front ? 0.018 : 0.05, 0.008, 0.012), pale);
+    foot.position.set(front ? 0.006 : 0.02, front ? -0.054 : -0.07, 0);
+    knee.add(foot);
+    legs.push({ hip, knee, front });
+  }
+  const tail = blob(body, pale, -0.135, 0.02, 0, 0.018, 0.016, 0.016);
+  g.userData = { body, head, jaw, ears, legs, tail, horn, soul };
+  return g;
+}
