@@ -439,7 +439,7 @@ export function chew(kind = 'straw') {
   } else if (kind === 'skull' || kind === 'bone') {
     noise(t, 0.05, { type: 'highpass', freq: 1600, gain: 0.3 });
     noise(t + 0.03, 0.04, { freq: 900, q: 2, gain: 0.25 });
-  } else if (kind === 'straw' || kind === 'wheat') {
+  } else if (kind === 'straw' || kind === 'wheat' || kind === 'bread') {
     noise(t, 0.07, { type: 'highpass', freq: 3000, gain: 0.14, attack: 0.01 });
   } else {
     squelch(kind === 'poop' ? 0.35 : 0.25);

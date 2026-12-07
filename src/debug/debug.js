@@ -65,6 +65,7 @@ export class Debug {
           <button data-ripen>ripen</button>
           <button data-reaper>reaper</button>
           <button data-cow>cow</button>
+          <button data-mill>windmill</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -124,6 +125,7 @@ export class Debug {
       const b = game.session?.boneAge;
       if (b && !b.cow) b.summonCow();
     });
+    root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants
     root.querySelector('[data-bless]').addEventListener('click', () => {
       const f = game.session?.fountain;

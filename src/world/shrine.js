@@ -342,8 +342,11 @@ export class Shrine {
     const walk = tuning.skeleton.walkSpeed;
     const work = walk * cfg.workSpeed;
     const home = this.altar.pos;
-    if (this.sewage && sk.kind !== 'banner') {
-      if (sk.carrying) {
+    // a skull to bring in (to the altar, or the windmill's pile), or one lying about to fetch
+    const skullWork = this.skullDrive(sk, dt);
+    if (skullWork) return skullWork;
+    if (this.sewage && sk.kind !== 'banner' && !sk.guard) {
+      if (sk.carrying?.kind === 'poop') {
         const d = this.walk(sk, home, work, dt, this.reach(cfg.deliverReach));
         if (d > this.reach(cfg.deliverReach)) return { speed: work, mood: 'carry' };
         this.deliver(sk);
@@ -412,10 +415,7 @@ export class Shrine {
     const quality = poop.quality;
     s.removeLoose(poop);
     const mesh = poop.mesh;
-    sk.parts.body.add(mesh);
-    mesh.position.set(0.085, 0.1, 0);
-    mesh.rotation.set(0, 0, 0);
-    sk.carrying = { mesh, quality };
+    this.carry(sk, mesh, 'poop', { quality });
     sk.job = null;
     sfx.squelch(0.3);
     if (Math.random() < 0.5) sfx.chatter();
@@ -429,12 +429,99 @@ export class Shrine {
     this.takePoop(mesh, from);
   }
 
-  /** Knocked about while carrying one: it drops it where it stands. */
+  /** Knocked about while carrying something: it drops it where it stands. */
   dropCarried(sk) {
-    if (!sk.carrying) return;
-    sk.carrying.mesh.removeFromParent();
-    this.s.spawnPoop(sk.pos.clone(), sk.carrying.quality);
+    const c = sk.carrying;
+    if (!c) return;
+    c.mesh.removeFromParent();
     sk.carrying = null;
+    if (c.kind === 'skull') this.dropSkull(sk.pos.clone().setY(0));
+    else if (c.kind === 'sheaf') this.s.boneAge?.spawnSheaf(sk.pos.clone().setY(0), false);
+    else this.s.spawnPoop(sk.pos.clone(), c.quality);
+  }
+
+  /** Something held out in front, at arm's length, as it walks. */
+  carry(sk, mesh, kind, extra = {}) {
+    sk.parts.body.add(mesh);
+    mesh.position.set(0.085, 0.1, 0);
+    mesh.rotation.set(0, kind === 'skull' ? -Math.PI / 2 : 0, 0);
+    sk.carrying = { mesh, kind, ...extra };
+  }
+
+  /** It comes in out of the dark with a skull it's dug up, for the altar. */
+  bear(sk) {
+    this.carry(sk, makeLooseSkull(), 'skull');
+    sk.name = 'skeleton with a skull';
+  }
+
+  /** Where a skull goes: the windmill's pile, while one's being raised, otherwise the altar. */
+  skullHome() {
+    return this.s.boneAge?.pile?.pos ?? this.altar.pos;
+  }
+
+  /**
+   * Skulls: one it's carrying, it takes home (and tosses on); otherwise, now and then, it fetches
+   * one lying loose in the light that nobody else is after (not one in a stack, or by its home).
+   */
+  skullDrive(sk, dt) {
+    if (sk.kind === 'banner' || sk.guard) return null;
+    const cfg = tuning.shrine;
+    const walk = tuning.skeleton.walkSpeed * cfg.workSpeed;
+    if (sk.carrying?.kind === 'skull') {
+      const home = this.skullHome();
+      const d = this.walk(sk, home.clone().setY(0), walk, dt, cfg.skullDropReach);
+      if (d > cfg.skullDropReach) return { speed: walk, mood: 'carry' };
+      // tossed onto the heap: it rolls in
+      const { mesh } = sk.carrying;
+      mesh.removeFromParent();
+      sk.carrying = null;
+      sk.name = 'skeleton';
+      const at = sk.pos.clone().lerp(home, 0.6).setY(0);
+      this.dropSkull(at);
+      if (Math.random() < 0.5) sfx.chatter();
+      return { speed: 0, mood: 'worship' };
+    }
+    if (sk.carrying) return null;
+    let job = sk.skullJob;
+    if (!job || job.gone || job.held || job.stack || job.claimedBy !== sk) {
+      if (job?.claimedBy === sk) job.claimedBy = null;
+      job = sk.skullJob = this.findSkull(sk);
+      if (job) job.claimedBy = sk;
+    }
+    if (!job) return null;
+    const p = job.body.translation();
+    const d = this.walk(sk, new THREE.Vector3(p.x, 0, p.z), walk, dt, cfg.pickReach);
+    if (d > cfg.pickReach) return { speed: walk, mood: 'creep' };
+    // scooped up
+    this.s.removeLoose(job);
+    this.skulls = this.skulls.filter((x) => x !== job);
+    sk.skullJob = null;
+    this.carry(sk, makeLooseSkull(), 'skull');
+    sfx.clatter(0.4);
+    return { speed: 0, mood: 'pause' };
+  }
+
+  /** A loose skull, still, in the light, not already at its home and not claimed by another. */
+  findSkull(sk) {
+    const list = this.s.horde?.list ?? [];
+    const home = this.skullHome();
+    const reach = this.s.boneAge?.pile ? tuning.bone.pileReach : this.reach(tuning.shrine.skullReach);
+    let best = null;
+    let bestD = Infinity;
+    for (const sku of this.skulls) {
+      if (sku.gone || sku.held || sku.stack) continue;
+      const c = sku.claimedBy;
+      if (c && c !== sk && list.includes(c) && c.skullJob === sku) continue;
+      const p = sku.body.translation();
+      if (Math.hypot(p.x, p.z) > this.s.lightRadius) continue;
+      if (Math.hypot(p.x - home.x, p.z - home.z) < reach * 1.2) continue; // (it'll roll in by itself)
+      const d = Math.hypot(p.x - sk.pos.x, p.z - sk.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = sku;
+      }
+    }
+    return best;
   }
 
   // ------------------------------------------------------------- the banner
@@ -534,6 +621,8 @@ export class Shrine {
         if (sk.gone || sk.held) continue;
         const q = sk.body.translation();
         const v = sk.stack ? 0 : Math.hypot(...Object.values(sk.body.linvel()));
+        const pile = s.boneAge?.pile; // (not one lying at the windmill's heap)
+        if (pile && Math.hypot(q.x - pile.pos.x, q.z - pile.pos.z) < tuning.bone.pileReach * 1.5) continue;
         if (v < 0.3 && Math.hypot(q.x - altar.pos.x, q.z - altar.pos.z) < this.reach(cfg.skullReach)) {
           if (sk.stack) this.unstack(sk.stack);
           this.joinAltar(sk);

@@ -144,6 +144,8 @@ export class SkeletonHorde {
       // in the age of bone, some come armed, as guards for the beest; otherwise one in three carries a torch
       if (this.s.boneAge?.active && Math.random() < tuning.bone.guardChance) this.s.boneAge.arm(sk);
       else if (Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
+      // once there's an altar, some bring a skull they've dug up out in the dark
+      else if (this.s.shrine?.altar && Math.random() < tuning.shrine.skullBearChance) this.s.shrine.bear(sk);
     }
     if (mode === 'rise') {
       sfx.darkStir(0.5);

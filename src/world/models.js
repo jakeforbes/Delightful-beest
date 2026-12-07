@@ -3986,3 +3986,99 @@ export function makeSplinter(seed = 1) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.02 + r() * 0.05, 0.008, 0.012 + r() * 0.02), m.wood);
   return mesh;
 }
+
+/**
+ * The skeletons' windmill: a squat round tower of grey fieldstone, twelve skulls mortared into its
+ * wall in a ring, grinning out; a cap of black, weathered boards; four lattice sails of rotten
+ * cloth on a wooden cross; a low dark door at its foot. Feet at y = 0, about 0.42 tall.
+ * userData: sails (spin about x), door (where loaves come out, local), rise (for the rising).
+ */
+export function makeWindmill(seed = 5) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const stone = ps1Lambert({ color: 0x7a746a });
+  const dark = ps1Lambert({ color: 0x5a554c });
+  const wood = ps1Lambert({ color: 0x3a2a1c });
+  const cloth = ps1Lambert({ color: 0xc8b89a, side: THREE.DoubleSide });
+  const black = ps1Basic({ color: 0x080605 });
+  // the tower, a little tapered, in courses of stone
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.3, 10), stone);
+  tower.position.y = 0.15;
+  g.add(tower);
+  for (let i = 0; i < 4; i++) {
+    const course = new THREE.Mesh(new THREE.CylinderGeometry(0.1 - i * 0.0075 + 0.003, 0.1 - i * 0.0075 + 0.003, 0.012, 10), dark);
+    course.position.y = 0.03 + i * 0.075;
+    g.add(course);
+  }
+  // twelve skulls set in the wall, in a ring two thirds of the way up, grinning out
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + (r() - 0.5) * 0.1;
+    const y = 0.12 + (i % 2) * 0.05;
+    const rad = 0.1 - (y / 0.3) * 0.025 + 0.004;
+    const sk = makeLooseSkull();
+    sk.scale.setScalar(0.75);
+    sk.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    sk.rotation.set(0, -a, (r() - 0.5) * 0.2);
+    g.add(sk);
+  }
+  // the door
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.06), black);
+  door.position.set(0, 0.03, 0.0985);
+  g.add(door);
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8, 0, Math.PI), black);
+  arch.position.set(0, 0.06, 0.0985);
+  g.add(arch);
+  // the cap: a cone of black boards
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.1, 10), wood);
+  cap.position.y = 0.35;
+  g.add(cap);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), wood);
+  finial.position.y = 0.405;
+  g.add(finial);
+  // the sails, on a stub of axle out of the cap's front
+  const sails = new THREE.Group();
+  sails.position.set(0, 0.33, 0.1);
+  g.add(sails);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6), wood);
+  hub.rotation.x = Math.PI / 2;
+  sails.add(hub);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (i / 4) * Math.PI * 2 + 0.3;
+    sails.add(arm);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.24, 0.006), wood);
+    stock.position.y = 0.12;
+    arm.add(stock);
+    // a lattice, and rags of sailcloth over part of it (torn, some more than others)
+    for (let j = 0; j < 5; j++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.003, 0.003), wood);
+      bar.position.set(0.025, 0.06 + j * 0.04, 0);
+      arm.add(bar);
+    }
+    const torn = 0.5 + r() * 0.5;
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.17 * torn), cloth);
+    sail.position.set(0.026, 0.06 + 0.085 * torn, 0.003);
+    arm.add(sail);
+  }
+  g.userData = { sails, door: new THREE.Vector3(0, 0.02, 0.13) };
+  return g;
+}
+
+/** A round loaf of coarse dark bread, scored across the top. */
+export function makeLoaf(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const crust = ps1Lambert({ color: 0x8a5a2a });
+  const loaf = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), crust);
+  loaf.scale.set(1.1 + r() * 0.15, 0.62, 1);
+  loaf.position.y = 0.012;
+  g.add(loaf);
+  const score = ps1Lambert({ color: 0xd8b880 });
+  for (let i = 0; i < 3; i++) {
+    const cut = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.003, 0.03), score);
+    cut.position.set(-0.012 + i * 0.012, 0.031, 0);
+    cut.rotation.y = 0.3;
+    g.add(cut);
+  }
+  return g;
+}

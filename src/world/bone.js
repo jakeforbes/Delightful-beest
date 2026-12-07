@@ -7,14 +7,16 @@
 // drive it off or bring it down. Sheaves can be eaten by the beest, or burnt. Enough sheaves cut
 // and an emaciated cow wanders in to graze the wheat; a hungry beest can drink its thin milk.
 // And some skeletons now come armed, in helmets with swords: guards, who patrol round the beest
-// and cut down cherubs.
+// and cut down cherubs. The field grows as it's harvested; and the skeletons heap up skulls by it
+// till there are twelve, and a windmill grinds up out of the earth: they carry sheaves to it, and
+// it grinds them into loaves of coarse bread.
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeWheatPlot, makeSheaf, makeReaper, makeCow, armGuard, BOX } from './models.js';
-import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
+import { makeWheatPlot, makeSheaf, makeReaper, makeCow, armGuard, makeLooseSkull, makeWindmill, makeLoaf, BOX } from './models.js';
+import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 
 const GREEN = new THREE.Color(0x6a9a3a);
 const GREEN_EAR = new THREE.Color(0x8aaa4a);
@@ -44,8 +46,9 @@ export class BoneAge {
   // ------------------------------------------------------------- the field
 
   /**
-   * Lay out the field: a grid of plots beside the altar: to one side of it or out beyond it,
-   * wherever there's room in the light, off the box's floor and clear of the altar.
+   * Lay out the field: two rows of plots beside the altar: to one side of it or out beyond it,
+   * wherever there's room in the light, off the box's floor and clear of the altar. It's laid
+   * out in columns from its middle, so it can grow at either end (growField).
    */
   layField() {
     const s = this.s;
@@ -54,32 +57,67 @@ export class BoneAge {
     const out = a.lengthSq() < 0.01 ? new THREE.Vector3(0, 0, 1) : a.clone().normalize();
     const across = new THREE.Vector3(-out.z, 0, out.x);
     const cols = Math.ceil(cfg.plots / 2);
-    const lay = (centre) =>
-      Array.from({ length: cfg.plots }, (_, i) =>
-        centre
-          .clone()
-          .addScaledVector(across, ((i % cols) - (cols - 1) / 2) * cfg.plotSpacing)
-          .addScaledVector(out, (Math.floor(i / cols) - 0.5) * cfg.plotSpacing),
-      );
-    const iw = BOX.w / 2;
-    const id = BOX.d / 2;
-    const lim = s.lightRadius - 0.12;
-    // how badly a layout sits: plots in the dark, on the box's floor, or under the altar
-    const badness = (ps) =>
-      ps.reduce((n, p) => n + (p.length() > lim ? 1 : 0) + (Math.abs(p.x) < iw + 0.04 && Math.abs(p.z) < id + 0.04 ? 1 : 0) + (p.distanceTo(a) < 0.12 ? 2 : 0), 0);
+    const offs = Array.from({ length: cols }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2)); // 0, 1, -1, 2, -2…
     const w = (cols * cfg.plotSpacing) / 2 + 0.14;
     let best = null;
-    for (const c of [
+    for (const centre of [
       a.clone().addScaledVector(across, w),
       a.clone().addScaledVector(across, -w),
       a.clone().addScaledVector(out, cfg.fieldOut),
       a.clone().addScaledVector(out, -cfg.fieldOut),
     ]) {
-      const ps = lay(c);
-      const bad = badness(ps);
-      if (!best || bad < best.bad) best = { ps, bad };
+      const frame = { centre, across, out };
+      const bad = offs.reduce((n, c) => n + this.badPlot(this.plotAt(frame, c, 0)) + this.badPlot(this.plotAt(frame, c, 1)), 0);
+      if (!best || bad < best.bad) best = { frame, bad };
     }
-    this.plots = best.ps.map((pos, i) => ({ id: i, pos, state: 'bare', t: 0, mesh: null, by: null }));
+    this.frame = best.frame;
+    this.cols = offs;
+    this.plots = [];
+    for (const c of offs) for (const row of [0, 1]) this.addPlot(c, row);
+    this.growAt = cfg.growEverySheaves;
+  }
+
+  /** Where a plot goes: column c out from the field's middle, row 0 or 1. */
+  plotAt(frame, c, row) {
+    const sp = tuning.bone.plotSpacing;
+    return frame.centre.clone().addScaledVector(frame.across, c * sp).addScaledVector(frame.out, (row - 0.5) * sp);
+  }
+
+  /** How badly a plot would sit there: in the dark, on the box's floor, by the altar or the mill. */
+  badPlot(p) {
+    const s = this.s;
+    let n = 0;
+    if (p.length() > s.lightRadius - 0.12) n++;
+    if (Math.abs(p.x) < BOX.w / 2 + 0.04 && Math.abs(p.z) < BOX.d / 2 + 0.04) n++;
+    if (s.shrine.altar && p.distanceTo(s.shrine.altar.pos.clone().setY(0)) < 0.14) n += 2;
+    const site = this.mill?.pos ?? this.pile?.pos;
+    if (site && p.distanceTo(site.clone().setY(0)) < 0.2) n += 2;
+    return n;
+  }
+
+  addPlot(c, row) {
+    const pos = this.plotAt(this.frame, c, row);
+    this.plots.push({ id: this.plots.length, col: c, pos, state: 'bare', t: 0, mesh: null, by: null });
+  }
+
+  /**
+   * The field grows: with every so many sheaves cut, a new column of plots is broken at one end
+   * of it (whichever has room in the light), up to bone.maxPlots.
+   */
+  growField() {
+    const cfg = tuning.bone;
+    if (this.plots.length + 2 > cfg.maxPlots) return;
+    const hi = Math.max(...this.cols) + 1;
+    const lo = Math.min(...this.cols) - 1;
+    const fits = (c) => !this.badPlot(this.plotAt(this.frame, c, 0)) && !this.badPlot(this.plotAt(this.frame, c, 1));
+    const ends = [hi, lo].filter(fits);
+    if (!ends.length) return;
+    const c = ends.length > 1 && Math.random() < 0.5 ? ends[1] : ends[0];
+    this.cols.push(c);
+    this.addPlot(c, 0);
+    this.addPlot(c, 1);
+    for (const p of this.plots.slice(-2)) this.s.dustPuff(p.pos.clone().setY(this.s.groundHeight(p.pos.x, p.pos.z) + 0.01), false, 3);
+    sfx.rustle(0.5);
   }
 
   /** A plot comes to be tilled: its earth turned, its seed sown. */
@@ -130,6 +168,9 @@ export class BoneAge {
     if (!this.plots) this.layField();
     const cfg = tuning.bone;
     const walk = tuning.skeleton.walkSpeed * 1.3;
+    const milling = this.millDrive(sk, dt);
+    if (milling) return milling;
+    if (sk.carrying) return null;
     let plot = sk.plot;
     if (!plot || plot.state !== 'bare' || plot.by !== sk) {
       if (plot?.by === sk) plot.by = null;
@@ -168,6 +209,311 @@ export class BoneAge {
       if (Math.random() < 0.4) sfx.chatter();
     }
     return { speed: 0, mood: 'till' };
+  }
+
+  /** With the windmill up: carry sheaves lying about to it, to be ground. */
+  millDrive(sk, dt) {
+    const mill = this.mill;
+    const cfg = tuning.bone;
+    const walk = tuning.skeleton.walkSpeed * tuning.shrine.workSpeed;
+    if (sk.carrying?.kind === 'sheaf') {
+      if (!mill || mill.rise < 1) return null; // (dropped, by dropCarried, if it's knocked about)
+      const door = this.millDoor();
+      const to = door.clone().sub(sk.pos).setY(0);
+      const d = to.length();
+      if (d > cfg.millReach * 0.7) {
+        sk.heading = Math.atan2(-to.z, to.x);
+        sk.pos.addScaledVector(to.normalize(), Math.min(d, walk * dt));
+        return { speed: walk, mood: 'carry' };
+      }
+      const from = sk.carrying.mesh.getWorldPosition(new THREE.Vector3());
+      sk.carrying.mesh.removeFromParent();
+      sk.carrying = null;
+      this.feedMill(from);
+      return { speed: 0, mood: 'worship' };
+    }
+    if (!mill || mill.rise < 1 || sk.carrying) return null;
+    let job = sk.sheafJob;
+    if (!job || job.gone || job.held || job.burning || job.claimedBy !== sk) {
+      if (job?.claimedBy === sk) job.claimedBy = null;
+      const list = this.s.horde?.list ?? [];
+      job = null;
+      let best = Infinity;
+      for (const sh of this.sheaves) {
+        if (sh.gone || sh.held || sh.burning) continue;
+        const c = sh.claimedBy;
+        if (c && c !== sk && list.includes(c) && c.sheafJob === sh) continue;
+        const q = sh.body.translation();
+        if (Math.hypot(q.x, q.z) > this.s.lightRadius) continue;
+        const d = Math.hypot(q.x - sk.pos.x, q.z - sk.pos.z);
+        if (d < best) {
+          best = d;
+          job = sh;
+        }
+      }
+      sk.sheafJob = job;
+      if (job) job.claimedBy = sk;
+    }
+    if (!job) return null;
+    const q = job.body.translation();
+    const to = new THREE.Vector3(q.x, 0, q.z).sub(sk.pos).setY(0);
+    const d = to.length();
+    if (d > tuning.shrine.pickReach) {
+      sk.heading = Math.atan2(-to.z, to.x);
+      sk.pos.addScaledVector(to.normalize(), Math.min(d, walk * dt));
+      return { speed: walk, mood: 'creep' };
+    }
+    this.s.removeLoose(job);
+    sk.sheafJob = null;
+    const mesh = makeSheaf(Math.floor(Math.random() * 1e6));
+    this.s.shrine.carry(sk, mesh, 'sheaf');
+    mesh.rotation.y = Math.PI / 2;
+    sfx.rustle(0.5);
+    return { speed: 0, mood: 'pause' };
+  }
+
+  // ------------------------------------------------------------- the skull pile, and the windmill
+
+  /**
+   * Where the windmill's to go: somewhere in the light, off the box's floor, clear of the field and
+   * away from the altar, as near one end of the field as it can be.
+   */
+  millSite() {
+    const s = this.s;
+    const cfg = tuning.bone;
+    const f = this.frame;
+    const sp = cfg.plotSpacing;
+    const a = s.shrine.altar.pos.clone().setY(0);
+    const ends = [f.centre.clone().addScaledVector(f.across, (Math.max(...this.cols) + 1.5) * sp), f.centre.clone().addScaledVector(f.across, (Math.min(...this.cols) - 1.5) * sp)];
+    const lim = s.lightRadius - 0.12;
+    let best = null;
+    for (let i = 0; i < 48; i++) {
+      const ang = (i / 48) * Math.PI * 2;
+      for (let r = 0.4; r <= lim; r += 0.04) {
+        const p = new THREE.Vector3(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+        if (Math.abs(p.x) < BOX.w / 2 + 0.1 && Math.abs(p.z) < BOX.d / 2 + 0.1) continue;
+        let bad = 0;
+        const fromAltar = p.distanceTo(a);
+        if (fromAltar < cfg.millFromAltar) bad += 1 + (cfg.millFromAltar - fromAltar) * 10;
+        for (const q of this.plots) if (q.pos.distanceTo(p) < 0.15) bad += 3;
+        const score = bad * 10 + Math.min(...ends.map((e) => e.distanceTo(p)));
+        if (!best || score < best.score) best = { p, score };
+      }
+    }
+    return best?.p ?? ends[0];
+  }
+
+  /** The farm's begun: the skeletons start a new heap of skulls by the field, for a windmill. */
+  startPile() {
+    const s = this.s;
+    const pos = this.millSite();
+    pos.y = s.groundHeight(pos.x, pos.z);
+    const mesh = new THREE.Group();
+    mesh.position.copy(pos);
+    // a ring of flat stones marks the place
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.022), new THREE.MeshLambertMaterial({ color: 0x6a645a }));
+      st.position.set(Math.cos(a) * 0.08, 0.004, Math.sin(a) * 0.07);
+      st.rotation.y = -a;
+      mesh.add(st);
+    }
+    s.scene.add(mesh);
+    this.pile = { pos, mesh, skulls: 0 };
+    s.dustPuff(pos.clone().add(new THREE.Vector3(0, 0.02, 0)), false, 6);
+  }
+
+  /** A skull rolls into the heap: set in a little pyramid, grinning out. */
+  addToPile(skull) {
+    const s = this.s;
+    const pile = this.pile;
+    const p = skull.body.translation();
+    s.removeLoose(skull);
+    s.shrine.skulls = s.shrine.skulls.filter((x) => x !== skull);
+    const i = pile.skulls++;
+    // six round the bottom, four on them, two on top
+    const layer = i < 6 ? 0 : i < 10 ? 1 : 2;
+    const k = layer === 0 ? i : layer === 1 ? i - 6 : i - 10;
+    const n = [6, 4, 2][layer];
+    const a = (k / n) * Math.PI * 2 + layer * 0.5;
+    const rad = [0.045, 0.028, 0.012][layer];
+    const m = makeLooseSkull();
+    m.position.set(Math.cos(a) * rad, 0.022 + layer * 0.034, Math.sin(a) * rad);
+    m.rotation.set(0, -a, (Math.random() - 0.5) * 0.3);
+    const from = new THREE.Vector3(p.x, p.y, p.z).sub(pile.pos);
+    const to = m.position.clone();
+    m.position.copy(from);
+    pile.mesh.add(m);
+    let t = 0;
+    s.animations.push((dt) => {
+      t = Math.min(1, t + dt / 0.4);
+      m.position.lerpVectors(from, to, t);
+      m.position.y += Math.sin(Math.PI * t) * 0.04;
+      return t < 1;
+    });
+    sfx.clatter(0.5);
+    if (pile.skulls >= tuning.bone.pileSkulls) s.afterDelay(0.8, () => this.raiseMill());
+  }
+
+  /** Twelve skulls: the heap sinks, and the windmill grinds up out of the earth in its place. */
+  raiseMill() {
+    const s = this.s;
+    const pile = this.pile;
+    if (!pile || this.mill) return;
+    const cfg = tuning.bone;
+    const mesh = makeWindmill(Math.floor(Math.random() * 1000));
+    mesh.scale.setScalar(cfg.millSize);
+    mesh.position.copy(pile.pos).add(new THREE.Vector3(0, -0.45 * cfg.millSize, 0));
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pile.pos.x, pile.pos.y, pile.pos.z));
+    s.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(0.15 * cfg.millSize, 0.09 * cfg.millSize).setTranslation(0, 0.15 * cfg.millSize, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
+      body,
+    );
+    const entity = { name: 'the windmill', onTap: () => sfx.creak?.(0.5) };
+    mesh.traverse((o) => (o.userData.entity = entity));
+    s.pickables.push(mesh);
+    this.mill = { pos: pile.pos.clone(), mesh, rise: 0, queue: 0, grind: 0, loaves: 0, spin: 0 };
+    // the heap goes down into the earth as it comes up
+    const heap = pile.mesh;
+    let t = 0;
+    s.animations.push((dt) => {
+      t = Math.min(1, t + dt / 1.2);
+      heap.position.y = pile.pos.y - 0.12 * t;
+      if (t < 1) return true;
+      heap.removeFromParent();
+      return false;
+    });
+    this.pile = null;
+    sfx.grind(1.2);
+    sfx.darkStir(0.7);
+    s.afterDelay(1, () => sfx.chatter());
+  }
+
+  /** Its door, in the world: where sheaves go in and loaves come out. */
+  millDoor() {
+    return this.mill.mesh.localToWorld(this.mill.mesh.userData.door.clone());
+  }
+
+  /** A sheaf goes in at the door, to be ground. */
+  feedMill(from) {
+    const s = this.s;
+    const mill = this.mill;
+    const m = makeSheaf(Math.floor(Math.random() * 1e6));
+    s.scene.add(m);
+    m.position.copy(from);
+    const to = this.millDoor();
+    let t = 0;
+    s.animations.push((dt) => {
+      t = Math.min(1, t + dt / 0.5);
+      m.position.lerpVectors(from, to, t);
+      m.scale.setScalar(Math.max(0.05, 1 - t * 0.9));
+      if (t < 1) return true;
+      m.removeFromParent();
+      return false;
+    });
+    mill.queue++;
+    sfx.rustle(0.5);
+  }
+
+  /** Out of the door, a loaf of coarse dark bread, in a puff of flour. */
+  spawnLoaf() {
+    const s = this.s;
+    const at = this.millDoor();
+    const mesh = makeLoaf(Math.floor(Math.random() * 1e6));
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(at.x, at.y + 0.03, at.z)
+        .setLinearDamping(1.5)
+        .setAngularDamping(2),
+    );
+    s.world.createCollider(RAPIER.ColliderDesc.ball(0.025).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
+    const mass = body.mass();
+    const outward = at.clone().sub(this.mill.pos).setY(0).normalize();
+    body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    mesh.add(target);
+    const loaf = {
+      name: 'loaf of bread',
+      kind: 'loaf',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'bread', amount: 1 },
+      onTap: () => sfx.thud?.(0.2),
+      onRollMove: (e) => s.nudge(loaf, e, 0.9, 1.2),
+    };
+    s.holdable(loaf, 0.12);
+    mesh.traverse((o) => (o.userData.entity = loaf));
+    s.pickables.push(mesh);
+    s.synced.push({ body, object: mesh });
+    s.nudgeables.add(loaf);
+    s.foods.add(loaf);
+    this.mill.loaves++;
+    for (let i = 0; i < 8; i++) {
+      s.smoke.spawn({
+        pos: at.clone().add(new THREE.Vector3(0, 0.02, 0)),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.06 + Math.random() * 0.08, (Math.random() - 0.5) * 0.15),
+        life: 1,
+        size: 0.015,
+        grow: 1.5,
+        colors: [new THREE.Color(0xf4efe4), new THREE.Color(0xc8c0b0)],
+        opacity: 0.6,
+      });
+    }
+    sfx.thud?.(0.3);
+  }
+
+  updatePile() {
+    const s = this.s;
+    const pile = this.pile;
+    if (!pile) return;
+    for (const sk of [...(s.shrine.skulls ?? [])]) {
+      if (sk.gone || sk.held || sk.stack) continue;
+      const q = sk.body.translation();
+      if (Math.hypot(q.x - pile.pos.x, q.z - pile.pos.z) > tuning.bone.pileReach) continue;
+      if (Math.hypot(...Object.values(sk.body.linvel())) > 0.3) continue;
+      this.addToPile(sk);
+      if (this.mill) break;
+    }
+  }
+
+  updateMill(dt, gameDt) {
+    const s = this.s;
+    const cfg = tuning.bone;
+    const mill = this.mill;
+    const ud = mill.mesh.userData;
+    if (mill.rise < 1) {
+      mill.rise = Math.min(1, mill.rise + dt / cfg.millRiseSec);
+      const k = 1 - Math.pow(1 - mill.rise, 3);
+      mill.mesh.position.set(mill.pos.x + (mill.rise < 1 ? (Math.random() - 0.5) * 0.006 : 0), mill.pos.y - 0.45 * cfg.millSize * (1 - k), mill.pos.z);
+      if (Math.random() < dt * 14 && mill.rise < 1) s.dustPuff(mill.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.02, (Math.random() - 0.5) * 0.2)), false, 1);
+      return;
+    }
+    // sheaves lying (or dropped) by its door go in
+    for (const sh of this.sheaves) {
+      if (sh.gone || sh.held || sh.burning) continue;
+      const q = sh.body.translation();
+      if (Math.hypot(q.x - mill.pos.x, q.z - mill.pos.z) > cfg.millReach) continue;
+      const from = new THREE.Vector3(q.x, q.y, q.z);
+      s.removeLoose(sh);
+      this.feedMill(from);
+    }
+    // grinding: the sails turn hard, the stones rumble, and a loaf comes out
+    const grinding = mill.queue > 0;
+    if (grinding) {
+      mill.grind += gameDt;
+      if (Math.random() < dt * 0.8) sfx.grind(0.15);
+      if (mill.grind >= cfg.grindSec) {
+        mill.grind = 0;
+        mill.queue--;
+        this.spawnLoaf();
+      }
+    }
+    const goal = grinding ? cfg.grindSailSpeed : cfg.sailSpeed;
+    mill.spin += (goal - mill.spin) * Math.min(1, dt * 1.5);
+    ud.sails.rotation.z -= mill.spin * dt;
   }
 
   /**
@@ -242,7 +588,7 @@ export class BoneAge {
 
   // ------------------------------------------------------------- sheaves
 
-  spawnSheaf(at) {
+  spawnSheaf(at, counts = true) {
     const s = this.s;
     const mesh = makeSheaf(Math.floor(Math.random() * 1e6));
     s.scene.add(mesh);
@@ -278,7 +624,13 @@ export class BoneAge {
     s.nudgeables.add(sheaf);
     s.foods.add(sheaf);
     this.sheaves.push(sheaf);
-    this.cut++;
+    if (counts) {
+      this.cut++;
+      if (this.plots && this.cut >= this.growAt) {
+        this.growAt += tuning.bone.growEverySheaves;
+        this.growField();
+      }
+    }
     sfx.rustle(0.6);
     return sheaf;
   }
@@ -661,6 +1013,17 @@ export class BoneAge {
     p.tail.rotation.x = Math.sin(cow.t * 1.8) * 0.3;
   }
 
+  /** Debug: the skull pile filled, and the windmill raised. */
+  debugMill() {
+    if (!this.active) return;
+    if (!this.plots) this.layField();
+    if (!this.pile && !this.mill) this.startPile();
+    if (this.pile) {
+      this.pile.skulls = tuning.bone.pileSkulls - 1;
+      this.raiseMill();
+    }
+  }
+
   /** Debug: every plot sown and ripe. */
   debugRipen() {
     if (!this.active) return;
@@ -703,6 +1066,10 @@ export class BoneAge {
     }
     if (this.cow) this.updateCow(dt, gameDt);
     else if (this.active && this.cut >= cfg.cowAt) this.summonCow();
+    // the farm's begun: a heap of skulls for a windmill, and the windmill
+    if (this.active && this.plots && !this.pile && !this.mill) this.startPile();
+    this.updatePile();
+    if (this.mill) this.updateMill(dt, gameDt);
   }
 
   meters() {
@@ -715,6 +1082,9 @@ export class BoneAge {
     if (this.reaper) out.reaper = `${this.reaper.state}, hp ${this.reaper.hp}`;
     out.sheaves = `${this.cut} cut${this.cow ? '' : ` (cow at ${tuning.bone.cowAt})`}`;
     if (this.cow) out.cow = `${this.cow.state}, fed ${this.cow.fed}`;
+    if (this.plots) out.field = `${this.plots.length} plots: ` + out.field;
+    if (this.pile) out['skull pile'] = `${this.pile.skulls} of ${tuning.bone.pileSkulls} (for a windmill)`;
+    if (this.mill) out.windmill = `${this.mill.rise < 1 ? 'rising' : this.mill.queue ? `grinding (${this.mill.queue} sheaves in)` : 'idle'}, ${this.mill.loaves} loaves`;
     const guards = (s) => (s.horde?.list ?? []).filter((k) => k.guard).length;
     out.guards = guards(this.s);
     return out;

@@ -812,7 +812,24 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
       cherub that comes within `bone.guardRange` of it: the first stroke (`bone.swingSec`)
       startles it, the second cuts it down (no hound for it). They can be tapped, flung and
       smashed like any skeleton.
-    - The mill, and bread, come in a later age.
+    - **The field grows:** with every `bone.growEverySheaves` sheaves cut, the skeletons break a
+      new column of two plots at one end of the field (whichever end has room in the light,
+      clear of the box, the altar and the windmill), up to `bone.maxPlots`. As the light widens
+      with each evolution, there's more room for it.
+    - **The windmill:** as soon as the farm's begun, a ring of flat stones is laid by the field,
+      at least `bone.millFromAltar` from the altar (in the light, off the box's floor, as near an
+      end of the field as it can be), and the skulls go there instead of to the altar: a heap of
+      them, six round the bottom, four on those, two on top. Skulls the player drops there, or
+      that come to lie still within `bone.pileReach`, roll on too. At `bone.pileSkulls` (12) the
+      heap sinks into the earth and a windmill grinds up out of it over `bone.millRiseSec`: a
+      squat round tower of grey fieldstone with twelve skulls mortared into its wall, grinning out,
+      a cap of black boards, four lattice sails hung with rags of sailcloth, a low dark door.
+      Its sails turn slowly in the wind (`bone.sailSpeed`).
+    - **Bread:** skeletons carry sheaves lying about to the windmill's door; any sheaf lying (or
+      dropped) within `bone.millReach` of it is taken in too. While it has sheaves in, it grinds:
+      the sails turn hard (`bone.grindSailSpeed`), the stones rumble, and every `bone.grindSec`
+      a round loaf of coarse dark bread tumbles out of the door in a puff of flour. The beest
+      eats loaves (`food.bread`); they can be picked up, rolled and thrown.
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
     is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
@@ -822,6 +839,13 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     torn banner is planted on its roof, stirring in the wind. Once it's a sewage shrine with the
     banner planted, it always has a crew: while fewer than `shrine.crew` skeletons are about, a
     new one claws up out of the ground beside it every `shrine.recruitSec`.
+  - **Gathering skulls:** once there's an altar, a skeleton with nothing more pressing (no poop to
+    fetch) goes after a skull lying loose in the light that nobody else is after (not one in a
+    stack the player is building, nor one by the altar already), scoops it up and carries it at
+    arm's length to the altar (or, in the age of bone, to the windmill's heap while there's one),
+    and tosses it on from `shrine.skullDropReach`; it rolls in and is set in the spiral. And
+    `shrine.skullBearChance` of the ordinary skeletons walking in out of the dark come carrying a
+    skull they've dug up out there, for the altar. Knocked about while carrying one, it drops it.
   - Skeletons kneeling or at work can still be tapped, flung and smashed by the player, and
     fought by the beest, as before.
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
@@ -1088,7 +1112,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower or flies), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be).
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1395,7 +1419,13 @@ in `src/tuning.js`.
 | `bone.guardChance` / `.guardSpeed` | 0.3 / 1.6 | / times `skeleton.walkSpeed` |
 | `bone.guardPatrol` / `.guardRange` | 0.22 / 0.4 | m |
 | `bone.swingSec` | 0.6 | Real time |
-| `food.wheat` / `.milk` | hunger 0.35, plant 1 / hunger 0.3, animal 0.3, calcium 0.3 | |
+| `bone.growEverySheaves` / `.maxPlots` | 6 / 24 | |
+| `bone.pileSkulls` / `.pileReach` / `.millFromAltar` | 12 / 0.14 / 0.45 | m |
+| `bone.millSize` / `.millRiseSec` / `.millReach` | 1.0 / 2.5 / 0.2 | / real time / m |
+| `bone.grindSec` | 8 | Game time |
+| `bone.sailSpeed` / `.grindSailSpeed` | 0.4 / 2.5 | rad/s |
+| `shrine.skullDropReach` / `.skullBearChance` | 0.14 / 0.2 | m / |
+| `food.wheat` / `.milk` / `.bread` | hunger 0.35, plant 1 / hunger 0.3, animal 0.3, calcium 0.3 / hunger 0.5, plant 1 | |
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
 | `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |

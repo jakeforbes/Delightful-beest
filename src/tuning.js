@@ -236,6 +236,7 @@ export const tuning = {
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
     wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
     milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
+    bread: { hunger: 0.5, plant: 1 }, // a loaf from the skeletons' windmill
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
     gutPerMeal: 0.02, // a real meal settles the gut a little
     reach: 0.12, // how close food must come to its beak to be eaten
@@ -324,6 +325,8 @@ export const tuning = {
     skullReach: 0.32, // m (times the altar's size): a skull lying this near the altar joins it
     growAt: [3, 5, 8, 13, 21, 34, 55, 89], // skulls in it at which the altar grows a size (Fibonacci)
     growPerSize: 0.22, // each size, it's this much bigger (of its first size)
+    skullDropReach: 0.14, // m from the altar (or the windmill's pile) a skeleton tosses a skull it's brought
+    skullBearChance: 0.2, // share of skeletons walking in, once there's an altar, that bring a skull dug up in the dark
     skinsAtTier: 5, // at this tier (the first is 1, at 3 skulls; the fifth at 21) a skeleton is caught slipping into a skin
     skinsAfterSec: 2, // game time after the altar reaches it, once the beest is calm
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
@@ -564,6 +567,17 @@ export const tuning = {
     guardPatrol: 0.22, // m: the ring they walk round the beest
     guardRange: 0.4, // m: a cherub this near the beest is cut down
     swingSec: 0.6, // real time
+    growEverySheaves: 6, // the field grows a column of two plots with every this many sheaves cut
+    maxPlots: 24,
+    pileSkulls: 12, // skulls heaped by the field that raise the windmill
+    pileReach: 0.14, // m: a skull lying still this near the heap rolls onto it
+    millFromAltar: 0.45, // m: the windmill goes at least this far from the altar, if there's room
+    millSize: 1.0,
+    millRiseSec: 2.5, // real time
+    millReach: 0.2, // m: a sheaf lying this near it is taken in
+    grindSec: 8, // game time to grind a sheaf into a loaf
+    sailSpeed: 0.4, // rad/s, turning idle in the wind
+    grindSailSpeed: 2.5, // and grinding
   },
 
   frog: {
