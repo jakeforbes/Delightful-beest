@@ -68,7 +68,22 @@ export class LitSpace {
     }
     for (const g of this.s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
     out.push(...(this.s.unicorns?.lights() ?? []));
+    // an open trapdoor, out in the margins: the abyss's red glow lights a little round it
+    for (const h of this.s.wares2?.holes ?? []) if (h.open && h.trapdoor) out.push({ x: h.at.x, z: h.at.z, r: tuning.trapdoor.glow });
     return out;
+  }
+
+  /** Is this point in a flame's light (a candle's, a torch's)? */
+  fireLit(at, extra = 0) {
+    for (const c of this.candles()) {
+      const p = c.body.translation();
+      if (Math.hypot(p.x - at.x, p.z - at.z) < tuning.candle.radius + extra) return true;
+    }
+    for (const t of this.s.torches?.burning() ?? []) {
+      const p = t.body.translation();
+      if (Math.hypot(p.x - at.x, p.z - at.z) < tuning.torch.radius + extra) return true;
+    }
+    return false;
   }
 
   /** Is this point in a candle's (or a garden's) light? `extra` widens the circle. */
@@ -266,8 +281,9 @@ export class LitSpace {
     // hidden things come to light
     for (const thing of [...this.hidden]) {
       const p = thing.body.translation();
-      // in a candle's light, or in the spreading light round the box
-      if (!this.candleLit(p, 0.1) && Math.hypot(p.x, p.z) > s.lightRadius - 0.05) continue;
+      // in a candle's light, or in the spreading light round the box (some things only a flame finds)
+      const lit = thing.fireOnly ? this.fireLit(p, 0.05) : this.candleLit(p, 0.1);
+      if (!lit && Math.hypot(p.x, p.z) > s.lightRadius - 0.05) continue;
       this.hidden = this.hidden.filter((x) => x !== thing);
       thing.mesh.visible = true;
       thing.pickable = true;

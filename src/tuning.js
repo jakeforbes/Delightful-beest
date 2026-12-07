@@ -428,6 +428,16 @@ export const tuning = {
     brokenLingerSec: 8, // game time the broken shovel's pieces lie by the hole before they sink away
   },
 
+  trapdoor: {
+    // a trapdoor in the margins, for a world with no hole by the second evolution (5.7d)
+    from: 0.2, // m out past the edge of the light, at least
+    to: 0.45, // and at most
+    pullReach: 0.07, // screen heights the ring must be pulled to tear it free of the earth
+    size: 0.3, // m across the door
+    openAngle: 1.0, // radians: lift the door past this and let go, and it falls open
+    glow: 0.4, // m round an open trapdoor its red glow lights (so it stays in the play space)
+  },
+
   bag: {
     capacity: 6, // things it holds
     reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
@@ -466,7 +476,7 @@ export const tuning = {
     firstAfterSec: 15, // game time after a hole opens
     everySec: 30, // then a chance of one crawling out this often
     chance: 0.6,
-    maxOut: 2,
+    maxOut: 2, // out of each hole at once (two holes, twice the lizards)
     outSec: 40, // game time one stays out before it goes back down
     speed: 0.35, // m/s
     range: 0.6, // m from its hole
