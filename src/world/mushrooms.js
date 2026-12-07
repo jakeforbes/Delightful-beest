@@ -1,10 +1,13 @@
 // Mushrooms: a poop left alone in the dark grows one. Harvested and fed to the beest, it
 // makes its next evolution pale and spongy. See 5.5 (mushrooms) in docs/design.md.
+//
+// Three kinds come up: the common brown one (food), now and then a red, white-warted toadstool
+// (poison: see the beest's poison in session.js) and, rarer, a slender pale-blue healcap that
+// glimmers (medicine: it cures poison, heals wounds and settles the gut).
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
-import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
 import { makeMushroom } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
@@ -22,6 +25,17 @@ export function tendPoop(s, poop, gameDt) {
   if (poop.darkSec >= tuning.mushroom.growSec) startSprout(s, poop);
 }
 
+/** Which kind comes up: mostly the common one; now and then a toadstool or a healcap. */
+export function rollMushroom() {
+  const cfg = tuning.mushroom;
+  const r = Math.random();
+  if (r < cfg.toadstoolChance) return 'toadstool';
+  if (r < cfg.toadstoolChance + cfg.healcapChance) return 'healcap';
+  return 'mushroom';
+}
+
+const NAMES = { mushroom: 'mushroom', toadstool: 'toadstool', healcap: 'healcap' };
+
 function startSprout(s, poop) {
   // the poop is stuck where it lies from now on, the mushroom rooted in it
   poop.held = null;
@@ -32,12 +46,13 @@ function startSprout(s, poop) {
   poop.onDragStart = poop.onDragMove = poop.onDragEnd = undefined;
   poop.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
   const p = poop.body.translation();
-  const mesh = makeMushroom(Math.floor(Math.random() * 1e6));
+  const kind = rollMushroom();
+  const mesh = makeMushroom(Math.floor(Math.random() * 1e6), kind);
   mesh.position.set(p.x, p.y + 0.01, p.z);
   mesh.rotation.y = Math.random() * Math.PI * 2;
   mesh.scale.setScalar(0.01);
   s.scene.add(mesh);
-  poop.sprout = { mesh, t: 0 };
+  poop.sprout = { mesh, t: 0, kind };
   sfx.squelch(0.15);
 }
 
@@ -57,12 +72,12 @@ function growSprout(s, poop, gameDt) {
  * A ripe mushroom come up out of the ground at `at` by itself (round a giant one: see
  * src/world/fungus.js), rooted, to be plucked. Returns it.
  */
-export function sproutMushroom(s, at) {
-  const mesh = makeMushroom(Math.floor(Math.random() * 1e6));
+export function sproutMushroom(s, at, kind = rollMushroom()) {
+  const mesh = makeMushroom(Math.floor(Math.random() * 1e6), kind);
   mesh.position.set(at.x, s.groundHeight(at.x, at.z), at.z);
   mesh.rotation.y = Math.random() * Math.PI * 2;
   s.scene.add(mesh);
-  const holder = { sprout: { mesh, t: 0, ripe: true } };
+  const holder = { sprout: { mesh, t: 0, ripe: true, kind } };
   return ripen(s, holder);
 }
 
@@ -76,12 +91,13 @@ function ripen(s, poop) {
     RAPIER.ColliderDesc.cylinder(0.045, 0.045).setTranslation(0, 0.045, 0).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
     body,
   );
+  const kind = sp.kind ?? 'mushroom';
   const shroom = {
-    name: 'mushroom',
+    name: NAMES[kind],
     body,
     mesh,
     rooted: true,
-    food: { kind: 'mushroom', amount: 1 },
+    food: { kind, amount: 1 },
     prevVel: new THREE.Vector3(),
     pickPriority: true,
     /** Pulled up out of the poop: a loose thing from then on. */
@@ -104,8 +120,25 @@ function ripen(s, poop) {
     onPick: () => shroom.pluck(),
   };
   s.holdable(shroom, 0.12);
-  baggable(shroom, 'mushroom');
   s.nudgeables.add(shroom);
+  // a healcap glimmers now and then (while it's anywhere: lying about, or in the bag)
+  const glimmer = mesh.userData.glimmer;
+  if (glimmer) {
+    let next = Math.random() * 2;
+    let k = 0;
+    s.animations.push((dt) => {
+      if (shroom.gone && !shroom.stowed) return false;
+      next -= dt;
+      if (next <= 0) {
+        next = 1.2 + Math.random() * 2.5;
+        k = 1;
+      }
+      k = Math.max(0, k - dt * 2.5);
+      glimmer.material.opacity = Math.sin(Math.PI * k) * 0.9;
+      glimmer.scale.setScalar(0.02 + 0.03 * Math.sin(Math.PI * k));
+      return true;
+    });
+  }
   const target = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
   target.position.y = 0.05;
   mesh.add(target);

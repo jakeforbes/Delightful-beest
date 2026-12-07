@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { BOX, makeSkeleton, makeBannerman, makeLooseBone, dressInSkin } from './models.js';
+import { BOX, makeSkeleton, makeBannerman, makeLooseBone, dressInSkin, makeSword } from './models.js';
 
 let nextId = 1;
 
@@ -143,6 +143,8 @@ export class SkeletonHorde {
     if (kind === 'common' && mode === 'walk' && !sk.skinned && !opts.skinned) {
       // in the age of bone, some come armed, as guards for the beest; otherwise one in three carries a torch
       if (this.s.boneAge?.active && Math.random() < tuning.bone.guardChance) this.s.boneAge.arm(sk);
+      // some come with a sword: it cuts deeper when it yanks at the beest, and it drops it when smashed
+      else if (Math.random() < tuning.sword.chance) this.armSword(sk);
       else if (Math.random() < tuning.skeleton.torchChance) this.s.torches?.arm(sk);
       // once there's an altar, some bring a skull they've dug up out in the dark
       else if (this.s.shrine?.altar && Math.random() < tuning.shrine.skullBearChance) this.s.shrine.bear(sk);
@@ -594,14 +596,76 @@ export class SkeletonHorde {
     }
   }
 
+  /** A short, rusty sword in its right hand. */
+  armSword(sk) {
+    const sword = makeSword();
+    sword.position.set(0, -0.09, 0);
+    sk.parts.elbows[1].add(sword);
+    sword.traverse((o) => (o.userData.entity = sk));
+    sk.sword = sword;
+    sk.name = 'swordsman';
+  }
+
+  /**
+   * A sword lying loose (dropped by a smashed swordsman or guard): iron, for the beest to gulp
+   * down (food 'sword'), or to carry, or to keep in the bag. Returns it.
+   */
+  dropSword(at) {
+    const s = this.s;
+    const mesh = makeSword();
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(at.x, Math.max(at.y, 0.1), at.z)
+        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, Math.random() * 6, 0.2)))
+        .setLinearDamping(1)
+        .setAngularDamping(2),
+    );
+    s.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.012, 0.07, 0.006).setTranslation(0, -0.055, 0).setDensity(900).setFriction(1).setCollisionGroups(this.groups.loose),
+      body,
+    );
+    body.applyImpulse({ x: (Math.random() - 0.5) * 0.02, y: 0.01, z: (Math.random() - 0.5) * 0.02 }, true);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.y = -0.05;
+    mesh.add(target);
+    const sword = {
+      name: 'sword',
+      body,
+      mesh,
+      prevVel: new THREE.Vector3(),
+      food: { kind: 'sword', amount: 1 },
+      onTap: () => sfx.tink(0.6),
+      onRollMove: (e) => s.nudge(sword, e, 0.9, 1.4),
+      onPick: () => sfx.tink(0.4),
+    };
+    s.holdable(sword, 0.12);
+    mesh.traverse((o) => (o.userData.entity = sword));
+    s.pickables.push(mesh);
+    s.synced.push({ body, object: mesh });
+    s.nudgeables.add(sword);
+    s.foods.add(sword);
+    return sword;
+  }
+
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
   breakApart(sk, charred = false) {
     if (this.s.tally) this.s.tally.broken++;
     this.s.quietFor = 0; // (a skeleton's died: the minstrel waits on a quiet spell, 5d)
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
-    // its torch falls, still burning
+    // its torch falls, still burning; its sword falls too
     this.s.torches?.drop(sk);
+    const blade = sk.sword ?? (sk.guard ? sk.parts.sword : null);
+    if (blade) {
+      const at = blade.getWorldPosition(new THREE.Vector3());
+      at.x += sk.pos.x - sk.mesh.position.x;
+      at.z += sk.pos.z - sk.mesh.position.z;
+      blade.removeFromParent();
+      sk.sword = null;
+      this.dropSword(at);
+      sfx.tink(0.8);
+    }
     // its skull comes off whole, and rolls away
     this.s.shrine?.dropSkull(sk.pos.clone());
     sfx.crunch();
@@ -747,7 +811,7 @@ export class SkeletonHorde {
 
   meters() {
     return {
-      skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : (s.torch ? 'torch ' : '') + s.state)).join(', ') || 0,
+      skeletons: this.list.map((s) => (s.kind === 'banner' ? `bannerman ${s.state} (${s.hp})` : (s.torch ? 'torch ' : '') + (s.sword ? 'sword ' : '') + s.state)).join(', ') || 0,
       ...(this.bones.length ? { bones: this.bones.length } : {}),
       'next skeleton': this.alive < tuning.skeleton.maxAlive ? `${Math.max(0, this.nextAt - this.clock).toFixed(0)}s${!this.spawned && !this.mealCue ? ` (or ${tuning.skeleton.firstAfterMealSec}s after meal ${tuning.skeleton.firstAfterMeals})` : ''}` : 'max',
     };

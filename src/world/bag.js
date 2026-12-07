@@ -1,11 +1,13 @@
-// The bag: where the player keeps a few things (the shovel, the hand bell, the mirror, a mushroom).
+// The bag: where the player keeps a few things: the shovel, the hand bell, the mirror, and any
+// food that can be carried (to feed the beest up close: src/world/closeup.js).
 // See 5.7d (the bag) in docs/design.md.
 //
 // It hangs in the bottom right corner, in front of the camera, and only shows when there's
 // something in it, or something that could go in it is being carried. Carry a thing there and let
 // go over it, and it's stowed: gone from the world, kept as it was. Tap the bag to open it; drag a
 // thing out of it and it's back in the world, in the finger. Looking down a hole (src/world/belfry.js),
-// a thing dragged out of the bag is dropped down the hole instead.
+// a thing dragged out of the bag is dropped down the hole instead; up close to the beest, it's fed
+// to it (whatever is looking on, down a hole or at the beest, is `peering`, and takes the drop).
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -13,17 +15,48 @@ import * as sfx from '../audio/sfx.js';
 import { makeBag, makeBell, makeShovel, makeMirror, makeMushroom } from './models.js';
 import { sproutMushroom } from './mushrooms.js';
 
-const Z = -0.5; // how far in front of the camera it hangs (m)
+const Z = -0.12; // how far in front of the camera it hangs (m): close, so nothing in the world comes between
 const ON_TOP = 100; // drawn after the world (and a hole's shaft)
+const PER_COL = 4; // things in a column of the open bag
 
-/** Mark a loose thing as one the bag will take. kind: shovel | bell | mirror | mushroom. */
+/** Mark a loose thing as one the bag will take. kind: shovel | bell | mirror (foods go in by themselves). */
 export function baggable(ent, kind) {
   ent.bagKind = kind;
 }
 
+/** What the bag would call a thing, if it takes it: its own kind, or a food's (not a drop of blood). */
+export function bagKindOf(ent) {
+  if (!ent) return null;
+  if (ent.bagKind) return ent.bagKind;
+  if (!ent.food || ent.food.kind === 'blood' || !ent.body || ent.rooted) return null;
+  return ent.food.kind;
+}
+
+/** A copy of a thing as it looks, for the bag: its own materials, nothing invisible, no sprites. */
+function copyOf(ent) {
+  // (three.js copies userData as JSON, and a thing's userData points back at the thing: set it aside)
+  const kept = [];
+  ent.mesh.traverse((o) => {
+    kept.push([o, o.userData]);
+    o.userData = {};
+  });
+  const m = ent.mesh.clone(true);
+  for (const [o, u] of kept) o.userData = u;
+  m.position.set(0, 0, 0);
+  m.quaternion.identity();
+  const drop = [];
+  m.traverse((o) => {
+    if (o.isSprite || (o.material && o.material.visible === false)) drop.push(o);
+    else if (o.material) o.material = o.material.clone();
+  });
+  for (const o of drop) o.removeFromParent();
+  return m;
+}
+
 /** A little model of a thing, to sit in the open bag, about `size` across, centred. */
-function displayModel(kind) {
-  const m = { bell: makeBell, shovel: makeShovel, mirror: () => makeMirror(8), mushroom: makeMushroom }[kind]();
+function displayModel(kind, ent) {
+  const make = { bell: makeBell, shovel: makeShovel, mirror: () => makeMirror(8) }[kind];
+  const m = make ? make() : ent ? copyOf(ent) : makeMushroom();
   m.userData.glint?.removeFromParent(); // (the mirror's glint: a sprite, which would throw out its size)
   const inner = new THREE.Group();
   inner.add(m);
@@ -85,7 +118,7 @@ export class Bag {
     this.flap.visible = false;
     this.rig.add(this.flap);
     // its own warm light, close, so what's in it can be seen in the dark
-    this.lamp = new THREE.PointLight(0xffd8a0, 0, 0.6, 1);
+    this.lamp = new THREE.PointLight(0xffd8a0, 0, 0.16, 1); // (reaching only the bag, not the world)
     this.rig.add(this.lamp);
   }
 
@@ -95,7 +128,7 @@ export class Bag {
 
   /** Something the bag would take is being carried. */
   carrying() {
-    for (const ent of this.s.holdables) if (ent.held && ent.bagKind) return true;
+    for (const ent of this.s.holdables) if (ent.held && bagKindOf(ent)) return true;
     return false;
   }
 
@@ -135,7 +168,8 @@ export class Bag {
   /** Let go over the bag: into it, out of the world. Returns false if it won't go in. */
   stow(ent) {
     const s = this.s;
-    if (!ent.bagKind || ent.gone || this.full) {
+    const kind = bagKindOf(ent);
+    if (!kind || ent.gone || this.full) {
       if (this.full) sfx.huff();
       return false;
     }
@@ -162,7 +196,7 @@ export class Bag {
     s.nudgeables.delete(ent);
     s.foods.delete(ent);
     if (mem.ware) s.wares = s.wares.filter((w) => w !== ent);
-    this.add(ent.bagKind, ent, mem);
+    this.add(kind, ent, mem);
     this.bounce = 1;
     sfx.bagStow();
     sfx.buzz?.(15);
@@ -170,7 +204,7 @@ export class Bag {
   }
 
   add(kind, ent, mem) {
-    const holder = displayModel(kind);
+    const holder = displayModel(kind, ent);
     holder.position.copy(this.pouch.position); // (it comes up out of the bag)
     this.rig.add(holder);
     const item = { kind, ent, mem, holder, spin: Math.random() * 6 };
@@ -284,6 +318,7 @@ export class Bag {
     const want = !away && (this.items.length > 0 || this.carrying() || !!this.peering) ? 1 : 0;
     this.shown += (want - this.shown) * Math.min(1, dt * 6);
     if (this.shown < 0.6 && this.open && !this.peering) this.open = false;
+    if (this.peering && this.items.length && !this.open) this.open = true; // (looking on, it stays open)
     this.rig.visible = this.shown > 0.02;
     if (!this.rig.visible) return;
     // one rig unit is half the screen's height, at Z
@@ -311,10 +346,11 @@ export class Bag {
     this.lamp.intensity = 1.1 * this.shown;
     // the open bag's contents, three to a row, up and to the left of it
     const shownItems = this.open ? this.items : [];
-    const rows = Math.ceil(shownItems.length / 3);
+    // (in two columns up the right-hand side, out of the middle of the view)
+    const rows = Math.min(PER_COL, shownItems.length);
     this.flap.visible = shownItems.length > 0;
     if (this.flap.visible) {
-      const cols = Math.min(3, shownItems.length);
+      const cols = Math.ceil(shownItems.length / PER_COL);
       this.flap.scale.set(cols * 0.24 + 0.04, rows * 0.24 + 0.04, 1);
       this.flap.position.set(px + 0.02 - ((cols - 1) * 0.24) / 2, py + 0.26 + ((rows - 1) * 0.24) / 2, -0.06);
     }
@@ -327,7 +363,7 @@ export class Bag {
       inner.rotation.y = it.kind === 'mirror' ? 0.3 * Math.sin(it.spin) : it.spin;
       inner.rotation.z = 0.3 * Math.sin(it.wiggle * 12) * it.wiggle;
       if (it.dragging) continue;
-      const slot = new THREE.Vector3(px + 0.02 - (i % 3) * 0.24, py + 0.26 + Math.floor(i / 3) * 0.24, 0);
+      const slot = new THREE.Vector3(px + 0.02 - Math.floor(i / PER_COL) * 0.24, py + 0.26 + (i % PER_COL) * 0.24, 0);
       it.holder.position.lerp(slot, Math.min(1, dt * 12));
     }
   }
@@ -337,7 +373,7 @@ export class Bag {
     const s = this.s;
     for (const kind of ['bell', 'shovel']) this.stow(s.spawnWare(kind));
     for (let i = 0; i < 3; i++) {
-      const sh = sproutMushroom(s, new THREE.Vector3(0.3, 0, 0.6));
+      const sh = sproutMushroom(s, new THREE.Vector3(0.3, 0, 0.6), 'mushroom');
       sh.pluck();
       this.stow(sh);
     }
@@ -349,6 +385,20 @@ export class Bag {
       m.hiddenNow = false;
       this.stow(m);
     }
+  }
+
+  /** For the debug panel: something to feed it up close: a tuft of straw, each kind of mushroom, a sword. */
+  debugFood() {
+    const s = this.s;
+    const tuft = (s.tufts ?? []).find((t) => !t.gone && s.foods.has(t) && !t.held);
+    if (tuft) this.stow(tuft);
+    for (const kind of ['mushroom', 'toadstool', 'healcap']) {
+      const sh = sproutMushroom(s, new THREE.Vector3(0.3, 0, 0.6), kind);
+      sh.pluck();
+      this.stow(sh);
+    }
+    const sword = s.horde?.dropSword(new THREE.Vector3(0.3, 0.2, 0.6));
+    if (sword) this.stow(sword);
   }
 
   meters() {

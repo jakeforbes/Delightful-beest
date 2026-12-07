@@ -62,8 +62,9 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | Gesture | How the game recognises it | Used on |
 |---|---|---|
 | **Tap** | Down and up in under 200 ms, moving less than ~10 px | Lock, egg, creature, skeletons, bones, sharp edge |
-| **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection), beest (petting) |
-| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the dead creature; petting the beest |
+| **Rub** | Finger stays down and changes direction at least twice over the object | Egg (warmth), creature (affection), beest up close (petting) |
+| **Roll** | One-way stroke across the egg, then lift; each repeat is another stroke | Egg in the nest; nudging the dead creature; petting the beest up close |
+| **Double-tap** | Two taps on the beest within `closeup.doubleTapSec` (the second within `closeup.doubleTapReach` of it, as the first poke makes it jump) | The beest: up close (5.5) |
 | **Swipe** | A stroke moving faster than `handle.swipePxPerSec` | The beest: knocks it flat |
 | **Drag** | Press on the lid (or the front wall, once it's loose) and move: it swings with the finger | Lid, front wall |
 | **Pick up** | Press and hold still for `input.holdMs`, then move (a firm poop needs no hold: press on it and move): the object lifts and follows the finger (to the spot on the floor under it, passing over and through the box's walls and fallen flaps rather than snagging on them); let go to drop it, or flick to throw it. A quicker tap is a poke | Straw tufts, shell pieces, the fallen lock, blood drops, poop, bones, the beest |
@@ -281,10 +282,12 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   a newborn bird, shoving straw aside. How it hops, limps or stumbles depends on its traits.
 - **Handling it:**
   - **Tap: a poke, a prod.** It startles (a squawk, wide eyes, a hop back), and it's crosser.
-  - **Stroke it gently: petting.** A slow stroke along it (one way, or back and forth) is petting,
-    never a shove: it doesn't move it. It leans into the finger, eyes half shut, and purrs
-    affectionately (every `handle.purrEverySec` while it's petted), with now and then a chirp.
-    Every bit of the stroke soothes it (`handle.soothePerPx` a px).
+  - **Double-tap: up close** (below). The first tap of the two doesn't count as a poke.
+  - **Stroke it gently: petting, up close only.** Up close, a slow stroke along it (one way, or
+    back and forth) is petting, never a shove: it doesn't move it. It leans into the finger, eyes
+    half shut, and purrs affectionately (every `handle.purrEverySec` while it's petted), with now
+    and then a chirp. Every bit of the stroke soothes it (`handle.soothePerPx` a px); a gentle
+    rub soothes it too. In the pulled-back view a slow stroke only makes it look round at you.
   - **Swipe it swiftly: knocked down.** A stroke faster than `handle.swipePxPerSec` bowls it
     over onto its side, away from the swipe, shoved `handle.swatShove` along it, with a squawk
     and a puff of dust. It lies kicking `handle.swatFallTimes` as long as after a bad landing,
@@ -296,6 +299,47 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     it's let go, it's thrown (`handle.throwPerPx` m/s a px/s, up to `handle.throwMax`, up at
     `handle.throwUp`): it lands in a heap, knocked down, and it's crosser (`handle.perThrow`).
     It can't be picked up while it's weak, dying, changing, or in the dark's hands.
+
+#### Up close
+
+- **Double-tap the beest** and the view comes down close to it, in along the line it was seen
+  along (so the box's walls are never in the way), `closeup.distance` of its own half-height from
+  its middle, a little less steeply (`closeup.tipDown`), at `closeup.fov`. It stops what it's
+  doing and stays put, facing you; the world goes on meanwhile.
+- **Up close is where it's cared for:**
+  - **Petting** (stroking and rubbing) works only here (handling, above).
+  - **Feeding:** the bag comes up open (5.7d), in two columns up the right-hand side. Drag a food
+    out of it to its beak and let go within `closeup.mouthReach` of it: if it'll eat it, it does;
+    if it's its favourite group (below), gladly, with a bounce and a chirp. If it won't, the food
+    goes back into the bag and it shows why: **full** (it turns its beak away with a huff),
+    **picky** (a sniff, a recoil, a spitting "pthh"), or **sick** (poisoned: a gurgle; it'll take
+    only medicine). Something that isn't food (a bell, a shovel) gets a puzzled sniff. While it's
+    still chewing, its mouth's full (a huff).
+  - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
+- **Tap anywhere** but on it or the bag to look up again. It also ends by itself if it's picked up,
+  grabbed, taken, or starts to evolve. Poking it up close is still a poke; press and hold still
+  picks it up.
+
+#### Food groups and a picky beest
+
+Every food belongs to a group (`src/sim/diet.js`):
+
+| Group | Foods |
+|---|---|
+| **Plant** | Straw, flower, mushroom, toadstool, apple, wheat, bread |
+| **Flesh and blood** | Blood, fly, moth, roach, lizard, fish, cherub, flesh, milk |
+| **Bone and iron** | Shell, bone, skull, cog, sword |
+| **Muck** | Poop |
+| **Stew** | Stew (always taken) |
+| **Medicine** | Healcap (always taken, full or not, sick or not) |
+
+- Once it has eaten `diet.pickyAfterMeals` meals of plant, flesh and bone, the group it has
+  eaten most of is its favourite. Past `diet.pickyShare` of those meals it's **picky**: it refuses
+  any group it has hardly eaten (under `diet.refuseBelow` of its meals) and muck. Past
+  `diet.devotedShare` it's **devoted**: nothing but its favourite (and stew, and medicine). So a
+  beest raised on blood won't touch straw.
+- Very nearly starving (`diet.desperateAt` of the way to `hunger.starveSec`) it takes anything.
+- It eats its favourite gladly (a bounce and a chirp after).
 
 #### The secret seed
 
@@ -440,12 +484,15 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   beak agape, head up, wings aflutter and a little bounce. Once it has been hungry for half of
   `hunger.starveSec` the begging turns to a small whimper every `hunger.whimperEverySec`. Food
   held out within `hunger.eagerReach` of its beak makes it eager: it turns to it, gapes and
-  flutters, cheeps every `hunger.eagerBegEverySec` and hops after it. It also goes after food
-  lying within `food.seekRange`, and when it gets there it pecks it up and eats it. If it isn't fed within
+  flutters, cheeps every `hunger.eagerBegEverySec` and hops after it, but it doesn't take it:
+  it's fed up close (above). Only once it's **very hungry** (`diet.forageAfter` of the way to
+  `hunger.starveSec`, when its begging has turned to whimpers) does it forage: it snatches food
+  held to its beak, and goes after food lying within `food.seekRange`, pecking it up when it gets
+  there, so long as it's food it'll eat (food groups, above). If it isn't fed within
   `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
   hunger down by that food's `hunger` value.
-- **Eating:** bring food to its beak (carry it there, or drop it nearby for it to find). If it's
-  hungry enough (hunger at least `hunger.fullBelow`) it snatches it: what it eats is gone,
+- **Eating:** feed it up close from the bag (above), or leave it to forage once it's very hungry.
+  If it's hungry enough (hunger at least `hunger.fullBelow`) and it'll eat that food, it takes it: what it eats is gone,
   drawn into its beak and gulped down. It chews for `food.chewSec`, with crunching, rustling or
   wet chewing sounds depending on the food, and a lip-smack at the end. Then, if it's no
   longer hungry, it's content: a burp (one time in `food.burpChance`) with its head tossed up,
@@ -523,10 +570,24 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     wings. It walks rather than hops. Its name gains "half-upright" or "upright".
 - **Mushrooms:** a poop left untouched in the dark (out past the light round the box, in no
   candle's light) for `mushroom.growSec` sprouts a mushroom, which grows over
-  `mushroom.sproutSec`: a clear mushroom shape, a thick cream stem with a skirt, a broad brown
-  domed cap with pale flecks overhanging dark gills, and a faint cold glow; the poop is rooted where it lies from then on. Tap the ripe mushroom to pluck it, or
-  press and hold to pick it up; it's food (`food.mushroom`). Each one eaten makes the next
-  evolution paler and spongier (5.7).
+  `mushroom.sproutSec`; the poop is rooted where it lies from then on. Tap the ripe mushroom to
+  pluck it, or press and hold to pick it up. Three kinds come up:
+  - **Mushroom** (the rest): a thick cream stem with a skirt, a broad brown domed cap with pale
+    flecks overhanging dark gills, and a faint cold glow. Food (`food.mushroom`); each one eaten
+    makes the next evolution paler and spongier (5.7).
+  - **Toadstool** (`mushroom.toadstoolChance`): a bright red cap thick with white warts over a
+    white stem and pale gills. Food (`food.toadstool`, plant), and **poison** (below).
+  - **Healcap** (`mushroom.healcapChance`): a slender pale stem under a small pale-blue bell of a
+    cap that glimmers now and then. **Medicine** (below): no meal, and always taken.
+- **Poison:** each toadstool eaten poisons it by `poison.perToadstool`, wearing off over
+  `poison.lastsSec` (for a dose of 1). Poisoned, its skin turns a bilious green, it retches every
+  `poison.retchEverySec` (a cough and a gurgle), it sickens (`poison.vigourPerSec`), and it won't
+  eat (only medicine). Poisoned to `poison.deadlyAt` (two toadstools close together) it's doomed:
+  it dies `poison.deadlySec` later (fail: poisoned) unless it's given medicine first.
+- **Medicine:** a healcap fed to it takes away `healcap.cures` of its poison (and the doom),
+  heals `healcap.heals` of its injury (its scratches close: one stays for each
+  `skeleton.yankInjury` of injury left), gives back `healcap.gut` of gut health and
+  `healcap.vigour` of vigour, with a shimmer and a purr.
 - The shadowy hands keep away from a beest in a candle's light, and so does the warning at the
   edge.
 
@@ -572,12 +633,16 @@ cherub's garden.
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
-| **Mushroom** | Grown from a poop left in the dark (5.5, light and dark); pluck it | A little plant; makes the next evolution pale and spongy | One per poop left in the dark |
+| **Mushroom** | Grown from a poop left in the dark (5.5, light and dark); pluck it | A little plant; makes the next evolution pale and spongy | Most of those grown from poop left in the dark |
+| **Toadstool** | Grown as a mushroom is, now and then (`mushroom.toadstoolChance`) | A little plant, and poison | Now and then |
+| **Healcap** | Grown as a mushroom is, rarely (`mushroom.healcapChance`) | Medicine: no meal; cures poison, heals injury, settles the gut | Rarely |
+| **Sword** | Dropped by a smashed swordsman or skeleton guard (5.6) | Iron (bone and iron) | One per swordsman |
 | **Dead moth** | Tap the moth that comes to the candle (5.7b) | A little more animal than a fly | One at a time, while there's a candle |
 | **Flower** | Grown from the secret seed planted in poop (5.5, the secret seed) | A little plant, and a new trait at evolution | One per seed |
-| **Bone** | Left behind when a skeleton breaks (see 5.6) | (to come) | Depends on skeletons |
+| **Bone** | Left behind when a skeleton breaks (see 5.6) | Calcium | Depends on skeletons |
 
-The game records what the creature has eaten (straw, blood, bone) for its evolution.
+The game records what the creature has eaten for its evolution, and for how picky it grows (food
+groups and a picky beest, above).
 
 ### 5.6 Skeletons
 
@@ -815,7 +880,12 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     pecking, tongue-lashing (blows from its hp), grabbing (it's thrown, hurt, and runs off), or
     singing (it's calmed for `hound.charmSec`, whatever the beest's state). Killed, it sinks back
     down through a new rift into the ground, in a gout of red smoke.
-- **Torchbearers:** `skeleton.torchChance` of the ordinary skeletons that walk in out of the dark
+- **Swordsmen:** `sword.chance` of the ordinary skeletons that walk in out of the dark (never one
+  clawing up out of the ground, nor a bannerman, nor a skeleton guard, which has its own) carry a
+  short rusty sword in the right hand. Clinging to the beest and yanking at it, a swordsman cuts
+  deeper (`sword.cutInjury` more injury, with a swish). Smashed, it drops its sword (so does a
+  skeleton guard): a loose thing, iron to feed the beest (`food.sword`), or to carry, or to keep.
+- **Torchbearers:** otherwise, `skeleton.torchChance` of the ordinary skeletons that walk in out of the dark
   (never one clawing up out of the ground, nor a bannerman) carry a burning torch, a crooked stick
   with a head of pitch-soaked rags, held up in the left hand and kept upright whatever the arm is
   doing; it flickers, spits sparks and throws a real warm light round it as they come. Smashed
@@ -1276,17 +1346,18 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 
 #### The bag
 
-- Some things can be kept: **the shovel, the hand bell, the mirror and mushrooms** (for now). Press
+- Some things can be kept: **the shovel, the hand bell, the mirror and any food that can be
+  carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
   down, or carry it to **the bag** and let go over it.
 - The bag is a fat, sagging leather sack with a drawstring, down in the **bottom right corner**,
-  in front of everything. It shows only when there's something in it, or while something it
+  in front of everything (close in front of the camera, so nothing in the world comes between). It shows only when there's something in it, or while something it
   would take is being carried (it comes up out of the bottom of the screen). Carried near it, it
   gapes, the frill of its mouth spreading, and swells a little; let go within `bag.reach` of it
   and the thing is stowed (a soft leathery flump): gone from the world, kept just as it was. It
   holds `bag.capacity` things; full, it won't take more (a huff), and the thing drops where it is.
 - **Tap the bag** to open it: what's in it comes up and lies on a dark leather flap above it,
-  three to a row, little and turning slowly. **Drag a thing out** of it and it's back in the
+  in two columns of four up the right-hand side, little and turning slowly. **Drag a thing out** of it and it's back in the
   world, in the finger, carried, to be set down or used. Tap the bag again, or anywhere else, to
   shut it. Tapped, a thing in the open bag only wiggles.
 - Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
@@ -1383,7 +1454,7 @@ Then the view fades to black over `death.fadeOutSec`, and the new run fades in f
 `death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
-hatchling, taken by the dark, starved, dragged away by skeletons, burned in the straw, fell
+hatchling, taken by the dark, starved, poisoned, dragged away by skeletons, burned in the straw, fell
 into the abyss.
 
 ## 6. Debug tools
@@ -1401,7 +1472,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1637,7 +1708,19 @@ in `src/tuning.js`.
 | `trapdoor.from` / `.to` | 0.2 / 0.45 | m past the edge of the light |
 | `trapdoor.pullReach` | 0.07 | Screen heights |
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
-| `bag.capacity` / `.reach` | 6 / 0.08 | Things / screen heights |
+| `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
+| `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
+| `closeup.distance` / `.tipDown` / `.fov` | 3.2 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
+| `closeup.mouthReach` | 0.09 | Screen heights |
+| `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |
+| `diet.pickyShare` / `.refuseBelow` / `.devotedShare` | 0.6 / 0.15 / 0.85 | Shares of those meals |
+| `diet.forageAfter` / `.desperateAt` | 0.5 / 0.8 | Of the way to `hunger.starveSec` |
+| `poison.perToadstool` / `.lastsSec` | 0.6 / 120 | Game time (for a dose of 1) |
+| `poison.vigourPerSec` | 0.002 | Game time |
+| `poison.deadlyAt` / `.deadlySec` | 1 / 60 | Game time |
+| `poison.retchEverySec` | 4–8 | Real time |
+| `healcap.cures` / `.heals` / `.gut` / `.vigour` | 1 / 0.6 / 0.25 / 0.05 | |
+| `sword.chance` / `.cutInjury` | 0.2 / 0.12 | |
 | `peer.fallSec` / `.landSec` | 3 / 4.5 | Game time, from the drop |
 | `peer.dropReach` | 1.3 | Hole radii, on the screen |
 | `churchBell.quakeAfterSec` / `.quakeSec` | 2.5 / 3 | Game time |
@@ -1689,7 +1772,9 @@ in `src/tuning.js`.
 | `mirror.bipedPerSec` | 0.012 | Per second of staring, game time |
 | `evolve.bipedFrom` | 0.15 | |
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |
+| `mushroom.toadstoolChance` / `.healcapChance` | 0.2 / 0.15 | |
 | `food.mushroom` | hunger 0.25, plant 0.3 | |
+| `food.toadstool` / `food.healcap` / `food.sword` | hunger 0.2, plant 0.2 / hunger 0.05 / hunger 0.15, iron 1 | |
 | `evolve.spongyPerMushroom` | 0.5 | |
 | `evolve.bugPerRoach` | 0.5 | |
 | `candle.sparkChancePerSec` | 0.08 | Game time |
