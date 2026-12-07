@@ -96,6 +96,7 @@ export class Debug {
           <button data-minstrel>minstrel</button>
           <button data-minstrelstay>minstrel stays</button>
           <button data-play>play</button>
+          <button data-coin>+coin</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -234,6 +235,11 @@ export class Debug {
     root.querySelector('[data-vain]').addEventListener('click', () => {
       const b = game.session?.beest;
       if (b) b.traits.vanity = Math.min(1, (b.traits.vanity ?? 0) + 0.5);
+    });
+    // a gold coin into the purse
+    root.querySelector('[data-coin]').addEventListener('click', () => {
+      const s = game.session;
+      if (s) s.purse = (s.purse ?? 0) + 1;
     });
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants

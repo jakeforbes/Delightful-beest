@@ -49,8 +49,7 @@ export const SKIN_NO = ['Nakede bones. As yow list.'];
 export const MINSTREL_OFFER = [
   'Lo, what a joyeful place han ye maad!',
   'If it yow plese, lat me make it murier yet with a joly song.',
-  'I axe no hire. Musik is al my mede.',
-  'Ryngeth a belle if I may dwelle.',
+  'Al that I axe is but o peny.',
 ];
 
 export const MINSTREL_YES = ['Lat us make murye and do honour to youre beest!'];

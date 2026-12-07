@@ -4778,3 +4778,37 @@ export function makeMinstrel(seed = 3) {
   g.userData = { body, head, mouth, teeth, brows, cheeks, arms, bell, horn, flare, legs };
   return g;
 }
+
+/**
+ * A gold coin, old and thin, a little worn and bent: a cross stamped on it within a ring of dots.
+ * Lying flat, its middle at y = 0, about 0.03 across. userData: glint (a star sprite, hidden).
+ */
+export function makeCoin(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const gold = ps1Phong({ color: 0xd8a830, specular: 0xfff4c0, shininess: 90 });
+  const dark = ps1Lambert({ color: 0x8a6418 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.0025, 12), gold);
+  disc.rotation.z = (r() - 0.5) * 0.08; // (a little bent)
+  g.add(disc);
+  for (const [w, d] of [
+    [0.018, 0.003],
+    [0.003, 0.018],
+  ]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.001, d), dark);
+    bar.position.y = 0.0015;
+    g.add(bar);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const dot = new THREE.Mesh(new THREE.BoxGeometry(0.0018, 0.001, 0.0018), dark);
+    dot.position.set(Math.cos(a) * 0.0125, 0.0015, Math.sin(a) * 0.0125);
+    g.add(dot);
+  }
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), color: 0xfff4c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glint.position.y = 0.01;
+  glint.visible = false;
+  g.add(glint);
+  g.userData = { glint };
+  return g;
+}

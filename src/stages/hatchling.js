@@ -54,9 +54,13 @@ export const hatchling = {
       if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
     }
     // after the second merchant, once a while's gone by with no skeleton dying: the minstrel (5d)
-    if (s.merchantCame2 && !s.minstrelAsked) {
+    // (and again, if he went for want of a penny, once there's a coin in the purse)
+    if (s.merchantCame2 && (!s.minstrelAsked || (s.minstrelBroke && s.purse > 0))) {
       s.quietFor = (s.quietFor ?? 0) + dt;
-      if (s.quietFor >= tuning.minstrel.quietSec && calm && !s.visit) game.goto('minstrel');
+      if (s.quietFor >= tuning.minstrel.quietSec && calm && !s.visit) {
+        s.quietFor = 0;
+        game.goto('minstrel');
+      }
     }
   },
   exit(game) {
@@ -107,6 +111,7 @@ export const hatchling = {
       ...s.cats.meters(),
       ...s.minstrel.meters(),
       ...(s.beest?.traits.vanity ? { vanity: `${s.beest.traits.vanity.toFixed(2)}${s.beest.staring && s.beest.vain ? ` (${s.beest.vain.kind})` : ''}` } : {}),
+      purse: `${s.purse ?? 0} gold (${s.coinsFound ?? 0} found, ${s.light?.coins?.filter((c) => c.hiddenNow).length ?? 0} still hidden)`,
       ...s.torches.meters(),
       ...s.hounds.meters(),
       ...s.frogs.meters(),

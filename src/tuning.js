@@ -580,6 +580,8 @@ export const tuning = {
   minstrel: {
     // The minstrel (5d)
     quietSec: 60, // game time after the second merchant with no skeleton dying before he comes
+    palmReach: 0.16, // a coin let go this near his palm on screen (fraction of the screen's height) is paid
+    brokeWaitSec: 8, // real time he waits, hand out, when there's nothing in the purse
     size: 1.0,
     walkSpeed: 0.1, // m/s
     firstPlaySec: 4, // game time after he's taken his place before he first plays
@@ -754,6 +756,13 @@ export const tuning = {
     seekFrom: 0.15, // vanity from which it goes looking for the mirror
     seekChance: 0.6, // times its vanity: the chance, each time it would hop, that it hops to the mirror
     mindsDirt: 0.02, // times its vanity: crossness a second at being dirty, anywhere
+  },
+
+  coins: {
+    // Gold (5.5): coins hidden in the dark, for a candle or a torch to find
+    hidden: 3, // coins out in the dark at the start
+    hiddenFrom: 1.15, // m from the box's middle, at least
+    hiddenTo: 1.55, // and at most
   },
 
   mushroom: {
