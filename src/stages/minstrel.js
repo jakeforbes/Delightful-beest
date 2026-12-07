@@ -17,10 +17,12 @@ export const minstrel = {
       s.hatchAtOnce(TRAIT_PRESETS.healthy);
     }
     s.minstrelAsked = true;
+    s.minstrelBroke = false;
     game.gestures.enabled = true;
     s.visit = new MinstrelVisit(s, game.overlay, {
-      onDone: (stays) => {
+      onDone: (stays, broke) => {
         s.minstrelStays = !!stays;
+        s.minstrelBroke = !!broke; // (sent away for want of a penny: he may come again)
         if (stays) s.minstrel.join();
         game.goto('hatchling', { keepSession: true });
       },

@@ -2,9 +2,11 @@
 //
 // After the second merchant, once a while has gone by with no skeleton dying, we cut to a
 // close-up, like the merchant's: a squat, pot-bellied musician out of Bosch's Hell, a great brass
-// horn coiled round him, who admires the place and offers to stay and play, for nothing (he grins
-// at that, all teeth), and holds out a little bell: ring it, and he stays. Poke him in the face, or
-// anywhere but the bell, and he scowls and curses, and goes.
+// horn coiled round him, who admires the place and offers to stay and play, for a penny (he grins
+// at that, all teeth, and holds out an empty hand). The purse appears: drag a coin from it into
+// his palm, and he stays. Poke him in the face, or anywhere but the purse and his hand, and he
+// scowls and curses, and goes. With no coin to give, he waits a while, shrugs, and goes (and may
+// come back another time, when there's money in the purse).
 //
 // Staying (Minstrel, below), he plants himself by the box and every so often strikes up his tune
 // on the horn (the creeping theme of Grieg's "In the Hall of the Mountain King", a little faster
@@ -15,7 +17,10 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { makeMinstrel, BOX } from './models.js';
+import { makeMinstrel, makeCoin, BOX } from './models.js';
+
+/** How far into a phase, 0 … 1 over its first 1.2 s (for the shrug). */
+const t2 = (v) => v.t / 1.2;
 import { MINSTREL_OFFER, MINSTREL_YES, MINSTREL_NO } from '../stages/text.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -63,7 +68,7 @@ export class MinstrelVisit {
     this.jolt = 0;
     this.grin = 0;
     this.scowl = 0;
-    this.offer = 0; // how far his hand's held out with the bell
+    this.offer = 0; // how far his hand's held out (for the penny)
     this.stays = null;
     this.box = null;
     // the close-up, on a rig held in front of the camera, against black
@@ -92,15 +97,17 @@ export class MinstrelVisit {
     this.rig.add(m);
     this.m = m;
     this.parts = m.userData;
-    // touch: the bell (ring it: he stays), his face (a poke: he goes)
-    const bellTarget = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), invisible());
-    this.parts.bell.add(bellTarget);
-    bellTarget.userData.entity = { name: 'bell', pickPriority: true, onTap: () => this.ring() };
+    // touch: his palm (a coin dropped in it: he stays), his face (a poke: he goes)
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), invisible());
+    this.parts.arms[0].hand.add(palm);
+    palm.userData.entity = { name: 'his hand', pickPriority: true, onTap: () => this.palmTapped() };
     const faceTarget = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), invisible());
     this.parts.head.add(faceTarget);
     faceTarget.userData.entity = { name: 'minstrel', onTap: () => this.refuse() };
-    this.bellTarget = bellTarget;
+    this.palm = palm;
     this.faceTarget = faceTarget;
+    this.purse = null; // the purse, shown while he waits to be paid
+    this.waitFor = 0;
     sfx.hornHonk(0.6);
   }
 
@@ -114,25 +121,126 @@ export class MinstrelVisit {
     this.lastLine = -1;
   }
 
-  // ---------------------------------------------------------------- the answer
+  // ---------------------------------------------------------------- the purse
 
-  /** A tap anywhere but the bell, while he waits: no. */
-  onTapAt(ndc, hit) {
-    if (this.phase !== 'choose' || this.t < 0.4) return false;
-    if (hit?.entity) return false; // (the bell, or his face: theirs to hear)
-    this.refuse();
-    return true;
+  /**
+   * The purse, down at the bottom left above the words: a little leather pouch, open, with the
+   * coins the player has found lying on it to be dragged out (or, with none, empty).
+   */
+  showPurse() {
+    const cam = this.s.camera;
+    const z = -0.6;
+    const halfH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * -z;
+    const halfW = halfH * cam.aspect;
+    const g = new THREE.Group();
+    g.position.set(-halfW * 0.7, -halfH * 0.22, z);
+    this.rig.add(g);
+    const leather = new THREE.MeshLambertMaterial({ color: 0x6a4428 });
+    const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.045, 9, 6), leather);
+    pouch.scale.set(1, 0.85, 0.7);
+    g.add(pouch);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 4, 10), new THREE.MeshLambertMaterial({ color: 0x4a2e18 }));
+    mouth.rotation.x = Math.PI / 2 - 0.5;
+    mouth.position.y = 0.032;
+    g.add(mouth);
+    const n = this.s.purse ?? 0;
+    this.purseCoins = [];
+    for (let i = 0; i < Math.min(n, 6); i++) {
+      const c = makeCoin(i + 1);
+      c.scale.setScalar(1.6);
+      c.rotation.x = Math.PI / 2 - 0.4; // (tipped up toward you)
+      c.position.set(-0.02 + i * 0.012, 0.045 + i * 0.006, 0.02);
+      g.add(c);
+      const target = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), invisible());
+      c.add(target);
+      const coin = {
+        name: 'coin',
+        mesh: c,
+        home: c.position.clone(),
+        holdToPick: false,
+        pickPriority: true,
+        onDragStart: () => {
+          sfx.clink();
+          this.dragging = coin;
+        },
+        onDragMove: (e) => this.dragCoin(coin, e),
+        onDragEnd: () => this.dropCoin(coin),
+      };
+      c.traverse((o) => (o.userData.entity = coin));
+      this.purseCoins.push(coin);
+    }
+    this.purse = g;
+    this.pickables = [this.palm, this.faceTarget, ...this.purseCoins.map((c) => c.mesh)];
+    if (!n) sfx.huff(); // (empty)
   }
 
-  ring() {
-    if (this.phase !== 'choose') return;
+  /** The coin follows the finger, in the purse's plane. */
+  dragCoin(coin, e) {
+    const cam = this.s.camera;
+    const z = this.purse.position.z;
+    const halfH = Math.tan(((cam.fov / 2) * Math.PI) / 180) * -z;
+    const p = new THREE.Vector3(e.ndc.x * halfH * cam.aspect, e.ndc.y * halfH, z);
+    coin.mesh.position.copy(this.purse.worldToLocal(this.rig.localToWorld(p)));
+  }
+
+  /** Let go: in (or near) his palm, it's paid; anywhere else, it slides back into the purse. */
+  dropCoin(coin) {
+    this.dragging = null;
+    const cam = this.s.camera;
+    const a = coin.mesh.getWorldPosition(new THREE.Vector3()).project(cam);
+    const b = this.palm.getWorldPosition(new THREE.Vector3()).project(cam);
+    // (the distance in screen heights: NDC runs −1 … 1 across each)
+    if (this.phase === 'choose' && Math.hypot((a.x - b.x) * cam.aspect, a.y - b.y) / 2 < tuning.minstrel.palmReach) return this.pay(coin);
+    const from = coin.mesh.position.clone();
+    let t = 0;
+    this.s.animations.push((dt) => {
+      t = Math.min(1, t + dt / 0.25);
+      coin.mesh.position.lerpVectors(from, coin.home, t);
+      return t < 1;
+    });
+    sfx.clink();
+  }
+
+  /** Paid: the coin into his hand, his fingers close on it; he bites it, grins, and stays. */
+  pay(coin) {
+    const s = this.s;
+    s.purse = Math.max(0, (s.purse ?? 0) - 1);
     this.stays = true;
     this.overlay.clear();
     this.pickables = [];
-    this.ringing = 1;
-    sfx.handbell(1);
-    this.s.afterDelay?.(0.35, () => sfx.handbell(0.7));
+    coin.mesh.removeFromParent();
+    const c = makeCoin(9);
+    c.scale.setScalar(1.6);
+    c.rotation.x = Math.PI / 2;
+    c.position.set(0.015, -0.012, 0);
+    this.parts.arms[0].hand.add(c);
+    this.paidCoin = c;
+    sfx.clink();
+    s.afterDelay?.(0.2, () => sfx.chime(0.5));
+    this.hidePurse();
     this.setPhase('yes');
+  }
+
+  hidePurse() {
+    this.purse?.removeFromParent();
+    this.purse = null;
+  }
+
+  /** A tap on his empty palm: he nods at the purse (or, with nothing in it, at you). */
+  palmTapped() {
+    if (this.phase !== 'choose') return;
+    this.nod = 1;
+    sfx.chatter();
+  }
+
+  // ---------------------------------------------------------------- the answer
+
+  /** A tap anywhere but the purse and his hand, while he waits: no. */
+  onTapAt(ndc, hit) {
+    if (this.phase !== 'choose' || this.t < 0.4) return false;
+    if (hit?.entity) return false; // (a coin, his hand, his face: theirs to hear)
+    this.refuse();
+    return true;
   }
 
   refuse() {
@@ -140,6 +248,7 @@ export class MinstrelVisit {
     this.stays = false;
     this.overlay.clear();
     this.pickables = [];
+    this.hidePurse();
     this.jolt = 1;
     sfx.huff();
     this.setPhase('no');
@@ -160,10 +269,11 @@ export class MinstrelVisit {
       this.lastLine = this.box.index;
       this.talk = 1.2;
       sfx.chatter();
-      // "I axe no hire. Musik is al my mede." and a big toothy grin
-      if (this.phase === 'offer' && this.box.index === 2) this.grinFor = 2.5;
-      // "Ryngeth a belle if I may dwelle." and out comes the bell
-      if (this.phase === 'offer' && this.box.index === 3) this.parts.bell.visible = true;
+      // "Al that I axe is but o peny." a big toothy grin, and out comes his hand, empty, palm up
+      if (this.phase === 'offer' && this.box.index === 2) {
+        this.grinFor = 2.5;
+        this.handOut = true;
+      }
     }
     if (this.box?.done) this.box = null;
     const t = this.t;
@@ -177,14 +287,29 @@ export class MinstrelVisit {
           this.setPhase('offer');
           this.say(MINSTREL_OFFER, () => {
             this.setPhase('choose');
-            this.pickables = [this.bellTarget, this.faceTarget];
-            passiveLine(this.overlay, MINSTREL_OFFER[3]);
+            passiveLine(this.overlay, MINSTREL_OFFER[2]);
+            this.showPurse();
           });
         }
         break;
       case 'choose':
-        // he waits, the bell held out, swaying, a little smile
-        if (Math.random() < realDt * 0.3) sfx.handbell(0.15);
+        // he waits, hand out, swaying, a little smile (with nothing in the purse, not for long)
+        if (!(this.s.purse > 0) && !this.dragging && t > tuning.minstrel.brokeWaitSec) {
+          this.stays = false;
+          this.broke = true;
+          this.overlay.clear();
+          this.pickables = [];
+          this.hidePurse();
+          this.setPhase('shrug');
+        }
+        break;
+      case 'shrug':
+        // nothing to be had: a shrug, a sigh through the horn, and he goes
+        if (!this.said) {
+          this.said = true;
+          sfx.hornHonk(0.35);
+        }
+        if (t > 1.6) this.leave();
         break;
       case 'yes':
         if (t > 0.6 && !this.said) {
@@ -205,7 +330,7 @@ export class MinstrelVisit {
         this.m.visible = t < 0.35;
         if (t > 0.35 && this.blocking) {
           this.blocking = false;
-          this.onDone?.(!!this.stays);
+          this.onDone?.(!!this.stays, !!this.broke);
         }
         if (t > 0.9) this.dispose();
         break;
@@ -223,6 +348,7 @@ export class MinstrelVisit {
     this.jolt = Math.max(0, this.jolt - dt * 1.5);
     this.ringing = Math.max(0, (this.ringing ?? 0) - dt * 2);
     // his face: grinning at "no hire" and when he's to stay; a scowl when refused
+    this.nod = Math.max(0, (this.nod ?? 0) - dt * 2);
     const grinGoal = this.grinFor > 0 ? 1 : ph === 'choose' ? 0.25 : 0;
     const scowlGoal = ph === 'no' || (ph === 'leave' && this.stays === false) ? 1 : 0;
     this.grin = ease(this.grin, grinGoal, 8);
@@ -233,20 +359,24 @@ export class MinstrelVisit {
     // a merry rocking from foot to foot; stiff with rage when refused
     const rock = ph === 'no' ? Math.sin(c * 40) * 0.03 * this.jolt : Math.sin(c * 2.6) * 0.08;
     p.body.rotation.x = ease(p.body.rotation.x, rock, 8);
-    p.body.rotation.z = ease(p.body.rotation.z, ph === 'no' ? -0.15 : 0.05 + (this.grinFor > 0 ? 0.1 : 0));
+    p.body.rotation.z = ease(p.body.rotation.z, ph === 'no' ? -0.15 : ph === 'shrug' ? -0.1 : 0.05 + (this.grinFor > 0 ? 0.1 : 0));
     p.head.rotation.z = ease(p.head.rotation.z, ph === 'choose' ? 0.12 + Math.sin(c * 2) * 0.05 : ph === 'no' ? -0.2 : 0.05);
     p.head.rotation.x = ease(p.head.rotation.x, ph === 'choose' ? 0.2 : 0, 4);
-    // the left hand: holding out the bell from the last line on (shaken when rung)
-    const out = ['choose', 'yes'].includes(ph) || (ph === 'offer' && p.bell.visible) || (ph === 'leave' && this.stays) ? 1 : 0;
+    p.head.rotation.z += 0.25 * Math.sin(Math.PI * this.nod); // (a nod at the purse)
+    // the left hand: held out, empty, palm up, from "o peny" on (closing on the coin when paid;
+    // and when there's none, a shrug, both hands up)
+    const out = ['choose', 'yes'].includes(ph) || (ph === 'offer' && this.handOut) || (ph === 'leave' && this.stays) ? 1 : 0;
     this.offer = ease(this.offer, out, 4);
     const [left, right] = p.arms;
+    const shrug = ph === 'shrug' ? Math.sin(Math.min(1, t2(this)) * Math.PI) : 0;
     // (held out in front of his chest, toward you, above the words)
-    left.shoulder.rotation.z = ease(left.shoulder.rotation.z, 0.3 + 0.75 * this.offer + (ph === 'no' ? 0.6 : 0));
+    left.shoulder.rotation.z = ease(left.shoulder.rotation.z, 0.3 + 0.75 * this.offer + (ph === 'no' ? 0.6 : 0) + 1.2 * shrug);
     left.shoulder.rotation.x = ease(left.shoulder.rotation.x, 0.55 * this.offer);
     left.elbow.rotation.z = ease(left.elbow.rotation.z, 0.2 + 0.9 * this.offer);
-    p.bell.rotation.x = Math.sin(c * 30) * 0.4 * this.ringing;
+    p.arms[0].hand.rotation.x = ease(p.arms[0].hand.rotation.x, this.offer ? -Math.PI / 2 : 0, 4); // (palm up)
+    if (this.paidCoin) p.arms[0].hand.scale.setScalar(ease(p.arms[0].hand.scale.x, 0.85, 4)); // (closing on it)
     // the right at the horn; flung up, fist shaken, when refused
-    right.shoulder.rotation.z = ease(right.shoulder.rotation.z, ph === 'no' ? 2.4 + Math.sin(c * 18) * 0.15 : 0.9);
+    right.shoulder.rotation.z = ease(right.shoulder.rotation.z, ph === 'no' ? 2.4 + Math.sin(c * 18) * 0.15 : 0.9 + 1.2 * shrug);
     right.elbow.rotation.z = ease(right.elbow.rotation.z, ph === 'no' ? 0.4 : 1.4);
   }
 

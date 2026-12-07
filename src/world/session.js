@@ -187,6 +187,8 @@ export class Session {
     setupWares2(this);
     this.decay = new BoxDecay(this);
     this.light.placeMirror(); // out in the dark, for a candle (or a torch) to find
+    this.light.placeCoins(); // and three gold coins (5.5, gold)
+    this.purse = 0; // coins the player has picked up (shown only when there's paying to do)
   }
 
   /** The radius of the pool of light round the box: it spreads with each evolution. */
