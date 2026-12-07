@@ -317,6 +317,12 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     **picky** (a sniff, a recoil, a spitting "pthh"), or **sick** (poisoned: a gurgle; it'll take
     only medicine). Something that isn't food (a bell, a shovel) gets a puzzled sniff. While it's
     still chewing, its mouth's full (a huff).
+  - **Feeding from a bleeding finger:** with the finger bleeding (pricked on the lock's spike,
+    in the world or in the bag), press and hold on it: it licks the blood from your finger, a
+    lick every `blood.lickEverySec`, each `blood.lickAmount` of a blood meal (and using up
+    `blood.lickStanchSec` of the bleeding), until the finger is lifted or stops bleeding, or it's
+    had its fill. Four licks count as a meal of blood. If it won't take blood (full, picky, sick)
+    it turns away as from any food, and it isn't picked up either way.
   - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
 - **Tap anywhere** but on it or the bag to look up again. It also ends by itself if it's picked up,
   grabbed, taken, or starts to evolve. Poking it up close is still a poke; press and hold still
@@ -631,7 +637,7 @@ cherub's garden.
 | Food | How to get it | Gives | Supply |
 |---|---|---|---|
 | **Straw** | Pick up one of the loose tufts in the box | Plant | Runs out: the box holds `straw.tufts` tufts. Burnt straw is no food |
-| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or, while bleeding, press and hold on wood or the ground to leave a pool of blood for it to lap up | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a few pools per prick, each up to `blood.poolAmount` |
+| **Blood** | Tap the fallen lock `lock.tapsToSharpen` times: its shackle snaps off, leaving a long, thin, jagged iron blade standing up from it. Tap the blade to prick your finger: a drop of blood is left on the iron. Pick the drop up. Dropped anywhere else, it splashes and is gone. Or, while bleeding, press and hold on wood or the ground to leave a pool of blood for it to lap up. Or keep the lock in the bag, prick your finger on it there, and let it lick the blood from your finger up close (5.5) | Animal, iron | One drop at a time, one per `blood.cooldownSec`; a few pools per prick, each up to `blood.poolAmount` |
 | **Shell** | Any piece of eggshell (5.3) | Calcium, scaled by the piece's size | What's left of the egg |
 | **Poop** | Its own firm droppings (runny ones can't be moved, though a hungry beest may eat one where it lies) | Nothing: no nourishment, and it harms gut health (`food.poop.gut`) and makes it sicklier (`food.poop.vigour`) | As much as it makes |
 | **Dead fly** | Tap a fly twice (5.5, flies) | A little animal | As many as you swat |
@@ -1348,8 +1354,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 
 #### The bag
 
-- Some things can be kept: **the shovel, the hand bell, the mirror and any food that can be
-  carried** (not a drop of blood, nor a mushroom still rooted). Press
+- Some things can be kept: **the shovel, the hand bell, the mirror, the broken lock and any food
+  that can be carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
   down, or carry it to **the bag** and let go over it.
 - The bag is a fat, sagging leather sack with a drawstring, down in the **bottom right corner**,
@@ -1364,6 +1370,11 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   world, in the finger, carried, to be set down or used. Tap the bag again, or anywhere else, to
   shut it. Tapped, a thing in the open bag only wiggles.
 - Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
+- **The lock in the bag:** blood left on its iron is wiped off as it goes in. Tapped in the open
+  bag, it does what it would lying loose: taps toward breaking its spike out
+  (`lock.tapsToSharpen`), and once the spike's out, a tap pricks the finger, which bleeds
+  (`blood.bleedSec`) without leaving a drop: blood to feed the beest from up close (5.5).
+- A bleeding finger leaves no smear on the bag.
 - It's put away while the merchant, the minstrel or the skins scene has the screen.
 
 #### The trapdoor
@@ -1716,6 +1727,7 @@ in `src/tuning.js`.
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` | 1.1 | Its half-heights below its middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
+| `blood.lickEverySec` / `.lickAmount` / `.lickStanchSec` | 0.5 / 0.25 / 1.2 | Real time / of a blood meal / of the bleeding |
 | `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |
 | `diet.pickyShare` / `.refuseBelow` / `.devotedShare` | 0.6 / 0.15 / 0.85 | Shares of those meals |
 | `diet.forageAfter` / `.desperateAt` | 0.5 / 0.8 | Of the way to `hunger.starveSec` |

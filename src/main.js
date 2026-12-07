@@ -30,7 +30,10 @@ async function boot() {
   gestures.onPress = (hit) => game.session?.onPress(hit);
   gestures.onTapAt = (ndc, hit) => game.session?.onTapAt(ndc, hit) ?? false;
   gestures.onHoldAt = (ndc, hit) => game.session?.onHoldAt(ndc, hit) ?? false;
-  gestures.onHoldEnd = () => game.session?.endPool();
+  gestures.onHoldEnd = () => {
+    game.session?.endPool();
+    game.session?.closeup?.withdrawFinger();
+  };
   const debug = new Debug(document.getElementById('debug-root'), game);
   window.beest = game; // handy in the browser console
 

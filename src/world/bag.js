@@ -128,6 +128,7 @@ export class Bag {
 
   /** Something the bag would take is being carried. */
   carrying() {
+    if (this.s.lock?.held && this.s.lock.bagKind) return true;
     for (const ent of this.s.holdables) if (ent.held && bagKindOf(ent)) return true;
     return false;
   }
@@ -182,6 +183,7 @@ export class Bag {
       synced: s.synced.find((x) => x.body === ent.body) ?? null,
       pickable: s.pickables.includes(ent.mesh),
     };
+    ent.onStow?.();
     ent.held = null;
     ent.gone = true; // (everything that looks at loose things passes it by)
     ent.stowed = true;
@@ -213,7 +215,9 @@ export class Bag {
       pickPriority: true,
       onTap: () => {
         item.wiggle = 1;
-        sfx.tink(0.3);
+        // some things do something in the bag (the lock pricks a finger); otherwise a little rattle
+        if (!item.ent.onBagTap) return sfx.tink(0.3);
+        if (item.ent.onBagTap()) this.redraw(item);
       },
       onDragStart: (e) => this.dragOut(item, e),
       onDragMove: (e) => this.dragMove(item, e),
@@ -225,6 +229,20 @@ export class Bag {
     t.userData.entity = item.slotEnt;
     holder.add(t);
     this.items.push(item);
+  }
+
+  /** Its look has changed (the lock's spike broken out): a fresh little model of it. */
+  redraw(item) {
+    const old = item.holder;
+    const holder = displayModel(item.kind, item.ent);
+    holder.position.copy(old.position);
+    holder.traverse((o) => (o.userData.entity = item.slotEnt));
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+    t.userData.entity = item.slotEnt;
+    holder.add(t);
+    old.removeFromParent();
+    this.rig.add(holder);
+    item.holder = holder;
   }
 
   remove(item) {

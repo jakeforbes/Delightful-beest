@@ -554,6 +554,8 @@ export class Session {
     const lock = {
       name: 'lock',
       body,
+      mesh,
+      bagKind: 'lock', // (once it's loose, it can be kept in the bag: see its onDragEnd)
       attached: true,
       taps: 0,
       looseTaps: 0,
@@ -616,8 +618,11 @@ export class Session {
         mesh.add(spike);
         lock.spike = spike;
       },
-      /** Tapping the spike pricks the finger: a drop of blood is left on the iron. */
-      prick: () => {
+      /**
+       * Tapping the spike pricks the finger: a drop of blood is left on the iron (not when it's
+       * pricked in the bag: inBag; then there's only the bleeding finger).
+       */
+      prick: (inBag = false) => {
         if (this.thimble) {
           // brass between finger and iron: no blood
           sfx.clink();
@@ -629,7 +634,7 @@ export class Session {
         lock.shake = 0.5;
         this.bleedUntil = Math.max(this.bleedUntil, this.time) + tuning.blood.bleedSec * 0.5;
         this.bleedUntil = Math.min(this.bleedUntil, this.time + tuning.blood.bleedSec);
-        if (lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
+        if (inBag || lock.drop || this.time - lock.lastPrick < tuning.blood.cooldownSec) return;
         lock.lastPrick = this.time;
         lock.drop = this.spawnBloodDrop(lock);
       },
@@ -637,6 +642,30 @@ export class Session {
       spike: null,
       drop: null,
       lastPrick: -Infinity,
+      /** Into the bag (once it's loose): any blood on the iron is wiped off. */
+      onStow: () => {
+        lock.held = null;
+        if (lock.drop) {
+          this.removeLoose(lock.drop);
+          lock.drop = null;
+        }
+      },
+      /**
+       * Tapped in the open bag: once its spike is out, a prick (the finger bleeds, to feed the
+       * beest from up close); before that, a tap toward breaking the spike out. Returns true if
+       * it looks different now (so the bag redraws it).
+       */
+      onBagTap: () => {
+        if (lock.sharp) {
+          lock.prick(true);
+          return false;
+        }
+        lock.looseTaps++;
+        sfx.tink(1);
+        if (lock.looseTaps < tuning.lock.tapsToSharpen) return false;
+        lock.sharpen();
+        return true;
+      },
       holdToPick: () => !lock.attached, // once loose it's picked up like anything else
       onRollMove: (e) => !lock.attached && this.nudge(lock, e, 0.9, 1.4),
       breakOff: () => {
@@ -661,11 +690,15 @@ export class Session {
       },
       onDragMove: (e) => {
         if (lock.attached) return this.lid.onDragMove(e);
+        if (!lock.held) return;
         this.dragTarget(e.ndc, lock.held);
+        if (this.bag) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
       },
       onDragEnd: (e) => {
         if (lock.attached) return this.lid.onDragEnd(e);
         lock.held = null;
+        if (this.bag) this.bag.finger = null;
+        if (this.bag?.over(e?.ndc)) this.bag.stow(lock); // into the bag (5.7d)
       },
       update: (dt) => {
         if (lock.attached) {
@@ -1398,6 +1431,7 @@ export class Session {
   onPress(hit) {
     if (this.visit?.blocking) return;
     if (!this.bleeding || !hit?.object || !hit.normal) return;
+    if (this.bag?.owns(hit.entity)) return; // (the bag isn't really there to smear)
     // blood on the shell marks the beest inside
     if (hit.entity === this.egg && this.egg.sim.developing) this.egg.sim.bloodDabs++;
     const smear = makeBloodSmear(Math.floor(Math.random() * 1e6));
@@ -1462,6 +1496,8 @@ export class Session {
     if (this.visit?.blocking) return false;
     // something that wants a press and hold of its own: a hole, to look down it (5.7d)
     if (hit?.entity?.onHold) return hit.entity.onHold(ndc, hit) ?? false;
+    // up close, a bleeding finger held on the beest: it licks the blood from it
+    if (this.visit?.closeup && this.bleeding && hit?.entity === this.beest) return this.closeup.offerFinger();
     if (!this.bleeding || this.pooling) return false;
     const e = hit?.entity === this.waters?.ground ? null : hit?.entity; // (the bare earth: as if nothing)
     let at;
@@ -2945,7 +2981,8 @@ export class Session {
         sfx.rustle(0.8);
       },
       /** Press and hold to pick it up (not when it's dying, gone, or changing). */
-      holdToPick: () => ['idle', 'wobble', 'fallen'].includes(beest.state) && !beest.abyss && !beest.drop,
+      // (up close with a bleeding finger, a press and hold is the finger held out to it to lick)
+      holdToPick: () => ['idle', 'wobble', 'fallen'].includes(beest.state) && !beest.abyss && !beest.drop && !(beest.tended && this.bleeding),
       onDragStart: (e) => {
         if (!beest.holdToPick()) return;
         const hc = tuning.handle;
