@@ -60,7 +60,8 @@ import { Cherubs } from './cherubs.js';
 import { BoxDecay } from './decay.js';
 import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
-import { addReptileTraits, addBugTraits, makeKettle } from './models.js';
+import { addReptileTraits, addBugTraits, addFishTraits, makeKettle } from './models.js';
+import { Waters } from './water.js';
 import { Shrine } from './shrine.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
@@ -220,6 +221,10 @@ export class Session {
     );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
+    // the bare earth: a thimbled finger can scratch it up (water.js)
+    this.waters = new Waters(this);
+    ground.userData.entity = this.waters.ground;
+    this.pickables.push(ground);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const c = RAPIER.ColliderDesc.cuboid(15, 0.5, 15).setTranslation(0, -0.5, 0).setFriction(0.9);
     this.world.createCollider(c.setCollisionGroups(groups(G_WORLD | G_GROUND, 0xffff)), body);
@@ -1406,7 +1411,7 @@ export class Session {
    */
   onHoldAt(ndc, hit) {
     if (this.visit?.blocking || !this.bleeding || this.pooling) return false;
-    const e = hit?.entity;
+    const e = hit?.entity === this.waters?.ground ? null : hit?.entity; // (the bare earth: as if nothing)
     let at;
     if (e) {
       const wood = e === this.box || e === this.lid || Object.values(this.walls).includes(e);
@@ -1559,7 +1564,7 @@ export class Session {
 
   /**
    * Debug: give the beest a diet and health, five meals, and let it evolve at once.
-   * kind: straw | blood | calcium | sickly | flower
+   * kind: straw | blood | calcium | sickly | flower | flies | fish
    */
   debugEvolve(kind) {
     const b = this.beest;
@@ -1572,6 +1577,7 @@ export class Session {
       sickly: { plant: 2, animal: 1, calcium: 1, poop: 3 },
       flower: { plant: 4, animal: 1 },
       flies: { animal: 1, plant: 0.4 },
+      fish: { animal: 2.4, plant: 1 },
     };
     Object.assign(belly.diet, { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 }, diets[kind]);
     belly.meals = Math.max(belly.meals, tuning.evolve.afterMeals);
@@ -1581,6 +1587,7 @@ export class Session {
     }
     if (kind === 'flower') this.traits.bloom = true;
     if (kind === 'flies') belly.eaten = { fly: 4, straw: 1 };
+    if (kind === 'fish') belly.eaten = { fish: 4, straw: 1 };
     b.state = b.state === 'wobble' || b.state === 'fallen' ? 'idle' : b.state;
     b.evolutionDue = true;
   }
@@ -2335,6 +2342,8 @@ export class Session {
           addBugTraits(mesh, evo.bug, Math.floor(Math.random() * 1e6));
           beest.bugged = true;
         }
+        // fish eaten: scales, fins, gills
+        if (evo.fish) addFishTraits(mesh, evo.fish, Math.floor(Math.random() * 1e6));
         if (notes.eyeBulge) look.eyeScale = look.eyeScale.map((s) => s * notes.eyeBulge);
         beest.evolved = { ...evo, ...notes };
         t.form = evo.name;
@@ -3113,7 +3122,7 @@ export class Session {
             }
           }
           // a hunter stalks flies, leaps and snaps them out of the air
-          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this), ...this.roaches.preys] : [];
+          const preys = beest.evolved?.hunts ? [...(this.flies ?? []), ...moths(this), ...this.cherubs.preys, ...lizards(this), ...this.roaches.preys, ...this.waters.preys] : [];
           // a hungry or fierce beest goes after a cherub (a hunter does anyway, below)
           // (its temper counts: a cross one is fierce, a content one docile)
           const tc = tuning.temper;
@@ -3123,7 +3132,7 @@ export class Session {
             const m = beest.mouth();
             let ch = null;
             let best = tuning.cherub.huntRange;
-            for (const c of [...this.cherubs.preys, ...lizards(this), ...this.roaches.preys]) {
+            for (const c of [...this.cherubs.preys, ...lizards(this), ...this.roaches.preys, ...this.waters.preys]) {
               const d = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z);
               if (d < best) {
                 best = d;
@@ -4076,6 +4085,7 @@ export class Session {
     this.roaches.update(realDt, dt);
     this.shrine.update(realDt, dt);
     this.boneAge.update(realDt, dt);
+    this.waters.update(realDt, dt);
     this.torches.update(realDt, dt);
     this.hounds.update(realDt, dt);
     this.lure.update(realDt, dt);

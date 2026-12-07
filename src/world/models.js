@@ -4082,3 +4082,114 @@ export function makeLoaf(seed = 1) {
   }
   return g;
 }
+
+/**
+ * A little carp, dull bronze-olive, darker along its back, with a forked tail fin, a ragged dorsal
+ * fin and a round staring eye. Nose along +x, about 0.07 long, its middle at y = 0.
+ * userData: tail (to waggle about y), body.
+ */
+export function makeFish(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const scale = ps1Phong({ color: new THREE.Color(0x8a7a3a).lerp(new THREE.Color(0x5a6a3a), r()), specular: 0x6a6a50, shininess: 40 });
+  const dark = ps1Lambert({ color: 0x3a3a22 });
+  const fin = ps1Lambert({ color: 0x9a6a3a, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 5), scale);
+  body.scale.set(2.2, 0.85, 0.7);
+  g.add(body);
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), dark);
+  back.scale.set(2.1, 0.7, 0.62);
+  back.position.y = 0.002;
+  g.add(back);
+  // the dorsal fin, ragged
+  const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.016, 3), fin);
+  dorsal.scale.set(1.8, 1, 0.15);
+  dorsal.position.set(-0.004, 0.018, 0);
+  g.add(dorsal);
+  // the tail: a forked fin, on its own pivot
+  const tail = new THREE.Group();
+  tail.position.set(-0.033, 0, 0);
+  g.add(tail);
+  for (const s of [-1, 1]) {
+    const lobe = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.022, 3), fin);
+    lobe.scale.set(1, 1, 0.15);
+    lobe.rotation.z = Math.PI / 2 + s * 0.5;
+    lobe.position.set(-0.009, s * 0.006, 0);
+    tail.add(lobe);
+  }
+  // round staring eyes
+  const white = ps1Basic({ color: 0xd8d0a0 });
+  const black = ps1Basic({ color: 0x050403 });
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 5, 4), white);
+    eye.position.set(0.024, 0.004, s * 0.008);
+    g.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.002, 4, 3), black);
+    pupil.position.set(0.025, 0.004, s * 0.0105);
+    g.add(pupil);
+  }
+  // a little gaping mouth
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.003, 0.0012, 3, 6), dark);
+  mouth.rotation.y = Math.PI / 2;
+  mouth.position.set(0.035, -0.001, 0);
+  g.add(mouth);
+  g.userData = { tail, body };
+  return g;
+}
+
+/**
+ * Fish traits for a beest raised on fish (5.7): scales over its body in a dull silver-green, a
+ * ragged fin down its back, its wings turned to pectoral fins, a forked tail fin, gill slits at
+ * its throat, round lidless staring eyes. amount 0..1.
+ */
+export function addFishTraits(mesh, amount = 1, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const scaleMat = ps1Phong({ color: p.skin.color.clone().lerp(new THREE.Color(0x8a9a7a), 0.6), specular: 0x8a8a70, shininess: 50 });
+  const fin = ps1Lambert({ color: p.skin.color.clone().lerp(new THREE.Color(0x9a6a3a), 0.5), side: THREE.DoubleSide });
+  p.skin.color.lerp(new THREE.Color(0x8a9a8a), 0.35 * amount);
+  // scales: rows of little overlapping half-discs over its back and flanks
+  const n = 22 + Math.round(18 * amount);
+  for (let i = 0; i < n; i++) {
+    const u = r() * Math.PI * 2;
+    const v = -0.2 + r() * 1.4;
+    const sc = new THREE.Mesh(new THREE.CircleGeometry(0.012, 5, 0, Math.PI), scaleMat);
+    const at = new THREE.Vector3(Math.cos(u) * Math.cos(v), Math.sin(v), Math.sin(u) * Math.cos(v)).multiplyScalar(0.0565);
+    sc.position.copy(at);
+    sc.lookAt(at.clone().multiplyScalar(3));
+    p.torso.add(sc);
+  }
+  // a ragged fin down its back
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.025 + 0.015 * amount - i * 0.003, 3), fin);
+    f.scale.set(1.4, 1, 0.12);
+    f.position.set(0.02 - i * 0.018, 0.058 - i * 0.004, 0);
+    f.rotation.z = 0.4;
+    p.torso.add(f);
+  }
+  // wings to pectoral fins: flattened, splayed, fin-coloured
+  for (const w of p.wings) {
+    w.traverse((o) => o.material && (o.material = fin));
+    w.scale.set(w.scale.x * 1.1, w.scale.y * 0.3, w.scale.z * 1.3);
+  }
+  // the tail: a forked fin
+  for (const s of [-1, 1]) {
+    const lobe = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04 + 0.02 * amount, 3), fin);
+    lobe.scale.set(1, 1, 0.12);
+    lobe.rotation.set(0, 0, Math.PI / 2 + s * 0.55);
+    lobe.position.set(-0.085, 0.02 + s * 0.012, 0);
+    p.body.add(lobe);
+  }
+  // gill slits at the throat
+  const slit = ps1Basic({ color: 0x3a1a1a });
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.016, 0.002), slit);
+      g.position.set(-0.012 - i * 0.006, -0.012, s * 0.036);
+      g.rotation.x = s * 0.3;
+      p.head.add(g);
+    }
+  }
+  // round, lidless, staring eyes
+  for (const eye of p.eyes) eye.scale.multiplyScalar(1 + 0.3 * amount);
+}

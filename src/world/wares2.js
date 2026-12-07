@@ -493,7 +493,7 @@ function dig(s, shovel) {
   }
 }
 
-function spawnLizard(s, pit) {
+export function spawnLizard(s, pit) {
   const mesh = makeLizard(Math.floor(Math.random() * 1e6));
   mesh.scale.setScalar(1.4);
   mesh.position.copy(pit.at);

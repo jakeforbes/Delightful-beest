@@ -38,6 +38,10 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
   const insectShare = belly.meals ? insects / belly.meals : 0;
   const frog = insectShare > cfg.frogShare ? insectShare : 0;
 
+  // Fish: scales, fins, gills (and less of a bird).
+  const fishShare = belly.meals ? (belly.eaten?.fish ?? 0) / belly.meals : 0;
+  const fish = fishShare >= cfg.fishShare ? Math.min(1, fishShare * 1.5) : 0;
+
   // Mushrooms: pale and spongy.
   const spongy = clamp((belly.eaten?.mushroom ?? 0) * cfg.spongyPerMushroom);
 
@@ -52,9 +56,10 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     clockwork: (belly.eaten?.cog ?? 0) > 0, // a cog eaten: a wind-up key, gears turning, a tick
     bug: clamp((belly.eaten?.roach ?? 0) * cfg.bugPerRoach), // roaches eaten: shell plates, antennae, more legs
     frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
+    fish, // fish traits: scales, a fin down its back, fins for wings, a tail fin, gills, staring eyes
     // straw keeps it a bird, and more so (less so the more of a frog it is)
-    bird: share.plant >= 0.35 && share.plant * (1 - frog) * (1 - biped) >= 0.2 ? share.plant * (1 - frog) * (1 - biped) : 0,
-    bestial: !frog && share.animal >= cfg.dietThreshold ? share.animal : 0, // blood makes it less of one (flies make a frog instead)
+    bird: share.plant >= 0.35 && share.plant * (1 - frog) * (1 - biped) * (1 - fish) >= 0.2 ? share.plant * (1 - frog) * (1 - biped) * (1 - fish) : 0,
+    bestial: !frog && !fish && share.animal >= cfg.dietThreshold ? share.animal : 0, // blood makes it less of one (flies make a frog instead, fish a fish)
     rigid: share.calcium >= cfg.dietThreshold ? share.calcium : 0, // calcium stiffens it
     uneven,
     bloom: !!traits.bloom, // a flower eaten: something more dramatic
@@ -79,6 +84,7 @@ function describe(e) {
   if (e.clockwork) words.push('clockwork');
   if (e.biped) words.push(e.biped > 0.6 ? 'upright' : 'half-upright');
   if (e.bug) words.push('buggy');
+  if (e.fish) words.push(e.fish > 0.6 ? 'scaly, finned' : 'finned');
   if (e.spongy) words.push(e.spongy > 0.6 ? 'pale, spongy' : 'spongy');
   if (e.frog) words.push(e.frog > 0.75 ? 'warty, frog-tongued' : 'frog-tongued');
   if (e.rigid) words.push('bony');

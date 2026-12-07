@@ -870,6 +870,10 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     `evolve.poorHealthBelow`): growth goes uneven, one to three of these: a distended limb (one
     swollen, overlong leg, or one huge useless wing); a long neck too weak to lift its head,
     which hangs nearly to the ground; or its beak falls off (and lies in the straw).
+  - **Fish** (`evolve.fishShare` of its meals or more): fish traits, as flies give frog ones,
+    and it's less of a bird (and not beastly, whatever else it ate): grey-green scales over its
+    body, a ragged fin down its back, its wings flattened into fins, a forked tail fin, gill
+    slits at its throat, round staring eyes. Its name gains "finned" (or "scaly, finned").
   - **Mostly flies** (more than `evolve.frogShare` of its meals flies or moths): frog traits on
     the same odd little demon, not a frog. Its beak stays, but a pale throat sac hangs under it,
     breathing in and out and swelling for a rattling croak every `evolve.croakEverySec`; its
@@ -989,6 +993,26 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   - `thimble.tapsToSplinter` taps on any board of the box (a wall, standing or fallen, or the
     lid) break it into splinters, which can be nudged and picked up. A wall broken away leaves
     that side open, as a fallen one does; breaking the back wall drops the lid.
+  - **Digging water:** rubbing the bare earth back and forth (out in the light, not the box's
+    floor, a fallen wall, a hole, the field or by the altar) scratches it up: a dark scrape
+    `water.radius` across appears under the finger and darkens as it deepens. After
+    `water.digsForWater` changes of direction, water seeps up into it with a glug and a trickle:
+    a little pond, dark blue and glinting. Scratch beside it (within two of its widths) and the
+    new scrape fills sooner (`water.digsToExtend`), and joins it: ponds dug touching run
+    together into one water, a stream. A bare finger's strokes on the earth do nothing.
+    - **Clear water breeds fish:** `water.firstFishSec` after it fills, and then every
+      `water.fishEverySec`, a little carp (dull bronze-olive, a ragged fin, a round staring eye)
+      comes up out of the mud, up to `water.fishPerSite` for each scrape of the water. They
+      swim slowly about (`water.fishSpeed`), tails waggling, keeping to their water. Tapped, one
+      darts off with a plop. **Press and hold to catch one:** it comes out of the water, a
+      loose thing to carry; on the ground it flops about for `water.flopSec`, then dies. Put
+      back in clear water, it swims off again. The beest eats them (`food.fish`; see 5.7 for
+      what a diet of fish does), and a hunting beest snaps them up out of the water.
+    - **Poop turns it fetid:** a poop that comes to lie in the water sinks with a plop, and the
+      whole water turns: green and scummed, bubbling. Any fish in it die and float, belly up.
+      Lizards crawl up out of fetid water as out of the hole into the abyss (5.7c: every
+      `lizard.everySec`, chance `lizard.chance`, up to `lizard.maxOut`), and go back down into
+      it. Left alone for `water.clearsAfterSec` with no more filth in it, it clears.
 - **Candle:** a loose thing that stays upright; press and hold to carry it. Its flame flickers
   (and gutters when it's knocked or carried) and lights the ground round it. Within
   `candle.radius` of it the grasping hands can't reach the beest, even out in the dark. After
@@ -1110,9 +1134,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
-  flower or flies), five meals, and let it evolve at once.
+  flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be).
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1209,6 +1233,12 @@ in `src/tuning.js`.
 | `food.shell.hunger` | 0.2 | Per whole piece |
 | `food.poop.gut` / `.vigour` | −0.2 / −0.06 | |
 | `food.roach.hunger` / `.animal` | 0.15 / 0.3 | |
+| `water.radius` | 0.1 | m |
+| `water.digsForWater` / `.digsToExtend` | 10 / 5 | Changes of direction |
+| `water.firstFishSec` / `.fishEverySec` / `.flopSec` / `.clearsAfterSec` | 20 / 40 / 25 / 240 | Game time |
+| `water.fishPerSite` / `.fishSize` / `.fishSpeed` | 1 / 1.3 / 0.04 | / / m/s |
+| `food.fish` | hunger 0.35, animal 0.6 | |
+| `evolve.fishShare` | 0.25 | Share of meals that are fish |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
 | `roach.count` / `.size` | 2 / 1.3 | |
 | `roach.disturbReach` | 0.14 | m |

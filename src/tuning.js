@@ -237,6 +237,7 @@ export const tuning = {
     wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
     milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
     bread: { hunger: 0.5, plant: 1 }, // a loaf from the skeletons' windmill
+    fish: { hunger: 0.35, animal: 0.6 }, // from the water dug with the thimble: fish traits at the next evolution
     poop: { hunger: 0, gut: -0.2, vigour: -0.06 }, // no nourishment; makes it sicklier
     gutPerMeal: 0.02, // a real meal settles the gut a little
     reach: 0.12, // how close food must come to its beak to be eaten
@@ -338,6 +339,20 @@ export const tuning = {
     flagReach: 0.2, // m: the banner dropped this near the altar is planted on it
     crew: 3, // with the banner planted, at least this many skeletons keep the shrine
     recruitSec: 8, // game time between new skeletons rising to make up the crew
+  },
+
+  water: {
+    // Water dug with the thimble (5.5)
+    radius: 0.1, // m: each scrape, and the water in it
+    digsForWater: 10, // back-and-forths of the thimbled finger before water seeps up into a scrape
+    digsToExtend: 5, // beside water: the stream runs on into it sooner
+    firstFishSec: 20, // game time after water first fills before a fish comes up in it
+    fishEverySec: 40, // game time between fish, in clear water
+    fishPerSite: 1, // up to this many fish per scrape of water (rounded up)
+    fishSize: 1.3, // its model's scale
+    fishSpeed: 0.04, // m/s (real time)
+    flopSec: 25, // game time a fish out of water flops before it dies
+    clearsAfterSec: 240, // game time fetid water left with no more filth in it takes to clear
   },
 
   roach: {
@@ -727,6 +742,7 @@ export const tuning = {
     bugPerRoach: 0.5,
     bipedFrom: 0.15, // a bipedal urge below this leaves no mark on its evolution // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish
+    fishShare: 0.25, // this share of its meals fish or more: scales, fins and gills
     tongueReach: 0.42, // a froggish beest's sticky tongue catches flies, and dead ones, this far off
     tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue
     croakEverySec: [7, 14], // real time: and swells its throat sac and croaks

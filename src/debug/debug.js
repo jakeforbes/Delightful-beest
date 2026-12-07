@@ -41,7 +41,7 @@ export class Debug {
         </div>
         <div class="dbg-row">
           <select data-evolve>
-            ${['straw', 'blood', 'calcium', 'sickly', 'flower', 'flies'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['straw', 'blood', 'calcium', 'sickly', 'flower', 'flies', 'fish'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-evolve-now>evolve on</button>
         </div>
@@ -66,6 +66,11 @@ export class Debug {
           <button data-reaper>reaper</button>
           <button data-cow>cow</button>
           <button data-mill>windmill</button>
+        </div>
+        <div class="dbg-row">
+          <button data-pond>pond</button>
+          <button data-fish>fish</button>
+          <button data-foul>foul</button>
         </div>
         <div class="dbg-row">
           <button data-merchant>merchant now</button>
@@ -124,6 +129,23 @@ export class Debug {
     root.querySelector('[data-cow]').addEventListener('click', () => {
       const b = game.session?.boneAge;
       if (b && !b.cow) b.summonCow();
+    });
+    // water: a pond dug at once; a fish in it; its water fouled
+    root.querySelector('[data-pond]').addEventListener('click', () => game.session?.waters.debugPond());
+    root.querySelector('[data-fish]').addEventListener('click', () => {
+      const w = game.session?.waters;
+      const body = w?.bodies.find((b) => !b.fetid);
+      if (body) w.spawnFish(body);
+    });
+    root.querySelector('[data-foul]').addEventListener('click', () => {
+      const w = game.session?.waters;
+      const body = w?.bodies[0];
+      if (!body) return;
+      body.fetid = true;
+      body.cleanFor = 0;
+      body.lizardIn = 1;
+      w.tint(body);
+      for (const f of [...w.fish]) if (f.body === body) w.die(f);
     });
     root.querySelector('[data-mill]').addEventListener('click', () => game.session?.boneAge.debugMill());
     // as much holiness as the fountain's next stage wants
