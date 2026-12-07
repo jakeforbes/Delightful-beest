@@ -34,7 +34,7 @@ export const hatchling = {
   update(game, dt) {
     const s = game.session;
     const b = s.beest;
-    if (!b || b.state === 'evolving') return;
+    if (!b || b.state === 'evolving' || s.visit) return; // (looking down a hole, say)
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
     // the altar at its fifth tier: a skeleton is caught slipping into a skin (5.6)
     const altar = s.shrine?.altar;
@@ -117,6 +117,9 @@ export const hatchling = {
       ...s.frogs.meters(),
       ...s.unicorns.meters(),
       ...s.fountain.meters(),
+      ...s.bag.meters(),
+      ...s.belfry.meters(),
+      ...s.fungus.meters(),
       ...(s.wares2.holes.length ? { holes: s.wares2.holes.map((h) => (h.open ? 'open' : `${h.digs}/${tuning.shovel.digsToOpen}`)).join(', ') } : {}),
       ...(s.wares2.lizards.length ? { lizards: s.wares2.lizards.length } : {}),
       ...(s.wares2.trees.length ? { 'apple trees': s.wares2.trees.length } : {}),

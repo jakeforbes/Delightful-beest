@@ -23,7 +23,7 @@ export function unlock() {
 
 const ready = () => ctx && ctx.state === 'running';
 
-function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5, attack = 0.002 } = {}) {
+function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5, attack = 0.002, out = master } = {}) {
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
   const f = ctx.createBiquadFilter();
@@ -34,12 +34,12 @@ function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5, atta
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(out);
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.05);
 }
 
-function tone(t, dur, { freq = 200, endFreq = freq, type = 'sine', gain = 0.4, attack = 0.002 } = {}) {
+function tone(t, dur, { freq = 200, endFreq = freq, type = 'sine', gain = 0.4, attack = 0.002, out = master } = {}) {
   const o = ctx.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
@@ -48,9 +48,34 @@ function tone(t, dur, { freq = 200, endFreq = freq, type = 'sine', gain = 0.4, a
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out);
   o.start(t);
   o.stop(t + dur + 0.05);
+}
+
+/**
+ * A shaft to sound in: what goes in comes back again and again, darker each time, from far
+ * down. Returns the node to play into. (It's let go of once the echoes have died away.)
+ */
+function echoShaft({ delay = 0.32, feedback = 0.62, cutoff = 900, wet = 0.8, life = 8 } = {}) {
+  const input = ctx.createGain();
+  const d = ctx.createDelay(2);
+  d.delayTime.value = delay;
+  const fb = ctx.createGain();
+  fb.gain.value = feedback;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+  const out = ctx.createGain();
+  out.gain.value = wet;
+  input.connect(master); // (the sound itself)
+  input.connect(d);
+  d.connect(lp).connect(fb).connect(d);
+  lp.connect(out).connect(master);
+  setTimeout(() => {
+    for (const n of [input, d, fb, lp, out]) n.disconnect();
+  }, life * 1000);
+  return input;
 }
 
 /** A knuckle on wood or shell. */
@@ -1550,4 +1575,114 @@ export function hornHonk(strength = 1) {
   const t = ctx.currentTime;
   tubaNote(t, 92.5, 0.18, strength);
   tubaNote(t + 0.2, 61.74, 0.3, strength);
+}
+
+
+// ------------------------------------------------------------------ the bag, the abyss, the church bell
+
+/** Something stowed in the bag: a soft leathery flump, and the drawstring pulled. */
+export function bagStow() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.18, { type: 'lowpass', freq: 500, gain: 0.35 });
+  tone(t, 0.12, { freq: 120, endFreq: 70, gain: 0.25 });
+  noise(t + 0.12, 0.1, { freq: 2400, q: 3, gain: 0.08 });
+}
+
+/** The bag opened or shut: leather creaking, a rustle. */
+export function bagOpen(open = true) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.16, { freq: open ? 1400 : 900, q: 2, gain: 0.12, attack: 0.03 });
+  tone(t, 0.12, { freq: open ? 180 : 140, endFreq: open ? 240 : 110, type: 'triangle', gain: 0.05 });
+}
+
+/** Dropped down the hole: a thin whistle, fading as it falls away into the dark. sec: how long. */
+export function abyssDrop(sec = 3) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, sec, { freq: 700, endFreq: 140, type: 'triangle', gain: 0.045, attack: 0.08 });
+  noise(t, sec * 0.8, { type: 'bandpass', freq: 600, q: 4, gain: 0.04, attack: 0.3 });
+}
+
+/**
+ * Far, far below, it lands: faint, and echoing up the shaft. kind: 'metal' (a clink),
+ * 'soft' (a little thump), or 'wood' (a clatter).
+ */
+export function farLanding(kind = 'soft') {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const out = echoShaft({ delay: 0.36, feedback: 0.55, cutoff: 700, wet: 0.9, life: 6 });
+  if (kind === 'metal') {
+    tone(t, 0.25, { freq: 1500, endFreq: 1480, gain: 0.035, out });
+    tone(t, 0.15, { freq: 3100, gain: 0.012, out });
+  } else if (kind === 'wood') {
+    for (let i = 0; i < 3; i++) noise(t + i * 0.05, 0.04, { freq: 800, q: 3, gain: 0.05, out });
+    tone(t, 0.1, { freq: 160, endFreq: 100, gain: 0.05, out });
+  } else {
+    tone(t, 0.14, { freq: 80, endFreq: 45, gain: 0.08, out });
+    noise(t, 0.08, { type: 'lowpass', freq: 400, gain: 0.05, out });
+  }
+}
+
+/**
+ * The hand bell landing far below: it rings, and the ringing comes back up the shaft and doesn't
+ * die away but swells, deeper and deeper, as if the earth were ringing with it. sec: how long.
+ */
+export function bellBelow(sec = 4) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const out = echoShaft({ delay: 0.42, feedback: 0.82, cutoff: 1100, wet: 1, life: sec + 6 });
+  tone(t, 1.2, { freq: 1240, endFreq: 1236, gain: 0.05, out });
+  tone(t, 0.8, { freq: 1240 * 2.76, gain: 0.015, out });
+  // the earth taking up the note, an octave and more below, growing
+  for (const [f, g, at] of [
+    [310, 0.06, 0.6],
+    [155, 0.09, 1.4],
+    [77.5, 0.12, 2.2],
+  ]) {
+    const o = ctx.createOscillator();
+    o.frequency.value = f;
+    const gn = ctx.createGain();
+    gn.gain.setValueAtTime(0, t + at);
+    gn.gain.linearRampToValueAtTime(g, t + sec);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + sec + 3);
+    o.connect(gn).connect(out);
+    o.start(t + at);
+    o.stop(t + sec + 3.1);
+  }
+}
+
+/** The ground shaking: a deep, grinding rumble, and stones knocking. sec: how long. */
+export function quake(sec = 3) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, sec, { type: 'lowpass', freq: 140, gain: 0.6, attack: 0.5 });
+  tone(t, sec, { freq: 32, endFreq: 26, type: 'sawtooth', gain: 0.12, attack: 0.6 });
+  for (let i = 0; i < Math.floor(sec * 4); i++) {
+    noise(t + Math.random() * sec, 0.05, { freq: 300 + Math.random() * 500, q: 2, gain: 0.12 });
+  }
+}
+
+/**
+ * The church bell: one deep stroke, the hum below and the strike note above, with the bell's
+ * minor-third tierce, ringing long.
+ */
+export function churchBell(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const base = 196; // the strike note (G3); the hum an octave below
+  const out = echoShaft({ delay: 0.55, feedback: 0.35, cutoff: 1200, wet: 0.5, life: 12 });
+  for (const [mult, g, dur] of [
+    [0.5, 0.2, 9],
+    [1, 0.16, 7],
+    [1.2, 0.09, 5],
+    [1.5, 0.05, 4],
+    [2, 0.06, 3.5],
+    [2.5, 0.025, 2.5],
+    [3, 0.02, 2],
+  ]) {
+    tone(t, dur, { freq: base * mult, endFreq: base * mult * 0.997, gain: g * strength, out, attack: 0.004 });
+  }
+  noise(t, 0.05, { freq: 2000, q: 1, gain: 0.15 * strength, out }); // the clapper's clang
 }

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
+import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
 import { makeMushroom } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
@@ -52,6 +53,19 @@ function growSprout(s, poop, gameDt) {
   }
 }
 
+/**
+ * A ripe mushroom come up out of the ground at `at` by itself (round a giant one: see
+ * src/world/fungus.js), rooted, to be plucked. Returns it.
+ */
+export function sproutMushroom(s, at) {
+  const mesh = makeMushroom(Math.floor(Math.random() * 1e6));
+  mesh.position.set(at.x, s.groundHeight(at.x, at.z), at.z);
+  mesh.rotation.y = Math.random() * Math.PI * 2;
+  s.scene.add(mesh);
+  const holder = { sprout: { mesh, t: 0, ripe: true } };
+  return ripen(s, holder);
+}
+
 /** Fully grown: pluck it (tap, or press and hold to pick it up) and it's a loose thing to feed. */
 function ripen(s, poop) {
   const sp = poop.sprout;
@@ -90,6 +104,7 @@ function ripen(s, poop) {
     onPick: () => shroom.pluck(),
   };
   s.holdable(shroom, 0.12);
+  baggable(shroom, 'mushroom');
   s.nudgeables.add(shroom);
   const target = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
   target.position.y = 0.05;
@@ -97,4 +112,5 @@ function ripen(s, poop) {
   mesh.traverse((o) => (o.userData.entity = shroom));
   s.pickables.push(mesh);
   sfx.glint();
+  return shroom;
 }

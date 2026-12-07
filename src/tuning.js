@@ -425,6 +425,41 @@ export const tuning = {
     digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
     holeRadius: 0.13, // m
     maxHoles: 2,
+    brokenLingerSec: 8, // game time the broken shovel's pieces lie by the hole before they sink away
+  },
+
+  bag: {
+    capacity: 6, // things it holds
+    reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
+  },
+
+  peer: {
+    // looking down a hole (press and hold on it)
+    fallSec: 3, // game time something dropped in takes to fall out of sight
+    landSec: 4.5, // game time from the drop until it's heard landing, far below
+    dropReach: 1.3, // let go within this many of the hole's radii (on the screen) to drop it in
+  },
+
+  fungus: {
+    // mushrooms dropped down holes: the mushroom wood (src/world/fungus.js)
+    perLevel: 3, // mushrooms down the holes for each level (the first three start it)
+    giantsPerLevel: 3, // giant mushrooms that come up with each level
+    maxGiants: 15,
+    growSec: 40, // game time a giant takes to grow to its full height
+    size: 0.8, // a giant's size: about 0.55 m tall at 1
+    sizePerLevel: 0.15, // and each level after the first, the giants grow this much taller still
+    sporesPerSec: 1.5, // spores drifting up off each giant, per level
+    shedEverySec: 90, // game time between small ripe mushrooms coming up round each giant (shorter with each level)
+    shedMax: 6, // small mushrooms come up only while there are fewer than this lying about
+    glowFromLevel: 3, // from this level the giants' gills and flecks glow, pulsing
+  },
+
+  churchBell: {
+    quakeAfterSec: 2.5, // game time from the hand bell landing below until the ground shakes
+    quakeSec: 3, // game time the shaking lasts before the view pulls back
+    riseSec: 4, // real time the church bell takes to rise out of the ground (an animation)
+    ringEverySec: 3, // game time before it can be rung again
+    peaceSec: 60, // game time no one fights after it rings
   },
 
   lizard: {

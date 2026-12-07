@@ -76,6 +76,9 @@ import { LureHand } from './lure.js';
 import { Frogs } from './frog.js';
 import { Unicorns } from './unicorn.js';
 import { Fountain } from './fountain.js';
+import { Bag } from './bag.js';
+import { Belfry } from './belfry.js';
+import { Fungus } from './fungus.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -119,7 +122,7 @@ export class Session {
     this.game = game;
     this.events = new THREE.EventDispatcher();
     this.time = 0;
-    this.animations = []; // functions (dt) => keepGoing
+    this.animations = []; // functions (realDt, gameDt) => keepGoing
     this.timers = []; // { at, fn } in real time
     this.nudgeables = new Set(); // loose bodies moved by strokes (see nudge)
     this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
@@ -179,6 +182,11 @@ export class Session {
     this.frogs = new Frogs(this); // comes when the flies get out of hand
     this.unicorns = new Unicorns(this); // comes to the cherubs' gardens
     this.fountain = new Fountain(this); // the box floor, once Paradise has spread enough
+    this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
+    this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
+    this.fungus = new Fungus(this); // the mushroom wood, fed by mushrooms dropped down holes
+    this.peace = 0; // game time left of the church bell's peace: no one fights
+    this.shake = 0; // how hard the ground's shaking (the camera jolts)
     if (preset === 'start') this.buildStranger();
     if (preset === 'opened') this.openAtOnce();
     this.fire = new StrawFire(this);
@@ -1343,13 +1351,16 @@ export class Session {
     ent.onDragMove = (e) => {
       if (!ent.held) return;
       this.dragTarget(e.ndc, ent.held, ent.body.translation());
+      if (ent.bagKind && this.bag) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
       ent.onCarry?.(e);
     };
-    ent.onDragEnd = () => {
+    ent.onDragEnd = (e) => {
       if (!ent.held) return;
       ent.held = null;
       if (!ent.gone && ent.heldGroups) ent.heldGroups.forEach((g, i) => ent.body.collider(i)?.setCollisionGroups(g));
       ent.heldGroups = null;
+      if (ent.bagKind && this.bag) this.bag.finger = null;
+      if (ent.bagKind && this.bag?.over(e?.ndc) && this.bag.stow(ent)) return; // into the bag (5.7d)
       if (dropped(this, ent)) return; // into the kettle
       ent.onDrop?.();
     };
@@ -1404,6 +1415,8 @@ export class Session {
   onTapAt(ndc, hit) {
     // (a cutscene may want taps that land on nothing: the skin's "tap away")
     if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
+    // the bag open, and a tap somewhere else: it shuts (and the tap goes on to what it's on)
+    if (this.bag?.open && !this.bag.owns(hit?.entity)) this.bag.setOpen(false);
     // a near miss on a fly still swats it: the nearest one within a fingertip of the tap
     if (!this.flies?.length) return false;
     let best = null;
@@ -1429,7 +1442,10 @@ export class Session {
    * while it's held. Returns true if it took the hold.
    */
   onHoldAt(ndc, hit) {
-    if (this.visit?.blocking || !this.bleeding || this.pooling) return false;
+    if (this.visit?.blocking) return false;
+    // something that wants a press and hold of its own: a hole, to look down it (5.7d)
+    if (hit?.entity?.onHold) return hit.entity.onHold(ndc, hit) ?? false;
+    if (!this.bleeding || this.pooling) return false;
     const e = hit?.entity === this.waters?.ground ? null : hit?.entity; // (the bare earth: as if nothing)
     let at;
     if (e) {
@@ -3285,7 +3301,7 @@ export class Session {
           const tc = tuning.temper;
           const fierce =
             beest.temper > tc.fierceAbove || ((beest.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(beest.evolved2?.fights)) && beest.temper > tc.docileBelow);
-          if (!beest.evolved?.hunts && (belly.hungry || fierce) && !beest.hop) {
+          if (!beest.evolved?.hunts && (belly.hungry || (fierce && !(this.peace > 0))) && !beest.hop) {
             const m = beest.mouth();
             let ch = null;
             let best = tuning.cherub.huntRange;
@@ -4199,7 +4215,8 @@ export class Session {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     // while the merchant is here, only his things can be touched
-    const hits = ray.intersectObjects(this.visit?.blocking ? this.visit.pickables : this.pickables, true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
+    const list = this.visit?.blocking ? this.visit.pickables : this.pickables;
+    const hits = ray.intersectObjects([...(this.bag?.pickables() ?? []), ...list], true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
     // Something with pickPriority (a skeleton clinging to the beest) wins over whatever is
     // just in front of it.
     if (hits.length) {
@@ -4245,6 +4262,7 @@ export class Session {
     // read and choose. (The skeletons, flies, hunger and every other timer wait.)
     if (this.visit?.blocking) {
       this.visit.update(realDt, dt);
+      this.bag.update(realDt);
       this.updateCamera(realDt);
       return;
     }
@@ -4300,6 +4318,9 @@ export class Session {
     this.frogs.update(realDt, dt);
     this.unicorns.update(realDt, dt);
     this.fountain.update(realDt, dt);
+    this.belfry.update(realDt, dt);
+    this.fungus.update(realDt, dt);
+    this.bag.update(realDt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);
@@ -4311,7 +4332,7 @@ export class Session {
     this.smoke.update(realDt);
     this.flames.update(realDt);
 
-    this.animations = this.animations.filter((fn) => fn(realDt));
+    this.animations = this.animations.filter((fn) => fn(realDt, dt));
     const due = this.timers.filter((t) => t.at <= this.time);
     this.timers = this.timers.filter((t) => t.at > this.time);
     for (const t of due) t.fn();
@@ -4324,7 +4345,13 @@ export class Session {
 
   updateCamera(realDt) {
     // the yard view pulls back to take in a candle's light out past the box
-    if (this.yardView) {
+    // (taking out the last frame's jolt, so the camera moves from where it really is)
+    if (this.shakeOff) {
+      this.camera.position.sub(this.shakeOff);
+      this.camLook.sub(this.shakeLookOff);
+      this.shakeOff = null;
+    }
+    if (this.yardView && !this.visit?.ownCamera) {
       const f = this.light.framing(CAMERA_POSES.yard);
       this.camGoal = { pos: f.pos, look: f.look, fov: 58, rate: 1.2 };
       this.scene.fog.near = 3.2 * f.k;
@@ -4337,6 +4364,13 @@ export class Session {
       this.camera.fov += (this.camGoal.fov - this.camera.fov) * k;
       this.camera.updateProjectionMatrix();
       if (this.camera.position.distanceTo(this.camGoal.pos) < 0.002) this.camGoal = null;
+    }
+    // the ground shaking: the camera jolts about where it would be
+    if (this.shake > 0) {
+      this.shakeOff = new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2).multiplyScalar(this.shake);
+      this.shakeLookOff = this.shakeOff.clone().multiplyScalar(0.3);
+      this.camera.position.add(this.shakeOff);
+      this.camLook.add(this.shakeLookOff);
     }
     this.camera.lookAt(this.camLook);
   }

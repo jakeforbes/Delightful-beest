@@ -75,6 +75,7 @@ export class Cats {
   /** A skeleton of bone (not one of the naked folk) near the orchard or the beest. */
   findFoe(cat) {
     const s = this.s;
+    if (s.peace > 0) return null; // (the church bell's peace)
     const cfg = tuning.cats;
     const g = s.gardenAge;
     const guard = [g?.centre, s.beest?.pos].filter(Boolean);

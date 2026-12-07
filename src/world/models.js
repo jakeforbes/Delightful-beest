@@ -4812,3 +4812,285 @@ export function makeCoin(seed = 1) {
   g.userData = { glint };
   return g;
 }
+
+// ------------------------------------------------------------------ the bag, the church bell
+
+/**
+ * The player's bag: a fat, sagging leather sack, its neck pinched by a drawstring, the crumpled
+ * leather above the knot standing up in a frill round a dark mouth. Origin at its middle, about 1
+ * across. userData: mouth (the frill: scale it up to open it), petals.
+ */
+export function makeBag() {
+  const g = new THREE.Group();
+  const leather = ps1Lambert({ color: 0x5e3a1e, fog: false });
+  const dark = ps1Lambert({ color: 0x2e1a0c, fog: false });
+  // lumpy with what's in it
+  const geo = new THREE.SphereGeometry(0.5, 10, 7);
+  const pos = geo.attributes.position;
+  const r = rng(77);
+  const bumps = new Map();
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`; // (seams stay shut)
+    if (!bumps.has(key)) bumps.set(key, 0.9 + r() * 0.2);
+    const k = bumps.get(key);
+    // sagging: fuller low down
+    const y = pos.getY(i);
+    const sag = 1 + 0.18 * Math.max(0, -y / 0.5);
+    pos.setXYZ(i, pos.getX(i) * k * sag, y * k, pos.getZ(i) * k * sag);
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Mesh(geo, leather);
+  body.scale.set(1.12, 0.72, 0.85);
+  body.position.y = -0.1;
+  body.rotation.z = 0.08;
+  g.add(body);
+  // a crease or two in the leather, and a patch sewn on
+  for (const [x, y, rz] of [
+    [-0.22, -0.05, 0.5],
+    [0.18, -0.2, -0.3],
+  ]) {
+    const crease = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.03), dark);
+    crease.position.set(x, y, 0.39);
+    crease.rotation.z = rz;
+    g.add(crease);
+  }
+  const patch = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.02), ps1Lambert({ color: 0x7a5230, fog: false }));
+  patch.position.set(0.15, 0.02, 0.4);
+  patch.rotation.set(-0.2, 0.25, 0.15);
+  g.add(patch);
+  const stitch = ps1Basic({ color: 0xb89868, fog: false });
+  for (let i = 0; i < 4; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), stitch);
+    st.position.set(0.07 + i * 0.055, 0.115 - i * 0.012, 0.42);
+    g.add(st);
+  }
+  // the pinched neck and the drawstring round it, knotted, its ends hanging
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.3, 0.1, 9), leather);
+  neck.position.y = 0.3;
+  g.add(neck);
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 4, 10), dark);
+  cord.rotation.x = Math.PI / 2;
+  cord.position.y = 0.36;
+  g.add(cord);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 5, 4), dark);
+  knot.position.set(0.1, 0.35, 0.11);
+  g.add(knot);
+  for (const [x, rz] of [
+    [0.13, 0.3],
+    [0.08, -0.25],
+  ]) {
+    const end = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 4), dark);
+    end.position.set(x, 0.24, 0.14);
+    end.rotation.z = rz;
+    g.add(end);
+  }
+  // the frill of crumpled leather above it, round the dark mouth
+  const mouth = new THREE.Group();
+  mouth.position.y = 0.38;
+  g.add(mouth);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.16, 9), ps1Basic({ color: 0x0c0603, fog: false }));
+  hole.rotation.x = -Math.PI / 2;
+  hole.position.y = 0.05;
+  mouth.add(hole);
+  const petals = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
+    pivot.rotation.y = -a;
+    mouth.add(pivot);
+    const petal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.15, 0.13 + (i % 3) * 0.02), i % 2 ? leather : ps1Lambert({ color: 0x6a4424, fog: false }));
+    petal.position.y = 0.07;
+    pivot.add(petal);
+    pivot.userData.lean = 0.25 + (i % 3) * 0.08;
+    pivot.rotation.z = -pivot.userData.lean; // (leaning out)
+    petals.push(pivot);
+  }
+  g.userData = { mouth, petals, body };
+  return g;
+}
+
+/**
+ * A church bell in its frame, risen out of the earth: a great bronze bell, waisted and flared,
+ * hung from a beam between two rough posts braced with struts, an iron cross on top, on a heap of earth. Origin at the
+ * foot, on the ground. userData: bell (swings about the beam), clapper.
+ */
+export function makeChurchBell(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const bronze = ps1Phong({ color: 0x8a6428, specular: 0xe0c080, shininess: 30, side: THREE.DoubleSide });
+  const wood = ps1Lambert({ map: woodTexture(), color: 0x9a8060 });
+  const earth = ps1Lambert({ color: 0x5a3e24 });
+  const H = 0.62; // the beam's height
+  for (const x of [-0.2, 0.2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, H + 0.04, 0.035), wood);
+    post.position.set(x, (H + 0.04) / 2, 0);
+    post.rotation.z = (r() - 0.5) * 0.04;
+    g.add(post);
+    for (const z of [-1, 1]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.32, 0.022), wood);
+      strut.position.set(x, 0.14, z * 0.08);
+      strut.rotation.x = z * 0.55;
+      g.add(strut);
+    }
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.045), wood);
+  beam.position.y = H;
+  g.add(beam);
+  // a little iron cross on the beam
+  const ironMat = ps1Lambert({ color: 0x2a2826 });
+  const upright = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.1, 0.012), ironMat);
+  upright.position.y = H + 0.07;
+  g.add(upright);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), ironMat);
+  arm.position.y = H + 0.09;
+  g.add(arm);
+  // the bell hangs from a pivot on the beam
+  const pivot = new THREE.Group();
+  pivot.position.y = H - 0.03;
+  g.add(pivot);
+  const pts = [
+    [0.15, -0.34],
+    [0.14, -0.31],
+    [0.11, -0.25],
+    [0.085, -0.17],
+    [0.08, -0.08],
+    [0.075, -0.03],
+    [0.05, 0.0],
+    [0.0, 0.005],
+  ].map(([rr, y]) => new THREE.Vector2(rr, y));
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), bronze);
+  pivot.add(shell);
+  // a raised band round the lip and the waist, and the crown that hangs it
+  for (const [rr, y] of [
+    [0.143, -0.3],
+    [0.082, -0.12],
+  ]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.006, 4, 16), bronze);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    pivot.add(band);
+  }
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 4, 8), bronze);
+  crown.position.y = 0.005;
+  pivot.add(crown);
+  const clapper = new THREE.Group();
+  pivot.add(clapper);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.26, 4), ps1Lambert({ color: 0x3a3a38 }));
+  rod.position.y = -0.13;
+  clapper.add(rod);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), ps1Lambert({ color: 0x3a3a38 }));
+  ball.position.y = -0.27;
+  clapper.add(ball);
+  // the heap of earth it came up through
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + r() * 0.3;
+    const clod = new THREE.Mesh(new THREE.SphereGeometry(0.03 + r() * 0.025, 5, 3), earth);
+    clod.position.set(Math.cos(a) * (0.16 + r() * 0.1), 0.01, Math.sin(a) * (0.12 + r() * 0.08));
+    clod.scale.set(1.4, 0.6, 1.1);
+    g.add(clod);
+  }
+  const mound = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), earth);
+  mound.rotation.x = -Math.PI / 2;
+  mound.position.y = 0.003;
+  mound.scale.set(1, 0.75, 1);
+  g.add(mound);
+  g.userData = { bell: pivot, clapper };
+  return g;
+}
+
+/**
+ * The shovel, broken: the handle snapped near the blade. Two pieces, each origin at its middle:
+ * { handle, blade }, the snapped ends splintered.
+ */
+export function makeBrokenShovel() {
+  const wood = ps1Lambert({ color: 0x8a6a40 });
+  const pale = ps1Lambert({ color: 0xc8a870 });
+  const iron = ps1Lambert({ color: 0x4a4a48 });
+  const handle = new THREE.Group();
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.17, 5), wood);
+  h.rotation.z = Math.PI / 2;
+  handle.add(h);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.04, 4), wood);
+  grip.position.x = -0.085;
+  grip.rotation.x = Math.PI / 2;
+  handle.add(grip);
+  const blade = new THREE.Group();
+  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.06, 5), wood);
+  stub.rotation.z = Math.PI / 2;
+  stub.position.x = -0.03;
+  blade.add(stub);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.05), iron);
+  plate.position.x = 0.03;
+  blade.add(plate);
+  // splinters at the snapped ends
+  for (const [grp, x, dir] of [
+    [handle, 0.085, 1],
+    [blade, -0.06, -1],
+  ]) {
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.02, 3), pale);
+      sp.rotation.z = -dir * (Math.PI / 2) + (i - 1) * 0.35;
+      sp.position.set(x + dir * 0.008, (i - 1) * 0.003, (i - 1) * 0.003);
+      grp.add(sp);
+    }
+  }
+  return { handle, blade };
+}
+
+/**
+ * A giant mushroom, as tall as a sapling: a long pale stem, bent a little, with a ragged skirt,
+ * under a broad flecked cap whose gills glow faintly. Origin at the foot. userData: cap, glowMats
+ * (the gills' and flecks' materials, to brighten).
+ */
+export function makeGiantMushroom(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const cream = ps1Lambert({ color: new THREE.Color(0xe0d4b8).lerp(new THREE.Color(0xc8c0a8), r()), emissive: new THREE.Color(0x141a10), flatShading: false });
+  const lean = (r() - 0.5) * 0.25;
+  const stem = new THREE.Group();
+  stem.rotation.z = lean;
+  g.add(stem);
+  const low = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.24, 8), cream);
+  low.position.y = 0.12;
+  stem.add(low);
+  const high = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.24, 8), cream);
+  high.position.set(-lean * 0.1, 0.35, 0);
+  high.rotation.z = -lean * 0.6;
+  stem.add(high);
+  // the ragged skirt hanging off the stem under the cap
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, 0.05, 10, 1, true), ps1Lambert({ color: 0xd8ccb0, side: THREE.DoubleSide }));
+  skirt.position.y = 0.4;
+  stem.add(skirt);
+  const capGroup = new THREE.Group();
+  capGroup.position.set(-lean * 0.15, 0.47, 0);
+  stem.add(capGroup);
+  const hue = r();
+  const capMat = ps1Lambert({
+    color: new THREE.Color(0x9a6a38).lerp(new THREE.Color(0x6a3a5a), hue * 0.5).lerp(new THREE.Color(0xb08050), r() * 0.3),
+    emissive: new THREE.Color(0x100c08),
+  });
+  const R = 0.2 + r() * 0.06;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(R, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.scale.set(1, 0.55 + r() * 0.15, 1);
+  capGroup.add(cap);
+  const gillMat = ps1Basic({ color: 0x4a6a58, side: THREE.DoubleSide });
+  const gills = new THREE.Mesh(new THREE.CircleGeometry(R * 0.98, 14), gillMat);
+  gills.rotation.x = Math.PI / 2;
+  gills.position.y = -0.002;
+  capGroup.add(gills);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.98, 0.012, 4, 16), capMat);
+  rim.rotation.x = Math.PI / 2;
+  capGroup.add(rim);
+  const fleckMat = ps1Basic({ color: 0xd8ccb0 });
+  for (let i = 0; i < 12; i++) {
+    const a = r() * Math.PI * 2;
+    const v = 0.3 + r() * 1.0;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.008 + r() * 0.006, 4, 3), fleckMat);
+    d.position.set(Math.cos(a) * Math.cos(v) * R, Math.sin(v) * R, Math.sin(a) * Math.cos(v) * R);
+    d.scale.set(1, 0.4, 1);
+    cap.add(d);
+  }
+  g.userData = { cap: capGroup, glowMats: [gillMat, fleckMat], gillBase: gillMat.color.clone(), fleckBase: fleckMat.color.clone() };
+  return g;
+}

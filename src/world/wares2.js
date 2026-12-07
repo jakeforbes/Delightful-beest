@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
+import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
-import { makeApple, makeAppleCore, makeSapling, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard } from './models.js';
+import { makeApple, makeAppleCore, makeSapling, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard, makeBrokenShovel } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -413,6 +414,7 @@ export function spawnShovel(s, at) {
     },
   };
   s.holdable(shovel, 0.12);
+  baggable(shovel, 'shovel');
   s.nudgeables.add(shovel);
   target(s, mesh, shovel, 0.07, 0);
   // more targets along it, so a finger finds it whichever way it lies (or stands)
@@ -480,19 +482,109 @@ function dig(s, shovel) {
   const k = Math.min(1, pit.digs / tuning.shovel.digsToOpen);
   pit.mesh.scale.setScalar(0.35 + 0.65 * k);
   if (k >= 1) {
-    // through: a hole into the abyss. The shovel comes out and lies beside it.
-    pit.open = true;
-    pit.mesh.userData.glow.material.opacity = 0.9;
-    const light = new THREE.PointLight(0xff3010, 0.8, 0.7, 1.5);
-    light.position.y = -0.05;
-    pit.mesh.add(light);
+    // through: a hole into the abyss. The shovel, worn through, snaps.
+    openHole(s, pit);
     sfx.darkStir(1);
     sfx.abyss();
-    unplant(s, shovel);
-    const side = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).setLength(tuning.shovel.holeRadius * 2.2);
-    shovel.body.setTranslation({ x: at.x + side.x, y: 0.06, z: at.z + side.z }, true);
-    shovel.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-side.z, side.x), 0)), true);
+    breakShovel(s, shovel);
   }
+}
+
+/** Through into the abyss: the red glow below, and a hole to look down (press and hold on it). */
+function openHole(s, pit) {
+  pit.open = true;
+  pit.mesh.scale.setScalar(1);
+  pit.mesh.userData.glow.material.opacity = 0.9;
+  const light = new THREE.PointLight(0xff3010, 0.8, 0.7, 1.5);
+  light.position.y = -0.05;
+  pit.mesh.add(light);
+  const t = new THREE.Mesh(new THREE.CircleGeometry(tuning.shovel.holeRadius * 1.2, 10), invisible());
+  t.rotation.x = -Math.PI / 2;
+  t.position.y = 0.01;
+  pit.mesh.add(t);
+  pit.target = t;
+  t.userData.entity = { name: 'hole', hole: pit, onHold: () => s.belfry?.peer(pit) };
+  s.pickables.push(t);
+}
+
+/** The hole's gone (a church bell has come up out of it): and whatever lived down it. */
+export function closeHole(s, pit) {
+  pit.open = false;
+  pit.mesh.removeFromParent();
+  s.pickables = s.pickables.filter((x) => x !== pit.target);
+  s.wares2.holes = s.wares2.holes.filter((h) => h !== pit);
+  for (const liz of s.wares2.lizards.filter((l) => l.pit === pit)) {
+    liz.mesh.removeFromParent();
+    s.pickables = s.pickables.filter((x) => x !== liz.mesh);
+    s.wares2.lizards = s.wares2.lizards.filter((l) => l !== liz);
+  }
+}
+
+/** Done digging: the shovel's handle snaps. Its two pieces fall by the hole, lie a while, and sink away. */
+function breakShovel(s, shovel) {
+  const at = shovel.planted?.at ?? shovel.body.translation();
+  unplant(s, shovel);
+  s.removeLoose(shovel);
+  s.wares = (s.wares ?? []).filter((w) => w !== shovel);
+  sfx.splinter();
+  sfx.crack?.(0.8);
+  const { handle, blade } = makeBrokenShovel();
+  for (const [i, piece] of [handle, blade].entries()) {
+    piece.scale.setScalar(1.8);
+    const a = Math.random() * Math.PI * 2;
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).setLength(tuning.shovel.holeRadius * (1.6 + i * 0.6));
+    piece.position.set(at.x, 0.3, at.z);
+    s.scene.add(piece);
+    const vel = new THREE.Vector3(out.x * 2.6, 1.1, out.z * 2.6); // (clear of the hole, before it lands)
+    const spin = (Math.random() - 0.5) * 12;
+    let lie = tuning.shovel.brokenLingerSec;
+    let sink = 0;
+    s.animations.push((dt, gameDt = dt) => {
+      if (piece.position.y > 0.012 || vel.y > 0) {
+        vel.y -= 9.8 * dt;
+        piece.position.addScaledVector(vel, dt);
+        piece.rotation.z += spin * dt;
+        piece.rotation.y += spin * 0.3 * dt;
+        if (piece.position.y <= 0.012) {
+          piece.position.y = 0.012;
+          vel.set(0, 0, 0);
+          piece.rotation.set(0, piece.rotation.y, 0); // (lying flat)
+          sfx.knock(0.25);
+        }
+        return true;
+      }
+      lie -= gameDt;
+      if (lie > 0) return true;
+      sink += dt;
+      piece.position.y = 0.012 - sink * 0.03;
+      if (sink < 1) return true;
+      piece.removeFromParent();
+      return false;
+    });
+  }
+  for (let i = 0; i < 12; i++) {
+    s.smoke.spawn({
+      pos: new THREE.Vector3(at.x, 0.25, at.z),
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.6, (Math.random() - 0.5) * 0.8),
+      life: 0.6,
+      size: 0.012,
+      colors: [new THREE.Color(0xc8a870), new THREE.Color(0x8a6a40)],
+      opacity: 0.9,
+      gravity: 2,
+    });
+  }
+}
+
+/** For the debug panel: an open hole at once, on bare ground near `at`. */
+export function debugHole(s, at) {
+  const mesh = makeHole(tuning.shovel.holeRadius);
+  mesh.position.set(at.x, 0, at.z);
+  s.scene.add(mesh);
+  const pit = { at: new THREE.Vector3(at.x, 0, at.z), mesh, digs: tuning.shovel.digsToOpen, open: false, lizardIn: tuning.lizard.firstAfterSec };
+  s.wares2.holes.push(pit);
+  openHole(s, pit);
+  sfx.abyss();
+  return pit;
 }
 
 export function spawnLizard(s, pit) {

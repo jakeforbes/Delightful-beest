@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
+import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
 import { makeMirror, makeCoin } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
@@ -226,6 +227,7 @@ export class LitSpace {
     mesh.traverse((o) => (o.userData.entity = mirror));
     s.pickables.push(mesh);
     s.holdable(mirror, 0.12);
+    baggable(mirror, 'mirror');
     s.nudgeables.add(mirror);
     s.wares ??= [];
     s.wares.push(mirror);
