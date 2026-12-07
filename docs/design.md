@@ -1230,8 +1230,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   mouth in a spill of fresh earth, a red glow and a dark red breath rising from far below, and a
   hollow exhale. As it breaks through, the shovel's worn handle **snaps**, with a crack and a
   spray of splinters: its two pieces fall by the hole, lie there `shovel.brokenLingerSec`, and
-  sink away into the earth. One shovel, one hole. (Up to `shovel.maxHoles` holes; press and hold
-  pulls a standing shovel up.)
+  sink away into the earth. One shovel, one hole. (Up to `shovel.maxHoles` dug holes, besides a
+  trapdoor (5.7d); press and hold pulls a standing shovel up.)
   - **Press and hold on an open hole** to look down it (5.7d).
   - Anything loose left lying over the hole falls in, tumbling and shrinking away, with a long
     fading whistle and, long after, a faint thud: gone for good. A skeleton that walks onto it,
@@ -1239,7 +1239,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   - **The beest** falls in if it steps on it (fail: fell into the abyss). A clever one sees it
     and turns away.
   - **Lizards:** `lizard.firstAfterSec` after it opens, and then every `lizard.everySec`
-    (`lizard.chance`, up to `lizard.maxOut`), a lizard crawls out: it scuttles about near the
+    (`lizard.chance`, up to `lizard.maxOut` out of each hole at once, so two holes make twice
+    the lizards), a lizard crawls out: it scuttles about near the
     hole in darts and stops, and after `lizard.outSec` goes back down. A tap kills it, belly up,
     and it's food (`food.lizard`); a hungry or fierce beest catches it like a cherub. Eaten, a
     lizard gives the beest **reptile traits** at once: overlapping scales down its back, a frill
@@ -1290,6 +1291,31 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   shut it. Tapped, a thing in the open bag only wiggles.
 - Nothing in it changes while it's in the bag: a mushroom doesn't rot, the mirror doesn't glint.
 - It's put away while the merchant, the minstrel or the skins scene has the screen.
+
+#### The trapdoor
+
+- A world can have more than one hole, and every hole is the same: a trapdoor's is like a dug one
+  (lizards, looking down it, anything dropped down it, the church bell, the mushroom wood).
+- **If the beest comes to its second evolution with no open hole in the world,** one is laid
+  for the player to find: out in the dark margins in front of the box, `trapdoor.from` to
+  `trapdoor.to` past the edge of the light, an **iron ring** on a staple lies half buried in a
+  patch of earth and dead leaves. It's hidden in the dark, and **only a flame finds it**: a
+  candle's or a torch's light (not the gardens' or the unicorn's), or the light round the box if
+  it ever spreads that far. Found, it glints now and then.
+- **Pull on it** (drag away from it, `trapdoor.pullReach` of the screen's height): it strains up
+  out of the earth, and tears free; the earth and leaves scatter off, and under them is a
+  **trapdoor**: a square door of planks with two iron straps, `trapdoor.size` across, hinged on
+  its far side in a frame of rough boards, its ring near the edge toward you.
+- **First person:** the world holds still and the view goes down into your own eyes, standing over
+  the door, looking down at it, and your own hand reaches in for its ring (missing whatever the
+  merchant has had of it). **Drag up** to haul the door open: the hand grips the ring and the
+  heavy door comes up after the finger, slower, creaking. Let go with it lifted past
+  `trapdoor.openAngle` and it goes over and falls open with a thud, and under it is a hole into
+  the abyss (the red glow, the dark breath, the hollow exhale); a moment later the view pulls
+  back. Let go short of that and it falls back shut, heavily: try again. **Tap away** to look up
+  with it still shut; tap (or press and hold) the door to go back down to it.
+- An open trapdoor's red glow lights `trapdoor.glow` round it, so it stays in the play space
+  (and in the picture) out there in the margins.
 
 #### Looking down a hole
 
@@ -1375,7 +1401,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads).
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1608,6 +1634,9 @@ in `src/tuning.js`.
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
 | `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
 | `shovel.brokenLingerSec` | 8 | Game time the broken pieces lie before they sink away |
+| `trapdoor.from` / `.to` | 0.2 / 0.45 | m past the edge of the light |
+| `trapdoor.pullReach` | 0.07 | Screen heights |
+| `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
 | `bag.capacity` / `.reach` | 6 / 0.08 | Things / screen heights |
 | `peer.fallSec` / `.landSec` | 3 / 4.5 | Game time, from the drop |
 | `peer.dropReach` | 1.3 | Hole radii, on the screen |
@@ -1620,7 +1649,7 @@ in `src/tuning.js`.
 | `fungus.sporesPerSec` | 1.5 | Per giant, per level |
 | `fungus.shedEverySec` / `.shedMax` | 90 / 6 | Game time (divided by the level) / small mushrooms lying about |
 | `fungus.glowFromLevel` | 3 | |
-| `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time |
+| `lizard.firstAfterSec` / `.everySec` / `.chance` / `.maxOut` / `.outSec` | 15 / 30 / 0.6 / 2 / 40 | Game time; `maxOut` is per hole |
 | `fight.everySec` | 2.2 | Game time |
 | `fight.reach` | burn 0.35, peck 0.17, tongue 0.45, grab 0.18, charm 0.6 | m |
 | `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |

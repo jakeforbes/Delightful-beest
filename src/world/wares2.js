@@ -451,7 +451,7 @@ function dig(s, shovel) {
   const w2 = s.wares2;
   let pit = w2.holes.find((h) => Math.hypot(h.at.x - at.x, h.at.z - at.z) < tuning.shovel.holeRadius * 1.5);
   if (!pit) {
-    if (w2.holes.length >= tuning.shovel.maxHoles) {
+    if (w2.holes.filter((h) => !h.trapdoor).length >= tuning.shovel.maxHoles) {
       sfx.knock(0.4);
       return;
     }
@@ -491,7 +491,7 @@ function dig(s, shovel) {
 }
 
 /** Through into the abyss: the red glow below, and a hole to look down (press and hold on it). */
-function openHole(s, pit) {
+export function openHole(s, pit) {
   pit.open = true;
   pit.mesh.scale.setScalar(1);
   pit.mesh.userData.glow.material.opacity = 0.9;
@@ -648,7 +648,9 @@ function updateLizards(s, dt, gameDt) {
     pit.lizardIn -= gameDt;
     if (pit.lizardIn <= 0) {
       pit.lizardIn = cfg.everySec;
-      if (s.wares2.lizards.length < cfg.maxOut && Math.random() < cfg.chance) spawnLizard(s, pit);
+      // (each hole keeps its own few out: more holes, more lizards)
+      const out = s.wares2.lizards.filter((l) => l.pit === pit).length;
+      if (out < cfg.maxOut && Math.random() < cfg.chance) spawnLizard(s, pit);
     }
   }
   for (const liz of [...s.wares2.lizards]) {

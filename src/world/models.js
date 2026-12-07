@@ -5094,3 +5094,113 @@ export function makeGiantMushroom(seed = 1) {
   g.userData = { cap: capGroup, glowMats: [gillMat, fleckMat], gillBase: gillMat.color.clone(), fleckBase: fleckMat.color.clone() };
   return g;
 }
+
+// ------------------------------------------------------------------ the trapdoor
+
+/**
+ * An iron ring on a staple, just showing through a patch of earth and dead leaves, catching the
+ * light: what gives a buried trapdoor away. Origin at the ground. userData: ring (lifts as it's
+ * pulled), glint (a sprite), cover (the earth and leaves).
+ */
+export function makeTrapRing(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const cover = new THREE.Group();
+  g.add(cover);
+  const earth = new THREE.Mesh(new THREE.CircleGeometry(0.2, 10), ps1Lambert({ color: 0x3e2c1a }));
+  earth.rotation.x = -Math.PI / 2;
+  earth.position.y = 0.002;
+  earth.scale.set(1, 0.8, 1);
+  cover.add(earth);
+  for (let i = 0; i < 9; i++) {
+    const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.025 + r() * 0.015, 5), ps1Lambert({ color: new THREE.Color(0x6a4a20).lerp(new THREE.Color(0x3a2a14), r()), side: THREE.DoubleSide }));
+    leaf.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.3, 0, r() * 6);
+    leaf.scale.set(1, 0.5, 1);
+    const a = r() * Math.PI * 2;
+    const d = 0.04 + r() * 0.13;
+    leaf.position.set(Math.cos(a) * d, 0.004 + r() * 0.003, Math.sin(a) * d * 0.8);
+    cover.add(leaf);
+  }
+  const brass = ps1Phong({ color: 0x9a7a3a, specular: 0xfff0c0, shininess: 60 });
+  const staple = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.004, 4, 8, Math.PI), brass);
+  staple.position.y = 0.002;
+  g.add(staple);
+  const ring = new THREE.Group();
+  ring.position.y = 0.006;
+  g.add(ring);
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 5, 12), brass);
+  loop.rotation.x = -Math.PI / 2;
+  loop.position.z = 0.03;
+  ring.add(loop);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), color: 0xfff4c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glint.position.set(0, 0.012, 0.03);
+  glint.visible = false;
+  g.add(glint);
+  g.userData = { ring, glint, cover };
+  return g;
+}
+
+/**
+ * A trapdoor set in the earth: a frame of four rough boards round a square opening, and the door,
+ * planks with two iron straps, hung on hinges along its far edge (-z), an iron ring near its near
+ * edge (+z). Origin at the middle of the opening, on the ground. userData: door (the hinge: rotate
+ * it about x, negative to lift the near edge), ring (on the door), size.
+ */
+export function makeTrapdoor(size = 0.3) {
+  const g = new THREE.Group();
+  const wood = ps1Lambert({ map: woodTexture(), color: 0x7a6040 });
+  const dark = ps1Lambert({ color: 0x3a2a1a });
+  const iron = ps1Lambert({ color: 0x2e2c2a });
+  const h = size / 2;
+  const t = 0.045; // the frame's width
+  for (const [x, z, w, d] of [
+    [0, -h - t / 2, size + 2 * t, t],
+    [0, h + t / 2, size + 2 * t, t],
+    [-h - t / 2, 0, t, size],
+    [h + t / 2, 0, t, size],
+  ]) {
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), dark);
+    board.position.set(x, 0.008, z);
+    g.add(board);
+  }
+  const door = new THREE.Group();
+  door.position.set(0, 0.012, -h);
+  g.add(door);
+  const planks = 3;
+  for (let i = 0; i < planks; i++) {
+    const w = size / planks - 0.004;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.016, size - 0.004), wood);
+    p.position.set(-h + (i + 0.5) * (size / planks), 0, h);
+    door.add(p);
+  }
+  for (const z of [0.25, 0.75]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(size * 0.96, 0.004, 0.022), iron);
+    strap.position.set(0, 0.009, size * z);
+    door.add(strap);
+    for (const x of [-0.4, 0, 0.4]) {
+      const nail = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.006), iron);
+      nail.position.set(size * x, 0.012, size * z);
+      door.add(nail);
+    }
+  }
+  // hinges on the far edge
+  for (const x of [-0.3, 0.3]) {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 5), iron);
+    hinge.rotation.z = Math.PI / 2;
+    hinge.position.set(size * x, 0, 0);
+    door.add(hinge);
+  }
+  // the ring, near the near edge, lying flat
+  const brass = ps1Phong({ color: 0x9a7a3a, specular: 0xfff0c0, shininess: 60 });
+  const ring = new THREE.Group();
+  ring.position.set(0, 0.011, size - 0.05);
+  door.add(ring);
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 5, 12), brass);
+  loop.rotation.x = -Math.PI / 2;
+  loop.position.z = 0.025;
+  ring.add(loop);
+  const staple = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.004, 4, 8, Math.PI), brass);
+  ring.add(staple);
+  g.userData = { door, ring, size };
+  return g;
+}

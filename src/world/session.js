@@ -79,6 +79,7 @@ import { Fountain } from './fountain.js';
 import { Bag } from './bag.js';
 import { Belfry } from './belfry.js';
 import { Fungus } from './fungus.js';
+import { Trapdoors } from './trapdoor.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
@@ -185,6 +186,7 @@ export class Session {
     this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
     this.fungus = new Fungus(this); // the mushroom wood, fed by mushrooms dropped down holes
+    this.trapdoors = new Trapdoors(this); // a trapdoor in the margins, for a world with no hole by the second evolution
     this.peace = 0; // game time left of the church bell's peace: no one fights
     this.shake = 0; // how hard the ground's shaking (the camera jolts)
     if (preset === 'start') this.buildStranger();
@@ -4320,6 +4322,7 @@ export class Session {
     this.fountain.update(realDt, dt);
     this.belfry.update(realDt, dt);
     this.fungus.update(realDt, dt);
+    this.trapdoors.update(realDt, dt);
     this.bag.update(realDt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
