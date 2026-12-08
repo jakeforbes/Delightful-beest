@@ -3506,7 +3506,8 @@ export class Session {
           if (beest.tended) {
             beest.hopIn = Math.max(beest.hopIn, 0.5);
             const c = this.camera.position;
-            beest.heading = Math.atan2(-(c.z - pos.z), c.x - pos.x);
+            // (or, playing up close, toward what it's playing with: src/world/closeup.js)
+            beest.heading = beest.faceTo ?? Math.atan2(-(c.z - pos.z), c.x - pos.x);
           }
           // an evolved singer (or one with the heavenly choir) lifts its head now and then and sings
           if ((beest.evolved?.sings || t.choir) && beest.singing <= 0 && this.song.state !== 'singing') {
@@ -3612,8 +3613,9 @@ export class Session {
               beest.hopIn = 0.8;
             }
           }
-          // a mirror lying near: it stares into it, still, head tilting this way and that
-          const mir = this.light.mirror;
+          // a mirror lying near (or propped up beside it, up close): it stares into it, still, head
+          // tilting this way and that
+          const mir = this.closeup.propped ?? this.light.mirror;
           beest.staring = false;
           if (mir && !mir.hiddenNow && !mir.gone && !mir.held && !belly.hungry) {
             const q = mir.body.translation();
@@ -3762,6 +3764,7 @@ export class Session {
         const trembling = Math.max(
           beest.state === 'wobble' ? 1 - beest.t / cfg.wobbleSec : beest.state === 'weak' ? 0.5 : 0,
           t.cold && !beest.ember && !down ? 0.22 + 0.2 * Math.max(0, Math.sin(beest.t * 0.7)) : 0, // a cold one shivers
+          0.7 * (beest.cower ?? 0), // cowering from a skeleton (up close)
         );
         if (t.cold && !beest.ember && !down && Math.random() < dt * 0.15) sfx.peep(0.35); // a thin, cold peep
         const stiff = beest.evolved?.rigid ? 1 - 0.7 * beest.evolved.rigid : 1;
@@ -3846,7 +3849,7 @@ export class Session {
         // upright (evolved so, from the mirror), or rising up on its legs as it stares into it
         beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
         const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
-        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + mad + upright;
+        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
         // sickly and weak beests let their heads hang; clever ones look up at you
         const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
@@ -4523,30 +4526,32 @@ export class Session {
     for (const drop of this.blood ?? []) if (!drop.gone) drop.update();
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
     if (this.seed && !this.seed.gone) this.seed.update();
-    this.updateFlies(realDt, dt);
-    this.horde?.update(realDt, dt);
+    // up close to the beest, what comes after it out in the world holds still (5.5, up close)
+    const still = this.closeup.active;
+    if (!still) this.updateFlies(realDt, dt);
+    if (!still) this.horde?.update(realDt, dt);
     updateWares(this, realDt, dt);
     this.fire.update(realDt, dt);
     this.light.update(realDt, dt);
     this.song.update();
-    this.cherubs.update(realDt, dt);
-    updateWares2(this, realDt, dt);
+    if (!still) this.cherubs.update(realDt, dt);
+    updateWares2(this, realDt, dt, still);
     this.decay.update(dt);
-    this.roaches.update(realDt, dt);
+    if (!still) this.roaches.update(realDt, dt);
     this.shrine.update(realDt, dt);
-    this.boneAge.update(realDt, dt);
+    if (!still) this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
     this.stain.update(realDt, dt);
-    this.hares.update(realDt, dt);
-    this.gardenAge.update(realDt, dt);
-    this.cats.update(realDt, dt);
+    if (!still) this.hares.update(realDt, dt);
+    if (!still) this.gardenAge.update(realDt, dt);
+    if (!still) this.cats.update(realDt, dt);
     this.minstrel.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.torches.update(realDt, dt);
-    this.hounds.update(realDt, dt);
-    this.lure.update(realDt, dt);
-    this.frogs.update(realDt, dt);
-    this.unicorns.update(realDt, dt);
+    if (!still) this.hounds.update(realDt, dt);
+    if (!still) this.lure.update(realDt, dt);
+    if (!still) this.frogs.update(realDt, dt);
+    if (!still) this.unicorns.update(realDt, dt);
     this.fountain.update(realDt, dt);
     this.belfry.update(realDt, dt);
     this.fungus.update(realDt, dt);

@@ -458,9 +458,24 @@ export const tuning = {
     doubleTapReach: 0.08, // screen heights: the second tap counts this near it (it may have jumped at the first)
     distance: 4.6, // the camera's distance from its middle, in its own sizes (half its height): room round it
     lookBelow: 1.4, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
+    pairLookBelow: 0.6, // with the mirror or a skeleton beside it: the view takes in both, aimed this far below their middle
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,
     mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it
+    play: {
+      // a skull from the bag, let go of beside it up close, calls up a little skeleton for it to play with
+      sec: 12, // game time they play before the skeleton falls to dust
+      riseSec: 1.6, // real time it takes to claw up out of the ground
+      size: 3, // its height, in the beest's own sizes (half its height); never bigger than a skeleton
+      actEverySec: [0.7, 1.3], // game time between the beest's doings at play (a peck, a hop, a whimper…)
+      beatsPerSec: 2, // real time: the beat it rattles out for a dancer
+      blowsToBreak: 3, // a fighter's pecks that knock it to pieces
+      soothes: 0.15, // temper: a game it liked leaves it this much more content (cowering: this much crosser)
+      cowerInjury: 0.3, // hurt this badly (or cold, or poisoned), it cowers
+      vainFrom: 0.3, // this vain, it ignores it
+      teaseMania: 0.4, // this manic, it teases it
+      teaseTemper: 0.1, // or this cross (short of fierce)
+    },
   },
 
   poison: {

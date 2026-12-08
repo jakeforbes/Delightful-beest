@@ -325,6 +325,40 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     had its fill. Four licks count as a meal of blood. If it won't take blood (full, picky, sick)
     it turns away as from any food, and it isn't picked up either way.
   - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
+- **The mirror up close:** drag the mirror out of the bag and let go anywhere: it's propped up
+  beside it (across the view from it, a little behind, on the side with more room and never past
+  a wall), standing on its handle and leaning back a little, its glass turned toward it and a
+  little toward you. It looks into it as into the mirror lying in the world (the mirror, 5.5):
+  the same staring, posing, preening and growing vain, so long as it isn't hungry. Tap the
+  mirror and it goes back into the bag (as it does when you look up again).
+- **A skeleton to play with:** drag a skull out of the bag and let go anywhere but at its beak
+  (there it's food): the skull is spent, and a little skeleton claws up out of the ground beside it
+  (where the mirror would stand; the mirror goes back in the bag), `closeup.play.size` of its
+  half-heights tall (no bigger than a skeleton), rising over `closeup.play.riseSec`. It plays
+  with it for `closeup.play.sec`, then the skeleton falls to dust. How it plays is its own nature,
+  the first of these that fits:
+
+  | It plays | When | What happens |
+  |---|---|---|
+  | **Dancing** | It has learned to dance (the minstrel, 5d: `minstrel.dancesFrom`) | The skeleton rattles out a beat on its ribs (`closeup.play.beatsPerSec`) and the beest dances to it, turning this way and that |
+  | **Singing** | It sings (evolved a singer, or has the heavenly choir) | It sings to the skeleton, which sways, rapt, arms raised |
+  | **Fighting** | It's fierce (as when it goes after cherubs: `temper.fierceAbove`, or a bestial or fighting form not docile) | It goes for it: up to it, pecking and snapping, the skeleton reeling, till `closeup.play.blowsToBreak` blows knock it to pieces |
+  | **Cowering** | It's cold, poisoned, or hurt `closeup.play.cowerInjury` or worse | It shrinks back from it, trembling and leaning away, whimpering, as the skeleton creeps nearer, claws up |
+  | **Ignoring** | It's vain (`closeup.play.vainFrom`) | It turns its back and preens; the skeleton capers about for its notice, then droops |
+  | **Teasing** | It's manic (`closeup.play.teaseMania`) or a little cross (`closeup.play.teaseTemper`) | In, a nip at its shins, and off again with a bounce; the skeleton gives chase, and gives up |
+  | **Curious** | Otherwise | In for a closer look: it sniffs it over, tilts its head, gives it a little tap |
+
+  Its doings at play come every `closeup.play.actEverySec`. A game it liked leaves it
+  `closeup.play.soothes` more content; a fright (cowering), that much crosser; ignoring, nothing.
+  Tap the skeleton and it jumps and rattles. Another skull, or the mirror, while it plays: a huff.
+- **With the mirror or a skeleton beside it,** the view draws back to take in both, as if the two
+  of them were one thing as big as the span of them (across the view and up it), aimed
+  `closeup.pairLookBelow` (rather than `closeup.lookBelow`) below their middle; if the box's walls
+  would come between, it looks from higher up.
+- **Out in the world, what comes after it holds still** while it's seen to up close: skeletons
+  (their coming too), flies, cherubs, roaches, lizards, hares, cats, hounds, frogs, the unicorn,
+  the bell-ringing hand, the reaper, the cow and the guards, and the naked folk. The rest of the
+  world (fire, the light, water, the minstrel, growing things) goes on.
 - **Tap anywhere** but on it or the bag to look up again. It also ends by itself if it's picked up,
   grabbed, taken, or starts to evolve. Poking it up close is still a poke; press and hold still
   picks it up.
@@ -553,7 +587,8 @@ Every food belongs to a group (`src/sim/diet.js`):
     small and blocky (`mirror.reflectionPixels` across) like everything else. (Done the PS1 way:
     the glass has a little camera of its own, at the height of the face looking in.) Lying
     within `mirror.stareReach` of the beest (and the beest not hungry), the beest stares into
-    it: facing it, with a soft chirp or peep now and then.
+    it: facing it, with a soft chirp or peep now and then. (Up close, the mirror can be propped
+    up beside it from the bag: 5.5, up close.)
     - **Vanity:** it doesn't only stare, it poses, a new pose every `mirror.poseSec`: **gazing**
       (head tilting slowly one way and the other), **turning** this way and that to see its
       profile, **fluffing itself up** (puffed out, wings out a little, a shiver, a chirp),
@@ -1491,7 +1526,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1731,8 +1766,13 @@ in `src/tuning.js`.
 | `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
-| `closeup.lookBelow` | 1.4 | Its half-heights below its middle |
+| `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
+| `closeup.play.sec` / `.riseSec` | 12 / 1.6 | Game time / real time |
+| `closeup.play.size` | 3 | Its half-heights tall (never more than a skeleton) |
+| `closeup.play.actEverySec` / `.beatsPerSec` | 0.7–1.3 / 2 | Game time / real time |
+| `closeup.play.blowsToBreak` / `.soothes` | 3 / 0.15 | Pecks / temper |
+| `closeup.play.cowerInjury` / `.vainFrom` / `.teaseMania` / `.teaseTemper` | 0.3 / 0.3 / 0.4 / 0.1 | |
 | `blood.fingerAmount` | 1 | Of a blood meal: the bead on the fingertip |
 | `blood.lickEverySec` / `.lickAmount` / `.lickStanchSec` | 0.5 / 0.25 / 1.2 | Real time / of a blood meal / of the bleeding |
 | `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |
