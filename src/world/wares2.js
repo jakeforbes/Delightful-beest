@@ -750,11 +750,12 @@ function fallIn(s, mesh, hole) {
 }
 
 /** Every frame. */
-export function updateWares2(s, dt, gameDt) {
+/** still: up close to the beest, the lizards hold still (5.5, up close). */
+export function updateWares2(s, dt, gameDt, still = false) {
   if (!s.wares2) return;
   for (const pip of s.wares2.pips) if (!pip.gone) pip.update(dt, gameDt);
   updateTrees(s, dt, gameDt);
-  updateLizards(s, dt, gameDt);
+  if (!still) updateLizards(s, dt, gameDt);
   updateHoles(s, dt);
 }
 

@@ -422,6 +422,23 @@ export class Bag {
     if (sword) this.stow(sword);
   }
 
+  /** For the debug panel: things to use up close: the mirror (found or not) and two skulls. */
+  debugPlay() {
+    const s = this.s;
+    const m = s.light.mirror ?? s.light.placeMirror();
+    if (m && !m.gone) {
+      s.light.hidden = s.light.hidden.filter((x) => x !== m);
+      m.mesh.visible = true;
+      m.pickable = true;
+      m.hiddenNow = false;
+      this.stow(m);
+    }
+    for (let i = 0; i < 2; i++) {
+      const skull = s.shrine?.dropSkull(new THREE.Vector3(0.3, 0.1, 0.6));
+      if (skull) this.stow(skull);
+    }
+  }
+
   meters() {
     if (!this.items.length && !this.peering) return {};
     return { bag: this.items.map((it) => it.kind).join(', ') || 'empty' };

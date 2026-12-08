@@ -6,6 +6,7 @@ import { STAGES } from '../game.js';
 import { debugHole } from '../world/wares2.js';
 import { tuning } from '../tuning.js';
 import { TRAIT_PRESETS } from '../sim/traits.js';
+import { PLAY_STYLES } from '../world/closeup.js';
 
 const SPEEDS = [1, 5, 20];
 
@@ -114,6 +115,10 @@ export class Debug {
           <button data-pantry>pantry</button>
           <button data-swordsman>swordsman</button>
           <button data-poison>poison</button>
+        </div>
+        <div class="dbg-row">
+          <button data-playthings>playthings</button>
+          <button data-playstyle>plays: own way</button>
         </div>
         <div class="dbg-row">
           <button data-bagfill>fill bag</button>
@@ -302,6 +307,18 @@ export class Debug {
     });
     root.querySelector('[data-pantry]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.bag.debugFood();
+    });
+    // the mirror and two skulls in the bag, to use up close; and how it plays with a skeleton
+    // (its own way, or each of the seven in turn)
+    root.querySelector('[data-playthings]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.bag.debugPlay();
+    });
+    root.querySelector('[data-playstyle]').addEventListener('click', (e) => {
+      const cu = game.session?.closeup;
+      if (!cu) return;
+      const i = PLAY_STYLES.indexOf(cu.forceStyle);
+      cu.forceStyle = i + 1 < PLAY_STYLES.length ? PLAY_STYLES[i + 1] : null;
+      e.target.textContent = `plays: ${cu.forceStyle ?? 'own way'}`;
     });
     // a skeleton with a sword, walking in at the edge of the light
     root.querySelector('[data-swordsman]').addEventListener('click', () => {
