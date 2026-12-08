@@ -345,7 +345,7 @@ export class Bag {
     this.rig.scale.setScalar(halfH);
     const aspect = cam.aspect;
     const px = aspect - 0.17;
-    const py = -0.82 - (1 - this.shown) * 0.5;
+    const py = -1 + 2 * tuning.bag.fromBottom - (1 - this.shown) * 0.7; // (a rig unit is half the screen)
     // carrying something it'd take, the finger near: it gapes and swells
     const near = this.finger && this.carrying() && this.over(this.finger) ? 1 : 0;
     this.near = (this.near ?? 0) + (near - (this.near ?? 0)) * Math.min(1, dt * 10);

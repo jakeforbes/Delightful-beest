@@ -457,7 +457,7 @@ export const tuning = {
     doubleTapSec: 0.4, // real time between the two taps
     doubleTapReach: 0.08, // screen heights: the second tap counts this near it (it may have jumped at the first)
     distance: 4.6, // the camera's distance from its middle, in its own sizes (half its height): room round it
-    lookBelow: 1.1, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
+    lookBelow: 1.4, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,
     mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it
@@ -488,6 +488,7 @@ export const tuning = {
   bag: {
     capacity: 8, // things it holds
     reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
+    fromBottom: 0.17, // screen heights from the bottom edge to the bag's middle (clear of the host's badge in the corner)
   },
 
   peer: {
