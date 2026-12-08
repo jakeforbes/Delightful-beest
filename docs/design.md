@@ -1359,7 +1359,7 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   that can be carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
   down, or carry it to **the bag** and let go over it.
-- The bag is a fat, sagging leather sack with a drawstring, down in the **bottom right corner**,
+- The bag is a fat, sagging leather sack with a drawstring, down in the **bottom right corner** (raised `bag.fromBottom` off the bottom edge, clear of the host's badge there; its open contents beside it),
   in front of everything (close in front of the camera, so nothing in the world comes between). It shows only when there's something in it, or while something it
   would take is being carried (it comes up out of the bottom of the screen). Carried near it, it
   gapes, the frill of its mouth spreading, and swells a little; let go within `bag.reach` of it
@@ -1728,9 +1728,10 @@ in `src/tuning.js`.
 | `trapdoor.pullReach` | 0.07 | Screen heights |
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
 | `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
+| `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
-| `closeup.lookBelow` | 1.1 | Its half-heights below its middle |
+| `closeup.lookBelow` | 1.4 | Its half-heights below its middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
 | `blood.fingerAmount` | 1 | Of a blood meal: the bead on the fingertip |
 | `blood.lickEverySec` / `.lickAmount` / `.lickStanchSec` | 0.5 / 0.25 / 1.2 | Real time / of a blood meal / of the bleeding |
