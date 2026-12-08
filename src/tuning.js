@@ -55,7 +55,10 @@ export const tuning = {
     retreatPerSec: 2, // how fast the hands sink back if it returns to the light
     fleeAfterSec: 0.4, // in the dark this long, with the hands rising round it, it scrambles back toward the light
     snatchSec: 1.2, // the hands dragging it away
-    warnDist: 0.32, // m: out of the box and this near the edge of the light, hands rise at the edge, reaching
+    warnDist: 0.12, // m: out of the box and this near the edge of the light (or hopping out past it), hands rise out on the margins, reaching
+    lurkPastEdge: 0.3, // m: how far out past the edge they rise (the second a little further)
+    lurkSize: 1.8, // how big they are (a shadow hand's size times this)
+    lurkRestSec: 30, // game time: once they've sunk away, this long before they'll rise again (unless it's hopping out into the dark)
     growPerEvolution: 0.25, // each evolution spreads the light (and the play space) this much further out
     zoomPerEvolution: 0.2, // and the yard view pulls back this much further
     growThird: 0.5, // the third evolution (the adult) opens it up by this much again (times what it was)
@@ -604,12 +607,12 @@ export const tuning = {
   lure: {
     // A hand in the dark that rings a little bell to lure the beest out to it.
     firstAfterSec: 180, // game time from hatching before it first comes
-    cooldownSec: [45, 90], // game time between one going and the next coming
+    cooldownSec: [90, 180], // game time between one going and the next coming
     ringSec: 12, // game time it rings before it gives up and sinks away
     ringEverySec: 0.9, // real time between rings
     heedChance: 0.85, // chance a ring draws the beest (less for a content beest)
     contentResists: 0.75, // a fully content beest is this much less likely to heed it
-    pastEdge: 0.16, // m: how far out past the edge of the light it rises
+    pastEdge: 0.22, // m: how far out past the edge of the light it rises (out on the margins)
     grabReach: 0.13, // m: the beest this near it, out in the dark, is taken
   },
 
@@ -894,6 +897,19 @@ export const tuning = {
     // A fireproof beest that has burned: its skin smoulders and it belches embers.
     belchEverySec: [10, 20], // real time
     igniteChance: 0.3, // a belched ember landing in straw sets it smouldering
+  },
+
+  sponge: {
+    // a secret: three plucked mushrooms lying together in a heap squash into a sponge
+    heapReach: 0.09, // m: each this near the middle of the three
+    stillBelow: 0.05, // m/s: and lying still
+    squashSec: 1.5, // game time they must lie so before they squash together
+    // up close, rubbed over the beest from the bag, it washes it
+    cleansPerPx: 0.0015, // dirt off it for every CSS px of rubbing
+    pxPerSmear: 40, // a smear of blood off it every this many px
+    sudsPerPx: 0.08, // chance of a sud rising, per px
+    soothesVainPerPx: 0.0006, // a vain one: soothed this much a px (like a stroke)
+    soundEverySec: 0.35, // real time between squelches as it's rubbed
   },
 
   dirt: {

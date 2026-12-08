@@ -325,6 +325,7 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     had its fill. Four licks count as a meal of blood. If it won't take blood (full, picky, sick)
     it turns away as from any food, and it isn't picked up either way.
   - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
+  - **Washing it:** with a sponge from the bag, rubbed over it (the sponge, below).
 - **The mirror up close:** drag the mirror out of the bag and let go anywhere: it's propped up
   beside it (across the view from it, a little behind, on the side with more room and never past
   a wall), standing on its handle and leaning back a little, its glass turned toward it and a
@@ -383,6 +384,23 @@ Every food belongs to a group (`src/sim/diet.js`):
   beest raised on blood won't touch straw.
 - Very nearly starving (`diet.desperateAt` of the way to `hunger.starveSec`) it takes anything.
 - It eats its favourite gladly (a bounce and a chirp after).
+
+#### The sponge (a secret)
+
+- **Three plucked mushrooms** (any kind: mushroom, toadstool or healcap) left lying together in a
+  heap, each within `sponge.heapReach` of the middle of the three and lying still (under
+  `sponge.stillBelow`), for `sponge.squashSec`, squash together into a **sponge**: a squelch, a
+  puff of spores, and a lumpy, pale ochre pad, pocked with dark pores, bounces up where they lay.
+  Nothing hints at it.
+- The sponge is a loose thing (tap it: a squelch and a hop; drag it; nudge it) and **goes in the
+  bag**. It isn't food.
+- **Washing it, up close:** drag the sponge out of the bag and rub it over the beest. Each px of
+  rubbing takes `sponge.cleansPerPx` of its dirt off (the muck spots going one by one, with a
+  squelch), and every `sponge.pxPerSmear` px a smear of blood off it; suds rise as it's rubbed
+  (`sponge.sudsPerPx` a px). Let go and the sponge goes back in the bag. Dirt counts against its
+  health when it evolves, so this matters.
+- A **vain** beest (`closeup.play.vainFrom`) loves it: it leans into it and purrs, soothed
+  `sponge.soothesVainPerPx` a px. Any other squirms and peeps, but holds still for it.
 
 #### The secret seed
 
@@ -480,10 +498,14 @@ Every food belongs to a group (`src/sim/diet.js`):
   A clever beest turns back before the dark; a witless or manic one doesn't.
 - **The dark isn't quite black:** past the edge of the light the ground has a dim dusk of its
   own, so the shadow hands, which are pure black, show against it.
-- **A warning at the edge:** out of the box and within `dark.warnDist` of the edge of the light,
-  a black hand rises slowly out of the ground just past the edge, out in the shadow, where it's
-  heading, fingers curling as if feeling for it; nearer still, a second. There's a faint stir out
-  in the dark, and the beest trembles. Back toward the box, they sink away.
+- **A warning at the edge:** the hands are menacing because they're seldom seen. Only when it's
+  out of the box and right at the edge of the light (within `dark.warnDist`), or hopping out past
+  it into the dark, does a big black hand (`dark.lurkSize`) rise slowly out of the ground where
+  it's heading, well out on the margins (`dark.lurkPastEdge` past the edge, never in the light),
+  fingers curling as if feeling for it; nearer still, a second, a little further out. There's a
+  faint stir out in the dark, and the beest trembles. Back toward the box, they sink away, and
+  then they rest `dark.lurkRestSec` before they'll rise for it again: only hopping out into the
+  dark (death close) brings them back sooner.
 - In the dark, shadowy hands rise from the ground around it, curling as they come. If it gets
   back to the light (on its own, or carried there) they sink away again.
 - With the hands rising round it (after `dark.fleeAfterSec` in the dark), any beest, clever or
@@ -1390,7 +1412,7 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 
 #### The bag
 
-- Some things can be kept: **the shovel, the hand bell, the mirror, the broken lock and any food
+- Some things can be kept: **the shovel, the hand bell, the mirror, the broken lock, the sponge and any food
   that can be carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
   down, or carry it to **the bag** and let go over it.
@@ -1526,7 +1548,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1551,10 +1573,10 @@ in `src/tuning.js`.
 | `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
 | `lure.firstAfterSec` | 180 | Game time from hatching |
-| `lure.cooldownSec` | 45–90 | Game time |
+| `lure.cooldownSec` | 90–180 | Game time |
 | `lure.ringSec` / `.ringEverySec` | 12 / 0.9 | Game time / real time |
 | `lure.heedChance` / `.contentResists` | 0.85 / 0.75 | |
-| `lure.pastEdge` / `.grabReach` | 0.16 / 0.13 | m |
+| `lure.pastEdge` / `.grabReach` | 0.22 / 0.13 | m |
 | `handle.swipePxPerSec` | 1000 | CSS px/s: a faster stroke along the beest is a swipe |
 | `handle.soothePerPx` / `.leanPerPx` | 0.0003 / 0.004 | Per px of a gentle stroke |
 | `handle.purrEverySec` | 1.3 | Real time |
@@ -1698,6 +1720,9 @@ in `src/tuning.js`.
 | `flies.scaredSec` | 2.5 | Real time |
 | `food.fly.hunger` | 0.05 | |
 | `dirt.perRoll` | 0.35 | |
+| `sponge.heapReach` / `.stillBelow` / `.squashSec` | 0.09 m / 0.05 m/s / 1.5 | Game time |
+| `sponge.cleansPerPx` / `.pxPerSmear` / `.sudsPerPx` | 0.0015 / 40 / 0.08 | Per CSS px of rubbing |
+| `sponge.soothesVainPerPx` / `.soundEverySec` | 0.0006 / 0.35 | Temper a px / real time |
 | `seed.findRadius` | 0.16 | |
 | `seed.hintRadius` | 0.4 | |
 | `seed.clearRadius` | 0.1 | |
@@ -1801,7 +1826,9 @@ in `src/tuning.js`.
 | `fight.damage` | burn 3, peck 1, tongue 2 | Hit points |
 | `fight.throwDamage` / `.freezeSec` / `.charmSec` | 4 / 5 / 4 | |
 | `skeleton.tapsToBreak` | 3 | More taps once stunned; half, rounded up, with the thimble |
-| `dark.warnDist` | 0.32 | m from the edge of the light |
+| `dark.warnDist` | 0.12 | m from the edge of the light |
+| `dark.lurkPastEdge` / `.lurkSize` | 0.3 / 1.8 | m past the edge (the second 0.1 further) / a shadow hand's size times |
+| `dark.lurkRestSec` | 30 | Game time |
 | `skeleton.dragSpeed` | 0.12 | m/s |
 | `skeleton.dragAwayAt` | 1.6 | |
 | `skeleton.riseChance` | 0.5 | |

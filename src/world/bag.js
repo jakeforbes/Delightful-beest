@@ -1,4 +1,4 @@
-// The bag: where the player keeps a few things: the shovel, the hand bell, the mirror, and any
+// The bag: where the player keeps a few things: the shovel, the hand bell, the mirror, the sponge, and any
 // food that can be carried (to feed the beest up close: src/world/closeup.js).
 // See 5.7d (the bag) in docs/design.md.
 //
@@ -14,12 +14,13 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { makeBag, makeBell, makeShovel, makeMirror, makeMushroom } from './models.js';
 import { sproutMushroom } from './mushrooms.js';
+import { makeSpongeAt } from './sponge.js';
 
 const Z = -0.12; // how far in front of the camera it hangs (m): close, so nothing in the world comes between
 const ON_TOP = 100; // drawn after the world (and a hole's shaft)
 const PER_ROW = 4; // things in a row of the open bag (two rows along the bottom)
 
-/** Mark a loose thing as one the bag will take. kind: shovel | bell | mirror (foods go in by themselves). */
+/** Mark a loose thing as one the bag will take. kind: shovel | bell | mirror | lock | sponge (foods go in by themselves). */
 export function baggable(ent, kind) {
   ent.bagKind = kind;
 }
@@ -268,6 +269,7 @@ export class Bag {
     if (!item.dragging) return;
     // in the bag's own plane: a rig unit is half the screen's height
     item.holder.position.set(e.ndc.x * this.s.camera.aspect, e.ndc.y, 0.05);
+    this.peering?.dragOver?.(item, e); // (up close: the sponge washes the beest as it's rubbed over it)
   }
 
   dragEnd(item, e) {
@@ -420,6 +422,11 @@ export class Bag {
     }
     const sword = s.horde?.dropSword(new THREE.Vector3(0.3, 0.2, 0.6));
     if (sword) this.stow(sword);
+  }
+
+  /** For the debug panel: a sponge (as three mushrooms make one), straight into the bag. */
+  debugSponge() {
+    this.stow(makeSpongeAt(this.s, new THREE.Vector3(0.3, 0.2, 0.6)));
   }
 
   /** For the debug panel: things to use up close: the mirror (found or not) and two skulls. */

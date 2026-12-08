@@ -12,6 +12,8 @@
 // on it up close: it licks the blood from your finger, a little at a time, so long as it'll take
 // blood (full, picky or sick, it turns away), until the finger stops bleeding or is lifted.
 //
+// The sponge from the bag (src/world/sponge.js), rubbed over it, washes it.
+//
 // Two things from the bag do something else up close. The mirror, let go of anywhere, is propped
 // up beside it, its glass turned to it: it looks into it, as at a mirror lying near (5.5, the
 // mirror); tap the mirror and it goes back in the bag. A skull, let go of anywhere but at its beak
@@ -29,6 +31,7 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { makeSkeleton } from './models.js';
+import { scrub } from './sponge.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SKELETON_HEIGHT = 0.42; // (makeSkeleton's, standing)
@@ -68,6 +71,7 @@ export class CloseUp {
     this.blocking = false;
     this.ownCamera = true;
     this.pickables = [];
+    this.ray = new THREE.Raycaster();
   }
 
   /** Can it be seen to now? Not while it's being carried off, held, or changing. */
@@ -164,6 +168,8 @@ export class CloseUp {
     const s = this.s;
     const b = s.beest;
     if (!this.active || !b) return false;
+    // the sponge: back into the bag (it's for rubbing over it: dragOver)
+    if (item.kind === 'sponge') return false;
     // the mirror: propped up beside it, wherever it's let go
     if (item.kind === 'mirror') return this.propMirror(item);
     const cam = s.camera;
@@ -196,6 +202,16 @@ export class CloseUp {
     ent.mesh.position.copy(mouth);
     b.eat(ent);
     return true;
+  }
+
+  /** A thing from the bag dragged about up close: the sponge, rubbed over it, washes it. */
+  dragOver(item, e) {
+    const s = this.s;
+    const b = s.beest;
+    if (item.kind !== 'sponge' || !this.active || !b) return;
+    this.ray.setFromCamera(e.ndc, s.camera);
+    const hit = this.ray.intersectObject(b.mesh, true).find((h) => h.object.visible);
+    if (hit) scrub(s, Math.hypot(e.dx, e.dy), hit.point);
   }
 
   /** A bleeding finger held on it: it licks the blood from it (if it'll take blood). Returns true. */

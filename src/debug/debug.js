@@ -119,6 +119,8 @@ export class Debug {
         <div class="dbg-row">
           <button data-playthings>playthings</button>
           <button data-playstyle>plays: own way</button>
+          <button data-sponge>sponge</button>
+          <button data-muddy>muddy</button>
         </div>
         <div class="dbg-row">
           <button data-bagfill>fill bag</button>
@@ -312,6 +314,14 @@ export class Debug {
     // (its own way, or each of the seven in turn)
     root.querySelector('[data-playthings]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.bag.debugPlay();
+    });
+    // a sponge in the bag (as three mushrooms heaped together make one); and the beest muddied, to wash
+    root.querySelector('[data-sponge]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.bag.debugSponge();
+    });
+    root.querySelector('[data-muddy]').addEventListener('click', () => {
+      const b = game.session?.beest;
+      if (game.stageName === 'hatchling' && b && b.state !== 'dead') b.muddy();
     });
     root.querySelector('[data-playstyle]').addEventListener('click', (e) => {
       const cu = game.session?.closeup;
