@@ -55,6 +55,7 @@ import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.j
 import { StrawFire } from './fire.js';
 import { LitSpace } from './light.js';
 import { tendPoop } from './mushrooms.js';
+import { updateSponges } from './sponge.js';
 import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
 import { Cherubs } from './cherubs.js';
@@ -2595,14 +2596,7 @@ export class Session {
         if (v.kind === 'sulk') beest.temper = Math.min(1, beest.temper + c.sulkCrosses * gameDt);
         if (v.kind === 'preen' && beest.dirt > 0) {
           // pecking the muck off itself, spot by spot
-          beest.dirt = Math.max(0, beest.dirt - c.preenCleans * gameDt);
-          while (beest.dirtSpots > Math.round(beest.dirt * 10)) {
-            const spot = parts.torso.children.findLast((o) => o.userData.dirtSpot);
-            if (!spot) break;
-            spot.removeFromParent();
-            beest.dirtSpots--;
-            sfx.peck?.(0.3);
-          }
+          for (let n = beest.cleanBy(c.preenCleans * gameDt); n > 0; n--) sfx.peck?.(0.3);
         }
         const k = Math.min(1, v.t / 0.6);
         if (v.kind === 'turn') return 0.7 * Math.sin(v.t * 1.3) * v.side; // (this way, that way: its profile)
@@ -2634,6 +2628,10 @@ export class Session {
         beest.fallSide = Math.random() < 0.5 ? -1 : 1;
         sfx.splurt(0.9);
         sfx.squawk(0.6);
+        beest.spotDirt();
+      },
+      /** Spots of muck on it, as many as its dirt (a tenth each). */
+      spotDirt: () => {
         const spots = Math.round(beest.dirt * 10) - beest.dirtSpots;
         for (let i = 0; i < spots; i++) {
           const spot = makeDirtSpot(Math.floor(Math.random() * 1e6));
@@ -2646,7 +2644,25 @@ export class Session {
         }
         beest.refreshSkin();
       },
+      /** (Debug) Muddied all over, as by a roll in runny poop, without the fall. */
+      muddy: () => {
+        beest.dirt = Math.min(1, beest.dirt + tuning.dirt.perRoll * 2);
+        beest.spotDirt();
+      },
       dirtSpots: 0,
+      /** Some of the dirt off it (preening, or washed with the sponge). Returns the spots that came off. */
+      cleanBy: (amount) => {
+        beest.dirt = Math.max(0, beest.dirt - amount);
+        let n = 0;
+        while (beest.dirtSpots > Math.round(beest.dirt * 10)) {
+          const spot = parts.torso.children.findLast((o) => o.userData.dirtSpot);
+          if (!spot) break;
+          spot.removeFromParent();
+          beest.dirtSpots--;
+          n++;
+        }
+        return n;
+      },
       /** Skin colour follows vigour (sicklier is greener) as it changes after hatching. */
       refreshSkin: () => {
         shapeBeestSkin(mesh, t, beest.poison);
@@ -3171,7 +3187,7 @@ export class Session {
         }
       },
       /** The dark: linger in it and the hands come. Returns true once it has been taken. */
-      updateDark: (dt) => {
+      updateDark: (dt, gameDt = dt) => {
         if (beest.taken) {
           const k = beest.taken;
           k.t += dt;
@@ -3205,7 +3221,7 @@ export class Session {
           beest.curlHands(rise * 0.6);
           if (before === 0 && inDark) sfx.darkStir(0.6);
         }
-        beest.updateLurkers(dt, inDark);
+        beest.updateLurkers(dt, inDark, gameDt);
         // with the hands rising round it, any beest scrambles back toward the light
         // (unless a hand's bell has it entranced)
         if (inDark && beest.darkness > dark.fleeAfterSec && !beest.hop && ['idle', 'wobble'].includes(beest.state) && !beest.grabbedBy.size && !beest.called?.lure) {
@@ -3247,17 +3263,29 @@ export class Session {
         beest.hands = g;
       },
       /**
-       * Out of the box and near the edge of the light, a hand rises out of the dark just past the
-       * edge, where it's heading: black against the dimmer dark, reaching slowly for it; nearer
-       * still, a second. They stay out in the shadow.
+       * Out of the box and right at the edge of the light (or hopping out past it), a hand rises
+       * out of the dark where it's heading, well out on the margins: black against the dimmer dark,
+       * reaching slowly for it; nearer still, a second. They're rare: once they've sunk away again
+       * they rest a while, and only come back sooner if it's heading out into the dark.
        */
-      updateLurkers: (dt, inDark) => {
+      updateLurkers: (dt, inDark, gameDt = dt) => {
         const iw = BOX.w / 2 - BOX.wall;
         const id = BOX.d / 2 - BOX.wall;
         const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
         const r = Math.hypot(pos.x, pos.z);
         // (not while a candle's light is round it)
-        const near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        let near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        // hopping out past the edge, into the dark: death's close, and they come at once
+        const to = beest.hop?.to;
+        const headingOut = outside && !inDark && !!to && Math.hypot(to.x, to.z) > this.lightRadius && !litByCandle(this, to);
+        if (headingOut) near = Math.max(near, 0.8);
+        beest.lurkRest = Math.max(0, (beest.lurkRest ?? 0) - gameDt);
+        if (beest.lurkRest > 0 && !headingOut) near = 0;
+        if ((beest.lurk ?? 0) > 0.3) beest.lurkShown = true;
+        if (beest.lurkShown && near === 0 && (beest.lurk ?? 0) < 0.05) {
+          beest.lurkShown = false;
+          beest.lurkRest = dark.lurkRestSec; // (sunk away: they rest a while)
+        }
         const before = beest.lurk ?? 0;
         beest.lurk = before + (near - before) * Math.min(1, dt * 2);
         if (near > 0.3 && this.time - (beest.lurkSoundAt ?? -9) > 4) {
@@ -3275,7 +3303,7 @@ export class Session {
           for (let i = 0; i < 2; i++) {
             const hand = makeShadowHand(300 + i);
             hand.traverse((o) => o.isMesh && (o.material = black));
-            hand.scale.setScalar(1.4);
+            hand.scale.setScalar(dark.lurkSize);
             g.add(hand);
             g.userData.hands.push(hand);
           }
@@ -3289,10 +3317,11 @@ export class Session {
           // one at first; the second only when it's nearly at the edge
           const rise = Math.max(0, Math.min(1, i === 0 ? beest.lurk * 1.6 : beest.lurk * 2 - 1.1));
           const a = bearing + (i === 0 ? 0 : 0.22);
-          const R = this.lightRadius + 0.08 + i * 0.06; // out in the shadow, past the edge
+          const R = this.lightRadius + dark.lurkPastEdge + i * 0.1; // well out on the margins, in the shadow
           const hx = Math.cos(a) * R;
           const hz = Math.sin(a) * R;
-          hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 + 0.38 * Math.sqrt(rise), hz);
+          const k = dark.lurkSize / 1.4; // (how deep it hides, and how high it rises, go with its size)
+          hand.position.set(hx, this.groundHeight(hx, hz) - 0.32 * k + 0.38 * k * Math.sqrt(rise), hz);
           hand.visible = rise > 0.02;
           hand.rotation.y = -a - Math.PI / 2; // palm toward the light
           hand.rotation.x = -(0.3 + 0.3 * rise); // leaning in, reaching
@@ -3754,7 +3783,7 @@ export class Session {
         } else pos.y = this.groundHeight(pos.x, pos.z);
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
         mesh.position.set(pos.x, pos.y + lift, pos.z);
-        if (beest.updateDark(dt)) return;
+        if (beest.updateDark(dt, gameDt)) return;
         let turn = beest.heading - mesh.rotation.y;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
         mesh.rotation.y += turn * Math.min(1, dt * 10);
@@ -4555,6 +4584,7 @@ export class Session {
     this.fountain.update(realDt, dt);
     this.belfry.update(realDt, dt);
     this.fungus.update(realDt, dt);
+    updateSponges(this, dt);
     this.trapdoors.update(realDt, dt);
     this.bag.update(realDt);
     this.updatePools(realDt);

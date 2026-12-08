@@ -4030,6 +4030,34 @@ export function makeMushroom(seed = 1, kind = 'mushroom') {
 }
 
 /**
+ * A sponge, squashed together out of three mushrooms: a lumpy, pale ochre pad, pocked all over with
+ * dark pores. Origin at its middle; about 0.07 across.
+ */
+export function makeSponge(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(0.03, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.85 + r() * 0.3; // (lumpy)
+    p.setXYZ(i, p.getX(i) * k * 1.25, p.getY(i) * k * 0.7, p.getZ(i) * k);
+  }
+  geo.computeVertexNormals();
+  const flesh = new THREE.Mesh(geo, ps1Lambert({ color: 0xc8a85a, emissive: new THREE.Color(0x1a1408) }));
+  g.add(flesh);
+  // the pores: little dark pits all over it
+  const pore = ps1Basic({ color: 0x4a3414 });
+  for (let i = 0; i < 16; i++) {
+    const d = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.8, r() - 0.5).normalize();
+    const pit = new THREE.Mesh(new THREE.CircleGeometry(0.003 + r() * 0.004, 5), pore);
+    pit.position.set(d.x * 0.036, d.y * 0.02, d.z * 0.03);
+    pit.lookAt(pit.position.clone().multiplyScalar(2));
+    g.add(pit);
+  }
+  return g;
+}
+
+/**
  * A skeleton's short sword: a rusty iron blade, a crossguard and a bound grip. Held, it hangs
  * point down from the grip at its origin (as in a skeleton's hand); userData.length.
  */
