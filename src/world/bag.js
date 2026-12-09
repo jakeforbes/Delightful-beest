@@ -216,6 +216,8 @@ export class Bag {
       pickPriority: true,
       onTap: () => {
         item.wiggle = 1;
+        // up close, some things are used with a tap too (the mirror: propped up beside it)
+        if (this.peering?.tapItem?.(item)) return this.remove(item);
         // some things do something in the bag (the lock pricks a finger); otherwise a little rattle
         if (!item.ent.onBagTap) return sfx.tink(0.3);
         if (item.ent.onBagTap()) this.redraw(item);

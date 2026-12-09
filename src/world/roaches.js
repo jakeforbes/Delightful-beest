@@ -130,7 +130,7 @@ export class Roaches {
     if (r.loose) return r.loose.onDragStart(e);
     const p = r.pos.clone();
     const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y + 0.02, p.z).setLinearDamping(2));
-    s.world.createCollider(RAPIER.ColliderDesc.ball(0.015).setDensity(400).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
+    s.world.createCollider(RAPIER.ColliderDesc.ball(0.0115 * tuning.roach.size).setDensity(400).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
     s.synced.push({ body, object: r.mesh });
     const food = {
       name: r.state === 'squished' ? 'squished roach' : 'roach',

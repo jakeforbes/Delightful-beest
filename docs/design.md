@@ -348,12 +348,16 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     it turns away as from any food, and it isn't picked up either way.
   - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
   - **Washing it:** with a sponge from the bag, rubbed over it (the sponge, below).
-- **The mirror up close:** drag the mirror out of the bag and let go anywhere: it's propped up
+- **The mirror up close:** drag the mirror out of the bag and let go anywhere (or just tap it in
+  the bag): it's propped up
   beside it (across the view from it, a little behind, on the side with more room and never past
   a wall), standing on its handle and leaning back a little, its glass turned toward it and a
   little toward you. It looks into it as into the mirror lying in the world (the mirror, 5.5):
-  the same staring, posing, preening and growing vain, so long as it isn't hungry. Tap the
-  mirror and it goes back into the bag (as it does when you look up again).
+  the same staring, posing, preening and growing vain, so long as it isn't hungry (hungry, it
+  turns to look at it for `closeup.mirrorGlanceSec`, then goes back to begging). Tap the
+  mirror and it goes back into the bag (as it does when you look up again). (The mirror goes into
+  the bag like anything else that can be kept: press and hold it out in the world, carry it to
+  the bag and let go.)
 - **A skeleton to play with:** drag a skull out of the bag and let go anywhere but at its beak
   (there it's food): the skull is spent, and a little skeleton claws up out of the ground beside it
   (where the mirror would stand; the mirror goes back in the bag), `closeup.play.size` of its
@@ -1725,7 +1729,7 @@ in `src/tuning.js`.
 | `food.flesh` | hunger 0.5, animal 1 | |
 | `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
-| `roach.count` / `.size` | 2 / 1.3 | |
+| `roach.count` / `.size` | 2 / 1.95 | |
 | `roach.disturbReach` | 0.14 | m |
 | `roach.speed` | 0.4 | m/s |
 | `roach.tapsToPlayDead` / `.tapsToSquish` | 2 / 5 | |
@@ -1831,6 +1835,7 @@ in `src/tuning.js`.
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
+| `closeup.mirrorGlanceSec` | 2 | Game time |
 | `closeup.play.sec` / `.riseSec` | 12 / 1.6 | Game time / real time |
 | `closeup.play.size` | 3 | Its half-heights tall (never more than a skeleton) |
 | `closeup.play.actEverySec` / `.beatsPerSec` | 0.7–1.3 / 2 | Game time / real time |
