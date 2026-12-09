@@ -3892,7 +3892,7 @@ export class Session {
           0.45 * Math.sin(Math.PI * beest.burp) -
           0.15 * purring -
           upright; // (it holds its head level as it stands up)
-        parts.head.position.y = 0.065 + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
+        parts.head.position.y = (parts.head.userData.restY ?? 0.065) + Math.sin(beest.t * 5) * 0.003 + 0.01 * chewing;
         // dancing to the minstrel's tune (once it's learned how): a bounce on the beat, a sway
         // from side to side, its head bobbing, now and then a twirl; the better it's learned, the
         // more in time and the bigger
@@ -4379,7 +4379,7 @@ export class Session {
 
   buildStranger() {
     const s = makeStrangerLit();
-    s.position.set(0, 0, -0.95); // just behind the box, as if across a table
+    s.position.set(0, 0, tuning.stranger.introFromZ); // out in the fog (the gift brings him up to the box)
     this.scene.add(s);
     this.stranger = { mesh: s, leaving: false };
   }

@@ -26,6 +26,9 @@ export function traitsFromEgg(sim) {
     // Rolling up lightens it, down darkens it; right turns it blue, left red.
     lightness: Math.max(-1, Math.min(1, sim.rolledUp / t.colourPerScreen)),
     hue: Math.max(-1, Math.min(1, sim.rolledRight / t.colourPerScreen)),
+    // Rolled about a lot (any way): a long beak. Turned over a lot: a long neck; never: a stubby one.
+    beak: clamp(sim.rolledFar / t.beakPerScreen),
+    neck: sim.halfTurns < 1 ? sim.halfTurns - 1 : clamp((sim.halfTurns - 1) / (tuning.turns.tooMany - 1)),
     // Blood dabbed on the shell comes out as spots on its skin.
     spots: clamp(sim.bloodDabs / t.dabsForFullSpots),
     stillborn: sim.scramble >= tuning.scramble.stillborn,
@@ -48,6 +51,8 @@ const healthy = {
   cooked: 0,
   lightness: 0,
   hue: 0,
+  beak: tuning.traits.beakDefault,
+  neck: tuning.traits.neckDefault,
   spots: 0,
   stillborn: false,
   fireproof: false,
@@ -72,6 +77,13 @@ export const TRAIT_PRESETS = {
   fireproof: { ...healthy, fireproof: true, mania: 0.5, cooked: 0.5 },
   cold: { ...healthy, care: 0, vigour: 0.4, sickly: true, cold: true },
   'dark red': { ...healthy, lightness: -1, hue: -1 },
+  white: { ...healthy, lightness: 1 },
+  jet: { ...healthy, lightness: -1 },
+  aquarium: { ...healthy, hue: 1 },
+  crimson: { ...healthy, hue: -1 },
+  'long beak': { ...healthy, beak: 1 },
+  'long neck': { ...healthy, neck: 1, beak: 0.6 },
+  stubby: { ...healthy, neck: -1, beak: 0 },
   stillborn: { ...healthy, symmetry: 0, stillborn: true },
 };
 
@@ -88,6 +100,8 @@ export function describeTraits(t) {
     lightness: f(t.lightness ?? 0),
     ...(t.spots ? { spots: f(t.spots) } : {}),
     'hue (red−, blue+)': f(t.hue ?? 0),
+    beak: f(t.beak ?? tuning.traits.beakDefault),
+    'neck (stubby−, long+)': f(t.neck ?? tuning.traits.neckDefault),
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
     ...(t.fireproof ? { fireproof: 'yes' } : {}),
     ...(t.cold ? { cold: 'yes' } : {}),

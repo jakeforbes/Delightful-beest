@@ -9,6 +9,7 @@ export const title = {
       `<div class="ov-title">
          <h1>A Delightful<br/>Beest</h1>
          <div class="ov-hint">touch to begin</div>
+         <div class="ov-note">(sound recommended)</div>
        </div>`,
       () => {
         sfx.unlock();

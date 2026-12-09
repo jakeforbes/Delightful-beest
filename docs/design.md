@@ -81,7 +81,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 
 | # | Stage | Ends when |
 |---|---|---|
-| 0 | Tap to begin (starts audio) | First tap |
+| 0 | Tap to begin (starts audio; "(sound recommended)" under the prompt) | First tap |
 | 1 | Bosch cutscene: the gift | Lines finish or the player skips |
 | 2 | The box | Lid is open |
 | 3 | The egg (incubation) | It hatches, breaks or burns |
@@ -96,7 +96,10 @@ On a restart the cutscene can be skipped with a tap.
 
 ### 5.1 Cutscene: the gift
 
-A mysterious stranger, modelled on Bosch, gives the player a box:
+A mysterious stranger, modelled on Bosch, waddles up out of the fog toward the screen (an old man's
+lurch, as when he returns at a death, from `stranger.introFromZ` to just behind the box), and only
+when he gets there does he speak. On a restart the walk and the lines can be skipped. He gives the
+player a box:
 
 > Be nat aferd.
 > This boxe conteyneth a thyng of greet merveille.
@@ -150,6 +153,7 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 | **Scramble** | Tap streaks that go too far (see the tap rules) | Splurting sound, a sloshing wobble |
 | **Turns** | Any turning of the egg, measured from its physics, in half-turns | Straw rustle, the egg settling |
 | **Rolled up / right** | The net direction of roll strokes on screen, in screen heights: up minus down, right minus left | A faint tint creeping into the shell |
+| **Rolled far** | All the roll strokes on screen, every way, added up, in screen heights | Nothing |
 | **Care** | Each separate period of good warmth | The egg stirs, then shakes |
 
 #### Warmth and rubbing
@@ -246,7 +250,20 @@ for the rest of the session, through evolution as well.
 - **Colour from rolling:** rolling the egg up makes the beest lighter, down darker; right makes
   it bluer, left redder. The full shift takes `traits.colourPerScreen` screen heights of net
   rolling in that direction. Rolling also counts toward Turns, so a strongly coloured beest
-  risks poor balance.
+  risks poor balance. The colours are Bosch's (the Garden of Earthly Delights), each way through a
+  middle colour (over the first half) to an extreme (at the full shift):
+  - up: toward lead white, to **pure white**;
+  - down: through raw umber, to **jet black**;
+  - right: through a pale grey lapis, to **aquarium blue** (the blue-green of his waters);
+  - left: through the Garden's rose flesh-pink, to **crimson** (madder).
+  Both at once: the hue lightened or darkened to suit (a pale aquamarine, an oxblood).
+- **Beak from rolling about:** the more the egg is rolled, every way added up (Rolled far), the
+  longer the beak: from `traits.beakScale` [0] never rolled to [1] at `traits.beakPerScreen` screen
+  heights.
+- **Neck from turning:** the more it's turned over, the longer its neck: never a half-turn, a
+  stubby one (`traits.neckShort` its length, the head down on its shoulders); from one half-turn,
+  growing, up to `traits.neckLong` longer at `turns.tooMany` half-turns (where its balance starts
+  to suffer). The head rides up the neck.
 - **Stillborn (fail):** Scramble at `scramble.stillborn` or more. The shell opens on a misshapen,
   unmoving creature in a puddle of yolk. Bosch returns after `fail.breakToDeathSec`.
 - **Too weak (fail):** the beest can't stand: it lies on its side, trembling and peeping
@@ -265,8 +282,10 @@ for the rest of the session, through evolution as well.
 | **Balance** low | | Sways constantly; on landing it may topple onto its side (chance up to `beest.fallChance`), kick, and get up again |
 | **Cooked** | Browned skin | |
 | **Spots** (blood dabbed on the egg) | Dark red-brown spots over its body and head, more for more dabs (full at `traits.dabsForFullSpots`) | |
-| **Lightness** (rolled up/down) | Paler or darker skin | |
-| **Hue** (rolled right/left) | Bluer or redder skin | |
+| **Lightness** (rolled up/down) | Paler or darker skin, out to pure white or jet black | |
+| **Hue** (rolled right/left) | Bluer or redder skin, out to aquarium blue or crimson | |
+| **Beak** (rolled far) | A shorter or longer beak | |
+| **Neck** (half-turns) | A stubby neck, or a long one, the head held higher | |
 
 ### 5.5 The hatchling
 
@@ -1554,7 +1573,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   now** brings his second visit.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
   `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
-  `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`.
+  `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`; for its looks,
+  `white`, `jet`, `aquarium`, `crimson`, `pale blue`, `dark red`, `long beak`, `long neck`
+  or `stubby`.
 
 ## 7. Tuning (starting values)
 
@@ -1622,6 +1643,9 @@ in `src/tuning.js`.
 | `traits.balanceLossPerHalfTurn` | 0.12 | Beyond `turns.tooMany` |
 | `traits.cookedPerCookSec` | 0.07 | |
 | `traits.colourPerScreen` | 1 | Screen heights of net rolling for the full colour shift |
+| `traits.beakPerScreen` / `.beakScale` | 6 / 0.7–1.9 | Screen heights of rolling, every way / times the first beest's beak |
+| `traits.neckLong` / `.neckShort` | 0.045 / 0.4 | m longer at `turns.tooMany` half-turns / its length never turned |
+| `traits.beakDefault` / `.neckDefault` | 0.25 / 0 | (debug presets) |
 | `shell.shrinkPerTap` | 0.7 | |
 | `shell.dustBelow` | 0.3 | Size at which a piece crumbles (4 taps) |
 | `beest.weakDieSec` | 12 | Real time |
@@ -1640,6 +1664,7 @@ in `src/tuning.js`.
 | `food.burpChance` | 0.35 | Otherwise a purr |
 | `food.purrSec` | 1.6 | Real time |
 | `stranger.walkSpeed` | 1.1 | m/s, at the quick part of each step |
+| `stranger.introFromZ` | −6.5 | m: where he starts the gift, out in the fog |
 | `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
 | `food.straw.hunger` | 0.4 | |
 | `food.blood.hunger` | 0.3 | |
