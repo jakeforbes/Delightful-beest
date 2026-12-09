@@ -1805,3 +1805,22 @@ export function cry(side = 0) {
     o.stop(t0 + 0.15);
   }
 }
+
+/** The fruit merchant's hoot: a soft, breathy two-note owl's call (n of them, a little apart). */
+export function hoot(n = 1, strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < n; i++) {
+    const at = t + i * 0.5;
+    tone(at, 0.16, { freq: 410, endFreq: 390, gain: 0.18 * strength, attack: 0.04 });
+    tone(at + 0.22, 0.42, { freq: 380, endFreq: 330, gain: 0.22 * strength, attack: 0.06 });
+    noise(at + 0.22, 0.3, { freq: 700, q: 1.5, gain: 0.04 * strength });
+  }
+}
+
+/** Its excited little hoots, quick and rising (a sale). */
+export function hootHoot(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) tone(t + i * 0.13, 0.1, { freq: 420 + i * 40, endFreq: 400 + i * 40, gain: 0.16 * strength, attack: 0.02 });
+}

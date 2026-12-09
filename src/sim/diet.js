@@ -5,7 +5,8 @@
 // group it has eaten most of becomes its favourite: past `diet.pickyShare` of its meals it turns up
 // its beak at groups it has hardly touched (under `diet.refuseBelow`) and at muck; past
 // `diet.devotedShare` it'll eat nothing but its favourite. Stew (everything at once) and medicine
-// it always takes, and near starving (`diet.desperateAt` of the way to it) it takes anything.
+// it always takes, and near starving (`diet.desperateAt` of the way to it) it takes anything. Red
+// fruit is a treat: it takes it always (picky, devoted or full), and it counts toward no group.
 
 import { tuning } from '../tuning.js';
 
@@ -15,7 +16,9 @@ export const GROUP = {
   flower: 'plant',
   mushroom: 'plant',
   toadstool: 'plant', // (it can't tell)
-  apple: 'plant',
+  apple: 'treat', // red fruit: a treat (5.5)
+  strawberry: 'treat',
+  cherries: 'treat',
   wheat: 'plant',
   bread: 'plant',
   blood: 'flesh',
@@ -44,7 +47,7 @@ export const GROUP = {
 export const STAPLES = ['plant', 'flesh', 'mineral'];
 
 /** A group's name, as the debug panel shows it. */
-export const GROUP_NAME = { plant: 'plant', flesh: 'flesh and blood', mineral: 'bone and iron', muck: 'muck', stew: 'stew', medicine: 'medicine' };
+export const GROUP_NAME = { plant: 'plant', flesh: 'flesh and blood', mineral: 'bone and iron', muck: 'muck', stew: 'stew', medicine: 'medicine', treat: 'treat' };
 
 export const groupOf = (kind) => GROUP[kind] ?? 'plant';
 

@@ -35,6 +35,7 @@ export const merchant = {
   },
   exit(game) {
     const s = game.session;
+    s.visitorLeftAt = s.clock; // (the last visitor: the fruit merchant waits a while after, 5.6e)
     s.events.removeEventListener('beestDead', this.onDead);
     // cut short (the beest died, or a debug jump): he just goes
     if (s.visit?.blocking) s.visit.dispose();

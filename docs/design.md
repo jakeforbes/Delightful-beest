@@ -90,6 +90,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
+| 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
 | — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -403,12 +404,13 @@ Every food belongs to a group (`src/sim/diet.js`):
 
 | Group | Foods |
 |---|---|
-| **Plant** | Straw, flower, mushroom, toadstool, apple, wheat, bread |
+| **Plant** | Straw, flower, mushroom, toadstool, wheat, bread |
 | **Flesh and blood** | Blood, fly, moth, roach, lizard, fish, cherub, flesh, milk |
 | **Bone and iron** | Shell, bone, skull, cog, sword |
 | **Muck** | Poop |
 | **Stew** | Stew (always taken) |
 | **Medicine** | Healcap (always taken, full or not, sick or not) |
+| **Treat** | Red fruit: apple, strawberry, cherries (always taken, full or not, picky or not; not sick) |
 
 - Once it has eaten `diet.pickyAfterMeals` meals of plant, flesh and bone, the group it has
   eaten most of is its favourite. Past `diet.pickyShare` of those meals it's **picky**: it refuses
@@ -417,6 +419,14 @@ Every food belongs to a group (`src/sim/diet.js`):
   beest raised on blood won't touch straw.
 - Very nearly starving (`diet.desperateAt` of the way to `hunger.starveSec`) it takes anything.
 - It eats its favourite gladly (a bounce and a chirp after).
+- **Red fruit is a treat:** apples, the Garden's giant strawberries and pairs of cherries (5.6e).
+  Any beest takes one gladly (a bounce and a chirp after), whatever it has grown picky or devoted
+  to, and full or not: only a poisoned beest turns one down (it wants medicine). Held out to it
+  out in the world, it takes it at once, hungry or not (other food only once it's very hungry).
+  A treat fills it (`food.apple`, `food.strawberry`, `food.cherries`) and is a meal (a dropping),
+  but counts toward no group (it makes no beest picky) and toward no diet it evolves by. An apple
+  is eaten in bites and leaves a core (5.7c); a strawberry or cherries go down whole. Up close
+  (from the bag) it's fed like any food.
 
 #### The sponge (a secret)
 
@@ -683,7 +693,7 @@ Every food belongs to a group (`src/sim/diet.js`):
     a cross stamped on them in a ring of dots, lying flat; they glint now and then. Tap one and it
     flips up into the air, spinning and glinting, with a clink and a chime, and is gone into the
     purse. **Gold** is the player's money: the purse isn't shown, except where there's paying to
-    do (so far, the minstrel, 5d). More ways to come by it, and to spend it, are to come.
+    do (the minstrel, 5d; the fruit merchant, 5e). More ways to come by it are to come.
   - **A hand mirror** (`mirror.hiddenAt` from the box, in a random direction; `mirror.size`
     times a small one, its glass about 12 cm across): round glass in a dark bronze rim set with
     little bosses, a handle. It glints now and then in the light. It can be nudged, tapped,
@@ -988,6 +998,41 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     beat, a sway, its head bobbing; out of time at first, and the better it's learned, the more
     in time and the bigger; good at it, it twirls at the end of each phrase. His music calms it
     (`minstrel.calms` a second).
+- **The fruit merchant (5e):** the first time the purse holds `fruiterer.coinsFrom` coins, some
+  time within `fruiterer.firstWithinSec` after (not at once: let it be a surprise), once the beest
+  is calm and nothing else is on, we cut to a close-up like the minstrel's, against the dark: an
+  owl out of the Garden of Earthly Delights, a great brown owl, mottled and barred, its breast
+  pale and streaked, round orange eyes heavy-lidded in pale facial discs, ear tufts, a hooked
+  beak, sitting on a nest of six or seven pale human legs that splay down to the ground, with more
+  arms coming out from under him. He comes shuffling in from the side on his legs, with a soft
+  hoot, and cries his wares (a hoot with each line, his side arms waving):
+
+  *Fruyt! Fruyt! Fresshe fruyt to selle!*
+  *Swete wisdom and delit for men and beestes.*
+  *Ye wol bye, yis?*
+
+  At the last line two hands come out from under him, palms up: in one, a **single red fruit**
+  (an apple, a strawberry or a pair of cherries); in the other, a **wicker basket of
+  `fruiterer.many`** (a mix, at least one of each). From each wrist hangs a little wooden board
+  with round hollows in it: one on the single fruit's (`fruiterer.oneFor` coin), three on the
+  basket's (`fruiterer.manyFor` coins). That's the price; nothing says so. The line stays on
+  screen, and the purse appears, low in the middle, between his hands.
+  - **Drag a coin into a hand** (let go within `fruiterer.handReach` of it): it drops into the
+    next hollow on that hand's board, with a clink, and he nods. Fill a board's hollows and it's
+    sold: quick, glad hoots, a chime, the coins are swept off, and the hand fills again with
+    another fruit (or basket). Buy as much as the purse allows. A coin let go anywhere else slides
+    back into the purse. Tapping a hand, he holds it up a little, with a hoot.
+  - **Tap anywhere else, or his face,** and that's all: coins paid toward a sale not made come
+    back to the purse; he hoots (twice, glad, if you bought anything), turns his head right round,
+    owl-like, and shuffles off. **With the purse empty** (and nothing half paid for) he goes by
+    himself.
+  - What was bought is **set down in the box**, in a row before the beest, a moment after.
+  - He comes **again** every `fruiterer.everySec` after, whenever the purse holds
+    `fruiterer.coinsFrom` coins then, and at least `fruiterer.afterVisitorSec` after the last
+    visitor (the merchant, the skin's scene, the minstrel, or he himself) went. If it doesn't, he
+    waits till it does.
+  - He blinks, slow; while you choose, his head tilts this way and that, and turns toward the
+    coin you're carrying. Poked in the face, he ruffles up (and goes).
 - **The hell-hare** (the unicorn's opposite): when `hare.plagueToSummon` m² of the ground has gone
   to plague, `hare.summonDelaySec` later a monstrous hare comes lolloping in out of the dark with
   the call of a hunting horn, after the hare in the Hell panel of Bosch's Garden that goes hunting
@@ -1524,8 +1569,12 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
     that) into a small apple tree.
   - A core left lying for `apple.rootSec` in a cherub's garden (or the green over a rotted
     board) takes root the same way.
+  - A core left lying still on **bare earth**, out of the box (not on a fallen wall), at least
+    `apple.bareApart` from any other tree, takes root too, more slowly: after `apple.bareRootSec`.
+    So an apple bought from the merchant can start an orchard.
   - Grown, the tree lets an apple fall every `apple.fruitEverySec`, and each apple leaves a core
     of its own.
+  - The apple is red fruit, a treat (5.5): any beest takes it, picky or full.
 - **Kettle:** an iron kettle on three legs. Drop things into its mouth (anything carried, let go
   over it) and they go in. Heated (a candle's flame within `kettle.heatReach`, a fire in the
   straw or a smouldering spot under it, or a fiery beest sitting by it) for `kettle.cookSec`,
@@ -1721,13 +1770,13 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   stay at normal speed, so objects still behave properly.
 - Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
   the stranger's gift, as after a death.
-- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|death` so far (`merchant`
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|fruiterer|death` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **brazier here** brings a brazier (unlit, found) beside the beest; **burning torch** drops a burning torch by it; **moth demon** calls the moth-winged demon now; **fan flower** brings up a full-grown peacock fan flower beside the beest; **book** and **ball** drop the merchant's book or ball into the box at once; **rat** burns the ball (dropping one first if need be) open beside the beest: its pet rat; **sigil:** makes the beest speak a sigil now (as if a page's had come due), each press the next kind (transform, explode, light, poop, tone); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **brazier here** brings a brazier (unlit, found) beside the beest; **burning torch** drops a burning torch by it; **moth demon** calls the moth-winged demon now; **fan flower** brings up a full-grown peacock fan flower beside the beest; **fruit merchant** brings the fruit merchant now (with `fruiterer.coinsFrom` coins in the purse, if there aren't); **fruit** drops an apple, a strawberry and cherries by the beest; **book** and **ball** drop the merchant's book or ball into the box at once; **rat** burns the ball (dropping one first if need be) open beside the beest: its pet rat; **sigil:** makes the beest speak a sigil now (as if a page's had come due), each press the next kind (transform, explode, light, poop, tone); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1989,11 +2038,18 @@ in `src/tuning.js`.
 | `flies.tapRadius` / `.nearMiss` | 0.08 m / 0.045 screen heights | |
 | `food.cherub` | hunger 0.4, animal 0.5 | |
 | `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
-| `food.apple` / `.stew` / `.lizard` | hunger 0.6, plant 1 (the whole apple) / hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
+| `food.apple` / `.strawberry` / `.cherries` | hunger 0.6 (the whole apple) / 0.3 / 0.15; treats: no diet | |
+| `food.stew` / `.lizard` | hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
 | `apple.size` / `.bites` | 2.2 / 3 | |
 | `apple.poopReach` | 0.09 | m |
 | `apple.saplingShare` | 0.35 | Of `apple.growSec` |
 | `apple.rootSec` / `.growSec` / `.fruitEverySec` | 20 / 60 / 45 | Game time |
+| `apple.bareRootSec` / `.bareApart` | 40 (game time) / 0.28 m | |
+| `fruit.strawberrySize` / `.cherriesSize` | 1.5 / 1.5 | Times the models |
+| `fruiterer.coinsFrom` / `.oneFor` / `.manyFor` / `.many` | 3 / 1 / 3 / 5 | Coins, coins, coins, fruits |
+| `fruiterer.firstWithinSec` / `.everySec` / `.afterVisitorSec` | 20–60 / 300 / 90 | Game time |
+| `fruiterer.handReach` | 0.14 of the screen's height | |
+| `fruiterer.size` / `.at` / `.walkInSec` | 0.7 / (0, −0.44, −0.92) / 1.6 real s | The close-up |
 | `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
 | `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
@@ -2079,7 +2135,7 @@ in `src/tuning.js`.
 | `song.shortSec` / `.longSec` / `.gapSec` / `.pauseSec` | 0.18 / 0.8 / 0.25 / 0.9 | Real time: its singing |
 | `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
 | `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
-| `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 3 / 1.2 / 3.2 m | |
+| `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 5 / 1.2 / 3.2 m | |
 | `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
 | `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
 | `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |

@@ -2323,6 +2323,10 @@ export class Session {
           if (m.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) > food.reach) continue;
           const v = beest.verdict(f.food.kind);
           if (beest.veryHungry() && (v === 'eat' || v === 'relish')) return beest.eat(f);
+          if (f.held && v === 'relish' && groupOf(f.food.kind) === 'treat') {
+            beest.relishing = true;
+            return beest.eat(f); // a treat held out to it: taken at once, hungry or not
+          }
           if (f.held && this.time - beest.lastRefuse > 1.5 && v !== 'eat' && v !== 'relish') {
             beest.lastRefuse = this.time;
             beest.decline(v);
@@ -2346,6 +2350,7 @@ export class Session {
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
         if (beest.poison > 0) return 'sick';
+        if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)
         if (!belly.wantsFood) return 'full';
         const d = pickiness(belly.eaten);
         const g = groupOf(kind);
@@ -4669,9 +4674,10 @@ export class Session {
   pick(ndc) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
+    ray.camera = this.camera; // (sprites, a coin's glint, say, are hit-tested against it: without it they catch taps anywhere)
     // while the merchant is here, only his things can be touched
     const list = this.visit?.blocking ? this.visit.pickables : this.pickables;
-    const hits = ray.intersectObjects([...(this.bag?.pickables() ?? []), ...list], true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false);
+    const hits = ray.intersectObjects([...(this.bag?.pickables() ?? []), ...list], true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false && !(h.object.isSprite && !h.object.visible)); // (a hidden glint is no target)
     // Something with pickPriority (a skeleton clinging to the beest) wins over whatever is
     // just in front of it.
     if (hits.length) {

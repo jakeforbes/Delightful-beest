@@ -54,6 +54,15 @@ export const hatchling = {
       s.sinceTier = (s.sinceTier ?? 0) + dt;
       if (s.sinceTier >= tuning.shrine.skinsAfterSec && calm && !s.visit) return game.goto('skins');
     }
+    // the fruit merchant (5.6e): within a while of the purse first holding coins enough; then every
+    // so often while it does, a while after the last visitor
+    const fc = tuning.fruiterer;
+    if (s.fruitIn == null && (s.purse ?? 0) >= fc.coinsFrom) s.fruitIn = fc.firstWithinSec[0] + Math.random() * (fc.firstWithinSec[1] - fc.firstWithinSec[0]);
+    if (s.fruitIn != null) {
+      s.fruitIn -= dt;
+      const settled = !s.fruitVisits || (s.clock ?? 0) - (s.visitorLeftAt ?? -Infinity) >= fc.afterVisitorSec;
+      if (s.fruitIn <= 0 && (s.purse ?? 0) >= fc.coinsFrom && settled && calm) return game.goto('fruiterer');
+    }
     if (!b.evolved) return;
     if (!s.merchantCame) {
       s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
@@ -139,6 +148,7 @@ export const hatchling = {
       ...s.minstrel.meters(),
       ...(s.beest?.traits.vanity ? { vanity: `${s.beest.traits.vanity.toFixed(2)}${s.beest.staring && s.beest.vain ? ` (${s.beest.vain.kind})` : ''}` } : {}),
       purse: `${s.purse ?? 0} gold (${s.coinsFound ?? 0} found, ${s.light?.coins?.filter((c) => c.hiddenNow).length ?? 0} still hidden)`,
+      ...(s.fruitIn != null ? { 'fruit merchant': `${s.fruitVisits ?? 0} visit${s.fruitVisits === 1 ? '' : 's'}; next in ${Math.max(0, s.fruitIn).toFixed(0)}s${(s.purse ?? 0) < tuning.fruiterer.coinsFrom ? ' (wants coins)' : ''}` } : {}),
       ...s.torches.meters(),
       ...s.hounds.meters(),
       ...s.frogs.meters(),
