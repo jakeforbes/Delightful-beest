@@ -2439,6 +2439,176 @@ export function addMammalTraits(mesh, more = false, seed = 1) {
   }
 }
 
+/**
+ * A brazier (5.5, light and dark): a wrought-iron fire basket on three splayed legs, its bowl a
+ * cage of iron bands full of black coals. Lit, a fire burns in it (userData.flame, a big
+ * makeFlame, hidden till then) and the coals glow (userData.coals). Origin at its feet; about
+ * 0.34 tall, the bowl's rim at userData.rimY.
+ */
+export function makeBrazier(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const iron = ps1Lambert({ color: 0x2a2622 });
+  const H = 0.26; // the bowl's foot
+  // three splayed legs, with little curled feet
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + r() * 0.2;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, H + 0.02, 4), iron);
+    leg.position.set(Math.cos(a) * 0.05, H / 2, Math.sin(a) * 0.05);
+    leg.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+    g.add(leg);
+    const foot = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.003, 3, 6, Math.PI * 1.4), iron);
+    foot.position.set(Math.cos(a) * 0.085, 0.008, Math.sin(a) * 0.085);
+    foot.rotation.y = -a;
+    g.add(foot);
+  }
+  // the bowl: a cage of iron bands
+  const bowl = new THREE.Group();
+  bowl.position.y = H;
+  g.add(bowl);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.012, 7), iron);
+  bowl.add(base);
+  for (const [y, rad] of [
+    [0.03, 0.06],
+    [0.065, 0.085],
+  ]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0045, 3, 10), iron);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    bowl.add(band);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.075, 0.005), iron);
+    rib.position.set(Math.cos(a) * 0.058, 0.035, Math.sin(a) * 0.058);
+    rib.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+    bowl.add(rib);
+  }
+  // the coals heaped in it
+  const coalMat = ps1Lambert({ color: 0x141010, emissive: new THREE.Color(0x000000) });
+  for (let i = 0; i < 9; i++) {
+    const coal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.014 + r() * 0.008, 0), coalMat);
+    const a = r() * Math.PI * 2;
+    const d = r() * 0.045;
+    coal.position.set(Math.cos(a) * d, 0.035 + r() * 0.02, Math.sin(a) * d);
+    coal.rotation.set(r() * 3, r() * 3, r() * 3);
+    bowl.add(coal);
+  }
+  const flame = makeFlame();
+  flame.scale.setScalar(3.2);
+  flame.position.y = 0.05;
+  flame.visible = false;
+  bowl.add(flame);
+  g.userData = { flame, coals: coalMat, rimY: H + 0.07, bowl };
+  return g;
+}
+
+/**
+ * The moth-winged demon (drawn by three lights or more: 5.5): a little grotesque, pot-bellied
+ * thing with a long-beaked bird's head, spindly arms and legs, feathery antennae, on two pairs of
+ * broad, mottled moth wings, dusty brown with an eyespot on each forewing. Faces +x. userData:
+ * wings ([left fore, left hind, right fore, right hind] pivots), body, head.
+ */
+export function makeMothDemon(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const flesh = ps1Lambert({ color: 0x9a8070 });
+  const dark = ps1Lambert({ color: 0x3a2a20 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), flesh);
+  body.scale.set(1.1, 1.25, 1);
+  g.add(body);
+  const head = new THREE.Group();
+  head.position.set(0.02, 0.05, 0);
+  g.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 5), dark);
+  head.add(skull);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.06, 5), ps1Lambert({ color: 0x5a4a30 }));
+  beak.rotation.z = -Math.PI / 2 - 0.4;
+  beak.position.set(0.035, -0.012, 0);
+  head.add(beak);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.005, 4, 3), ps1Basic({ color: 0xe8d070 }));
+    eye.position.set(0.014, 0.006, s * 0.011);
+    head.add(eye);
+    // feathery antennae, swept back
+    const ant = new THREE.Group();
+    ant.position.set(0.004, 0.018, s * 0.008);
+    ant.rotation.set(s * 0.4, 0, 0.5);
+    head.add(ant);
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.05, 3), dark);
+    stalk.position.y = 0.025;
+    ant.add(stalk);
+    for (let i = 0; i < 4; i++) {
+      const barb = new THREE.Mesh(new THREE.CylinderGeometry(0.0007, 0.0007, 0.012, 3), dark);
+      barb.position.y = 0.012 + i * 0.01;
+      barb.rotation.z = 1.2;
+      ant.add(barb);
+    }
+  }
+  // spindly limbs, dangling
+  for (const [x, y, s] of [
+    [0.015, -0.01, -1],
+    [0.015, -0.01, 1],
+    [-0.01, -0.035, -1],
+    [-0.01, -0.035, 1],
+  ]) {
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.0015, 0.05, 3), flesh);
+    limb.position.set(x, y - 0.02, s * 0.018);
+    limb.rotation.x = s * 0.2;
+    g.add(limb);
+  }
+  // the wings: dusty brown, mottled, an eyespot on each forewing
+  const tex = new THREE.CanvasTexture(
+    (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const x = c.getContext('2d');
+      x.fillStyle = '#7a6044';
+      x.fillRect(0, 0, 32, 32);
+      for (let i = 0; i < 40; i++) {
+        x.fillStyle = r() < 0.5 ? 'rgba(60,40,24,0.6)' : 'rgba(170,140,100,0.5)';
+        x.fillRect(Math.floor(r() * 32), Math.floor(r() * 32), 2, 2);
+      }
+      x.fillStyle = '#2a1a10';
+      x.beginPath();
+      x.arc(20, 14, 5, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#d8b060';
+      x.beginPath();
+      x.arc(20, 14, 2.5, 0, Math.PI * 2);
+      x.fill();
+      return c;
+    })(),
+  );
+  tex.magFilter = THREE.NearestFilter;
+  const wingMat = ps1Lambert({ map: tex, side: THREE.DoubleSide });
+  const wings = [];
+  for (const s of [-1, 1]) {
+    for (const [fore, len, wid, back] of [
+      [true, 0.14, 0.1, 0.0],
+      [false, 0.1, 0.08, -0.04],
+    ]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(back + 0.005, 0.02, s * 0.012);
+      g.add(pivot);
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.quadraticCurveTo(wid * 0.9, len * 0.4, wid * 0.5, len);
+      shape.quadraticCurveTo(-wid * 0.3, len * 0.8, -wid * 0.35, len * 0.2);
+      shape.lineTo(0, 0);
+      const wing = new THREE.Mesh(new THREE.ShapeGeometry(shape, 5), wingMat);
+      // lying out sideways (along ±z), flat (in the xz plane)
+      wing.rotation.x = s * Math.PI / 2;
+      wing.rotation.z = fore ? 0.1 : -0.5;
+      pivot.add(wing);
+      pivot.userData.side = s;
+      wings.push(pivot);
+    }
+  }
+  g.userData = { wings, body, head };
+  return g;
+}
+
 /** The gems the skeletons dig up (5.6, gems): Bosch's crimson, his aquamarine, a green, a violet. */
 export const GEM_COLOURS = [0xc0182a, 0x2a9cc0, 0x2f9a58, 0x8a4ab8];
 

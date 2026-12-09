@@ -122,6 +122,7 @@ export const hatchling = {
       ...s.fealty.meters(),
       ...s.gems.meters(),
       ...s.sigils.meters(),
+      ...(s.braziers?.meters() ?? {}),
       ...(s.pet ? s.pet.meters() : {}),
       ...(b?.reading ? { reading: `${b.reading.left.toFixed(0)}s more` } : {}),
       ...(b?.wisdom ? { 'wise (from reading)': `+${b.wisdom.toFixed(2)} wit` } : {}),
