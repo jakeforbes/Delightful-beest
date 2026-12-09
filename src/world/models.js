@@ -2609,6 +2609,248 @@ export function makeMothDemon(seed = 1) {
   return g;
 }
 
+const smooth = (x) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A peacock fan flower (5.5), after the Garden of Earthly Delights: a crown of feathery red-orange
+ * leaves like tongues of flame, a pale stalk curving up out of them, and at its top a cream
+ * thistle head bristling with long spines that open out like a sunburst, over a great dark teal
+ * fan speckled like a peacock's tail. The fan's speckles and the head glimmer faintly (`glow`), so
+ * it shows out in the dark. Faces +z, about 0.5 m tall. userData: stem (the swaying stalk), crown
+ * (at its top), grow(t) (0 a shoot … 1 full-grown, the spines open).
+ */
+export function makeFanFlower(seed = 1, glow = 0.5) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const paint = (size, fn) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    fn(c.getContext('2d'), size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    return tex;
+  };
+  // shape uvs are in metres: stretch them over the texture
+  const fitUv = (geo, w, h, y0 = 0) => {
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, (pos.getY(i) - y0) / h);
+    uv.needsUpdate = true;
+  };
+
+  // --- the leaves: feathery tongues of flame, red at the foot, orange and gold at the tips
+  const leafTex = paint(32, (x, n) => {
+    const grad = x.createLinearGradient(0, n, 0, 0);
+    grad.addColorStop(0, '#5a120c');
+    grad.addColorStop(0.45, '#b8361a');
+    grad.addColorStop(0.8, '#e07a2c');
+    grad.addColorStop(1, '#f2c060');
+    x.fillStyle = grad;
+    x.fillRect(0, 0, n, n);
+    x.strokeStyle = 'rgba(250,210,140,0.7)';
+    x.beginPath();
+    x.moveTo(n / 2, n);
+    x.lineTo(n / 2, 2);
+    for (let k = 0; k < 6; k++) {
+      const y = n - 4 - k * 5;
+      x.moveTo(n / 2, y);
+      x.lineTo(n / 2 - 9, y - 5);
+      x.moveTo(n / 2, y);
+      x.lineTo(n / 2 + 9, y - 5);
+    }
+    x.stroke();
+  });
+  const leafMat = ps1Lambert({ map: leafTex, emissive: 0xffffff, emissiveMap: leafTex, emissiveIntensity: glow * 0.25, side: THREE.DoubleSide });
+  const leaves = new THREE.Group();
+  g.add(leaves);
+  const nLeaves = 6 + Math.floor(r() * 3);
+  for (let i = 0; i < nLeaves; i++) {
+    const L = 0.14 + r() * 0.1;
+    const W = 0.022 + r() * 0.01;
+    // a serrated, deep-lobed outline, widest a third of the way up
+    const sh = new THREE.Shape();
+    const lobes = 5;
+    sh.moveTo(0, 0);
+    for (let k = 1; k <= lobes; k++) {
+      const f = k / (lobes + 1);
+      const w = W * Math.sin(Math.PI * Math.pow(f, 0.7));
+      sh.lineTo(w, L * (f - 0.06));
+      sh.lineTo(w * 0.45, L * f);
+    }
+    sh.lineTo(0, L);
+    for (let k = lobes; k >= 1; k--) {
+      const f = k / (lobes + 1);
+      const w = W * Math.sin(Math.PI * Math.pow(f, 0.7));
+      sh.lineTo(-w * 0.45, L * f);
+      sh.lineTo(-w, L * (f - 0.06));
+    }
+    sh.lineTo(0, 0);
+    const geo = new THREE.ShapeGeometry(sh, 1);
+    fitUv(geo, W * 2.2, L);
+    // curling outward toward the tip, and twisting a little
+    const pos = geo.attributes.position;
+    const curl = 0.25 + r() * 0.35;
+    for (let j = 0; j < pos.count; j++) {
+      const y = pos.getY(j) / L;
+      pos.setZ(j, curl * L * y * y + Math.abs(pos.getX(j)) * -0.4);
+    }
+    geo.computeVertexNormals();
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (i / nLeaves) * Math.PI * 2 + r() * 0.5;
+    leaves.add(pivot);
+    const leaf = new THREE.Mesh(geo, leafMat);
+    leaf.rotation.x = 0.12 + r() * 0.4; // leaning out, a plume
+    pivot.add(leaf);
+  }
+
+  // --- the stalk, curving up out of the leaves
+  const stem = new THREE.Group();
+  g.add(stem);
+  const H = 0.4 + r() * 0.08;
+  const lean = (r() - 0.5) * 0.06;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.02 + lean, H * 0.35, -0.005),
+    new THREE.Vector3(-0.012 + lean, H * 0.7, 0.008),
+    new THREE.Vector3(0.015 + lean * 2, H, 0.015),
+  ]);
+  const stalkMat = ps1Lambert({ color: 0xc8b48a });
+  stem.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0075, 4, false), stalkMat));
+  // a leaf or two up the stalk
+  for (const f of [0.3, 0.55]) {
+    if (r() < 0.35) continue;
+    const p = curve.getPoint(f);
+    const small = leaves.children[Math.floor(r() * leaves.children.length)].children[0].clone();
+    small.scale.setScalar(0.45);
+    small.position.copy(p);
+    small.rotation.set(0.9, r() * Math.PI * 2, 0);
+    stem.add(small);
+  }
+  const crown = new THREE.Group();
+  crown.position.copy(curve.getPoint(1));
+  stem.add(crown);
+
+  // --- the fan: a great teardrop, dark navy to teal, speckled in rows like a peacock's tail
+  // small speckles in rows curving round from the stalk (canvas: the stalk at the bottom middle)
+  const spots = [];
+  for (let ring = 0; ring < 12; ring++) {
+    const rr = 6 + ring * 4.6;
+    const count = 4 + ring * 2;
+    for (let k = 0; k < count; k++) {
+      const a = -1.15 + ((k + (ring % 2) * 0.5) / count) * 2.3;
+      spots.push({ x: 32 + Math.sin(a) * rr * 0.75, y: 64 - Math.cos(a) * rr, cream: (k + ring) % 3 === 0 || r() < 0.2, big: ring > 6 && r() < 0.3 });
+    }
+  }
+  const spotsAt = (x, n) => {
+    for (const sp of spots) {
+      x.fillStyle = sp.cream ? '#ece2c0' : '#58c0c8';
+      x.fillRect(Math.round(sp.x), Math.round(sp.y), sp.big ? 2 : 1, sp.big ? 2 : 1);
+    }
+  };
+  const fanTex = paint(64, (x, n) => {
+    const grad = x.createRadialGradient(n / 2, n, 2, n / 2, n, n);
+    grad.addColorStop(0, '#2a6a6a');
+    grad.addColorStop(0.45, '#1c4462');
+    grad.addColorStop(0.85, '#122440');
+    grad.addColorStop(1, '#2c4a3a');
+    x.fillStyle = grad;
+    x.fillRect(0, 0, n, n);
+    // ribs fanning out from the stalk
+    x.strokeStyle = 'rgba(8,14,26,0.7)';
+    for (let k = 0; k < 11; k++) {
+      const a = -0.9 + k * 0.18;
+      x.beginPath();
+      x.moveTo(n / 2, n);
+      x.lineTo(n / 2 + Math.sin(a) * n, n - Math.cos(a) * n);
+      x.stroke();
+    }
+    spotsAt(x, n);
+  });
+  const fanGlow = paint(64, (x, n) => {
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, n, n);
+    spotsAt(x, n);
+  });
+  const fanMat = ps1Lambert({ map: fanTex, emissive: 0xffffff, emissiveMap: fanGlow, emissiveIntensity: glow, side: THREE.DoubleSide });
+  const FL = 0.19 + r() * 0.04;
+  const fanShape = new THREE.Shape();
+  fanShape.moveTo(0, 0);
+  fanShape.bezierCurveTo(FL * 0.45, FL * 0.15, FL * 0.62, FL * 0.82, 0, FL);
+  fanShape.bezierCurveTo(-FL * 0.62, FL * 0.82, -FL * 0.45, FL * 0.15, 0, 0);
+  const fanGeo = new THREE.ShapeGeometry(fanShape, 6);
+  fitUv(fanGeo, FL * 0.9, FL);
+  {
+    // cupped, the rim curling forward
+    const pos = fanGeo.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      const fx = pos.getX(j) / FL;
+      const fy = pos.getY(j) / FL;
+      pos.setZ(j, FL * (0.5 * fx * fx + 0.15 * fy * fy));
+    }
+    fanGeo.computeVertexNormals();
+  }
+  const fan = new THREE.Mesh(fanGeo, fanMat);
+  const fanPivot = new THREE.Group();
+  fanPivot.position.set(0, -0.012, -0.018);
+  fanPivot.rotation.z = Math.PI + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.4); // hanging, off to one side
+  fanPivot.add(fan);
+  crown.add(fanPivot);
+
+  // --- the head: a cream thistle in a tan calyx, bristling with long spines
+  const cream = ps1Lambert({ color: 0xe8dcb4, emissive: 0x6a5c40, emissiveIntensity: glow });
+  const calyx = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.035, 7), ps1Lambert({ color: 0x8a7a4a }));
+  calyx.rotation.x = Math.PI;
+  calyx.position.y = 0.005;
+  crown.add(calyx);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.03, 7, 5), cream);
+  head.scale.set(1, 0.85, 0.9);
+  head.position.y = 0.028;
+  crown.add(head);
+  const spineMat = ps1Lambert({ color: 0xf0e6c8, emissive: 0x5a5038, emissiveIntensity: glow });
+  const tipMat = ps1Lambert({ color: 0xb88a50 });
+  const spines = [];
+  const nSpines = 20 + Math.floor(r() * 6);
+  for (let i = 0; i < nSpines; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.028;
+    crown.add(pivot);
+    const len = 0.05 + r() * 0.04;
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0028, len, 3), spineMat);
+    spine.position.y = len / 2 + 0.02;
+    pivot.add(spine);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 4, 3), tipMat);
+    tip.position.y = len + 0.02;
+    pivot.add(tip);
+    // a sunburst, fullest at the top, a few round the sides and down
+    const phi = -1.9 + (i / (nSpines - 1)) * 3.8 + (r() - 0.5) * 0.15;
+    pivot.userData.open = { z: phi, x: (r() - 0.5) * 0.9 };
+    pivot.userData.shut = { z: phi * 0.12, x: 0 };
+    spines.push(pivot);
+  }
+
+  const grow = (t) => {
+    leaves.scale.setScalar(Math.max(0.001, smooth(t / 0.3)));
+    stem.scale.setScalar(Math.max(0.001, smooth((t - 0.1) / 0.5)));
+    crown.scale.setScalar(Math.max(0.001, smooth((t - 0.45) / 0.35)));
+    const open = smooth((t - 0.65) / 0.35);
+    fanPivot.scale.set(0.3 + 0.7 * open, 0.55 + 0.45 * open, 1);
+    for (const p of spines) {
+      const o = p.userData.open;
+      const sh = p.userData.shut;
+      p.rotation.z = sh.z + (o.z - sh.z) * open;
+      p.rotation.x = sh.x + (o.x - sh.x) * open;
+    }
+  };
+  grow(1);
+  g.userData = { stem, crown, spines, grow };
+  return g;
+}
+
 /** The gems the skeletons dig up (5.6, gems): Bosch's crimson, his aquamarine, a green, a violet. */
 export const GEM_COLOURS = [0xc0182a, 0x2a9cc0, 0x2f9a58, 0x8a4ab8];
 

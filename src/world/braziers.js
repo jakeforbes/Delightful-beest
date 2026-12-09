@@ -95,10 +95,23 @@ export class Braziers {
     s.smoke?.spawn({ pos: top, vel: new THREE.Vector3(0, 0.3, 0), life: 1.4, size: 0.05, grow: 1.5, colors: [new THREE.Color(0x5a5048), new THREE.Color(0x2a2622)], opacity: 0.5 });
   }
 
-  /** How many lights burn that count for the moth (not torches, nor the abyss's glow). */
-  lightCount() {
+  /** The lights that last (not torches, nor the abyss's glow): candles, lit braziers, gardens, the unicorn's glow. [{ x, z, r }] */
+  lasting() {
     const s = this.s;
-    return (s.light?.candles().length ?? 0) + this.list.filter((b) => b.lit).length + (s.cherubs?.gardens?.length ?? 0) + (s.unicorns?.lights().length ?? 0);
+    const out = [];
+    for (const c of s.light?.candles() ?? []) {
+      const p = c.body.translation();
+      out.push({ x: p.x, z: p.z, r: tuning.candle.radius });
+    }
+    out.push(...this.lights());
+    for (const g of s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
+    out.push(...(s.unicorns?.lights() ?? []));
+    return out;
+  }
+
+  /** How many lights burn that count for the moth (and the fan flowers). */
+  lightCount() {
+    return this.lasting().length;
   }
 
   update(realDt, gameDt) {

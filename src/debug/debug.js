@@ -138,6 +138,7 @@ export class Debug {
           <button data-brazier>brazier here</button>
           <button data-burningtorch>burning torch</button>
           <button data-moth>moth demon</button>
+          <button data-fanflower>fan flower</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -389,6 +390,12 @@ export class Debug {
     root.querySelector('[data-moth]').addEventListener('click', () => {
       const br = game.session?.braziers;
       if (br && !br.moth) br.comeMoth();
+    });
+    // a peacock fan flower, full-grown, by the beest
+    root.querySelector('[data-fanflower]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.fanFlowers || !s.beest) return;
+      s.fanFlowers.sprout(s.beest.pos.clone().add({ x: 0.3, y: 0, z: -0.3 }), true);
     });
     // gems: an altar big enough, the dead made its servants, and one sent off to dig at once
     root.querySelector('[data-gemdig]').addEventListener('click', () => {
