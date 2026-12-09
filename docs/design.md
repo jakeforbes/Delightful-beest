@@ -97,9 +97,12 @@ On a restart the cutscene can be skipped with a tap.
 ### 5.1 Cutscene: the gift
 
 A mysterious stranger, modelled on Bosch, waddles up out of the fog toward the screen (an old man's
-lurch, as when he returns at a death, from `stranger.introFromZ` to just behind the box), and only
-when he gets there does he speak. On a restart the walk and the lines can be skipped. He gives the
-player a box:
+lurch, as when he returns at a death, from `stranger.introFromZ` to `stranger.giftStopZ`), bearing
+the closed box before him in his hands; only when he gets there does he speak. When his lines are
+done he stoops and sets the box down where it stands (over `stranger.setDownSec`), leaving it with
+the player, and fades away into the dark, his lantern with him (over `stranger.fadeSec`, starting as
+he lets go). On a restart the walk and the lines can be skipped: the box is set down at once and he
+fades. He gives the player a box:
 
 > Be nat aferd.
 > This boxe conteyneth a thyng of greet merveille.
@@ -1664,7 +1667,8 @@ in `src/tuning.js`.
 | `food.burpChance` | 0.35 | Otherwise a purr |
 | `food.purrSec` | 1.6 | Real time |
 | `stranger.walkSpeed` | 1.1 | m/s, at the quick part of each step |
-| `stranger.introFromZ` | −6.5 | m: where he starts the gift, out in the fog |
+| `stranger.introFromZ` / `.giftStopZ` | −6.5 / −0.78 | m: where he starts the gift, out in the fog / where he stops, the box held out |
+| `stranger.setDownSec` / `.fadeSec` | 1.4 / 2 | Real time |
 | `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
 | `food.straw.hunger` | 0.4 | |
 | `food.blood.hunger` | 0.3 | |
