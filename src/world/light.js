@@ -67,6 +67,7 @@ export class LitSpace {
       out.push({ x: p.x, z: p.z, r: tuning.torch.radius });
     }
     for (const g of this.s.cherubs?.gardens ?? []) out.push({ x: g.pos.x, z: g.pos.z, r: tuning.cherub.gardenLight });
+    out.push(...(this.s.braziers?.lights() ?? [])); // lit braziers
     out.push(...(this.s.unicorns?.lights() ?? []));
     // an open trapdoor, out in the margins: the abyss's red glow lights a little round it
     for (const h of this.s.wares2?.holes ?? []) if (h.open && h.trapdoor) out.push({ x: h.at.x, z: h.at.z, r: tuning.trapdoor.glow });

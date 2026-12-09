@@ -81,6 +81,12 @@ export class Torches {
     at.z += sk.pos.z - sk.mesh.position.z;
     sk.torch.removeFromParent();
     sk.torch = null;
+    return this.spawnLoose(at);
+  }
+
+  /** A burning torch, loose, its head at `at`. Returns it. */
+  spawnLoose(at) {
+    const s = this.s;
     const mesh = makeTorch();
     s.scene.add(mesh);
     const body = s.world.createRigidBody(

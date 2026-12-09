@@ -956,6 +956,27 @@ export const tuning = {
     frameReach: 1.9, // m: the yard view pulls back to take in a candle's light only this far out (past it, you move the view)
   },
 
+  brazier: {
+    // Three iron braziers out in the dark, lit with a burning torch, burning on for good (5.5)
+    count: 3,
+    from: 1.7, // m from the box, at least
+    to: 2.9, // and at most
+    lightReach: 0.15, // m: a torch's burning head brought this near its coals (from above or beside) lights it
+    radius: 0.6, // the circle of light round a lit one (keeps the hands off, opens the dark to the view)
+    lightIntensity: 1.6,
+  },
+
+  moth: {
+    // The moth-winged demon, drawn by lights (5.5): only to be looked at
+    lightsFrom: 3, // lights burning (candles, lit braziers, gardens, the unicorn's glow) before it comes
+    everySec: [50, 100], // game time between its visits, while there are
+    staySec: [25, 40], // game time it stays, fluttering from light to light
+    perLightSec: [4, 8], // game time it circles each
+    speed: 0.6, // m/s (real time), flying
+    beatsPerSec: 7, // wingbeats a second
+    size: 1.6, // times its model (a wingspan of about 0.45 m)
+  },
+
   world: {
     // The world: three times the lit space, to explore (5.5, moving the view)
     radius: 3.6, // m from the box: the view (where it's looking) goes no further

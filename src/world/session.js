@@ -75,6 +75,7 @@ import { Cats } from './cats.js';
 import { Minstrel } from './minstrel.js';
 import { Shrine } from './shrine.js';
 import { Fealty } from './fealty.js';
+import { Braziers } from './braziers.js';
 import { Gems } from './gems.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
@@ -220,6 +221,8 @@ export class Session {
     this.decay = new BoxDecay(this);
     this.light.placeMirror(); // out in the dark, for a candle (or a torch) to find
     this.light.placeCoins(); // and three gold coins (5.5, gold)
+    this.braziers = new Braziers(this); // three iron braziers, unlit, out in the dark (5.5)
+    this.braziers.place();
     this.purse = 0; // coins the player has picked up (shown only when there's paying to do)
   }
 
@@ -4761,6 +4764,7 @@ export class Session {
     this.fealty.update(dt);
     this.gems.update(realDt, dt);
     this.sigils.update(realDt, dt);
+    this.braziers?.update(realDt, dt);
     this.pet?.update(realDt, dt);
     updateReading(this, this.beest, dt);
     if (!still) this.boneAge.update(realDt, dt);

@@ -135,6 +135,11 @@ export class Debug {
           <button data-sigil>sigil: random</button>
         </div>
         <div class="dbg-row">
+          <button data-brazier>brazier here</button>
+          <button data-burningtorch>burning torch</button>
+          <button data-moth>moth demon</button>
+        </div>
+        <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
         </div>
         <div class="dbg-row">
@@ -360,6 +365,30 @@ export class Debug {
       sg.debugIndex = ((sg.debugIndex ?? -1) + 1) % SIGILS.length;
       sg.speak(SIGILS[sg.debugIndex]);
       e.target.textContent = `sigil: ${SIGILS[(sg.debugIndex + 1) % SIGILS.length]}`;
+    });
+    // a brazier (unlit, found) moved near the beest; a burning torch dropped by it; the moth-winged
+    // demon, called now
+    root.querySelector('[data-brazier]').addEventListener('click', () => {
+      const s = game.session;
+      const b = s?.braziers?.list.find((x) => !x.lit) ?? s?.braziers?.list[0];
+      if (!b || !s.beest) return;
+      const at = s.beest.pos.clone().add({ x: 0.3, y: 0, z: -0.25 });
+      b.at.set(at.x, 0, at.z);
+      b.mesh.position.set(at.x, s.groundHeight(at.x, at.z), at.z);
+      b.body.setTranslation({ x: at.x, y: 0, z: at.z }, true);
+      b.lamp.position.set(at.x, b.mesh.userData.rimY + 0.08, at.z);
+      s.light.hidden = s.light.hidden.filter((x) => x !== b);
+      b.mesh.visible = true;
+      b.hiddenNow = false;
+    });
+    root.querySelector('[data-burningtorch]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.torches || !s.beest) return;
+      s.torches.spawnLoose(s.beest.pos.clone().add({ x: -0.2, y: 0.15, z: 0.1 }));
+    });
+    root.querySelector('[data-moth]').addEventListener('click', () => {
+      const br = game.session?.braziers;
+      if (br && !br.moth) br.comeMoth();
     });
     // gems: an altar big enough, the dead made its servants, and one sent off to dig at once
     root.querySelector('[data-gemdig]').addEventListener('click', () => {
