@@ -63,7 +63,10 @@ import { Cherubs } from './cherubs.js';
 import { BoxDecay } from './decay.js';
 import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
-import { addReptileTraits, addBugTraits, addFishTraits, makeKettle } from './models.js';
+import { addReptileTraits, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
+import { Sigils } from './sigils.js';
+import { readHop, updateReading } from './book.js';
+import { ballHop } from './toy.js';
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
 import { Hares } from './hare.js';
@@ -183,6 +186,8 @@ export class Session {
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
     this.fealty = new Fealty(this); // how the dead stand toward the beest: hostile, their own, its servants
     this.gems = new Gems(this); // gems the dead dig for it, once they serve it; its hoard
+    this.sigils = new Sigils(this); // the sigils a beest that's eaten pages speaks
+    this.pet = null; // the rat out of the burnt ball (toy.js)
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
@@ -2499,6 +2504,14 @@ export class Session {
           sfx.tink(0.8);
         }
       },
+      /** The rat eaten: mammal traits (more of them, a second time). */
+      becomeMammal: () => {
+        const more = (t.mammal ?? 0) > 0;
+        t.mammal = Math.min(1, (t.mammal ?? 0) + tuning.pet.mammalPerRat);
+        addMammalTraits(mesh, more, Math.floor(Math.random() * 1e6));
+        beest.startle = 1;
+        sfx.squeak();
+      },
       /** A lizard eaten: reptile traits. */
       becomeReptile: () => {
         if (t.reptile) return;
@@ -3714,7 +3727,7 @@ export class Session {
             // content, it rests longer between hops; cross, it's restless
             const content = Math.max(0, -beest.temper);
             const cross = Math.max(0, beest.temper);
-            beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross);
+            beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross) * (beest.melancholy > 0 ? 1.8 : 1); // (melancholy: listless)
             const roll = Math.random();
             const snack = beest.veryHungry() && !beest.tended && beest.nearestFood();
             if (snack) {
@@ -3734,6 +3747,10 @@ export class Session {
               // (off to the mirror, to look at itself)
             } else if (this.gems.hoardHop(beest)) {
               // (its gems: gathering them into its hoard, or sitting on it)
+            } else if (readHop(this, beest)) {
+              // (an open book near: off to read it)
+            } else if (ballHop(this, beest)) {
+              // (the ball near: knocking it about)
             } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
               sfx.rustle(0.3);
@@ -3870,7 +3887,8 @@ export class Session {
           0.6 * Math.sin(Math.PI * beest.snapJaw) +
           0.6 * gape +
           0.5 * Math.sin(Math.PI * beest.burp) +
-          (beest.tongue ? 0.45 : 0)
+          (beest.tongue ? 0.45 : 0) +
+          0.9 * Math.min(1, (beest.speaking ?? 0) * 3) // (speaking a sigil: beak wide)
         );
         parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0) + 0.15 * Math.sin(beest.t * 7) * gapeEnv;
         // a shake of the head: no
@@ -3914,7 +3932,10 @@ export class Session {
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
         // sickly and weak beests let their heads hang; clever ones look up at you
-        const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
+        // (melancholy, its pet dead: head low, now and then a sigh)
+        beest.melancholy = Math.max(0, (beest.melancholy ?? 0) - gameDt);
+        if (beest.melancholy > 0 && Math.random() < dt / 9) sfx.sigh();
+        const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0) + (beest.melancholy > 0 ? 0.4 : 0) + (beest.reading ? 0.45 + 0.08 * Math.sin(beest.t * 2.6) : 0) - 0.5 * Math.min(1, (beest.speaking ?? 0) * 3);
         parts.head.rotation.z =
           -0.9 * Math.sin(Math.PI * beest.peck) +
           Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) -
@@ -4712,6 +4733,9 @@ export class Session {
     this.shrine.update(realDt, dt);
     this.fealty.update(dt);
     this.gems.update(realDt, dt);
+    this.sigils.update(realDt, dt);
+    this.pet?.update(realDt, dt);
+    updateReading(this, this.beest, dt);
     if (!still) this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
     this.stain.update(realDt, dt);

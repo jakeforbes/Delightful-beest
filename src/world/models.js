@@ -18,6 +18,8 @@ import {
   handTexture,
   faceTexture,
   flameTexture,
+  pageTexture,
+  ballTexture,
   puffTexture,
   rng,
 } from '../render/textures.js';
@@ -2259,6 +2261,182 @@ export function addReptileTraits(mesh, seed = 1) {
   frill.rotation.y = Math.PI / 2;
   p.head.add(frill);
   for (const pupil of p.pupils) pupil.scale.set(0.35, 1.3, 1);
+}
+
+/**
+ * The merchant's book (5.7b): a thick little book bound in red leather, with brass clasps, lying
+ * flat, its spine along z at x = 0. Two halves, hinged at the spine: the right one (userData.cover)
+ * turned over onto the left when closed (rotation.z = π), flat beside it when open (0). Each
+ * half's page block shows a page of blackletter. userData: cover, pages (the left half's block,
+ * which thins as pages are torn out).
+ */
+export function makeBook() {
+  const g = new THREE.Group();
+  const leather = ps1Lambert({ color: 0x7a1414 });
+  const W = 0.06; // a half's width (x)
+  const L = 0.085; // its length (z)
+  const T = 0.012; // a half's page block
+  const half = (side) => {
+    const h = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(W + 0.004, 0.004, L + 0.006), leather);
+    board.position.set((side * (W + 0.004)) / 2, 0.002, 0);
+    h.add(board);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(W - 0.002, T, L - 0.004), ps1Lambert({ color: 0xdccca0 }));
+    block.position.set((side * W) / 2, 0.004 + T / 2, 0);
+    h.add(block);
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.006, L - 0.01), ps1Basic({ map: pageTexture(side > 0 ? 2 : 1) }));
+    page.rotation.x = -Math.PI / 2;
+    page.position.set((side * W) / 2, 0.004 + T + 0.0005, 0);
+    h.add(page);
+    h.userData = { block, page };
+    return h;
+  };
+  const left = half(-1);
+  g.add(left);
+  const cover = half(1);
+  g.add(cover);
+  // brass clasps on the cover's edge
+  const brass = ps1Phong({ color: 0xb89040, specular: 0xffe0a0, shininess: 50 });
+  for (const z of [-0.025, 0.025]) {
+    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.005, 0.008), brass);
+    clasp.position.set(W + 0.006, 0.003, z);
+    cover.add(clasp);
+  }
+  // a raised band or two on the spine
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, L + 0.006, 6, 1, false, 0, Math.PI), leather);
+  spine.rotation.x = Math.PI / 2;
+  spine.rotation.y = Math.PI / 2;
+  g.add(spine);
+  cover.rotation.z = Math.PI; // closed
+  cover.position.y = 2 * (0.004 + T) + 0.004; // (turned over onto the left half)
+  g.userData = { cover, left, pages: left.userData.block, coverPages: cover.userData.block, W, T };
+  return g;
+}
+
+/** A page torn out of the book: a leaf of blackletter, a little curled. Origin at its middle. */
+export function makePage(seed = 1) {
+  const g = new THREE.Group();
+  const mat = ps1Basic({ map: pageTexture(1 + (seed % 3)), side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.075), mat);
+    leaf.rotation.x = -Math.PI / 2;
+    leaf.rotation.y = s * 0.18; // (a gentle curl along it)
+    leaf.position.x = s * 0.0125;
+    leaf.position.y = 0.002;
+    g.add(leaf);
+  }
+  return g;
+}
+
+/** The merchant's ball: a leather ball, red and cream, stitched. Origin at its middle; radius 0.03. */
+export function makeBall() {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 7), ps1Lambert({ map: ballTexture(), flatShading: false }));
+  g.add(ball);
+  g.userData = { ball };
+  return g;
+}
+
+/**
+ * The rat that was inside the ball: a little grey-brown body, pink ears and nose, a long pink tail,
+ * black bead eyes, four little legs. Faces +x, feet at y = 0. userData: body, head, tail (segments),
+ * legs, ears.
+ */
+export function makeRat(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const fur = ps1Lambert({ color: new THREE.Color(0x5e5048).lerp(new THREE.Color(0x7a6a58), r()), flatShading: false });
+  const pink = ps1Lambert({ color: 0xd89a94 });
+  const black = ps1Basic({ color: 0x050303 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), fur);
+  body.scale.set(1.5, 0.9, 1);
+  body.position.y = 0.022;
+  g.add(body);
+  const head = new THREE.Group();
+  head.position.set(0.03, 0.026, 0);
+  g.add(head);
+  const skull = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.035, 7), fur);
+  skull.rotation.z = -Math.PI / 2;
+  skull.position.x = 0.01;
+  head.add(skull);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.004, 5, 4), pink);
+  nose.position.x = 0.028;
+  head.add(nose);
+  const ears = [];
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CircleGeometry(0.007, 7), pink);
+    ear.position.set(-0.002, 0.011, s * 0.008);
+    ear.rotation.y = s * 0.4;
+    ear.material.side = THREE.DoubleSide;
+    head.add(ear);
+    ears.push(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 4, 3), black);
+    eye.position.set(0.012, 0.005, s * 0.006);
+    head.add(eye);
+  }
+  // the long tail, in segments (so it can swish)
+  const tail = [];
+  let parent = g;
+  let at = new THREE.Vector3(-0.032, 0.02, 0);
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Group();
+    seg.position.copy(at);
+    parent.add(seg);
+    const piece = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0025, 0.018, 4), pink);
+    piece.rotation.z = Math.PI / 2;
+    piece.position.x = -0.009;
+    seg.add(piece);
+    tail.push(seg);
+    parent = seg;
+    at = new THREE.Vector3(-0.018, 0, 0);
+  }
+  const legs = [];
+  for (const [x, s] of [
+    [0.018, -1],
+    [0.018, 1],
+    [-0.016, -1],
+    [-0.016, 1],
+  ]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.014, 4), pink);
+    leg.position.set(x, 0.007, s * 0.012);
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { body, head, tail, legs, ears };
+  return g;
+}
+
+/**
+ * Mammal traits, from the rat eaten (5.7b, the ball): tufts of brownish fur over its back, round
+ * pink-lined ears, whiskers at the base of its beak, its skin a warmer brown. `more` (a second):
+ * shaggier. Returns nothing.
+ */
+export function addMammalTraits(mesh, more = false, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  p.skin.color.lerp(new THREE.Color(0x8a6a50), more ? 0.25 : 0.3);
+  const fur = ps1Lambert({ color: 0x5e4a3a });
+  for (let i = 0; i < (more ? 14 : 10); i++) {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.016 + r() * 0.01, 4), fur);
+    const d = new THREE.Vector3((r() - 0.5) * 1.6, 0.5 + r() * 0.6, (r() - 0.5) * 1.4).normalize();
+    tuft.position.copy(d).multiplyScalar(0.053);
+    tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().lerp(new THREE.Vector3(-1, 0, 0), 0.4).normalize());
+    p.torso.add(tuft);
+  }
+  if (more) return;
+  const pink = ps1Lambert({ color: 0xc88a80, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CircleGeometry(0.014, 8), pink);
+    ear.position.set(-0.012, 0.03, s * 0.02);
+    ear.rotation.y = s * 0.5;
+    p.skull.add(ear);
+    for (const k of [-1, 1]) {
+      const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.0005, 0.0005, 0.035, 3), ps1Basic({ color: 0x2a2018 }));
+      whisker.rotation.set(s * 1.2, 0, Math.PI / 2 + k * 0.2);
+      whisker.position.set(0.035, -0.012, s * 0.016);
+      p.head.add(whisker);
+    }
+  }
 }
 
 /** The gems the skeletons dig up (5.6, gems): Bosch's crimson, his aquamarine, a green, a violet. */

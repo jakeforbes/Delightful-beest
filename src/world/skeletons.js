@@ -300,6 +300,15 @@ export class SkeletonHorde {
     let speed = 0; // how fast it's moving this frame (drives the gait)
     let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle | worship | carry | climb
     const before = sk.pos.clone(); // (to keep it out of the box's walls: climb)
+    // transfixed by a sigil's tone (sigils.js): it stands swaying, held, till it ends
+    if (sk.transfixed > 0 && ['walk', 'grab', 'flee'].includes(sk.state)) {
+      if (sk.state === 'grab') {
+        this.release(sk);
+        sk.state = 'walk';
+      }
+      sk.heading += Math.sin(sk.t * 0.7) * 0.002;
+      return this.pose(sk, dt, 0, 'dance');
+    }
     // knocked about (stunned, picked up, thrown, charmed) while carrying a poop: dropped
     if (sk.carrying && sk.state !== 'walk') this.s.shrine?.dropCarried(sk);
 
