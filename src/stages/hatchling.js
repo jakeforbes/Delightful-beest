@@ -28,6 +28,7 @@ export const hatchling = {
     }
     const s = game.session;
     s.bornAt ??= s.clock ?? 0; // (hatched: how long it lives is counted from here, 5.8)
+    s.canPan = true; // (the view can be moved over the world: 5.5)
     const anyDown = Object.values(s.openSides).some(Boolean);
     s.setCamera(anyDown ? 'yard' : 'hatchling', opts.keepSession ? 2 : 0);
     s.yardView = anyDown; // the yard view follows the lit space out
@@ -76,6 +77,7 @@ export const hatchling = {
   },
   exit(game) {
     game.session.yardView = false;
+    game.session.canPan = false;
     game.session.events.removeEventListener('beestDead', this.onDead);
     game.session.events.removeEventListener('wallFalling', this.onWall);
   },

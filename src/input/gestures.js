@@ -144,6 +144,10 @@ export class Gestures {
         this.emit('drag', e.name);
       } else if (e?.onRollMove || e?.onRubReversal) {
         a.mode = 'stroke';
+      } else if (this.onPanStart?.(a.lastNdc)) {
+        // a drag on the bare ground (or anything that takes no drag): moving the view
+        a.mode = 'pan';
+        this.emit('pan');
       } else {
         a.mode = 'none';
       }
@@ -153,6 +157,8 @@ export class Gestures {
       a.entity.onDragMove?.(this.event(ev));
     } else if (a.mode === 'stroke') {
       this.stroke(ev, a);
+    } else if (a.mode === 'pan') {
+      this.onPan?.(a.lastNdc, this.ndc(ev));
     }
 
     a.lastX = ev.clientX;
@@ -213,6 +219,8 @@ export class Gestures {
     } else if (a.mode === 'hold') {
       this.onHoldEnd?.();
       this.emit('hold end');
+    } else if (a.mode === 'pan') {
+      this.onPanEnd?.();
     } else if (a.mode === 'stroke') {
       if (a.reversals < tuning.input.rubReversals) {
         a.entity.onRollEnd?.(this.event(ev));
@@ -239,6 +247,7 @@ export class Gestures {
     const at = { clientX: a.lastX, clientY: a.lastY };
     if (a.mode === 'drag') a.entity.onDragEnd?.(this.event(at, { velocity: { x: 0, y: 0 }, flick: false }));
     else if (a.mode === 'hold') this.onHoldEnd?.();
+    else if (a.mode === 'pan') this.onPanEnd?.();
     else if (a.mode === 'stroke') {
       if (a.reversals < tuning.input.rubReversals) a.entity.onRollEnd?.(this.event(at));
       else a.entity.onRubEnd?.(this.event(at, { reversals: a.reversals }));

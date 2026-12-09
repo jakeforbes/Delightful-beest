@@ -106,7 +106,7 @@ export class Debug {
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
-            ${['bell', 'thimble', 'candle', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['bell', 'thimble', 'candle', 'book', 'ball', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-give>give</button>
           <button data-spark>spark</button>

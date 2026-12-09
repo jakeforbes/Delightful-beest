@@ -169,6 +169,10 @@ export class Session {
     this.camera = new THREE.PerspectiveCamera(58, game.ps1.aspect, 0.05, 30);
     this.camLook = new THREE.Vector3();
     this.camGoal = null;
+    // the view, moved by the player over the world (5.5, moving the view): an offset (x, z) from
+    // where it would otherwise be, kept within reach of the light
+    this.pan = new THREE.Vector3();
+    this.canPan = false; // (the stages that allow it set it)
     this.setCamera(preset === 'start' ? 'stranger' : preset === 'opened' ? 'egg' : 'box', 0);
 
     // --- physics
@@ -1480,6 +1484,15 @@ export class Session {
     if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
     // up close to the beest: a tap anywhere but on it or the bag looks up again
     if (this.visit?.closeup && this.visit.onTapAt(ndc, hit)) return true;
+    // a double tap on the bare ground: the view (moved away) comes back home
+    if (this.canPan && (!hit?.entity || hit.entity === this.waters?.ground)) {
+      if (this.time - (this.lastGroundTap ?? -9) < tuning.closeup.doubleTapSec && this.pan.lengthSq() > 1e-4) {
+        this.lastGroundTap = -9;
+        this.recentre();
+        return true;
+      }
+      this.lastGroundTap = this.time;
+    }
     // a bead of blood on the fingertip (pricked on the lock in the bag): it goes onto whatever's
     // touched next. The beest: it's fed it (if it'll take it; if not, the bead stays). Anything
     // else: it's left there, a smear (see onPress), and the tap goes on as ever.
@@ -4679,6 +4692,7 @@ export class Session {
       fov: p.fov ?? 58,
       rate: seconds > 0 ? 3 / seconds : 0,
     };
+    this.camBase = { pos: goal.pos.clone(), look: goal.look.clone(), fov: goal.fov };
     if (seconds <= 0) {
       this.camera.position.copy(goal.pos);
       this.camLook.copy(goal.look);
@@ -4787,7 +4801,127 @@ export class Session {
     if (this.stranger) this.updateStranger(realDt);
 
     this.updateLightSpread(realDt);
+    this.updateView(realDt);
     this.updateCamera(realDt);
+  }
+
+  // ---------------------------------------------------------------- moving the view
+
+  /** Where the view would be, unmoved: the yard view's framing, or the stage's own pose. */
+  viewBase() {
+    if (this.yardView) {
+      const f = this.light.framing(CAMERA_POSES.yard);
+      return { pos: f.pos, look: f.look, fov: 58, k: f.k };
+    }
+    return this.camBase ?? { pos: this.camera.position.clone(), look: this.camLook.clone(), fov: this.camera.fov };
+  }
+
+  /**
+   * Keep the view within reach of the light: where it's looking (the base's look, moved by `pan`)
+   * no further than `world.peer` past the edge of the light round the box or of any other light
+   * (a candle, a torch, a garden, the sigils' ball of light), and inside the world.
+   */
+  clampPan() {
+    const cfg = tuning.world;
+    const base = this.viewBase().look;
+    const at = new THREE.Vector3(base.x + this.pan.x, 0, base.z + this.pan.z);
+    const discs = [{ x: 0, z: 0, r: this.lightRadius }, ...this.light.lights()];
+    const orb = this.sigils?.orb?.mesh.position;
+    if (orb) discs.push({ x: orb.x, z: orb.z, r: 0.6 });
+    let best = null;
+    let bestOut = Infinity;
+    for (const d of discs) {
+      const out = Math.hypot(at.x - d.x, at.z - d.z) - (d.r + cfg.peer);
+      if (out <= 0) {
+        best = null;
+        bestOut = 0;
+        break;
+      }
+      if (out < bestOut) {
+        bestOut = out;
+        best = d;
+      }
+    }
+    if (best) {
+      // back to the edge of the nearest light's reach
+      const dir = new THREE.Vector3(at.x - best.x, 0, at.z - best.z).normalize();
+      at.set(best.x, 0, best.z).addScaledVector(dir, best.r + cfg.peer);
+    }
+    if (Math.hypot(at.x, at.z) > cfg.radius) at.setLength(cfg.radius);
+    this.pan.set(at.x - base.x, 0, at.z - base.z);
+  }
+
+  /** A drag begins on the bare ground: if the view can move here, it does. */
+  panStart() {
+    if (!this.canPan || this.visit?.ownCamera || this.visit?.blocking || this.closeup?.active) return false;
+    this.panning = true;
+    return true;
+  }
+
+  /** The finger dragged from `from` to `to` (NDC): the ground follows it. */
+  panBy(from, to) {
+    const a = this.groundPoint(from, 0);
+    const b = this.groundPoint(to, 0);
+    if (!a || !b) return;
+    this.movePan(a.sub(b).setY(0));
+  }
+
+  /** The view moved by `d` (as far as the light allows), at once (the ground stays under the finger). */
+  movePan(d) {
+    const before = this.pan.clone();
+    this.pan.add(d);
+    this.clampPan();
+    const moved = this.pan.clone().sub(before);
+    this.camera.position.add(moved);
+    this.camLook.add(moved);
+    this.camera.lookAt(this.camLook);
+  }
+
+  panEnd() {
+    this.panning = false;
+  }
+
+  /** Back home: the view returns to where it'd be unmoved. */
+  recentre() {
+    this.pan.set(0, 0, 0);
+    this.recentring = true;
+  }
+
+  /**
+   * Every frame: carrying something to the screen's edge moves the view that way; the view kept
+   * within the light (it drifts back if a light it was in goes); and the beest, off the screen and
+   * in danger, calls out (from its side).
+   */
+  updateView(realDt) {
+    const cfg = tuning.world;
+    if (!this.canPan) return;
+    // carrying something near the edge of the screen: the view moves that way
+    const f = this.carryNdc;
+    const carrying = !!this.beest?.held || [...this.holdables].some((e) => e.held);
+    if (f && carrying && !this.visit?.ownCamera && !this.closeup?.active) {
+      const ex = Math.abs(f.x) > cfg.edgeAt ? Math.sign(f.x) * (Math.abs(f.x) - cfg.edgeAt) / (1 - cfg.edgeAt) : 0;
+      const ey = Math.abs(f.y) > cfg.edgeAt ? Math.sign(f.y) * (Math.abs(f.y) - cfg.edgeAt) / (1 - cfg.edgeAt) : 0;
+      if (ex || ey) {
+        const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+        const ahead = this.camLook.clone().sub(this.camera.position).setY(0).normalize();
+        this.movePan(right.multiplyScalar(ex).addScaledVector(ahead, ey).multiplyScalar(cfg.edgeSpeed * realDt));
+        // what's carried keeps under the finger as the ground moves
+        for (const ent of this.holdables) if (ent.held) this.dragTarget(f, ent.held, ent.body.translation());
+        if (this.beest?.held) this.dragTarget(f, this.beest.held, this.beest.pos);
+      }
+    }
+    if (!this.panning) this.clampPan(); // (a light gone: back toward one)
+    // off the screen, and in danger: it calls out, from its side
+    const b = this.beest;
+    if (!b || b.state === 'dead') return;
+    const p = b.mesh.position.clone().project(this.camera);
+    const off = Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || p.z > 1;
+    const danger = b.grabbedBy?.size > 0 || (b.darkness ?? 0) > 0 || b.state === 'taken' || b.veryHungry?.() || (b.lurk ?? 0) > 0.3;
+    this.callIn = (this.callIn ?? 0) - realDt;
+    if (off && danger && this.callIn <= 0) {
+      this.callIn = cfg.callEverySec;
+      sfx.cry(Math.max(-1, Math.min(1, p.x)));
+    }
   }
 
   updateCamera(realDt) {
@@ -4800,9 +4934,16 @@ export class Session {
     }
     if (this.yardView && !this.visit?.ownCamera) {
       const f = this.light.framing(CAMERA_POSES.yard);
-      this.camGoal = { pos: f.pos, look: f.look, fov: 58, rate: 1.2 };
+      // (moved by the player: the framing carried along with it)
+      this.camGoal = { pos: f.pos.add(this.pan), look: f.look.add(this.pan), fov: 58, rate: this.panning || this.carryNdc ? 12 : this.recentring ? 3 : 1.2 };
+      if (this.recentring && this.camera.position.distanceTo(this.camGoal.pos) < 0.01) this.recentring = false;
       this.scene.fog.near = 3.2 * f.k;
       this.scene.fog.far = 8 * f.k;
+    } else if (!this.visit?.ownCamera && this.camBase && (this.pan.lengthSq() > 1e-6 || this.recentring)) {
+      // a stage's own view, moved by the player
+      const b = this.camBase;
+      this.camGoal = { pos: b.pos.clone().add(this.pan), look: b.look.clone().add(this.pan), fov: b.fov, rate: this.panning || this.carryNdc ? 12 : 3 };
+      if (this.recentring && this.camera.position.distanceTo(this.camGoal.pos) < 0.01) this.recentring = false;
     }
     if (this.camGoal) {
       const k = 1 - Math.exp(-this.camGoal.rate * realDt);

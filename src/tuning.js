@@ -952,11 +952,21 @@ export const tuning = {
   },
 
   light: {
-    maxReach: 1.9, // m: how far out a candle can push the edges of the play space
+    maxReach: 3.3, // m: how far out a candle can push the edges of the play space (out to the world's edge)
+    frameReach: 1.9, // m: the yard view pulls back to take in a candle's light only this far out (past it, you move the view)
+  },
+
+  world: {
+    // The world: three times the lit space, to explore (5.5, moving the view)
+    radius: 3.6, // m from the box: the view (where it's looking) goes no further
+    peer: 0.5, // m: the view can look this far past the edge of any light, into the dark, no further
+    edgeAt: 0.78, // carrying something, the finger this far out toward the screen's edge (of 1) moves the view
+    edgeSpeed: 1.2, // m/s (real time) it moves then, at the very edge
+    callEverySec: 2.5, // real time: off the screen and in danger, the beest calls out this often
   },
 
   mirror: {
-    hiddenAt: 1.45, // m from the box, out in the dark, until a candle lights it
+    hiddenAt: 2.6, // m from the box, far out in the dark, until a candle lights it
     size: 2, // times its first size (a big hand mirror, glass about 12 cm across)
     reflectionPixels: 96, // the reflection's resolution (blocky, like the rest of the world)
     stareReach: 0.36, // m: the beest this near the mirror stares into it
@@ -975,8 +985,8 @@ export const tuning = {
   coins: {
     // Gold (5.5): coins hidden in the dark, for a candle or a torch to find
     hidden: 3, // coins out in the dark at the start
-    hiddenFrom: 1.15, // m from the box's middle, at least
-    hiddenTo: 1.55, // and at most
+    hiddenFrom: 1.2, // m from the box's middle, at least
+    hiddenTo: 3.2, // and at most (out over the whole world)
   },
 
   mushroom: {
@@ -1004,6 +1014,7 @@ export const tuning = {
 
   sponge: {
     // a secret: three plucked mushrooms lying together in a heap squash into a sponge
+    size: 2, // its size (times the first sponge: about 0.14 across), so it's plain on the ground
     heapReach: 0.09, // m: each this near the middle of the three
     stillBelow: 0.05, // m/s: and lying still
     squashSec: 1.5, // game time they must lie so before they squash together

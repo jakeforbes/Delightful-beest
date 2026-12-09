@@ -30,6 +30,10 @@ async function boot() {
   gestures.onPress = (hit) => game.session?.onPress(hit);
   gestures.onTapAt = (ndc, hit) => game.session?.onTapAt(ndc, hit) ?? false;
   gestures.onHoldAt = (ndc, hit) => game.session?.onHoldAt(ndc, hit) ?? false;
+  // a drag on the bare ground moves the view (5.5, moving the view)
+  gestures.onPanStart = (ndc) => game.session?.panStart(ndc) ?? false;
+  gestures.onPan = (from, to) => game.session?.panBy(from, to);
+  gestures.onPanEnd = () => game.session?.panEnd();
   gestures.onHoldEnd = () => {
     game.session?.endPool();
     game.session?.closeup?.withdrawFinger();
@@ -45,6 +49,8 @@ async function boot() {
   function frame(now) {
     const realDt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    // (where the finger is, while it carries something: the view moves as it nears the screen's edge)
+    if (game.session) game.session.carryNdc = gestures.active?.mode === 'drag' ? gestures.active.lastNdc : null;
     game.update(realDt);
     ps1.render(game.session.scene, game.session.camera);
     debug.update(realDt);
