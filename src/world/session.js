@@ -3028,6 +3028,7 @@ export class Session {
         this.tally.petted += px;
         beest.temper = Math.max(-1, beest.temper - hc.soothePerPx * px);
         beest.lean = Math.min(1, beest.lean + hc.leanPerPx * px);
+        beest.bliss = Math.min(1, (beest.bliss ?? 0) + hc.blissPerPx * px); // (it sways, happy)
         beest.pleased = 1;
         if (beest.state === 'weak') {
           if (Math.random() < 0.02) sfx.peep(0.4);
@@ -3122,6 +3123,7 @@ export class Session {
         }
         beest.temper = Math.max(-1, beest.temper - tc.perRub);
         beest.lean = Math.min(1, beest.lean + 0.35);
+        beest.bliss = Math.min(1, (beest.bliss ?? 0) + tuning.handle.blissPerRub);
         beest.pleased = 1;
         if (e.reversals % 4 === 0) sfx.contentPurr(0.8);
         else if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
@@ -3907,10 +3909,20 @@ export class Session {
         const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (beest.evolved3 ? tuning.evolve.scale3 : 1) * (1 + (beest.growth ?? 0));
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
+        // happy (petted): a slow, gentle sway from side to side, lingering after the hand's gone
+        beest.bliss = Math.max(0, (beest.bliss ?? 0) - dt / tuning.handle.blissSec);
+        beest.blissK = (beest.blissK ?? 0) + (Math.min(1, beest.bliss * 2) - (beest.blissK ?? 0)) * Math.min(1, dt * 3);
+        const happy = beest.state === 'weak' ? 0.4 * beest.blissK : beest.blissK; // (weak: barely)
+        beest.swayT = (beest.swayT ?? 0) + dt * tuning.handle.swayPerSec * Math.PI * 2;
         // staring into the mirror: its head tilts slowly one way, then the other; preening, it
         // turns its head right round to peck at its side; posing, chin up; sulking, head hung
         const vpose = beest.staring ? beest.vain?.kind : null;
-        const tiltGoal = beest.staring ? (vpose === 'preen' ? 0.5 * (beest.vain.side ?? 1) : 0.35 * Math.sin((beest.stareSec ?? 0) * 0.9)) : 0;
+        // (swaying, happy: its head tilts the other way to the body, a beat behind)
+        const tiltGoal = beest.staring
+          ? vpose === 'preen'
+            ? 0.5 * (beest.vain.side ?? 1)
+            : 0.35 * Math.sin((beest.stareSec ?? 0) * 0.9)
+          : -1.6 * tuning.handle.swayRoll * happy * Math.sin((beest.swayT ?? 0) - 0.7);
         parts.head.rotation.x += (tiltGoal - parts.head.rotation.x) * Math.min(1, dt * 4);
         beest.preenTurn = (beest.preenTurn ?? 0) + ((vpose === 'preen' ? 1.6 * (beest.vain.side ?? 1) : 0) - (beest.preenTurn ?? 0)) * Math.min(1, dt * 5);
         parts.head.rotation.y += beest.preenTurn;
@@ -3930,7 +3942,7 @@ export class Session {
         beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
         const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
-        parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
+        parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring + tuning.handle.swayRoll * happy * Math.sin(beest.swayT);
         // sickly and weak beests let their heads hang; clever ones look up at you
         // (melancholy, its pet dead: head low, now and then a sigh)
         beest.melancholy = Math.max(0, (beest.melancholy ?? 0) - gameDt);
@@ -4034,6 +4046,7 @@ export class Session {
         beest.broodK = (beest.broodK ?? 0) + (((beest.brooding ?? 0) > 0 ? 1 : 0) - (beest.broodK ?? 0)) * Math.min(1, dt * 4);
         parts.body.position.y = 0.1 + (beest.evolved?.standUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat) - 0.03 * beest.broodK;
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
+        parts.tail.rotation.y = 0.45 * (beest.blissK ?? 0) * Math.sin((beest.swayT ?? 0) * 2); // (a lazy wag, swaying)
         const hop = beest.hop;
         parts.legs.forEach((leg, i) => {
           // legs kicking when it's down; held up, they dangle (and kick, if it's cross)
