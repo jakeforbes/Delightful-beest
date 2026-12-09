@@ -972,6 +972,20 @@ export const tuning = {
     size: 1.6, // times its model (a wingspan of about 0.45 m)
   },
 
+  fanFlower: {
+    // Peacock fan flowers, coming up in the dark past the lights (5.5): only to be looked at, for now
+    lightsFrom: 2, // lights burning (candles, lit braziers, gardens, the unicorn's glow) before they come up, and grow
+    everySec: [35, 70], // game time between one coming up and the next, while there are
+    max: 5, // at most this many
+    growSec: 45, // game time from a shoot to full-grown, its spines open
+    pastEdge: [0.05, 0.4], // m past the edge of a light's circle, out in the dark
+    apart: 0.35, // m, at least, from another
+    size: [0.85, 1.25], // times its model (about 0.5 m tall)
+    glow: 0.5, // how brightly its fan's speckles and its head glimmer in the dark
+    sway: 0.05, // rad, swaying on its stalk
+    swayHz: 0.3, // sways a second (real time)
+  },
+
   world: {
     // The world: three times the lit space, to explore (5.5, moving the view)
     radius: 3.6, // m from the box: the view (where it's looking) goes no further
