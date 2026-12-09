@@ -663,10 +663,12 @@ export function makeBeest() {
   const head = new THREE.Group();
   head.position.set(0.05, 0.065, 0);
   body.add(head);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.04, 5), skin);
-  neck.position.set(-0.012, -0.02, 0);
-  neck.rotation.z = -0.5;
-  head.add(neck);
+  // the neck: its own bone, from its shoulders (fixed in the body) to the back of its skull (in the
+  // head), stretched between them every frame (fitNeck), so it stays joined however the head moves
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, NECK_LENGTH, 5), skin);
+  body.add(neck);
+  neck.userData.base = new THREE.Vector3(0.0284, 0.0274, 0); // (in the body: its shoulders)
+  neck.userData.top = new THREE.Vector3(-0.0024, -0.0024, 0); // (in the head: inside its skull)
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), skin);
   head.add(skull);
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 5), horn);
@@ -716,9 +718,30 @@ export function makeBeest() {
     legs.push(hip);
   }
 
-  g.userData = { body, torso, tail, wings, head, skull, beak, jaw, eyes, pupils, legs, skin, shin };
+  g.userData = { body, torso, tail, wings, head, neck, skull, beak, jaw, eyes, pupils, legs, skin, shin };
+  fitNeck(g.userData);
   return g;
 }
+
+const NECK_LENGTH = 0.04;
+
+/**
+ * Stretch the beest's neck from its shoulders to its head, wherever the head is and however it's
+ * turned (call after posing the head). `p`: the beest's parts (its mesh's userData).
+ */
+export function fitNeck(p) {
+  const neck = p.neck;
+  if (!neck) return;
+  const head = p.head;
+  const a = neck.userData.base;
+  const b = neck.userData.top.clone().multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
+  const span = b.clone().sub(a);
+  const len = Math.max(1e-4, span.length());
+  neck.position.copy(a).addScaledVector(span, 0.5);
+  neck.quaternion.setFromUnitVectors(UP_Y, span.divideScalar(len));
+  neck.scale.y = len / NECK_LENGTH;
+}
+const UP_Y = new THREE.Vector3(0, 1, 0);
 
 const BASE_SKIN = new THREE.Color(0xd8b4a0);
 const SICKLY_SKIN = new THREE.Color(0xb4b894);
@@ -792,16 +815,14 @@ function shapeBeestNeckAndBeak(p, t) {
   };
   stretch(p.beak, 0.09);
   stretch(p.jaw.children[0], 0.07);
-  // the neck: longer, the head higher up it; shorter, the head down on its shoulders
+  // the neck: longer, the head higher up it; shorter, the head down on its shoulders (the neck
+  // stretches between them: fitNeck)
   const n = t.neck ?? cfg.neckDefault;
-  const neck = p.head.children[0];
-  const length = 0.04; // (the neck's own)
-  const more = n >= 0 ? n * cfg.neckLong : n * length * (1 - cfg.neckShort);
-  const axis = new THREE.Vector3(0, 1, 0).applyEuler(neck.rotation); // (from shoulders to head)
+  const more = n >= 0 ? n * cfg.neckLong : n * NECK_LENGTH * (1 - cfg.neckShort);
+  const axis = p.head.position.clone().add(p.neck.userData.top).sub(p.neck.userData.base).normalize(); // (from shoulders to head)
   p.head.position.addScaledVector(axis, more);
-  neck.scale.y = (length + more) / length;
-  neck.position.addScaledVector(axis, -more / 2);
   p.head.userData.restY = p.head.position.y;
+  fitNeck(p);
 }
 
 /**
@@ -2584,9 +2605,9 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
         ws[Math.floor(r() * 2)].scale.multiplyScalar(notes.wings ? 1.8 : 2.8); // one huge, useless wing
       }
     } else if (wrong === 'weak long neck') {
-      const neck = p.head.children[0];
-      neck.scale.y *= 3.2;
-      neck.position.y -= 0.04;
+      // (thin, and long: it hangs its head nearly to the ground, the neck stretched to it: fitNeck)
+      p.neck.scale.x *= 0.75;
+      p.neck.scale.z *= 0.75;
       notes.longNeck = true;
     } else if (wrong === 'beak falls off') {
       p.beak.visible = false;
