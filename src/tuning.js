@@ -254,7 +254,10 @@ export const tuning = {
     rat: { hunger: 0.5, animal: 1 }, // the pet, dead: mammal traits (5.7b, the ball)
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
-    apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
+    // red fruit: treats (5.5), taken picky, devoted or full; no diet tally
+    apple: { hunger: 0.6 }, // the whole apple, over its bites; leaves a core
+    strawberry: { hunger: 0.3 }, // one of the Garden's giant strawberries
+    cherries: { hunger: 0.15 }, // a pair
     stew: { hunger: 0.5, plant: 0.2, animal: 0.2 }, // from the kettle: it grows
     lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
@@ -506,12 +509,35 @@ export const tuning = {
     flowerEverySec: 25, // game time after one blessing before the next swarm
   },
 
+  fruiterer: {
+    // The fruit merchant (5.6e): an owl on many legs, selling red fruit for coins
+    coinsFrom: 3, // coins in the purse before he comes
+    firstWithinSec: [20, 60], // game time after the purse first holds that many that he first comes
+    everySec: 300, // game time from one visit to the next (if there are coins enough then)
+    afterVisitorSec: 90, // and at least this long (game time) after the last visitor went
+    oneFor: 1, // coins for one fruit
+    manyFor: 3, // coins for a basket
+    many: 5, // fruits in a basket
+    handReach: 0.14, // a coin let go within this much of the screen's height of a hand pays toward it
+    size: 0.7, // times his model (about 1 m tall), in the close-up
+    at: [0, -0.44, -0.92], // where he stands in the close-up, in front of the camera
+    walkInSec: 1.6, // real time he takes to shuffle in (and out)
+  },
+
+  fruit: {
+    // Red fruit, the treats (5.5): the fruit merchant's (5.6e) and the orchard's
+    strawberrySize: 1.5, // times its model (about 0.1 m tall)
+    cherriesSize: 1.5, // times its model
+  },
+
   apple: {
     size: 2.2, // scale of the apple: a big one, eaten in bites
     bites: 3, // the beest eats it in this many bites (each a share of it), leaving the core
     poopReach: 0.09, // m: a core lying (or dropped) this near a poop takes root in it at once
     saplingShare: 0.35, // the first part of its growing, it's a sapling
     rootSec: 20, // game time a core must lie in a cherub's garden to take root
+    bareRootSec: 40, // game time a core must lie on bare earth (out of the box, clear of other trees) to take root
+    bareApart: 0.28, // m: a core on bare earth roots only this far from another tree
     growSec: 60, // game time the tree takes to grow
     fruitEverySec: 45, // then an apple falls from it this often
   },
@@ -1014,7 +1040,7 @@ export const tuning = {
 
   coins: {
     // Gold (5.5): coins hidden in the dark, for a candle or a torch to find
-    hidden: 3, // coins out in the dark at the start
+    hidden: 5, // coins out in the dark at the start
     hiddenFrom: 1.2, // m from the box's middle, at least
     hiddenTo: 3.2, // and at most (out over the whole world)
   },

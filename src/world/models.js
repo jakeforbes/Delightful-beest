@@ -6002,3 +6002,290 @@ export function makeTrapdoor(size = 0.3) {
   g.userData = { door, ring, size };
   return g;
 }
+
+// ------------------------------------------------------------------ red fruit (treats, 5.5)
+
+/**
+ * One of the Garden's giant strawberries: a fat red cone speckled with pale seeds, a star of green
+ * leaves on top. About 0.07 m tall; its middle at the origin.
+ */
+export function makeStrawberry(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const x = c.getContext('2d');
+  x.fillStyle = '#b81c16';
+  x.fillRect(0, 0, 16, 16);
+  x.fillStyle = '#d83a22';
+  for (let i = 0; i < 10; i++) x.fillRect(Math.floor(r() * 16), Math.floor(r() * 16), 2, 1);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      x.fillStyle = r() < 0.7 ? '#f0d878' : '#e8e0b0';
+      x.fillRect(col * 4 + (row % 2) * 2 + 1, row * 4 + 1, 1, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  const pts = [
+    [0, -0.036],
+    [0.01, -0.03],
+    [0.02, -0.016],
+    [0.027, 0.0],
+    [0.027, 0.01],
+    [0.02, 0.018],
+    [0.008, 0.022],
+    [0, 0.022],
+  ].map(([a, b]) => new THREE.Vector2(a, b));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 9), ps1Lambert({ map: tex }));
+  g.add(body);
+  const green = ps1Lambert({ color: 0x3a6a24, side: THREE.DoubleSide });
+  for (let i = 0; i < 6; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.024, 3), green);
+    const a = (i / 6) * Math.PI * 2 + r() * 0.3;
+    leaf.position.set(Math.cos(a) * 0.01, 0.022, Math.sin(a) * 0.01);
+    leaf.rotation.set(Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25);
+    leaf.scale.set(1.4, 1, 0.35);
+    g.add(leaf);
+  }
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0022, 0.014, 4), green);
+  stalk.position.y = 0.029;
+  stalk.rotation.z = 0.3;
+  g.add(stalk);
+  return g;
+}
+
+/** A pair of glossy dark-red cherries on their joined stalks, with a leaf. About 0.06 m tall. */
+export function makeCherries(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const skin = ps1Phong({ color: 0x9a1018, specular: 0xffd0c0, shininess: 70 });
+  const stalkMat = ps1Lambert({ color: 0x5a6a24 });
+  const top = new THREE.Vector3(0.003, 0.05, 0);
+  for (const s of [-1, 1]) {
+    const at = new THREE.Vector3(s * 0.016, 0, (r() - 0.5) * 0.008);
+    const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 6), skin);
+    cherry.position.copy(at);
+    cherry.scale.set(1, 0.92, 1);
+    g.add(cherry);
+    const dimple = at.clone().setY(0.012);
+    g.add(limb(dimple, top, 0.0013, 0.0011, stalkMat));
+  }
+  const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.01, 6), ps1Lambert({ color: 0x3a6a20, side: THREE.DoubleSide }));
+  leaf.position.set(0.012, 0.05, 0);
+  leaf.scale.set(1.7, 0.7, 1);
+  leaf.rotation.set(0.4, 0, -0.3);
+  g.add(leaf);
+  return g;
+}
+
+/** A little wicker basket, open, about 0.11 m across; things set in it at userData.bed. */
+export function makeFruitBasket() {
+  const g = new THREE.Group();
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const x = c.getContext('2d');
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      x.fillStyle = (row + col) % 2 ? '#a07a3c' : '#7a5628';
+      x.fillRect(col * 2, row * 2, 2, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 1);
+  const wicker = ps1Lambert({ map: tex, side: THREE.DoubleSide });
+  const sides = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.04, 10, 1, true), wicker);
+  sides.position.y = 0.02;
+  g.add(sides);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.042, 10), wicker);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.002;
+  g.add(floor);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.004, 3, 12), ps1Lambert({ color: 0x6a4a20 }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.04;
+  g.add(rim);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.004, 3, 10, Math.PI), ps1Lambert({ color: 0x6a4a20 }));
+  handle.position.y = 0.04;
+  g.add(handle);
+  const bed = new THREE.Group();
+  bed.position.y = 0.03;
+  g.add(bed);
+  g.userData = { bed };
+  return g;
+}
+
+/**
+ * The fruit merchant (5.6e), after the owl in the Garden of Earthly Delights: a great brown owl,
+ * mottled and barred, round orange eyes in pale facial discs, ear tufts, a hooked beak, sitting on
+ * a nest of pale human legs that splay down to the ground (he walks on them), with more arms
+ * coming out from under him: two held out in front, palms up, for his wares, two more at his sides
+ * to gesture with. Faces +z, about 1 m tall. userData: body, head, lids, legs (hip pivots),
+ * offer ([left, right] shoulder pivots, each with .userData.hand), sideArms (shoulder pivots).
+ */
+export function makeOwlMerchant(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const feathers = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    x.fillStyle = '#7a5630';
+    x.fillRect(0, 0, 32, 32);
+    for (let i = 0; i < 70; i++) {
+      x.fillStyle = r() < 0.5 ? 'rgba(50,30,14,0.7)' : 'rgba(190,150,90,0.6)';
+      const px = Math.floor(r() * 32);
+      const py = Math.floor(r() * 32);
+      x.fillRect(px, py, 2, 1);
+      x.fillRect(px + 1, py + 1, 1, 1);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    return t;
+  })();
+  const breastTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const x = c.getContext('2d');
+    x.fillStyle = '#d8b884';
+    x.fillRect(0, 0, 16, 16);
+    x.fillStyle = '#6a4424';
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) x.fillRect(col * 4 + (row % 2) * 2, row * 2 + 1, 2, 1);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    return t;
+  })();
+  const plumage = ps1Lambert({ map: feathers });
+  const darkWing = ps1Lambert({ map: feathers, color: 0x9a8a80 });
+  const skin = ps1Lambert({ color: 0xe2c4a4 });
+  const H = 0.44; // where the body sits, on its legs
+
+  // --- the legs: six (or seven) pale human legs, splayed down from under him
+  const legs = [];
+  const nLegs = 6 + Math.floor(r() * 2);
+  for (let i = 0; i < nLegs; i++) {
+    const a = (i / nLegs) * Math.PI * 2 + 0.3 + r() * 0.25;
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(a) * 0.06, H, Math.sin(a) * 0.05);
+    g.add(pivot);
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const hip = new THREE.Vector3();
+    const knee = out.clone().multiplyScalar(0.17 + r() * 0.04).setY(-0.13 + r() * 0.05);
+    const foot = out.clone().multiplyScalar(0.24 + r() * 0.05).setY(-H + 0.02);
+    pivot.add(limb(hip, knee, 0.026, 0.019, skin));
+    pivot.add(limb(knee, foot, 0.018, 0.012, skin));
+    const kneecap = new THREE.Mesh(new THREE.SphereGeometry(0.019, 6, 4), skin);
+    kneecap.position.copy(knee);
+    pivot.add(kneecap);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.06), skin);
+    sole.position.copy(foot).add(out.clone().multiplyScalar(0.02)).setY(-H + 0.008);
+    sole.rotation.y = Math.atan2(out.x, out.z);
+    pivot.add(sole);
+    pivot.userData.phase = r() * Math.PI * 2;
+    legs.push(pivot);
+  }
+
+  // --- the owl
+  const body = new THREE.Group();
+  body.position.y = H;
+  g.add(body);
+  const trunk = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), plumage);
+  trunk.scale.set(1, 1.2, 0.9);
+  trunk.position.y = 0.17;
+  body.add(trunk);
+  const breast = new THREE.Mesh(new THREE.SphereGeometry(0.12, 9, 7), ps1Lambert({ map: breastTex }));
+  breast.scale.set(0.95, 1.25, 0.6);
+  breast.position.set(0, 0.15, 0.08);
+  body.add(breast);
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), darkWing);
+    wing.scale.set(0.42, 1.25, 0.85);
+    wing.position.set(s * 0.14, 0.17, -0.02);
+    wing.rotation.z = s * 0.12;
+    body.add(wing);
+  }
+  // the head
+  const head = new THREE.Group();
+  head.position.y = 0.38;
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), plumage);
+  skull.scale.set(1.12, 0.92, 0.9);
+  head.add(skull);
+  const disc = ps1Lambert({ color: 0xcaa878 });
+  const discRim = ps1Lambert({ color: 0x5a3a1c });
+  const iris = ps1Lambert({ color: 0xe8901c, emissive: 0x6a3000 });
+  const black = ps1Basic({ color: 0x080404 });
+  const lids = [];
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(new THREE.CircleGeometry(0.068, 12), discRim);
+    rim.position.set(s * 0.058, 0.0, 0.098);
+    rim.rotation.y = s * 0.35;
+    head.add(rim);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.061, 12), disc);
+    face.position.set(s * 0.058, 0.0, 0.1);
+    face.rotation.y = s * 0.35;
+    head.add(face);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), iris);
+    eye.position.set(s * 0.056, 0.008, 0.1);
+    eye.scale.z = 0.5;
+    head.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), black);
+    pupil.position.set(s * 0.054, 0.008, 0.116);
+    pupil.scale.z = 0.4;
+    head.add(pupil);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.004, 4, 3), ps1Basic({ color: 0xfff0d0 }));
+    glint.position.set(s * 0.05 + 0.006, 0.018, 0.125);
+    head.add(glint);
+    // the lid: a feathered half-shell over the top of the eye, rolling down over it (userData.shut:
+    // rotation.x = lidRotation(0 open … 1 shut))
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), plumage);
+    lid.position.set(s * 0.056, 0.008, 0.1);
+    lid.scale.set(1, 1, 0.7);
+    head.add(lid);
+    lids.push(lid);
+    // the ear tufts
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), darkWing);
+    tuft.position.set(s * 0.08, 0.11, 0.02);
+    tuft.rotation.z = -s * 0.45;
+    head.add(tuft);
+  }
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 5), ps1Lambert({ color: 0x4a4038 }));
+  beak.position.set(0, -0.035, 0.12);
+  beak.rotation.x = Math.PI + 0.35;
+  head.add(beak);
+
+  // --- the arms, coming out from under him: two held out for his wares, two at his sides
+  const arm = (shoulderAt, upper, fore, side) => {
+    const sh = new THREE.Group();
+    sh.position.copy(shoulderAt);
+    body.add(sh);
+    const elbow = upper.clone();
+    const wrist = upper.clone().add(fore);
+    sh.add(limb(new THREE.Vector3(), elbow, 0.02, 0.016, skin));
+    sh.add(limb(elbow, wrist, 0.015, 0.012, skin));
+    const hand = makeHand(side);
+    hand.position.copy(wrist);
+    hand.scale.setScalar(0.9);
+    hand.rotation.y = Math.atan2(fore.x, fore.z);
+    sh.add(hand);
+    sh.userData.hand = hand;
+    return sh;
+  };
+  const offer = [-1, 1].map((s) => arm(new THREE.Vector3(s * 0.07, 0.03, 0.1), new THREE.Vector3(s * 0.06, -0.01, 0.13), new THREE.Vector3(s * 0.03, 0.1, 0.09), s));
+  const sideArms = [-1, 1].map((s) => arm(new THREE.Vector3(s * 0.12, 0.04, -0.02), new THREE.Vector3(s * 0.16, -0.08, 0.02), new THREE.Vector3(s * 0.08, -0.12, 0.06), s));
+  g.userData = { body, head, lids, legs, offer, sideArms };
+  return g;
+}

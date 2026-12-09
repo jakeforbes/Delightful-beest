@@ -1,6 +1,7 @@
 // Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
 // Open with ?debug=1, or the small "dbg" button in the corner.
 
+import { FRUITS, spawnFruit } from '../world/fruit.js';
 import * as THREE from 'three';
 import { STAGES } from '../game.js';
 import { debugHole } from '../world/wares2.js';
@@ -139,6 +140,8 @@ export class Debug {
           <button data-burningtorch>burning torch</button>
           <button data-moth>moth demon</button>
           <button data-fanflower>fan flower</button>
+          <button data-fruiterer>fruit merchant</button>
+          <button data-fruit>fruit</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -390,6 +393,18 @@ export class Debug {
     root.querySelector('[data-moth]').addEventListener('click', () => {
       const br = game.session?.braziers;
       if (br && !br.moth) br.comeMoth();
+    });
+    // the fruit merchant, now (with three coins in the purse, if there aren't); one of each red fruit
+    root.querySelector('[data-fruiterer]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.beest || s.visit) return;
+      s.purse = Math.max(s.purse ?? 0, tuning.fruiterer.coinsFrom);
+      game.goto('fruiterer');
+    });
+    root.querySelector('[data-fruit]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.beest) return;
+      for (const [i, kind] of FRUITS.entries()) spawnFruit(s, kind, s.beest.pos.clone().add({ x: -0.15 + i * 0.15, y: 0.15, z: 0.15 }));
     });
     // a peacock fan flower, full-grown, by the beest
     root.querySelector('[data-fanflower]').addEventListener('click', () => {

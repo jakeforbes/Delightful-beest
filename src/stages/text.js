@@ -55,3 +55,6 @@ export const MINSTREL_OFFER = [
 export const MINSTREL_YES = ['Lat us make murye and do honour to youre beest!'];
 
 export const MINSTREL_NO = ['Yvel mote thou dye!'];
+
+// The fruit merchant's lines (5.6e). Keep them exactly as written in docs/design.md.
+export const FRUITERER_GREETING = ['Fruyt! Fruyt! Fresshe fruyt to selle!', 'Swete wisdom and delit for men and beestes.', 'Ye wol bye, yis?'];

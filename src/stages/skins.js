@@ -28,6 +28,7 @@ export const skins = {
   },
   exit(game) {
     const s = game.session;
+    s.visitorLeftAt = s.clock; // (the last visitor: the fruit merchant waits a while after, 5.6e)
     s.events.removeEventListener('beestDead', this.onDead);
     // cut short (a debug jump, say): it just ends
     if (s.visit?.blocking) s.visit.dispose();

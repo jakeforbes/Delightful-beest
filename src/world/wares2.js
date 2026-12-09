@@ -7,7 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import { baggable } from './bag.js';
 import * as sfx from '../audio/sfx.js';
-import { makeApple, makeAppleCore, makeSapling, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard, makeBrokenShovel } from './models.js';
+import { BOX, makeApple, makeAppleCore, makeSapling, makeAppleTree, makeKettle, makeShovel, makeHole, makeLizard, makeBrokenShovel } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -33,6 +33,15 @@ function target(s, mesh, ent, r, y = 0) {
 /** Is this bare ground (not the box, not a fallen wall)? */
 function bareGround(s, x, z) {
   return s.groundHeight(x, z) < 0.002;
+}
+
+/** Over the box's floor (its walls up or down)? */
+const inTheBox = (p) => Math.abs(p.x) < BOX.w / 2 + 0.02 && Math.abs(p.z) < BOX.d / 2 + 0.02;
+
+/** A tree (or the orchard's) already growing within `r` of here? */
+function treeNear(s, p, r) {
+  const trees = [...(s.wares2?.trees ?? []), ...(s.garden?.spots ?? []).filter((x) => x.tree).map((x) => x.tree)];
+  return trees.some((t) => Math.hypot(t.at.x - p.x, t.at.z - p.z) < r);
 }
 
 // ------------------------------------------------------------------ the apple, and its tree
@@ -136,8 +145,18 @@ export function spawnCore(s, at) {
       const garden =
         (s.cherubs?.gardens ?? []).find((g) => Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < tuning.cherub.gardenRadius) ??
         (s.decay?.mounds ?? []).find((m) => Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < m.r);
+      // bare earth, out of the box, clear of other trees: it takes root too, more slowly
       if (!garden) {
         core.inGarden = 0;
+        const still = Math.hypot(body.linvel().x, body.linvel().z) < 0.05;
+        if (still && bareGround(s, p.x, p.z) && !inTheBox(p) && !treeNear(s, p, cfg.bareApart)) core.onEarth = (core.onEarth ?? 0) + gameDt;
+        else core.onEarth = 0;
+        if (core.onEarth >= cfg.bareRootSec) {
+          s.removeLoose(core);
+          s.wares2.pips.delete(core);
+          sfx.squelch(0.3);
+          plantTree(s, new THREE.Vector3(p.x, 0, p.z));
+        }
         return;
       }
       core.inGarden += gameDt;
