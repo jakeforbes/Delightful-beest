@@ -1,7 +1,7 @@
 // Sigils. See 5.7b (the book) in docs/design.md.
 //
-// A beest that has eaten a page of the merchant's book now and then opens its beak wide and
-// speaks a sigil: a glowing glyph hangs in the air before it, and something happens, at random:
+// Each page of the merchant's book the beest eats is one sigil: at a random moment within
+// `sigil.withinSec` of eating it, it opens its beak wide and speaks it: a glowing glyph hangs in the air before it, and something happens, at random:
 //   transform  the nearest loose thing becomes another of the same rarity (lasting)
 //   explode    the nearest skeleton (or loose thing) bursts: skeletons near break, things fly
 //   light      a ball of light floats up and drifts about it
@@ -33,7 +33,7 @@ export class Sigils {
   constructor(session) {
     this.s = session;
     this.pages = 0; // pages it's eaten
-    this.nextIn = 0;
+    this.due = []; // game time till each page's sigil (one a page)
     this.shown = []; // { sprite, left, total }
     this.orb = null; // the ball of light
     this.toneLeft = 0;
@@ -41,19 +41,13 @@ export class Sigils {
     this.forced = null; // (debug: the next one)
   }
 
-  /** A page eaten: it has the gift (and more of it with every page). */
+  /** A page eaten: one sigil, at a random moment within `sigil.withinSec`. */
   pageEaten() {
     const b = this.s.beest;
     this.pages++;
     if (b) b.traits.arcane = this.pages;
-    // (its first comes soon after)
-    this.nextIn = this.pages === 1 ? 6 : Math.min(this.nextIn, this.gap());
+    this.due.push(Math.random() * tuning.sigil.withinSec);
     sfx.shimmer(0.6);
-  }
-
-  /** Game time till the next: shorter the more pages it's eaten. */
-  gap() {
-    return rand(tuning.sigil.everySec) / Math.sqrt(Math.max(1, this.pages));
   }
 
   /** It speaks one: beak wide, head up; a glyph in the air; and, a moment later, what it does. */
@@ -238,13 +232,13 @@ export class Sigils {
   update(realDt, gameDt) {
     const s = this.s;
     const b = s.beest;
-    // when it speaks one
-    if (this.pages > 0 && b && !['dead', 'taken', 'held'].includes(b.state) && !b.grabbedBy?.size && !b.eating) {
-      this.nextIn -= gameDt;
-      if (this.nextIn <= 0) {
-        this.nextIn = this.gap();
-        this.speak();
-      }
+    // each page's sigil, when its time comes (held back while it's seized, held or eating)
+    for (let i = 0; i < this.due.length; i++) this.due[i] -= gameDt;
+    const free = b && !['dead', 'taken', 'held'].includes(b.state) && !b.grabbedBy?.size && !b.eating && !(b.speaking > 0);
+    const i = this.due.findIndex((t) => t <= 0);
+    if (free && i >= 0) {
+      this.due.splice(i, 1);
+      this.speak();
     }
     // the glyphs in the air: they fade in, turn slowly, bob, and fade away
     for (const g of this.shown) {
@@ -283,6 +277,7 @@ export class Sigils {
 
   meters() {
     if (!this.pages) return {};
-    return { sigils: `${this.pages} page${this.pages === 1 ? '' : 's'} eaten; next in ${Math.max(0, this.nextIn).toFixed(0)}s${this.forced ? ` (${this.forced})` : ''}; ${this.spoken} spoken${this.lastKind ? `, last ${this.lastKind}` : ''}` };
+    const next = this.due.length ? `, next in ${Math.max(0, Math.min(...this.due)).toFixed(0)}s` : '';
+    return { sigils: `${this.pages} page${this.pages === 1 ? '' : 's'} eaten; ${this.due.length} to come${next}; ${this.spoken} spoken${this.lastKind ? `, last ${this.lastKind}` : ''}` };
   }
 }

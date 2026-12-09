@@ -357,7 +357,6 @@ export class Debug {
     root.querySelector('[data-sigil]').addEventListener('click', (e) => {
       const sg = game.session?.sigils;
       if (game.stageName !== 'hatchling' || !sg) return;
-      if (!sg.pages) sg.pageEaten();
       sg.debugIndex = ((sg.debugIndex ?? -1) + 1) % SIGILS.length;
       sg.speak(SIGILS[sg.debugIndex]);
       e.target.textContent = `sigil: ${SIGILS[(sg.debugIndex + 1) % SIGILS.length]}`;

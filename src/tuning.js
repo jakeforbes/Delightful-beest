@@ -379,8 +379,8 @@ export const tuning = {
   },
 
   sigil: {
-    // A beest that has eaten pages speaks sigils now and then (5.7b, the book)
-    everySec: [25, 45], // game time between them (fewer the more pages it's eaten: / pages ** 0.5)
+    // Each page the beest eats is one sigil, spoken at a random moment soon after (5.7b, the book)
+    withinSec: 120, // game time: within this long of eating the page
     reach: 0.6, // m: what it speaks one at (a thing, or skeletons) is this near
     lastsSec: 10, // game time a sigil that's no lasting change (the ball of light, the tone) goes on
     blastReach: 0.2, // m: an explosion breaks skeletons and throws loose things this near
