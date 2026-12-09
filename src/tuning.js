@@ -1047,6 +1047,8 @@ export const tuning = {
 
   mushroom: {
     growSec: 40, // game time a poop must lie untouched in the dark before a mushroom comes up
+    strawReach: 0.1, // m: a tuft of straw lying (or dropped) this near a poop out on the dirt is worked into it
+    strawSpeed: 3, // times as fast, strawed (and on the dirt), its mushroom comes up and grows
     sproutSec: 12, // game time it takes to grow
     toadstoolChance: 0.2, // of a mushroom coming up being a toadstool (poisonous: red, white-flecked)
     healcapChance: 0.15, // of it being a healcap (medicine: pale blue, slender, glimmering)
