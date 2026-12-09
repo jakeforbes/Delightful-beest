@@ -69,11 +69,13 @@ export function updateSponges(s, gameDt) {
 /** A sponge, lying loose at `at`. Returns it. */
 export function makeSpongeAt(s, at) {
   const mesh = makeSponge(Math.floor(Math.random() * 1e6));
+  const k = tuning.sponge.size;
+  mesh.scale.setScalar(k);
   mesh.position.copy(at);
   s.scene.add(mesh);
   const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5).setAngularDamping(2));
   s.world.createCollider(
-    RAPIER.ColliderDesc.cuboid(0.036, 0.02, 0.03).setDensity(120).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
+    RAPIER.ColliderDesc.cuboid(0.036 * k, 0.02 * k, 0.03 * k).setDensity(120).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)),
     body,
   );
   body.applyImpulse({ x: 0, y: 0.4 * body.mass(), z: 0 }, true);
@@ -91,7 +93,7 @@ export function makeSpongeAt(s, at) {
     onPick: () => sfx.squelch(0.2),
   };
   // (a fingertip-sized target round it)
-  const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+  const target = new THREE.Mesh(new THREE.SphereGeometry(0.06 / k + 0.02, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
   mesh.add(target);
   s.holdable(sponge, 0.12);
   baggable(sponge, 'sponge');

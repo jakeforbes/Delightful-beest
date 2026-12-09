@@ -618,8 +618,28 @@ Every food belongs to a group (`src/sim/diet.js`):
 - **The play space grows with the light.** A candle set down out toward the edge of the light
   pushes the edges of the play space out round its own light (up to `light.maxReach` from the
   box): the invisible walls that keep loose things in view move out, things can be carried
-  further, and the yard view pulls back to take it all in (the fog pulls back with it). Carry
+  further, and the yard view pulls back to take it in (the fog pulls back with it), though only
+  as far as `light.frameReach`: past that, it's for the player to move the view (below). Carry
   the candle out step by step and the space follows. Taken back in, the edges close in again.
+- **The world, and moving the view.** The world is three times the lit space: out to
+  `world.radius` from the box, mostly dark, with things to find out in it (below). The view can be
+  moved over it, but only within reach of the light:
+  - **Drag on the bare ground** (or on anything that takes no drag) and the ground follows the
+    finger: the view moves. (Wearing the thimble, a rub on the bare earth still digs for water.)
+  - **Carrying something** (a loose thing, or the beest) toward the edge of the screen (past
+    `world.edgeAt` of the way out), the view moves that way, faster the nearer the edge
+    (`world.edgeSpeed` at it), and what's carried stays under the finger: carry a candle out
+    into the dark and the view goes with it.
+  - **Held to the light:** where the view looks can go no further than `world.peer` past the
+    edge of the light round the box or of any other light (a candle, a dropped torch, a cherub
+    garden, the unicorn's glow, an open trapdoor's red glow, a sigil's ball of light), nor past
+    `world.radius`. With no light out, you can only peer a little way into the dark; as the
+    lights spread, the world opens up. If the light it looked into goes, the view drifts back.
+  - **A double tap on the bare ground** brings the view back home.
+  - **The beest off the screen:** you can leave it, but in danger (seized by skeletons, in the
+    dark, the hands rising for it, or nearly starving) it calls out, a shrill cry every
+    `world.callEverySec`, heard from its side of the screen. Not up close, nor while the
+    merchant's here: the view stays put then.
 - **Hidden in shadow:** out in the dark lie things you can't see or touch until a candle's
   light (or a dropped torch's, or a cherub garden's, or the spreading light of an evolution)
   falls on them; then they appear with a soft chime. They're laid out at the start of every
@@ -1877,6 +1897,7 @@ in `src/tuning.js`.
 | `gems.seekRange` / `.seekChance` / `.pickReach` / `.hoardReach` | 0.7 m / 0.6 / 0.09 m / 0.08 m | |
 | `gems.broodChance` / `.broodSec` / `.broodSoothes` | 0.35 / 8 / 0.02 | Game time / temper a second |
 | `food.gem` | hunger 0.1, calcium 0.2 | |
+| `sponge.size` | 2 | Times the first sponge (about 0.14 m across) |
 | `sponge.heapReach` / `.stillBelow` / `.squashSec` | 0.09 m / 0.05 m/s / 1.5 | Game time |
 | `sponge.cleansPerPx` / `.pxPerSmear` / `.sudsPerPx` | 0.0015 / 40 / 0.08 | Per CSS px of rubbing |
 | `sponge.soothesVainPerPx` / `.soundEverySec` | 0.0006 / 0.35 | Temper a px / real time |
@@ -2007,17 +2028,20 @@ in `src/tuning.js`.
 | `evolve.songEverySec` | 8–16 | Real time |
 | `evolve.huntRange` / `.snapReach` | 0.7 / 0.13 | |
 | `evolve.frogShare` | 0.5 | Share of meals that are flies or moths |
-| `light.maxReach` | 1.9 | m from the box |
+| `light.maxReach` / `.frameReach` | 3.3 / 1.9 | m from the box |
+| `world.radius` / `.peer` | 3.6 / 0.5 | m |
+| `world.edgeAt` / `.edgeSpeed` | 0.78 / 1.2 m/s | Of the way to the screen's edge / real time |
+| `world.callEverySec` | 2.5 | Real time |
 | `song.ringsToStart` / `.musicalPerRing` | 5 / 0.1 | |
 | `song.shortSec` / `.longSec` / `.gapSec` / `.pauseSec` | 0.18 / 0.8 / 0.25 / 0.9 | Real time: its singing |
 | `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
 | `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
-| `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 3 / 1.15 / 1.55 m | |
+| `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 3 / 1.2 / 3.2 m | |
 | `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
 | `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
 | `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |
 | `mirror.seekFrom` / `.seekChance` / `.mindsDirt` | 0.15 / 0.6 / 0.02 | |
-| `mirror.hiddenAt` | 1.45 | m |
+| `mirror.hiddenAt` | 2.6 | m |
 | `mirror.bipedPerSec` | 0.012 | Per second of staring, game time |
 | `evolve.bipedFrom` | 0.15 | |
 | `mushroom.growSec` / `.sproutSec` | 40 / 12 | Game time |

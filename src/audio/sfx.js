@@ -1779,3 +1779,29 @@ export function pageTurn() {
   const t = ctx.currentTime;
   noise(t, 0.12, { type: 'bandpass', freq: 3200, q: 0.8, gain: 0.08, attack: 0.03 });
 }
+
+/** The beest calling out, off the screen and in danger: a shrill, rising cry, from its side (−1 … 1). */
+export function cry(side = 0) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  if (pan) {
+    pan.pan.value = side;
+    pan.connect(master);
+  }
+  const out = pan ?? master;
+  for (let i = 0; i < 3; i++) {
+    const t0 = t + i * 0.16;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1100 + i * 80, t0);
+    o.frequency.exponentialRampToValueAtTime(1900 + i * 120, t0 + 0.1);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+    o.connect(g).connect(out);
+    o.start(t0);
+    o.stop(t0 + 0.15);
+  }
+}

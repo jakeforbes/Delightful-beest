@@ -19,6 +19,7 @@ export const egg = {
     };
     s.events.addEventListener('wallFalling', this.onWall);
     s.egg.active = true;
+    s.canPan = true; // (the view can be moved over the world: 5.5)
     game.gestures.enabled = true;
     this.onDead = (ev) => game.goto('death', { how: ev.how });
     this.onHatched = () => game.goto('hatchling', { keepSession: true });
@@ -27,6 +28,7 @@ export const egg = {
   },
   exit(game) {
     game.session.yardView = false; // the next stage sets its own view
+    game.session.canPan = false;
     game.session.events.removeEventListener('wallFalling', this.onWall);
     game.session.events.removeEventListener('eggDead', this.onDead);
     game.session.events.removeEventListener('hatched', this.onHatched);
