@@ -72,6 +72,13 @@ body {
   animation: pulse 2.4s ease-in-out infinite;
 }
 
+.ov-note {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  opacity: 0.5;
+  margin-top: -0.9em;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.25;

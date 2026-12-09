@@ -28,6 +28,7 @@ export class EggSim {
     // Net direction the egg has been rolled, in screen heights of stroke:
     this.rolledUp = 0; // up minus down: lighter / darker
     this.rolledRight = 0; // right minus left: bluer / redder
+    this.rolledFar = 0; // every way, all added up: a longer beak
     this.streak = 0; // taps in the current streak
     this.cooldown = 0; // seconds left before the streak ends
     this.time = 0; // game time since the egg was revealed
@@ -95,6 +96,7 @@ export class EggSim {
     if (!this.developing) return;
     this.rolledUp -= dy;
     this.rolledRight += dx;
+    this.rolledFar += Math.hypot(dx, dy);
   }
 
   /** Radians the egg has turned, from physics. */
@@ -197,6 +199,7 @@ export class EggSim {
       ...(this.bloodDabs ? { 'blood dabs': this.bloodDabs } : {}),
       'rolled up': this.rolledUp.toFixed(2),
       'rolled right': this.rolledRight.toFixed(2),
+      'rolled far': this.rolledFar.toFixed(2),
       'cook sec': this.cookSec.toFixed(1),
       'hot rubs': this.overWarmRubs,
       'egg time': this.time.toFixed(1),

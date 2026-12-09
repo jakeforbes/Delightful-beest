@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { ps1Lambert, ps1Basic, ps1Phong } from '../render/ps1.js';
+import { tuning } from '../tuning.js';
 import {
   woodTexture,
   innerWoodTexture,
@@ -723,20 +724,37 @@ const BASE_SKIN = new THREE.Color(0xd8b4a0);
 const SICKLY_SKIN = new THREE.Color(0xb4b894);
 const FLUSHED_SKIN = new THREE.Color(0xe0806c);
 const COOKED_SKIN = new THREE.Color(0x8a5a3a);
-const BLUE_SKIN = new THREE.Color(0x4f72d8);
-const RED_SKIN = new THREE.Color(0xc8321e);
-const LIGHT_SKIN = new THREE.Color(0xf6efe4);
-const DARK_SKIN = new THREE.Color(0x261a16);
+// The colours rolling the egg can give it, out of Bosch's palette (the Garden of Earthly Delights):
+// each way, a middle colour and, at the far end, an extreme.
+//   up:    toward lead white (the pale bodies of the Garden), all the way to pure white
+//   down:  through raw umber (his earths) to jet (the black of the Hell panel)
+//   right: through a pale, grey lapis to aquarium blue (the blue-green of his waters and globes)
+//   left:  through the Garden's rose flesh-pink to crimson (madder, the red of the Hell panel)
+const WHITE_SKIN = new THREE.Color(0xfbf9f4);
+const UMBER_SKIN = new THREE.Color(0x5e3e2a);
+const JET_SKIN = new THREE.Color(0x0b0909);
+const LAPIS_SKIN = new THREE.Color(0x98b2c4);
+const AQUA_SKIN = new THREE.Color(0x1c9cb4);
+const ROSE_SKIN = new THREE.Color(0xe0988c);
+const CRIMSON_SKIN = new THREE.Color(0xa40f1c);
+
+/** `color` toward `mid` over the first half of x (0 … 1), then on toward `end`; times amount. */
+function toward(color, x, mid, end, amount) {
+  if (x <= 0) return color;
+  const target = mid.clone().lerp(end, Math.max(0, (x - 0.5) / 0.5));
+  return color.lerp(target, Math.min(1, x / 0.5) * amount);
+}
 
 /** The colour shifts from how the egg was rolled: hue −1 red … +1 blue, lightness −1 dark … +1 light. */
 export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
-  if (lightness) color.lerp(lightness > 0 ? LIGHT_SKIN : DARK_SKIN, Math.abs(lightness) * 0.55 * amount);
+  // all the way to pure white or jet at the ends (rolled up or down the full way)
+  if (lightness > 0) toward(color, lightness, WHITE_SKIN.clone().lerp(color, 0.5), WHITE_SKIN, amount);
+  else if (lightness < 0) toward(color, -lightness, UMBER_SKIN, JET_SKIN, amount);
   if (hue) {
     // the hue itself is lightened or darkened too, so a dark red stays dark and a pale blue pale
-    const target = (hue > 0 ? BLUE_SKIN : RED_SKIN).clone();
-    if (lightness > 0) target.lerp(LIGHT_SKIN, 0.25 * lightness * amount);
-    else target.multiplyScalar(1 - 0.6 * -lightness * amount);
-    color.lerp(target, Math.abs(hue) * 0.65 * amount);
+    const [mid, end] = hue > 0 ? [LAPIS_SKIN, AQUA_SKIN] : [ROSE_SKIN, CRIMSON_SKIN];
+    const shade = (c) => c.clone().lerp(lightness > 0 ? WHITE_SKIN : JET_SKIN, 0.45 * Math.abs(lightness));
+    toward(color, Math.abs(hue), shade(mid), shade(end), amount);
   }
   return color;
 }
@@ -759,6 +777,34 @@ export function shapeBeestSkin(mesh, t, poison = 0) {
 }
 
 /**
+ * Its beak and neck, from how the egg was handled (5.4): the more it was rolled about (any way),
+ * the longer its beak; the more it was turned over, the longer its neck (never turned: a stubby
+ * one). The head rides up the neck's line, and its resting height is kept in head.userData.restY.
+ */
+function shapeBeestNeckAndBeak(p, t) {
+  const cfg = tuning.traits;
+  // the beak (and its lower half), stretched from its base
+  const b = cfg.beakScale[0] + (cfg.beakScale[1] - cfg.beakScale[0]) * (t.beak ?? cfg.beakDefault);
+  const stretch = (cone, length) => {
+    const axis = new THREE.Vector3(0, 1, 0).applyEuler(cone.rotation); // (from base to point)
+    cone.scale.y *= b;
+    cone.position.addScaledVector(axis, (length / 2) * (b - 1));
+  };
+  stretch(p.beak, 0.09);
+  stretch(p.jaw.children[0], 0.07);
+  // the neck: longer, the head higher up it; shorter, the head down on its shoulders
+  const n = t.neck ?? cfg.neckDefault;
+  const neck = p.head.children[0];
+  const length = 0.04; // (the neck's own)
+  const more = n >= 0 ? n * cfg.neckLong : n * length * (1 - cfg.neckShort);
+  const axis = new THREE.Vector3(0, 1, 0).applyEuler(neck.rotation); // (from shoulders to head)
+  p.head.position.addScaledVector(axis, more);
+  neck.scale.y = (length + more) / length;
+  neck.position.addScaledVector(axis, -more / 2);
+  p.head.userData.restY = p.head.position.y;
+}
+
+/**
  * Give a beest the look its traits call for (5.4): sickly, flushed or cooked skin,
  * malformation, and eyes that show its wits and mania. Pass `dead` for a stillbirth.
  * Returns per-part rest values that the animation builds on.
@@ -769,6 +815,7 @@ export function shapeBeest(mesh, t, seed = 1) {
   const side = r() < 0.5 ? -1 : 1; // which side the malformation favours
 
   shapeBeestSkin(mesh, t);
+  shapeBeestNeckAndBeak(p, t);
 
   // Malformation: everything a little wrong, and on one side more than the other.
   const m = 1 - t.symmetry;

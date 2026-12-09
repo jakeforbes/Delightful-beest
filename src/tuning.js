@@ -29,6 +29,7 @@ export const tuning = {
 
   stranger: {
     walkSpeed: 1.1, // m/s, lurching from foot to foot
+    introFromZ: -6.5, // m: where he starts the gift, out in the fog, before he walks up to the box
   },
 
   cutscene: {
@@ -163,6 +164,12 @@ export const tuning = {
     balanceLossPerHalfTurn: 0.12, // balance lost per half-turn beyond turns.tooMany
     cookedPerCookSec: 0.07, // how brown the beest comes out
     colourPerScreen: 1, // screen heights of net rolling for the full colour shift (up/down, left/right)
+    beakPerScreen: 6, // screen heights of rolling, every way added up, for the longest beak
+    beakScale: [0.7, 1.9], // its beak's length, from never rolled to rolled that much (times the first beest's)
+    beakDefault: 0.25, // (a beest from the debug presets: the first beest's beak)
+    neckLong: 0.045, // m: the most a neck grows, turned over turns.tooMany times or more
+    neckShort: 0.4, // never turned: its neck this much its length (the head down on its shoulders)
+    neckDefault: 0, // (a beest from the debug presets: the first beest's neck)
     dabsForFullSpots: 6, // blood dabbed on the egg this many times gives the most spots
   },
 
