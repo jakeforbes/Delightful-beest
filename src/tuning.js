@@ -23,7 +23,8 @@ export const tuning = {
   },
 
   death: {
-    fadeOutSec: 2, // game time: after the last line, the view fades to black
+    summaryHoldSec: 1, // game time the summary (how long it lived, what of) ignores taps, so it isn't tapped past
+    fadeOutSec: 2, // game time: touched past the summary, the view fades to black
     fadeInSec: 1.5, // and the new run fades in
   },
 
@@ -229,6 +230,10 @@ export const tuning = {
     begEverySec: [2.5, 5], // real time: begging cheeps while hungry, before it gets desperate
     eagerReach: 0.4, // food held this close to a hungry beest's beak makes it eager
     eagerBegEverySec: 0.8, // real time: cheeps while it's eager
+    gapeSec: 1.8, // real time: a bout of gaping for food (each time it begs), head thrown back, beak flapping
+    gapeFlaps: 7, // beak flaps a second while it gapes
+    gapeFlapsTired: 3.5, // and once it's desperate (a tired gape, and a whimper)
+    gapeTired: 0.55, // how big a tired gape is (a fresh one: 1)
   },
 
   food: {
@@ -377,7 +382,7 @@ export const tuning = {
   roach: {
     // Roaches in the straw, from the start, and more coming up out of it.
     count: 2,
-    size: 1.3, // its model's scale
+    size: 1.95, // its model's scale
     disturbReach: 0.14, // m: straw stirred this near one sends it scurrying
     speed: 0.4, // m/s (real time)
     tapsToPlayDead: 2, // taps within quickSec: it flips over and plays dead
@@ -471,6 +476,7 @@ export const tuning = {
     doubleTapReach: 0.08, // screen heights: the second tap counts this near it (it may have jumped at the first)
     distance: 4.6, // the camera's distance from its middle, in its own sizes (half its height): room round it
     lookBelow: 1.4, // the view aims this far (in the same sizes) below its middle: it sits high, clear of the bag
+    mirrorGlanceSec: 2, // game time: the mirror propped up beside it, it turns to look at it (even hungry)
     pairLookBelow: 0.6, // with the mirror or a skeleton beside it: the view takes in both, aimed this far below their middle
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,

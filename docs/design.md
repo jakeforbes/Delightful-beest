@@ -90,7 +90,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
-| — | Death | Bosch's death lines, then tap to restart |
+| — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
 
@@ -348,12 +348,16 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     it turns away as from any food, and it isn't picked up either way.
   - **Seeing to it:** its scratches, the dirt on it and a poisoned green tinge are plain up close.
   - **Washing it:** with a sponge from the bag, rubbed over it (the sponge, below).
-- **The mirror up close:** drag the mirror out of the bag and let go anywhere: it's propped up
+- **The mirror up close:** drag the mirror out of the bag and let go anywhere (or just tap it in
+  the bag): it's propped up
   beside it (across the view from it, a little behind, on the side with more room and never past
   a wall), standing on its handle and leaning back a little, its glass turned toward it and a
   little toward you. It looks into it as into the mirror lying in the world (the mirror, 5.5):
-  the same staring, posing, preening and growing vain, so long as it isn't hungry. Tap the
-  mirror and it goes back into the bag (as it does when you look up again).
+  the same staring, posing, preening and growing vain, so long as it isn't hungry (hungry, it
+  turns to look at it for `closeup.mirrorGlanceSec`, then goes back to begging). Tap the
+  mirror and it goes back into the bag (as it does when you look up again). (The mirror goes into
+  the bag like anything else that can be kept: press and hold it out in the world, carry it to
+  the bag and let go.)
 - **A skeleton to play with:** drag a skull out of the bag and let go anywhere but at its beak
   (there it's food): the skull is spent, and a little skeleton claws up out of the ground beside it
   (where the mirror would stand; the mirror goes back in the bag), `closeup.play.size` of its
@@ -567,9 +571,12 @@ Every food belongs to a group (`src/sim/diet.js`):
   - **Cross:** restless, hopping more often; past `temper.fierceAbove` it goes after cherubs,
     lizards and roaches even when fed, and a second-form beest strikes quicker.
 - **Hunger:** hunger rises from nothing at hatching and it is hungry after `hunger.firstAfterSec`.
-  A hungry beest begs like a nestling every `hunger.begEverySec`: a run of quick, high cheeps,
-  beak agape, head up, wings aflutter and a little bounce. Once it has been hungry for half of
-  `hunger.starveSec` the begging turns to a small whimper every `hunger.whimperEverySec`. Food
+  A hungry beest begs like a nestling every `hunger.begEverySec`: a bout of gaping
+  (`hunger.gapeSec`) with its head thrown right back and its body tipped back, its beak flapping
+  open and shut (`hunger.gapeFlaps` a second), wings aflutter, a little bounce and two runs of
+  quick, high cheeps. It gapes the same way when it's still hungry after a meal. Once it has been
+  hungry for half of `hunger.starveSec` the begging turns to a tired gape (`hunger.gapeTired` as
+  big, `hunger.gapeFlapsTired` flaps a second) and a small whimper every `hunger.whimperEverySec`. Food
   held out within `hunger.eagerReach` of its beak makes it eager: it turns to it, gapes and
   flutters, cheeps every `hunger.eagerBegEverySec` and hops after it, but it doesn't take it:
   it's fed up close (above). Only once it's **very hungry** (`diet.forageAfter` of the way to
@@ -1548,8 +1555,12 @@ near), and stands beside the box, looking down into it, and says:
 > Bettre mote it fare in that other world.
 > God yeve thee good day.
 
-Then the view fades to black over `death.fadeOutSec`, and the new run fades in from black over
-`death.fadeInSec`.
+Then a summary over the dimmed view: **how long the beest lived** (game time, from hatching to its
+death: "Your beest lived 4 minutes 12 seconds.", or "Your beest never hatched." for an egg that
+died) and **the cause of death**, said plainly (starvation, burned, poison, taken by the dark,
+dragged away by skeletons…), and "touch to begin again" (taps are ignored for its first
+`death.summaryHoldSec`, so tapping through his lines doesn't skip it). Touch, and the view fades to black over
+`death.fadeOutSec`, and the new run fades in from black over `death.fadeInSec`.
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
 hatchling, taken by the dark, starved, poisoned, dragged away by skeletons, burned in the straw, fell
@@ -1662,6 +1673,7 @@ in `src/tuning.js`.
 | `hunger.fullBelow` | 0.15 | |
 | `hunger.whimperEverySec` | 3–6 | Real time; once hungry for half of `hunger.starveSec` |
 | `hunger.begEverySec` | 2.5–5 | Real time; before that |
+| `hunger.gapeSec` / `.gapeFlaps` / `.gapeFlapsTired` / `.gapeTired` | 1.8 / 7 / 3.5 / 0.55 | Real time / flaps a second / its size |
 | `hunger.eagerReach` | 0.4 | m from the beak to food held out |
 | `hunger.eagerBegEverySec` | 0.8 | Real time |
 | `food.burpChance` | 0.35 | Otherwise a purr |
@@ -1670,6 +1682,7 @@ in `src/tuning.js`.
 | `stranger.introFromZ` / `.giftStopZ` | −6.5 / −0.78 | m: where he starts the gift, out in the fog / where he stops, the box held out |
 | `stranger.setDownSec` / `.fadeSec` | 1.4 / 2 | Real time |
 | `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
+| `death.summaryHoldSec` | 1 | Game time |
 | `food.straw.hunger` | 0.4 | |
 | `food.blood.hunger` | 0.3 | |
 | `food.shell.hunger` | 0.2 | Per whole piece |
@@ -1716,7 +1729,7 @@ in `src/tuning.js`.
 | `food.flesh` | hunger 0.5, animal 1 | |
 | `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
-| `roach.count` / `.size` | 2 / 1.3 | |
+| `roach.count` / `.size` | 2 / 1.95 | |
 | `roach.disturbReach` | 0.14 | m |
 | `roach.speed` | 0.4 | m/s |
 | `roach.tapsToPlayDead` / `.tapsToSquish` | 2 / 5 | |
@@ -1822,6 +1835,7 @@ in `src/tuning.js`.
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
 | `closeup.mouthReach` | 0.09 | Screen heights |
+| `closeup.mirrorGlanceSec` | 2 | Game time |
 | `closeup.play.sec` / `.riseSec` | 12 / 1.6 | Game time / real time |
 | `closeup.play.size` | 3 | Its half-heights tall (never more than a skeleton) |
 | `closeup.play.actEverySec` / `.beatsPerSec` | 0.7–1.3 / 2 | Game time / real time |

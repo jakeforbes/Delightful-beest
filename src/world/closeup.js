@@ -204,6 +204,13 @@ export class CloseUp {
     return true;
   }
 
+  /** A thing in the bag tapped up close: the mirror is propped up beside it (as if let go of). */
+  tapItem(item) {
+    if (!this.active) return false;
+    if (item.kind === 'mirror') return this.propMirror(item);
+    return false;
+  }
+
   /** A thing from the bag dragged about up close: the sponge, rubbed over it, washes it. */
   dragOver(item, e) {
     const s = this.s;
@@ -279,6 +286,13 @@ export class CloseUp {
     if (!this.canTend(b)) return this.leave();
     if (this.licking) this.lick(realDt);
     if (this.play) this.updatePlay(realDt, gameDt);
+    // the mirror just propped up: it turns to look, even hungry (gazing into it, though, it leaves
+    // till it's fed: see Session, the mirror)
+    if (this.prop) {
+      this.prop.glance -= gameDt;
+      b.faceTo = this.prop.glance > 0 && !b.staring ? Math.atan2(-(this.prop.at.z - b.pos.z), this.prop.at.x - b.pos.x) : null;
+      if (this.prop.glance > 0 && !b.staring) b.lookAt = Math.max(b.lookAt, 0.6);
+    }
     // in front of it, a little above, looking at its middle; with the mirror or a skeleton beside
     // it, drawn back to take in both (as if the two of them were one thing that size)
     const cfg = tuning.closeup;
@@ -405,7 +419,7 @@ export class CloseUp {
     mesh.traverse((o) => (o.userData.entity = ent));
     s.pickables.push(mesh);
     const mid = at.clone().setY(at.y + (box.max.y - box.min.y) / 2);
-    this.prop = { item, ent, mesh, at, mid, r };
+    this.prop = { item, ent, mesh, at, mid, r, glance: tuning.closeup.mirrorGlanceSec };
     // (the beest's mirror-gazing looks for this: see Session, the mirror)
     this.propped = { body: { translation: () => at }, mesh, hiddenNow: false, gone: false, held: null };
     sfx.tink(0.6);
@@ -420,6 +434,7 @@ export class CloseUp {
     this.prop = null;
     this.propped = null;
     p.mesh.traverse((o) => (o.userData.entity = p.item.ent));
+    if (s.beest) s.beest.faceTo = null;
     p.mesh.removeFromParent();
     if (p.mesh.userData.glass) p.mesh.userData.glass.userData.look = null;
     s.pickables = s.pickables.filter((x) => x !== p.mesh);
