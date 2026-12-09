@@ -23,7 +23,8 @@ export const tuning = {
   },
 
   death: {
-    fadeOutSec: 2, // game time: after the last line, the view fades to black
+    summaryHoldSec: 1, // game time the summary (how long it lived, what of) ignores taps, so it isn't tapped past
+    fadeOutSec: 2, // game time: touched past the summary, the view fades to black
     fadeInSec: 1.5, // and the new run fades in
   },
 
@@ -229,6 +230,10 @@ export const tuning = {
     begEverySec: [2.5, 5], // real time: begging cheeps while hungry, before it gets desperate
     eagerReach: 0.4, // food held this close to a hungry beest's beak makes it eager
     eagerBegEverySec: 0.8, // real time: cheeps while it's eager
+    gapeSec: 1.8, // real time: a bout of gaping for food (each time it begs), head thrown back, beak flapping
+    gapeFlaps: 7, // beak flaps a second while it gapes
+    gapeFlapsTired: 3.5, // and once it's desperate (a tired gape, and a whimper)
+    gapeTired: 0.55, // how big a tired gape is (a fresh one: 1)
   },
 
   food: {

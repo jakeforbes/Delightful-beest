@@ -2305,6 +2305,11 @@ export class Session {
       /** Will it eat this thing now (full, picky or sick, no)? */
       takes: (f) => ['eat', 'relish'].includes(beest.verdict(f.food?.kind)),
       /** Very hungry: it'll go after food lying about by itself (see diet.forageAfter). */
+      /** A bout of gaping for food, like a nestling (amp 1; tired, less). */
+      gapeFor: (amp = 1) => {
+        beest.gaping = tuning.hunger.gapeSec;
+        beest.gapeAmp = amp;
+      },
       veryHungry: () => belly.hungry && belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.forageAfter,
       /**
        * Would it eat this, now? 'eat', 'relish' (its favourite), or why not: 'full', 'picky'
@@ -2938,6 +2943,7 @@ export class Session {
       die: (how) => {
         if (beest.state === 'dead') return;
         beest.state = 'dead';
+        this.diedAt ??= this.clock;
         beest.eating = null;
         sfx.peep(0.4);
         this.afterDelay(2.5, () => this.events.dispatchEvent({ type: 'beestDead', how }));
@@ -3402,6 +3408,7 @@ export class Session {
               if (!['idle', 'wobble', 'fallen'].includes(beest.state)) return;
               if (belly.hungry) {
                 beest.beg = 1;
+                beest.gapeFor(1);
                 sfx.beg(0.3);
               } else if (Math.random() < food.burpChance) {
                 beest.burp = 1;
@@ -3430,12 +3437,17 @@ export class Session {
               beest.whimperIn = r[0] + Math.random() * (r[1] - r[0]);
               beest.lookAt = 1.2;
               if (desperate) {
+                // weaker now: a tired gape, and a whimper
                 beest.whimper = 1;
+                beest.gapeFor(tuning.hunger.gapeTired);
                 sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / tuning.hunger.starveSec));
               } else {
+                // like a nestling in the nest: head thrown back, beak flapping open and shut, cheeping
                 beest.beg = 1;
+                beest.gapeFor(1);
                 beest.squash = Math.max(beest.squash, 0.4); // a little bounce
                 sfx.beg(0);
+                this.afterDelay(tuning.hunger.gapeSec * 0.5, () => beest.gaping > 0 && sfx.beg(0.4));
               }
             }
           }
@@ -3812,10 +3824,15 @@ export class Session {
         beest.refuse = Math.max(0, beest.refuse - dt * 1.2);
         beest.gurgle = Math.max(0, beest.gurgle - dt * 2);
         const chewing = beest.eating ? Math.abs(Math.sin(beest.eating.t * 12)) : 0;
-        // begging: beak agape, head up, wings aflutter
+        // begging: beak agape, head up, wings aflutter; and hungry, a bout of gaping like a nestling:
+        // head thrown right back, beak flapping open and shut, wings aflutter (tired: less, slower)
         beest.beg = Math.max(0, (beest.beg ?? 0) - dt * 1.2);
-        const begging = Math.max(beest.beg, beest.eager ?? 0);
-        const gape = begging * (0.55 + 0.35 * Math.abs(Math.sin(beest.t * 17)));
+        beest.gaping = Math.max(0, (beest.gaping ?? 0) - dt);
+        const hg = tuning.hunger;
+        const gapeEnv = beest.gaping > 0 && !beest.eating ? Math.min(1, (hg.gapeSec - beest.gaping) / 0.15, beest.gaping / 0.3) * (beest.gapeAmp ?? 1) : 0;
+        const begging = Math.max(beest.beg, beest.eager ?? 0, gapeEnv);
+        const flap = Math.abs(Math.sin(beest.t * (beest.gapeAmp < 1 ? hg.gapeFlapsTired : hg.gapeFlaps) * Math.PI));
+        const gape = Math.max(begging * (0.55 + 0.35 * Math.abs(Math.sin(beest.t * 17))), gapeEnv * (0.2 + 1.1 * flap));
         beest.burp = Math.max(0, (beest.burp ?? 0) - dt * 2.5);
         beest.purr = Math.max(0, (beest.purr ?? 0) - dt);
         const purring = beest.purr > 0 ? Math.min(1, beest.purr * 2) : 0;
@@ -3843,7 +3860,7 @@ export class Session {
           0.5 * Math.sin(Math.PI * beest.burp) +
           (beest.tongue ? 0.45 : 0)
         );
-        parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0);
+        parts.head.rotation.y = 0.9 * Math.sin(Math.PI * beest.refuse) * (beest.refuse > 0 ? 1 : 0) + 0.15 * Math.sin(beest.t * 7) * gapeEnv;
         // a shake of the head: no
         beest.noShake = Math.max(0, beest.noShake - dt * 1.1);
         parts.head.rotation.y += 0.5 * Math.sin(beest.t * 26) * beest.noShake;
@@ -3882,7 +3899,7 @@ export class Session {
         // upright (evolved so, from the mirror), or rising up on its legs as it stares into it
         beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
         const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
-        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + mad + upright;
+        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring;
         // sickly and weak beests let their heads hang; clever ones look up at you
         const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0);
@@ -3891,7 +3908,8 @@ export class Session {
           Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) -
           droop +
           0.5 * Math.min(1, beest.lookAt) +
-          0.35 * begging -
+          0.35 * begging +
+          0.85 * gapeEnv - // (gaping: thrown right back)
           (beest.eating?.lap ? 0.6 : 0) +
           0.45 * Math.sin(Math.PI * beest.burp) -
           0.15 * purring -
@@ -4626,6 +4644,7 @@ export class Session {
 
   /** dt: game time (follows debug speed). realDt: wall-clock time, for physics and feel. */
   update(dt, realDt) {
+    this.clock = (this.clock ?? 0) + dt; // game time since this run began (for the death summary: 5.8)
     // While the merchant bargains, the world holds still: only he moves, so there's time to
     // read and choose. (The skeletons, flies, hunger and every other timer wait.)
     if (this.visit?.blocking) {
