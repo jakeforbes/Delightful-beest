@@ -34,15 +34,36 @@ export class SkeletonHorde {
 
   /** Height a walker stands at: the ground, or the top of a standing wall it is climbing. */
   footHeight(x, z) {
-    const { w, d, h, wall } = BOX;
+    return this.onWall(x, z) ? BOX.h : this.s.groundHeight(x, z);
+  }
+
+  /** Is (x, z) on (or right against) one of the box's standing walls? */
+  onWall(x, z) {
+    const { w, d, wall } = BOX;
     const s = this.s;
     const near = (v, edge) => Math.abs(Math.abs(v) - edge) < wall + 0.03;
     const onSide = (name, test) => !s.walls[name].fallen && !s.walls[name].fall && test;
-    if (onSide('front', near(z, d / 2) && z > 0 && Math.abs(x) < w / 2)) return h;
-    if (onSide('back', near(z, d / 2) && z < 0 && Math.abs(x) < w / 2)) return h;
-    if (onSide('left', near(x, w / 2) && x < 0 && Math.abs(z) < d / 2)) return h;
-    if (onSide('right', near(x, w / 2) && x > 0 && Math.abs(z) < d / 2)) return h;
-    return s.groundHeight(x, z);
+    return (
+      onSide('front', near(z, d / 2) && z > 0 && Math.abs(x) < w / 2) ||
+      onSide('back', near(z, d / 2) && z < 0 && Math.abs(x) < w / 2) ||
+      onSide('left', near(x, w / 2) && x < 0 && Math.abs(z) < d / 2) ||
+      onSide('right', near(x, w / 2) && x > 0 && Math.abs(z) < d / 2)
+    );
+  }
+
+  /**
+   * The box's standing walls are solid to them: a step that would take one into a wall from the
+   * ground is undone, and it climbs it instead, up the face, clawing (`skeleton.climbSpeed`), till
+   * it's up on top; then on over, and down the other side. Returns true while it's climbing.
+   */
+  climb(sk, before, dt) {
+    const h = BOX.h;
+    if (!this.onWall(sk.pos.x, sk.pos.z) || this.onWall(before.x, before.z) || before.y >= h - 0.03) return false;
+    sk.pos.x = before.x;
+    sk.pos.z = before.z;
+    sk.pos.y = Math.min(h, before.y + tuning.skeleton.climbSpeed * dt);
+    if (Math.random() < dt * 4) sfx.clatter(0.2);
+    return true;
   }
 
   /** Called every frame once the beest has hatched. */
@@ -277,7 +298,8 @@ export class SkeletonHorde {
     sk.t += dt;
     sk.phase += dt;
     let speed = 0; // how fast it's moving this frame (drives the gait)
-    let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle | worship | carry
+    let mood = 'creep'; // creep | pause | flee | grab | stunned | dangle | worship | carry | climb
+    const before = sk.pos.clone(); // (to keep it out of the box's walls: climb)
     // knocked about (stunned, picked up, thrown, charmed) while carrying a poop: dropped
     if (sk.carrying && sk.state !== 'walk') this.s.shrine?.dropCarried(sk);
 
@@ -370,9 +392,11 @@ export class SkeletonHorde {
         sk.state = 'walk';
       } else {
         // clinging to the beest's side, yanking at it
-        const side = new THREE.Vector3(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(0.09 * sk.side);
+        let side = new THREE.Vector3(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(0.09 * sk.side);
+        // (not into a wall: the other side of it, then)
+        if (this.onWall(b.pos.x + side.x, b.pos.z + side.z)) side = side.negate();
         sk.pos.copy(b.pos).add(side);
-        sk.pos.y = this.s.groundHeight(sk.pos.x, sk.pos.z);
+        sk.pos.y = this.s.groundHeight(sk.pos.x, sk.pos.z) + (b.hoist ?? 0); // (hoisting it over a wall)
         sk.heading = Math.atan2(-(b.pos.z - sk.pos.z), b.pos.x - sk.pos.x);
         sk.yankIn -= dt;
         if (sk.yankIn <= 0) {
@@ -432,6 +456,11 @@ export class SkeletonHorde {
       if (sk.pos.length() > 3) return this.remove(sk);
     }
     if (sk.state === 'walk' && speed === 0 && mood === 'creep') mood = 'pause';
+    // up against one of the box's standing walls: not through it, but up it
+    if (['walk', 'flee', 'charmed'].includes(sk.state) && this.climb(sk, before, dt)) {
+      mood = 'climb';
+      speed = 0;
+    }
     this.pose(sk, dt, speed, mood);
   }
 
@@ -446,7 +475,7 @@ export class SkeletonHorde {
     sk.step = (sk.step ?? 0) + dt * speed * 55; // stride rate follows speed
     const step = sk.step;
     const moving = speed > 0;
-    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95, worship: 1.05, carry: 0.6, till: 1.1, patrol: 0.45, strike: 0.6 }[mood];
+    const crouch = { creep: 0.65, pause: 0.85, flee: 0.5, grab: 0.45, stunned: 0.25, dangle: 0, dance: 0.8, rally: 0.95, worship: 1.05, carry: 0.6, till: 1.1, patrol: 0.45, strike: 0.6, climb: 0.5 }[mood];
     sk.crouch = (sk.crouch ?? crouch) + (crouch - (sk.crouch ?? crouch)) * Math.min(1, dt * 6);
     const c = sk.crouch;
     sk.yank = Math.max(0, (sk.yank ?? 0) - dt * 3);
@@ -479,7 +508,7 @@ export class SkeletonHorde {
     m.rotation.y += turn * Math.min(1, dt * (mood === 'flee' ? 10 : 5));
 
     // body: hunched forward, hips swaying side to side as it steps
-    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05, worship: 0.7, carry: 0.3, till: 0.9, patrol: 0.2, strike: 0.35 }[mood];
+    const lean = { creep: 0.45, pause: 0.6, flee: 0.55, grab: 0.5, stunned: -0.1, dangle: 0, dance: 0.1, rally: 0.05, worship: 0.7, carry: 0.3, till: 0.9, patrol: 0.2, strike: 0.35, climb: 0.15 }[mood];
     sk.jolt = Math.max(0, (sk.jolt ?? 0) - dt * 3);
     if (sk.pokes && sk.t - (sk.pokedAt ?? 0) > tuning.skeleton.stunSec) sk.pokes = 0; // the poke is forgotten
     p.body.rotation.z = -lean - 0.3 * sk.yank - (mood === 'worship' ? 0.45 * (0.5 + 0.5 * Math.sin(sk.phase * 2.2 + sk.id)) : 0) + (mood === 'stunned' ? Math.sin(sk.phase * 9) * 0.25 : 0) + Math.sin(sk.t * 50) * 0.3 * sk.jolt;
@@ -531,6 +560,10 @@ export class SkeletonHorde {
         // the poop held out in front, at arm's length
         sh.rotation.z = 1.35 + 0.05 * wiggle;
         el.rotation.z = 0.55;
+      } else if (mood === 'climb') {
+        // reaching up the wall, hand over hand
+        sh.rotation.z = 2.3 + 0.45 * Math.sin(sk.phase * 8 + i * Math.PI);
+        el.rotation.z = 0.25 + 0.3 * Math.max(0, Math.sin(sk.phase * 8 + i * Math.PI));
       } else if (mood === 'till') {
         // scratching at the earth with both claws, by turns
         sh.rotation.z = 0.6 + 0.35 * Math.sin(sk.phase * 9 + i * Math.PI);
@@ -584,7 +617,18 @@ export class SkeletonHorde {
     const out = b.pos.clone().setY(0);
     if (out.length() < 0.01) out.set(0, 0, -1);
     out.normalize();
-    b.pos.addScaledVector(out, tuning.skeleton.dragSpeed * dt);
+    // a standing wall in the way: they hoist it up and over it, not through it
+    const h = BOX.h;
+    const next = b.pos.clone().addScaledVector(out, tuning.skeleton.dragSpeed * dt);
+    b.hoist ??= 0;
+    if (this.onWall(next.x, next.z) && !this.onWall(b.pos.x, b.pos.z) && b.hoist < h - 0.03) {
+      b.hoist = Math.min(h, b.hoist + tuning.skeleton.climbSpeed * 0.7 * dt);
+      if (Math.random() < dt * 4) sfx.clatter(0.3);
+    } else {
+      b.pos.copy(next);
+      const goal = this.onWall(b.pos.x, b.pos.z) ? h : 0;
+      b.hoist += (goal - b.hoist) * Math.min(1, dt * (goal ? 10 : 6));
+    }
     b.dragged = true;
     if (Math.hypot(b.pos.x, b.pos.z) > tuning.skeleton.dragAwayAt && !b.draggedOff) {
       b.draggedOff = true;

@@ -750,16 +750,19 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   some (`skeleton.riseChance`) claw their way up out of the ground near the box instead.
 - **Sneaky:** they move like cartoon sneaks: crouched low on bent knees, hunched forward, bony
   claws held up in front, tiptoeing with high careful steps and a springy bounce. They come on in
-  short creeps, stopping between them to peer about, then close the last bit in a rush. They climb
-  over any wall still standing.
+  short creeps, stopping between them to peer about, then close the last bit in a rush. **The box's
+  standing walls are solid to them:** coming up against one, they climb it, hand over hand up its
+  face (`skeleton.climbSpeed`), up onto the top, over, and drop down the other side; they never
+  pass through it. Clinging to the beest, one never stands inside a wall (it takes the other side).
 - **Grab:** within `skeleton.grabReach` one seizes the beest and clings to its side, yanking at
   it every `skeleton.yankEverySec`: each yank adds `skeleton.yankInjury` injury (shown as dark
   red scratches) and makes it a little sicklier. One skeleton alone can't kill it (injury stops
   at 0.9), and injury heals slowly (`skeleton.healPerSec`). While held it can't hop, eat, or be
   taken by the dark.
 - **Dragged away (fail):** with two or more holding it, they drag it toward the dark at
-  `skeleton.dragSpeed`. Past `skeleton.dragAwayAt` from the box it's gone: a cry off in the
-  dark, then a crunch.
+  `skeleton.dragSpeed`. A standing wall in the way, they hoist it up and over (0.7 of
+  `skeleton.climbSpeed`), not through. Past `skeleton.dragAwayAt` from the box it's gone: a cry
+  off in the dark, then a crunch.
 - **Fighting back:**
   - It takes `skeleton.tapsToStun` taps to stun one (a poke short of that only rattles it: it
     jolts and keeps on), or a flick (a quick stroke). Stunned for `skeleton.stunSec`, it's
@@ -1922,6 +1925,7 @@ in `src/tuning.js`.
 | `dark.lurkPastEdge` / `.lurkSize` | 0.3 / 1.8 | m past the edge (the second 0.1 further) / a shadow hand's size times |
 | `dark.lurkRestSec` | 30 | Game time |
 | `skeleton.dragSpeed` | 0.12 | m/s |
+| `skeleton.climbSpeed` | 0.3 | m/s, real time, up a standing wall |
 | `skeleton.dragAwayAt` | 1.6 | |
 | `skeleton.riseChance` | 0.5 | |
 | `skeleton.healPerSec` | 0.01 | |

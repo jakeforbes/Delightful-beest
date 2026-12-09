@@ -25,6 +25,7 @@ import {
   makeGooPuddle,
   makeBeest,
   evolveBeestModel,
+  fitNeck,
   evolveBeestModel2,
   evolveBeestModel3,
   makeCog,
@@ -3376,6 +3377,7 @@ export class Session {
           mesh.scale.set(sz * (1 + 0.1 * pulse), sz * (1 - 0.25 * Math.sin(Math.PI * Math.min(1, k * 1.2))), sz * (1 + 0.1 * pulse));
           parts.body.rotation.z = Math.sin(beest.t * 50) * 0.12 * k;
           parts.head.rotation.z = -0.8 * Math.sin(Math.PI * Math.min(1, k * 1.5)); // curled up
+          fitNeck(parts);
           if (k >= 1) beest.finishEvolution();
           return;
         }
@@ -3802,7 +3804,11 @@ export class Session {
           pos.z += (ab.at.z - pos.z) * Math.min(1, dt * 6);
           pos.y = -0.8 * ab.t * ab.t;
           mesh.visible = pos.y > -0.7;
-        } else pos.y = this.groundHeight(pos.x, pos.z);
+        } else {
+          // (dragged off by skeletons, hoisted up and over a standing wall: skeletons.js)
+          if (beest.grabbedBy.size < 2) beest.hoist = 0;
+          pos.y = this.groundHeight(pos.x, pos.z) + (beest.hoist ?? 0);
+        }
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
         mesh.position.set(pos.x, pos.y + lift, pos.z);
         if (beest.updateDark(dt, gameDt)) return;
@@ -3938,6 +3944,8 @@ export class Session {
           parts.head.position.set(0.085, -0.03 + 0.01 * Math.sin(beest.t * 1.3), 0);
           parts.head.rotation.z = -1.1 + 0.08 * Math.sin(beest.t * 0.9) - 0.3 * Math.sin(Math.PI * beest.peck);
         }
+        // the neck, stretched from its shoulders to wherever the head now is (its own bone)
+        fitNeck(parts);
         // scorched skin cools off out of the flames
         if (beest.scorch && this.time - (beest.scorchedAt ?? 0) > 0.3) beest.scorch = Math.max(0, beest.scorch - dt * 0.5);
         // ember skin: cracks glowing and dimming like a coal, a faint crackle, and now and then
@@ -4073,6 +4081,7 @@ export class Session {
     mesh.rotation.order = 'YXZ';
     mesh.rotation.set(1.45, Math.random() * Math.PI * 2, 0.2);
     mesh.userData.head.rotation.z = -1.1;
+    fitNeck(mesh.userData);
     for (const eye of mesh.userData.eyes) eye.scale.y = 0.08;
     mesh.userData.legs.forEach((leg, i) => (leg.rotation.z = 0.8 + i * 0.5));
     this.scene.add(mesh);

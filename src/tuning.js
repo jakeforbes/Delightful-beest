@@ -1028,6 +1028,7 @@ export const tuning = {
     tapsToStun: 2, // taps that stun a skeleton (with the thimble on: half, rounded up)
     tapsToBreak: 3, // more taps on a stunned skeleton that scatter it (with the thimble: half, rounded up)
     dragSpeed: 0.12, // two or more holding the beest drag it off this fast
+    climbSpeed: 0.3, // m/s (real time): up the face of one of the box's standing walls (they can't go through them); hoisting the beest over one, 0.7 of this
     dragAwayAt: 1.6, // dragged this far from the box, it's gone
     riseChance: 0.5, // after the first, a skeleton may climb out of the ground instead of walking in
     healPerSec: 0.01, // injury heals slowly (game time)
