@@ -33,6 +33,8 @@ export const GROUP = {
   cog: 'mineral',
   sword: 'mineral',
   gem: 'mineral',
+  page: 'plant',
+  rat: 'flesh',
   poop: 'muck',
   stew: 'stew',
   healcap: 'medicine',

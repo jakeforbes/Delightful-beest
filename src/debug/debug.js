@@ -7,6 +7,7 @@ import { debugHole } from '../world/wares2.js';
 import { tuning } from '../tuning.js';
 import { TRAIT_PRESETS } from '../sim/traits.js';
 import { PLAY_STYLES } from '../world/closeup.js';
+import { SIGILS } from '../world/sigils.js';
 
 const SPEEDS = [1, 5, 20];
 
@@ -126,6 +127,12 @@ export class Debug {
           <button data-gemdig>dig gems</button>
           <button data-gems>gems here</button>
           <button data-fealtyfree>fealty: free</button>
+        </div>
+        <div class="dbg-row">
+          <button data-book>book</button>
+          <button data-ball>ball</button>
+          <button data-burnball>rat</button>
+          <button data-sigil>sigil: random</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -330,6 +337,30 @@ export class Debug {
     root.querySelector('[data-muddy]').addEventListener('click', () => {
       const b = game.session?.beest;
       if (game.stageName === 'hatchling' && b && b.state !== 'dead') b.muddy();
+    });
+    // the merchant's new wares, at once: the book, the ball; the ball burnt open (the rat); a sigil
+    // spoken now (each press: the next kind)
+    root.querySelector('[data-book]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.spawnWare('book');
+    });
+    root.querySelector('[data-ball]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.spawnWare('ball');
+    });
+    root.querySelector('[data-burnball]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s.beest) return;
+      const ball = (s.wares ?? []).find((w) => w.kind === 'ball' && !w.gone) ?? s.spawnWare('ball');
+      ball.burning = tuning.ball.burnSec;
+      ball.body.setTranslation(s.beest.pos.clone().add({ x: 0.12, y: 0.05, z: 0 }), true);
+      ball.burnNow = true;
+    });
+    root.querySelector('[data-sigil]').addEventListener('click', (e) => {
+      const sg = game.session?.sigils;
+      if (game.stageName !== 'hatchling' || !sg) return;
+      if (!sg.pages) sg.pageEaten();
+      sg.debugIndex = ((sg.debugIndex ?? -1) + 1) % SIGILS.length;
+      sg.speak(SIGILS[sg.debugIndex]);
+      e.target.textContent = `sigil: ${SIGILS[(sg.debugIndex + 1) % SIGILS.length]}`;
     });
     // gems: an altar big enough, the dead made its servants, and one sent off to dig at once
     root.querySelector('[data-gemdig]').addEventListener('click', () => {

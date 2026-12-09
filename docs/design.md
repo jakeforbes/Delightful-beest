@@ -1334,8 +1334,9 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   > The bargayn is maad.
   > Chees what yow liketh of my ware.
 
-  Three wares are laid out on a scrap of cloth: a **bell**, a **thimble** and a **candle**. Tap
-  one to take it; the others go back under his wrappings. He says:
+  Three wares are laid out on a scrap of cloth, drawn at random from five: a **bell**, a
+  **thimble**, a **candle**, a **book** and a **ball** (so not every run sees each). Tap one to
+  take it; the others go back under his wrappings. He says:
 
   > God yeve yow good day.
 
@@ -1389,6 +1390,57 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   `candle.mothEverySec` after each one is gone). A tap kills it and it drops: a dead moth is
   food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
   air like a fly. More on light later.
+- **Book:** a little book bound in red leather, with brass clasps, lying flat. Tap it to flip it
+  open (the cover swings over on the spine) or shut. Press and hold to carry it; it goes in the
+  bag.
+  - **Tearing out pages:** open, a swipe across it tears out a page (one a swipe, `book.pages` in
+    all; the page block thins as they go), which flutters down beside it: a leaf of blackletter
+    with a red initial. A page is food (`food.page`, paper: plant).
+  - **Reading:** left open within `book.readReach` of the beest (in the light), when it isn't
+    hungry it goes to it (`book.readChance` each time it thinks what to do) and reads, for
+    `book.readSec`: standing at its side, head down over it, bobbing along the lines, a page
+    turning over now and then (`book.turnEverySec`). Each second it reads it grows wiser
+    (`book.witPerSec` of wit: steadier, cleverer, 5.4). Shut it, take it, or let it get hungry,
+    and it stops.
+  - **Sigils:** a beest that has eaten a page now and then (every `sigil.everySec`, the sooner the
+    more pages: divided by the square root of their number; the first soon after) opens its beak
+    wide, head up, and speaks a **sigil**: a many-voiced intoning, and a glowing glyph (new each
+    time, coloured by what it does) hangs turning in the air before it. A moment later, one of
+    these, at random:
+    - **Transform:** the nearest loose thing within `sigil.reach` becomes another of the same
+      rarity, in a glitter of motes: common (an apple, a skull, a page; and anything else) or
+      rare (a gem, a sword, a sponge). Lasting.
+    - **Explode:** the nearest skeleton (or else the nearest loose thing, not right by it) bursts
+      in fire and dust with a crack and a thump, the ground jolting: skeletons within
+      `sigil.blastReach` break apart, loose things there are thrown (`sigil.blastPush`), a thing
+      that burst is gone. The beest startles.
+    - **Light:** a ball of light floats up and drifts round it, glowing, for `sigil.lastsSec`.
+    - **Poop:** a burst of poop all round it (`sigil.poops`). Lasting.
+    - **Tone:** a sustained, beating tone for `sigil.lastsSec`: skeletons (and naked folk)
+      within `sigil.toneReach` stand transfixed, swaying, letting go of it; its pet stops still.
+    What isn't a lasting change goes on for `sigil.lastsSec`, its glyph hanging there as long;
+    the others' glyphs fade after a moment.
+- **Ball:** a leather ball, red and cream in bands, stitched. A loose thing: it bounces and rolls;
+  a tap pops it up; press and hold to carry it; it goes in the bag.
+  - **A toy:** lying within `ball.playReach`, a beest that isn't hungry goes to it
+    (`ball.playChance` each time it thinks what to do) and knocks it on with its beak
+    (`ball.push`), chirping and bouncing after it: each knock makes it a little more content
+    (`ball.soothes` of temper).
+  - **Burnt:** in flame for `ball.burnSec` (a blaze in the straw, or held in the candle's flame)
+    it scorches, smokes, and splits open with a crack: inside is a **rat**.
+  - **The rat** (its pet): grey-brown, pink-eared, with a long pink tail. It follows the beest
+    about, scurrying up when it falls behind (`pet.keep`), sniffing about by it, squeaking now
+    and then, and scrambling over the box's walls as the skeletons do. While the beest has it,
+    it's content (`pet.soothesPerSec` of temper; a kind beest, one already content,
+    `pet.kindTimes` as much).
+  - **It dies** if the player pokes it `pet.pokesToKill` times within `pet.quickSec` (each poke a
+    squeak and a jump), or if the beest is savage (fierce, as when it goes after cherubs) and,
+    near it (`pet.savageKillPerSec` a second), turns on it and snaps it up. Dead, it lies on its
+    back: food (`food.rat`, flesh). Eaten, it gives the beest **mammal traits** at once: tufts of
+    brown fur over its back, round pink-lined ears, whiskers, a warmer brown skin (a second rat:
+    shaggier).
+  - **Melancholy:** its pet dead, the beest is melancholy for `pet.griefSec`: its head hangs, it
+    hops listlessly (less often), and now and then it sighs.
 
 #### The merchant again (5.7c)
 
@@ -1621,7 +1673,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **book** and **ball** drop the merchant's book or ball into the box at once; **rat** burns the ball (dropping one first if need be) open beside the beest: its pet rat; **sigil:** makes the beest speak a sigil now (giving it the gift if it hasn't eaten a page), each press the next kind (transform, explode, light, poop, tone); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1802,6 +1854,17 @@ in `src/tuning.js`.
 | `flies.scaredSec` | 2.5 | Real time |
 | `food.fly.hunger` | 0.05 | |
 | `dirt.perRoll` | 0.35 | |
+| `book.pages` / `.readReach` / `.readChance` | 12 / 0.4 m / 0.5 | |
+| `book.readSec` / `.turnEverySec` / `.witPerSec` | 8–16 / 3–6 / 0.004 | Game time / wit a second |
+| `sigil.everySec` / `.lastsSec` | 25–45 / 10 | Game time |
+| `sigil.reach` / `.blastReach` / `.toneReach` | 0.6 / 0.2 / 0.7 | m |
+| `sigil.blastPush` / `.poops` | 1.4 m/s / 3–5 | |
+| `ball.playReach` / `.playChance` / `.push` / `.soothes` / `.burnSec` | 0.6 m / 0.45 / 0.5 m/s / 0.08 / 1.5 | |
+| `pet.speed` / `.keep` | 0.35 m/s / 0.08–0.16 m | Real time |
+| `pet.soothesPerSec` / `.kindTimes` | 0.006 / 2 | |
+| `pet.pokesToKill` / `.quickSec` / `.savageKillPerSec` | 6 / 4 / 0.01 | / real time / a second |
+| `pet.griefSec` / `.mammalPerRat` | 120 / 0.5 | Game time / |
+| `food.page` / `food.rat` | hunger 0.05, plant 0.3 / hunger 0.5, animal 1 | |
 | `fealty.hostileBelow` / `.serveFrom` | −0.33 / 0.33 | |
 | `fealty.fearOfTemper` / `.fearOfForm` | 1.5 / 0.5 | |
 | `fealty.crueltyPerBroken` / `.crueltyFadeSec` | 0.08 / 90 | Per skeleton broken / game time |

@@ -250,6 +250,8 @@ export const tuning = {
     cog: { hunger: 0.05, iron: 0.5 },
     sword: { hunger: 0.15, iron: 1 }, // a skeleton's sword, gulped down blade and all
     gem: { hunger: 0.1, calcium: 0.2 }, // dug up by the skeletons: crystals sprout on it (5.6, gems)
+    page: { hunger: 0.05, plant: 0.3 }, // torn out of the merchant's book: sigils (5.7b, the book)
+    rat: { hunger: 0.5, animal: 1 }, // the pet, dead: mammal traits (5.7b, the ball)
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
     apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
@@ -364,6 +366,49 @@ export const tuning = {
     flagReach: 0.2, // m: the banner dropped this near the altar is planted on it
     crew: 3, // with the banner planted, at least this many skeletons keep the shrine
     recruitSec: 8, // game time between new skeletons rising to make up the crew
+  },
+
+  book: {
+    // The merchant's book (5.7b)
+    pages: 12, // pages in it to tear out
+    readReach: 0.4, // m: left open this near, the beest goes to it and reads (not hungry, not seen to up close)
+    readChance: 0.5, // each time it thinks what to do next, with an open book near
+    readSec: [8, 16], // game time it reads at a go
+    witPerSec: 0.004, // wisdom (wit) a second of reading
+    turnEverySec: [3, 6], // game time between it turning a page as it reads
+  },
+
+  sigil: {
+    // A beest that has eaten pages speaks sigils now and then (5.7b, the book)
+    everySec: [25, 45], // game time between them (fewer the more pages it's eaten: / pages ** 0.5)
+    reach: 0.6, // m: what it speaks one at (a thing, or skeletons) is this near
+    lastsSec: 10, // game time a sigil that's no lasting change (the ball of light, the tone) goes on
+    blastReach: 0.2, // m: an explosion breaks skeletons and throws loose things this near
+    blastPush: 1.4, // m/s thrown
+    poops: [3, 5], // a burst of poop: this many
+    toneReach: 0.7, // m: the tone transfixes skeletons this near
+  },
+
+  ball: {
+    // The merchant's ball (5.7b): a toy
+    playReach: 0.6, // m: lying this near, it goes and plays with it (not hungry, not seen to up close)
+    playChance: 0.45, // each time it thinks what to do next, with the ball near
+    push: 0.5, // m/s it knocks it on with its beak
+    soothes: 0.08, // temper: each knock, a little more content
+    burnSec: 1.5, // game time in flame (a blaze, the candle's flame) before it's burnt open: the rat inside
+  },
+
+  pet: {
+    // The rat that was in the ball: it follows the beest (5.7b, the ball)
+    speed: 0.35, // m/s, scurrying (real time)
+    keep: [0.08, 0.16], // m: it stays this near the beest
+    soothesPerSec: 0.006, // the beest's temper, while it has it (content)
+    kindTimes: 2, // a kind beest (content) is soothed this many times more
+    pokesToKill: 6, // taps within quickSec kill it
+    quickSec: 4, // real time
+    savageKillPerSec: 0.01, // a fierce beest: the chance a second it turns on it and kills it
+    griefSec: 120, // game time the beest is melancholy when it dies
+    mammalPerRat: 0.5, // eaten: mammal traits
   },
 
   fealty: {

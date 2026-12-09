@@ -12,13 +12,23 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
-import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel } from './models.js';
+import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall } from './models.js';
 
+// His first visit's wares: three of these, drawn at random.
 const WARES = [
   { kind: 'bell', make: makeBell, scale: 0.62, y: 0.0 },
   { kind: 'thimble', make: makeThimble, scale: 1.35, y: -0.012 },
   { kind: 'candle', make: makeCandle, scale: 0.8, y: -0.042 },
+  { kind: 'book', make: makeBook, scale: 0.42, y: -0.01, tilt: true },
+  { kind: 'ball', make: makeBall, scale: 0.75, y: 0.0 },
 ];
+
+/** Three of the first visit's wares, at random (in their order). */
+function drawWares() {
+  const pool = [...WARES];
+  while (pool.length > 3) pool.splice(Math.floor(Math.random() * pool.length), 1);
+  return pool;
+}
 
 // His second visit's wares (after the beest's second evolution).
 const WARES_2 = [
@@ -260,7 +270,7 @@ export class MerchantVisit {
     cloth.position.set(0, -0.06, -dist);
     this.rig.add(cloth);
     this.cloth = cloth;
-    this.wares = (this.round === 2 ? WARES_2 : WARES).map((w, i) => {
+    this.wares = (this.round === 2 ? WARES_2 : drawWares()).map((w, i) => {
       const holder = new THREE.Group();
       const x = (i - 1) * hw * 0.64;
       holder.userData.home = new THREE.Vector3(x, -0.035, -dist);
@@ -269,6 +279,7 @@ export class MerchantVisit {
       obj.scale.setScalar(w.scale);
       obj.position.y = w.y;
       if (w.turn) obj.rotation.z = 0.9; // the shovel, propped up so it fits
+      if (w.tilt) obj.rotation.x = 0.9; // the book, tipped up toward you
       holder.add(obj);
       const target = new THREE.Mesh(new THREE.SphereGeometry(hw * 0.3, 6, 4), invisible());
       holder.add(target);

@@ -404,3 +404,78 @@ export const bandageTexture = () =>
       speckle(g, n, r, 120, ['rgba(0,0,0,0.15)', 'rgba(255,250,230,0.2)'], 1, 1);
     }),
   );
+
+/** A page of an old book: cream, ruled with lines of dark blackletter scrawl, a red initial. */
+export const pageTexture = (seed = 1) =>
+  cached(`page${seed}`, () =>
+    canvasTexture(64, (g, n) => {
+      const r = rng(seed * 17 + 3);
+      g.fillStyle = '#e8dcb8';
+      g.fillRect(0, 0, n, n);
+      speckle(g, n, r, 60, ['rgba(120,90,40,0.25)', 'rgba(90,70,30,0.2)'], 1, 2);
+      // the red initial
+      g.fillStyle = '#a8141c';
+      g.fillRect(6, 7, 9, 10);
+      g.fillStyle = '#e8dcb8';
+      g.fillRect(9, 10, 3, 4);
+      // lines of text
+      g.fillStyle = 'rgba(30, 20, 14, 0.85)';
+      for (let y = 8; y < n - 6; y += 5) {
+        let x = y < 18 ? 18 : 6;
+        while (x < n - 8) {
+          const w = 2 + Math.floor(r() * 7);
+          g.fillRect(x, y, Math.min(w, n - 6 - x), 2);
+          x += w + 1 + Math.floor(r() * 2);
+        }
+      }
+    }),
+  );
+
+/** A ball's leather: red and cream in bands, stitched. */
+export const ballTexture = () =>
+  cached('ball', () =>
+    canvasTexture(32, (g, n) => {
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = i % 2 ? '#e6d6a8' : '#a81c18';
+        g.fillRect(0, (i * n) / 4, n, n / 4);
+      }
+      g.fillStyle = 'rgba(40,20,10,0.6)';
+      for (let i = 1; i < 4; i++) for (let x = 0; x < n; x += 3) g.fillRect(x, (i * n) / 4 - 1, 1, 2);
+    }),
+  );
+
+/** A sigil: a glyph of glowing strokes on black (for an additive sprite). New each time. */
+export function sigilTexture(seed = 1) {
+  return canvasTexture(64, (g, n) => {
+    const r = rng(seed);
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, n, n);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    const c = n / 2;
+    // a ring, or part of one
+    g.beginPath();
+    const a0 = r() * Math.PI * 2;
+    g.arc(c, c, n * 0.36, a0, a0 + Math.PI * (1.2 + r() * 0.8));
+    g.stroke();
+    // strokes across it
+    for (let i = 0; i < 3 + Math.floor(r() * 3); i++) {
+      g.beginPath();
+      const a = r() * Math.PI * 2;
+      const b = a + Math.PI * (0.5 + r());
+      g.moveTo(c + Math.cos(a) * n * 0.3, c + Math.sin(a) * n * 0.3);
+      if (r() < 0.5) g.lineTo(c + (r() - 0.5) * n * 0.2, c + (r() - 0.5) * n * 0.2);
+      g.lineTo(c + Math.cos(b) * n * 0.3, c + Math.sin(b) * n * 0.3);
+      g.stroke();
+    }
+    // dots
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 3; i++) {
+      const a = r() * Math.PI * 2;
+      g.beginPath();
+      g.arc(c + Math.cos(a) * n * 0.42, c + Math.sin(a) * n * 0.42, 2.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}

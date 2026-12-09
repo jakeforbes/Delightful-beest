@@ -1723,3 +1723,59 @@ export function refuseFood() {
   }
   noise(t + 0.38, 0.12, { type: 'bandpass', freq: 1200, q: 1.5, gain: 0.06 });
 }
+
+/** A sigil spoken: a low, many-voiced intoning, rising, with a bright shimmer on top. */
+export function sigil() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const [f, g] of [
+    [146.8, 0.12],
+    [220, 0.09],
+    [293.7, 0.06],
+  ]) {
+    tone(t, 1.1, { freq: f * 0.92, endFreq: f * 1.06, type: 'sawtooth', gain: g * 0.5, attack: 0.15 });
+  }
+  for (let i = 0; i < 5; i++) tone(t + 0.4 + i * 0.07, 0.4, { freq: 1800 + i * 240, endFreq: 2400 + i * 300, type: 'triangle', gain: 0.03 });
+}
+
+/** A sustained, eerie tone that holds the dead still: two close pitches beating slowly. */
+export function sigilTone(seconds = 10) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (const f of [392, 395.5, 784.5]) {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(f > 700 ? 0.03 : 0.08, t + 0.8);
+    g.gain.setValueAtTime(f > 700 ? 0.03 : 0.08, t + seconds - 1);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + seconds + 0.1);
+  }
+}
+
+/** An explosion: a crack, a deep thump and a rumble of debris. */
+export function blast(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.08, { type: 'highpass', freq: 1200, gain: 0.5 * strength });
+  tone(t, 0.6, { freq: 110, endFreq: 30, type: 'sine', gain: 0.6 * strength });
+  noise(t + 0.03, 0.9, { freq: 300, q: 0.7, gain: 0.35 * strength, attack: 0.02 });
+}
+
+/** A page torn out: a short, dry rip. */
+export function tear() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 5; i++) noise(t + i * 0.025, 0.03, { type: 'highpass', freq: 2500 + Math.random() * 2000, gain: 0.18 });
+}
+
+/** A page turned: a soft papery flip. */
+export function pageTurn() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.12, { type: 'bandpass', freq: 3200, q: 0.8, gain: 0.08, attack: 0.03 });
+}
