@@ -212,6 +212,11 @@ export const tuning = {
     soothePerPx: 0.0003, // each px of a gentle stroke (petting) soothes it this much
     leanPerPx: 0.004, // and it leans into the finger
     purrEverySec: 1.3, // real time: petted, it purrs this often
+    blissPerPx: 0.006, // happiness each px of a stroke (a rub: blissPerRub a turn); it sways with it
+    blissPerRub: 0.25,
+    blissSec: 3, // real time: full happiness fading away (so it sways on a little after the hand's gone)
+    swayPerSec: 0.45, // sways a second, side to side
+    swayRoll: 0.16, // radians it rolls each way, fully happy (its head tilting against it)
     perSwat: 0.25, // knocked flat, it's this much crosser
     swatShove: 0.05, // m it's shoved along the swipe
     swatFallTimes: 1.3, // it lies this many times as long as a fall from a bad landing

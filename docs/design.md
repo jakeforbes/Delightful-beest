@@ -309,7 +309,14 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
     back and forth) is petting, never a shove: it doesn't move it. It leans into the finger, eyes
     half shut, and purrs affectionately (every `handle.purrEverySec` while it's petted), with now
     and then a chirp. Every bit of the stroke soothes it (`handle.soothePerPx` a px); a gentle
-    rub soothes it too. In the pulled-back view a slow stroke only makes it look round at you.
+    rub soothes it too. **Happy, it sways:** petting fills it with happiness
+    (`handle.blissPerPx` a px of stroke, `handle.blissPerRub` a turn of a rub), and it sways
+    slowly from side to side (`handle.swayPerSec` sways a second, rolling `handle.swayRoll` each
+    way), its head tilting against the sway a beat behind, its tail wagging lazily; the
+    happiness fades over `handle.blissSec`, so it sways on a little after the hand's gone. (A
+    weak beest barely sways. A vain one washed with the sponge sways the same.) No hearts or
+    other signs: only the animation and its purr. In the pulled-back view a slow stroke only
+    makes it look round at you.
   - **Swipe it swiftly: knocked down.** A stroke faster than `handle.swipePxPerSec` bowls it
     over onto its side, away from the swipe, shoved `handle.swatShove` along it, with a squawk
     and a puff of dust. It lies kicking `handle.swatFallTimes` as long as after a bad landing,
@@ -1707,6 +1714,8 @@ in `src/tuning.js`.
 | `handle.swipePxPerSec` | 1000 | CSS px/s: a faster stroke along the beest is a swipe |
 | `handle.soothePerPx` / `.leanPerPx` | 0.0003 / 0.004 | Per px of a gentle stroke |
 | `handle.purrEverySec` | 1.3 | Real time |
+| `handle.blissPerPx` / `.blissPerRub` / `.blissSec` | 0.006 / 0.25 / 3 | Happiness a px, a rub turn / real time to fade |
+| `handle.swayPerSec` / `.swayRoll` | 0.45 / 0.16 | Sways a second / radians each way |
 | `handle.perSwat` / `.perThrow` | 0.25 / 0.3 | Temper |
 | `handle.swatShove` / `.swatFallTimes` | 0.05 m / 1.3 | |
 | `handle.liftHeight` | 0.12 | m |

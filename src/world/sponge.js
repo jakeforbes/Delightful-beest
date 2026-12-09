@@ -147,6 +147,7 @@ export function scrub(s, px, point) {
   if ((t.vanity ?? 0) >= tuning.closeup.play.vainFrom) {
     b.temper = Math.max(-1, b.temper - cfg.soothesVainPerPx * px);
     b.lean = Math.min(1, b.lean + tuning.handle.leanPerPx * px);
+    b.bliss = Math.min(1, (b.bliss ?? 0) + tuning.handle.blissPerPx * px);
     b.purr = Math.max(b.purr ?? 0, 0.8);
     if (s.time - (b.lastPurr ?? -9) > tuning.handle.purrEverySec) {
       b.lastPurr = s.time;
