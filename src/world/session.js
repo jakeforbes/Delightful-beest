@@ -93,6 +93,9 @@ const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
 
 
+/** Where Bosch bears the box, before him in his hands (in his own frame: its floor's middle). */
+const CARRY = { y: 0.68, z: 0.6 };
+
 /** The stranger with a faint lantern glow, so he shows in the dark. */
 function makeStrangerLit() {
   const s = makeStranger();
@@ -271,6 +274,7 @@ export class Session {
     const { w, d, wall } = BOX;
     const { base, walls } = makeBoxBody();
     this.scene.add(base);
+    this.boxBase = base;
     this.boxBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(w / 2, wall / 2, d / 2)
@@ -4340,12 +4344,76 @@ export class Session {
   }
 
   /**
+   * The gift (5.1): the box, and all that's in it, hidden where it stands, and a copy of it,
+   * closed, borne before him in his hands as he comes up out of the fog.
+   */
+  strangerCarriesBox() {
+    const st = this.stranger;
+    if (!st || st.carry) return;
+    // (three.js copies userData as JSON, and a thing's userData points back at the thing: set it aside)
+    const copy = (o) => {
+      const kept = [];
+      o.traverse((c) => {
+        kept.push([c, c.userData]);
+        c.userData = {};
+      });
+      const m = o.clone(true);
+      for (const [c, u] of kept) c.userData = u;
+      return m;
+    };
+    const parts = [this.boxBase, ...Object.values(this.walls).map((w) => w.mesh), this.lid.mesh, this.lock.mesh];
+    const carry = new THREE.Group();
+    for (const p of parts) carry.add(copy(p));
+    carry.position.set(0, CARRY.y, CARRY.z);
+    st.mesh.add(carry);
+    st.carry = carry;
+    this.giftHidden = new Map();
+    this.hideGift();
+  }
+
+  /** The real box and all in it, kept out of sight while he carries its copy (things in it may show themselves). */
+  hideGift() {
+    const named = ['straw', 'egg', 'roach'];
+    const all = [this.boxBase, ...Object.values(this.walls).map((w) => w.mesh), this.lid.mesh, this.lock.mesh, this.strawGroup];
+    for (const o of this.scene.children) if (named.includes(o.userData.entity?.name)) all.push(o);
+    for (const o of all) {
+      if (!o) continue;
+      if (!this.giftHidden.has(o)) this.giftHidden.set(o, o.visible);
+      o.visible = false;
+    }
+  }
+
+  /**
+   * He sets the box down where it stands (and the real one's there in its place), and fades
+   * away. `now`: at once (skipped).
+   */
+  strangerSetsDownBox(now = false) {
+    const st = this.stranger;
+    if (!st?.carry || st.settingDown != null) return;
+    st.arriving = false;
+    st.settingDown = now ? tuning.stranger.setDownSec : 0;
+  }
+
+  /** The box in place: the copy gone, the real one shown. */
+  giftPlaced() {
+    const st = this.stranger;
+    st.carry?.removeFromParent();
+    st.carry = null;
+    for (const [o, v] of this.giftHidden ?? []) o.visible = v;
+    this.giftHidden = null;
+    this.giftDone = true;
+    // and he fades away
+    st.fade ??= 1;
+  }
+
+  /**
    * Bosch walking: an old man's lurch from foot to foot, rocking and bobbing, faster on
    * each step than between them; settling still when he stops.
    */
   updateStranger(dt) {
     const st = this.stranger;
     const m = st.mesh;
+    if (st.carry && st.settingDown == null) this.hideGift();
     m.rotation.order = 'YXZ'; // so the rocking is about his own axes, whichever way he faces
     const walking = st.leaving || st.arriving;
     if (walking) {
@@ -4375,6 +4443,44 @@ export class Session {
     m.rotation.z = Math.sin(step) * 0.075 * k; // weight from foot to foot
     m.rotation.x = (0.05 + 0.025 * Math.sin(step * 2)) * k; // stooping into each step
     m.position.y = Math.abs(Math.sin(step)) * 0.035 * k;
+    if (st.carry && st.settingDown != null) {
+      // stooping to set the box down, forward a little, where it'll stand
+      this.hideGift();
+      st.settingDown += dt;
+      const p = Math.min(1, st.settingDown / tuning.stranger.setDownSec);
+      const e = p * p * (3 - 2 * p);
+      m.rotation.x += 0.3 * Math.sin(Math.PI * p);
+      st.carry.position.set(-m.position.x * e, CARRY.y * (1 - e) - m.position.y * e, CARRY.z + (-m.position.z - CARRY.z) * e);
+      if (p > 0.5) st.fade ??= 1; // (fading already as he lets go of it)
+      if (p >= 1) {
+        sfx.knock(0.5);
+        this.giftPlaced();
+      }
+    }
+    if (st.fade != null) {
+      // fading away into the dark, his lantern with him
+      if (!st.faded) {
+        st.faded = true;
+        const held = new Set();
+        st.carry?.traverse((o) => held.add(o)); // (not the box)
+        m.traverse((o) => {
+          if (!o.material || held.has(o)) return;
+          o.material = o.material.clone();
+          o.material.transparent = true;
+          o.userData.opacity = o.material.opacity;
+        });
+        m.traverse((o) => o.isLight && (o.userData.intensity = o.intensity));
+      }
+      st.fade = Math.max(0, st.fade - dt / tuning.stranger.fadeSec);
+      m.traverse((o) => {
+        if (o.isLight) o.intensity = (o.userData.intensity ?? o.intensity) * st.fade;
+        else if (o.material && o.userData.opacity != null) o.material.opacity = o.userData.opacity * st.fade;
+      });
+      if (st.fade <= 0 && !st.carry) {
+        this.scene.remove(m);
+        this.stranger = null;
+      }
+    }
   }
 
   buildStranger() {

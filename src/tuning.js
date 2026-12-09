@@ -29,7 +29,10 @@ export const tuning = {
 
   stranger: {
     walkSpeed: 1.1, // m/s, lurching from foot to foot
-    introFromZ: -6.5, // m: where he starts the gift, out in the fog, before he walks up to the box
+    introFromZ: -6.5, // m: where he starts the gift, out in the fog, before he walks up with the box
+    giftStopZ: -0.78, // m: where he stops, the box held out before him, just short of where it'll stand
+    setDownSec: 1.4, // real time: stooping to set the box down where it stands
+    fadeSec: 2, // real time: fading away once he's let go of it
   },
 
   cutscene: {
