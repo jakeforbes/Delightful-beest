@@ -142,6 +142,7 @@ export class Debug {
           <button data-fanflower>fan flower</button>
           <button data-fruiterer>fruit merchant</button>
           <button data-fruit>fruit</button>
+          <button data-strawpoop>straw on poop</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -405,6 +406,18 @@ export class Debug {
       const s = game.session;
       if (!s?.beest) return;
       for (const [i, kind] of FRUITS.entries()) spawnFruit(s, kind, s.beest.pos.clone().add({ x: -0.15 + i * 0.15, y: 0.15, z: 0.15 }));
+    });
+    // a poop out on the dirt in the dark in front of the box, and a tuft of straw from the box dropped on it
+    root.querySelector('[data-strawpoop]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.beest) return;
+      const at = new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, s.lightRadius + 0.35);
+      s.spawnPoop(at, 0.8);
+      const tuft = s.tufts.find((t) => !t.gone && !t.held);
+      if (tuft) {
+        tuft.body.setTranslation({ x: at.x + 0.02, y: 0.12, z: at.z }, true);
+        tuft.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      }
     });
     // a peacock fan flower, full-grown, by the beest
     root.querySelector('[data-fanflower]').addEventListener('click', () => {

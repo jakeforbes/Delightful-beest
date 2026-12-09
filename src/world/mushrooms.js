@@ -1,6 +1,9 @@
 // Mushrooms: a poop left alone in the dark grows one. Harvested and fed to the beest, it
 // makes its next evolution pale and spongy. See 5.5 (mushrooms) in docs/design.md.
 //
+// Straw laid on a poop out on the dirt (not in the box, on its bed of straw: it has to be carried
+// out) is worked into it, and its mushroom comes up the faster, and grows the faster.
+//
 // Three kinds come up: the common brown one (food), now and then a red, white-warted toadstool
 // (poison: see the beest's poison in session.js) and, rarer, a slender pale-blue healcap that
 // glimmers (medicine: it cures poison, heals wounds and settles the gut).
@@ -9,20 +12,53 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeMushroom } from './models.js';
+import { makeMushroom, makeTuft, BOX } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 /** Every frame for each poop: left alone in the dark long enough, a mushroom comes up from it. */
 export function tendPoop(s, poop, gameDt) {
   if (poop.gone || poop.planted) return;
-  if (poop.sprout) return growSprout(s, poop, gameDt);
   const p = poop.body.translation();
+  // a tuft of straw lying with it, out on the dirt: worked into it
+  if (!poop.strawed && !poop.held && onDirt(s, p)) {
+    const reach = tuning.mushroom.strawReach;
+    const tuft = (s.tufts ?? []).find((t) => {
+      if (t.gone || t.held || (t.burned ?? 0) > 0.3) return false;
+      const q = t.body.translation();
+      return Math.hypot(q.x - p.x, q.z - p.z) < reach;
+    });
+    if (tuft) mulch(s, poop, tuft);
+  }
+  // strawed, and on the dirt still: it all goes the faster
+  const rate = poop.strawed && onDirt(s, p) ? tuning.mushroom.strawSpeed : 1;
+  if (poop.sprout) return growSprout(s, poop, gameDt * rate);
   if (poop.held || !s.light.isDark(p)) {
     poop.darkSec = 0; // touched, or in the light: it starts over
     return;
   }
-  poop.darkSec = (poop.darkSec ?? 0) + gameDt;
+  poop.darkSec = (poop.darkSec ?? 0) + gameDt * rate;
   if (poop.darkSec >= tuning.mushroom.growSec) startSprout(s, poop);
+}
+
+/** Out on the bare dirt: not in the box (on its straw), not on a fallen wall. */
+function onDirt(s, p) {
+  if (Math.abs(p.x) < BOX.w / 2 + 0.02 && Math.abs(p.z) < BOX.d / 2 + 0.02) return false;
+  return s.groundHeight(p.x, p.z) < 0.002;
+}
+
+/** The straw worked into the poop: the tuft's gone, a little of it bristling out of the top. */
+function mulch(s, poop, tuft) {
+  s.removeLoose(tuft);
+  poop.strawed = true;
+  const bits = makeTuft(Math.floor(Math.random() * 1000));
+  const k = poop.mesh.scale.x || 1;
+  bits.scale.setScalar(0.55 / k);
+  bits.position.y = 0.012 / k;
+  bits.rotation.y = Math.random() * Math.PI * 2;
+  bits.traverse((o) => (o.userData.entity = poop));
+  poop.mesh.add(bits);
+  sfx.rustle(0.7);
+  s.afterDelay?.(0.15, () => sfx.squelch(0.25));
 }
 
 /** Which kind comes up: mostly the common one; now and then a toadstool or a healcap. */
