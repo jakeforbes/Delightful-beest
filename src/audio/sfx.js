@@ -458,7 +458,11 @@ export function whimper(strength = 1) {
 export function chew(kind = 'straw') {
   if (!ready()) return;
   const t = ctx.currentTime;
-  if (kind === 'shell') {
+  if (kind === 'gem') {
+    // crunched between its beak, glassy
+    noise(t, 0.03, { type: 'highpass', freq: 3200, gain: 0.25 });
+    tone(t + 0.01, 0.12, { freq: 2600 + Math.random() * 600, type: 'triangle', gain: 0.06 });
+  } else if (kind === 'shell') {
     noise(t, 0.04, { type: 'highpass', freq: 2200, gain: 0.25 });
     noise(t + 0.02, 0.03, { freq: 1500, q: 3, gain: 0.2 });
   } else if (kind === 'skull' || kind === 'bone') {

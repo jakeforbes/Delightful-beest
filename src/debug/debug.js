@@ -123,6 +123,14 @@ export class Debug {
           <button data-muddy>muddy</button>
         </div>
         <div class="dbg-row">
+          <button data-gemdig>dig gems</button>
+          <button data-gems>gems here</button>
+          <button data-fealtyfree>fealty: free</button>
+        </div>
+        <div class="dbg-row">
+          <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
+        </div>
+        <div class="dbg-row">
           <button data-bagfill>fill bag</button>
           <button data-hole>open hole</button>
           <button data-peer>look in</button>
@@ -322,6 +330,30 @@ export class Debug {
     root.querySelector('[data-muddy]').addEventListener('click', () => {
       const b = game.session?.beest;
       if (game.stageName === 'hatchling' && b && b.state !== 'dead') b.muddy();
+    });
+    // gems: an altar big enough, the dead made its servants, and one sent off to dig at once
+    root.querySelector('[data-gemdig]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s.horde) return;
+      s.shrine.debugAltar();
+      const altar = s.shrine.altar;
+      altar.skulls = Math.max(altar.skulls, tuning.shrine.growAt[tuning.gems.altarTier - 1]);
+      altar.size = Math.max(altar.size, tuning.gems.altarTier - 1);
+      s.fealty.forced = 0.8;
+      fealtySlider.value = 0.8;
+      s.gems.nextIn = 0;
+      s.horde.spawn('walk');
+    });
+    root.querySelector('[data-gems]').addEventListener('click', () => {
+      if (game.stageName === 'hatchling') game.session.gems.debugGems();
+    });
+    // fealty: held where the slider says (hostile −1 … their own 0 … serving +1), or let go
+    const fealtySlider = root.querySelector('[data-fealty]');
+    fealtySlider.addEventListener('input', () => {
+      if (game.session?.fealty) game.session.fealty.forced = Number(fealtySlider.value);
+    });
+    root.querySelector('[data-fealtyfree]').addEventListener('click', () => {
+      if (game.session?.fealty) game.session.fealty.forced = null;
     });
     root.querySelector('[data-playstyle]').addEventListener('click', (e) => {
       const cu = game.session?.closeup;

@@ -1157,6 +1157,43 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     skull they've dug up out there, for the altar. Knocked about while carrying one, it drops it.
   - Skeletons kneeling or at work can still be tapped, flung and smashed by the player, and
     fought by the beest, as before.
+- **Fealty: how the dead stand toward the beest.** One hidden meter, shared by the skeletons and
+  the naked folk who come after them, from −1 to +1 (debug: the meter, and a slider to hold it):
+  - **Hostile** (under `fealty.hostileBelow`): they come for it, as at the start. They **start
+    hostile**.
+  - **Their own masters** (between): the **mausoleum altar** makes them so (quickly, over
+    `fealty.calmSec`). They kneel at their altar and go about their own work (sanitation, skulls,
+    the orchard, the age of bone), as above.
+  - **Its servants** (from `fealty.serveFrom`): they dig gems for it (below), as well as their own
+    work.
+  - **What moves it:** with no altar, hostile. With one, the beest's **demand** (its vanity, from
+    the mirror, plus its **cruelty**: `fealty.crueltyPerBroken` for each skeleton broken while
+    there's an altar, forgotten over `fealty.crueltyFadeSec`) against its **fear** (its
+    crossness times `fealty.fearOfTemper`, plus `fealty.fearOfForm` for a fighting form: beastly,
+    or a second form that burns, pecks, tongues or grabs). Demanding more than `fealty.margin`
+    beyond its fear, **they turn on it**: −(demand − fear) × `fealty.rebelGain`, hostile again,
+    the altar forgotten, the naked folk laying hands on it too. Otherwise they serve it as much as
+    it's vain: its vanity × `fealty.serveGain`. They turn (either way) over `fealty.turnSec`. So a
+    vain beest is served only if it's feared; a vain, soft one is overthrown.
+- **Gems:** while they serve it and the altar is at tier `gems.altarTier` or more (8 skulls),
+  now and then (every `gems.mineEverySec`, `gems.miners` at a time, and not while
+  `gems.maxLying` lie about) a skeleton (or one of the naked folk) goes off to the edge of the
+  light (`gems.edgeIn` in from it), scratches at the earth there for `gems.digSec`, raising dust,
+  and `gems.findChance` of the time comes back with a **gem** held out before it, which it sets
+  down before the beest (`gems.giveReach`) with a bow. Knocked about, it drops it.
+  - **A gem** is a cut stone, glassy, glinting now and then: Bosch's crimson, his aquamarine, a
+    green or a violet. It's food (`food.gem`, mineral), and goes in the bag.
+  - **Eaten,** it crunches glassily and chimes, and **crystals sprout** on the beest in the gem's
+    colour, a cluster of glassy shards on its back or its crown, more with each one
+    (`gems.crystalPerGem` each); at 1 it's **crystalline** through, and chimes faintly each time
+    it lands.
+  - **Left lying, it hoards them.** When it thinks what to do (not hungry, not up close), it goes
+    after a gem lying within `gems.seekRange` (`gems.seekChance` of the time), takes it up in its
+    beak (`gems.pickReach`) and carries it to its **hoard**, where it set the first one down,
+    setting it there with a chirp (`gems.hoardReach`). It won't cross the box's standing walls for
+    one. A gem taken off the hoard, it goes and gets back. Now and then (`gems.broodChance`) it
+    goes and **sits on its hoard** for `gems.broodSec`, settled low, purring, growing content
+    (`gems.broodSoothes` of temper a second).
 - **Bones:** tap one to crumble it to dust. Pick one up and feed it to the beest (calcium). A
   heap of three or more of one skeleton's bones left lying for `skeleton.reformSec` pulls
   itself together and stands up again.
@@ -1581,7 +1618,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -1762,6 +1799,18 @@ in `src/tuning.js`.
 | `flies.scaredSec` | 2.5 | Real time |
 | `food.fly.hunger` | 0.05 | |
 | `dirt.perRoll` | 0.35 | |
+| `fealty.hostileBelow` / `.serveFrom` | −0.33 / 0.33 | |
+| `fealty.fearOfTemper` / `.fearOfForm` | 1.5 / 0.5 | |
+| `fealty.crueltyPerBroken` / `.crueltyFadeSec` | 0.08 / 90 | Per skeleton broken / game time |
+| `fealty.margin` / `.rebelGain` / `.serveGain` | 0.15 / 2 / 1.6 | |
+| `fealty.calmSec` / `.turnSec` | 3 / 25 | Game time |
+| `gems.altarTier` / `.miners` / `.maxLying` | 3 / 1 / 6 | |
+| `gems.mineEverySec` / `.digSec` | 18–35 / 6 | Game time |
+| `gems.edgeIn` / `.giveReach` | 0.12 / 0.2 | m |
+| `gems.findChance` / `.crystalPerGem` | 0.6 / 0.25 | |
+| `gems.seekRange` / `.seekChance` / `.pickReach` / `.hoardReach` | 0.7 m / 0.6 / 0.09 m / 0.08 m | |
+| `gems.broodChance` / `.broodSec` / `.broodSoothes` | 0.35 / 8 / 0.02 | Game time / temper a second |
+| `food.gem` | hunger 0.1, calcium 0.2 | |
 | `sponge.heapReach` / `.stillBelow` / `.squashSec` | 0.09 m / 0.05 m/s / 1.5 | Game time |
 | `sponge.cleansPerPx` / `.pxPerSmear` / `.sudsPerPx` | 0.0015 / 40 / 0.08 | Per CSS px of rubbing |
 | `sponge.soothesVainPerPx` / `.soundEverySec` | 0.0006 / 0.35 | Temper a px / real time |

@@ -339,6 +339,8 @@ export class Shrine {
    */
   drive(sk, dt) {
     if (!this.altar) return null;
+    // turned against the beest (fealty.js): the altar's forgotten, and they come for it
+    if (this.s.fealty?.hostile) return null;
     const cfg = tuning.shrine;
     const walk = tuning.skeleton.walkSpeed;
     const work = walk * cfg.workSpeed;
@@ -439,6 +441,7 @@ export class Shrine {
     if (c.kind === 'skull') this.dropSkull(sk.pos.clone().setY(0));
     else if (c.kind === 'sheaf') this.s.boneAge?.spawnSheaf(sk.pos.clone().setY(0), false);
     else if (c.kind === 'apple') spawnApple(this.s, sk.pos.clone().setY(0.06));
+    else if (c.kind === 'gem') this.s.gems?.spawn(sk.pos.clone(), c.colour);
     else this.s.spawnPoop(sk.pos.clone(), c.quality);
   }
 

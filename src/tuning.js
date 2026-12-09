@@ -249,6 +249,7 @@ export const tuning = {
     healcap: { hunger: 0.05 }, // the healing mushroom: medicine, not a meal (see healcap)
     cog: { hunger: 0.05, iron: 0.5 },
     sword: { hunger: 0.15, iron: 1 }, // a skeleton's sword, gulped down blade and all
+    gem: { hunger: 0.1, calcium: 0.2 }, // dug up by the skeletons: crystals sprout on it (5.6, gems)
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     cherub: { hunger: 0.4, animal: 0.5 },
     apple: { hunger: 0.6, plant: 1 }, // the whole apple, over its bites; leaves a core
@@ -363,6 +364,42 @@ export const tuning = {
     flagReach: 0.2, // m: the banner dropped this near the altar is planted on it
     crew: 3, // with the banner planted, at least this many skeletons keep the shrine
     recruitSec: 8, // game time between new skeletons rising to make up the crew
+  },
+
+  fealty: {
+    // How the dead (skeletons, and the naked folk) stand toward the beest, −1 … +1 (5.6, fealty)
+    hostileBelow: -0.33, // under this they come for it
+    serveFrom: 0.33, // from this they serve it (between: their own masters, at their altar)
+    fearOfTemper: 1.5, // fear: its crossness times this
+    fearOfForm: 0.5, // and this for a fighting form (bestial, or one that burns, pecks, tongues or grabs)
+    crueltyPerBroken: 0.08, // demand: its vanity, and this for each skeleton broken (once there's an altar)
+    crueltyFadeSec: 90, // game time for that much cruelty to be forgotten
+    margin: 0.15, // demanding more than this beyond its fear, they turn on it
+    rebelGain: 2, // and how far, for how much more
+    serveGain: 1.6, // otherwise they serve it as much as its vanity times this
+    calmSec: 3, // game time: coming round to their altar (hostile toward their own)
+    turnSec: 25, // game time: turning, either way, otherwise
+  },
+
+  gems: {
+    // Once the dead serve it, and their altar's big enough: they dig gems for it (5.6, gems)
+    // (once the dead serve it: fealty.serveFrom)
+    altarTier: 3, // and the altar this big (the first tier is at 3 skulls; the third at 8)
+    mineEverySec: [18, 35], // game time between one skeleton going off to dig and the next
+    miners: 1, // at most this many at it at once
+    edgeIn: 0.12, // m: they dig this far in from the edge of the light
+    digSec: 6, // game time scratching at the earth
+    findChance: 0.6, // and this often there's a gem in it
+    giveReach: 0.2, // m: brought to the beest, it's set down this near it
+    maxLying: 6, // no more go digging while this many lie about outside the hoard
+    crystalPerGem: 0.25, // each one eaten: this much more crystalline (1: crystalline through)
+    seekRange: 0.7, // m: a gem lying this near, the beest goes and gets it, for its hoard
+    seekChance: 0.6, // each time it thinks what to do next (and isn't hungry): the chance it sees to its hoard
+    pickReach: 0.09, // m: this near, it takes it up in its beak
+    hoardReach: 0.08, // m: and this near its hoard, it sets it down there
+    broodChance: 0.35, // with a hoard, each time it thinks what to do: the chance it goes and sits on it
+    broodSec: 8, // game time it sits on it
+    broodSoothes: 0.02, // temper a second, sitting on it (content)
   },
 
   water: {

@@ -31,7 +31,7 @@ export class GardenAge {
 
   /** Does this one keep its hands off the beest? (all the naked folk, in the garden age) */
   spares(sk) {
-    return this.active && !!sk.skinned;
+    return this.active && !!sk.skinned && !this.s.fealty?.hostile; // (unless they've turned on it: fealty.js)
   }
 
   // ------------------------------------------------------------- the orchard
@@ -111,7 +111,7 @@ export class GardenAge {
 
   /** A naked soul's work in the garden age (from its walk), or null. */
   tendDrive(sk, dt) {
-    if (!this.active || !sk.skinned || sk.kind === 'banner') return null;
+    if (!this.active || !sk.skinned || sk.kind === 'banner' || this.s.fealty?.hostile) return null;
     const s = this.s;
     const cfg = tuning.garden;
     const walk = tuning.skeleton.walkSpeed * 1.2;
