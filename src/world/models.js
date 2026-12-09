@@ -2240,6 +2240,63 @@ export function addReptileTraits(mesh, seed = 1) {
   for (const pupil of p.pupils) pupil.scale.set(0.35, 1.3, 1);
 }
 
+/** The gems the skeletons dig up (5.6, gems): Bosch's crimson, his aquamarine, a green, a violet. */
+export const GEM_COLOURS = [0xc0182a, 0x2a9cc0, 0x2f9a58, 0x8a4ab8];
+
+/**
+ * A gem dug up out of the dark: a cut stone, faceted (a stretched octahedron), glassy, and a
+ * glint that comes and goes. Origin at its middle; about 0.04 tall. userData.glint.
+ */
+export function makeGem(colour = GEM_COLOURS[0], seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const c = new THREE.Color(colour);
+  const stone = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.017, 0),
+    ps1Phong({ color: c, emissive: c.clone().multiplyScalar(0.25), specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.9 }),
+  );
+  stone.scale.set(1, 1.25, 0.8);
+  stone.rotation.y = r() * Math.PI;
+  g.add(stone);
+  // a table cut across its top
+  const table = new THREE.Mesh(new THREE.CircleGeometry(0.007, 6), ps1Basic({ color: c.clone().lerp(new THREE.Color(0xffffff), 0.5), side: THREE.DoubleSide }));
+  table.rotation.x = -Math.PI / 2;
+  table.position.y = 0.017;
+  g.add(table);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  glint.position.set(0.006, 0.012, 0.006);
+  glint.scale.setScalar(0.03);
+  g.add(glint);
+  g.userData.glint = glint;
+  return g;
+}
+
+/**
+ * Crystals sprouting on a beest that has eaten gems: a cluster of glassy shards, the gem's colour,
+ * on its back and its head (more with each gem). `n`: which gem this is (they go in different
+ * places).
+ */
+export function addCrystals(mesh, colour, n = 0, seed = 1) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const c = new THREE.Color(colour);
+  const glass = ps1Phong({ color: c, emissive: c.clone().multiplyScalar(0.3), specular: 0xffffff, shininess: 100, transparent: true, opacity: 0.85 });
+  const shards = [];
+  for (let i = 0; i < 4; i++) {
+    const onHead = (n + i) % 4 === 3;
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.008 + r() * 0.005, 0.035 + r() * 0.03, 4), glass);
+    // out of its skin, along its back (or on its crown)
+    const d = onHead ? new THREE.Vector3(r() - 0.6, 0.8 + r() * 0.4, (r() - 0.5) * 0.8) : new THREE.Vector3((r() - 0.5) * 1.6, 0.7 + r() * 0.5, (r() - 0.5) * 1.1);
+    d.normalize();
+    shard.position.copy(d).multiplyScalar(onHead ? 0.032 : 0.052);
+    shard.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    shard.userData.crystal = true;
+    (onHead ? p.skull : p.torso).add(shard);
+    shards.push(shard);
+  }
+  return shards;
+}
+
 /**
  * A roach: a flat, glossy dark-brown oval with a paler shield behind its head, two long
  * antennae and six spindly legs. Faces +x, belly at y = 0. userData: legs, antennae.

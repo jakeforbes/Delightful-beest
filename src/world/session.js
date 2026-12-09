@@ -70,6 +70,8 @@ import { GardenAge } from './garden.js';
 import { Cats } from './cats.js';
 import { Minstrel } from './minstrel.js';
 import { Shrine } from './shrine.js';
+import { Fealty } from './fealty.js';
+import { Gems } from './gems.js';
 import { BoneAge } from './bone.js';
 import { Torches } from './torches.js';
 import { Hounds } from './hounds.js';
@@ -178,6 +180,8 @@ export class Session {
     this.buildNest();
     this.roaches = new Roaches(this); // under the straw
     this.shrine = new Shrine(this); // skulls, and what they can be stacked into
+    this.fealty = new Fealty(this); // how the dead stand toward the beest: hostile, their own, its servants
+    this.gems = new Gems(this); // gems the dead dig for it, once they serve it; its hoard
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
@@ -3726,6 +3730,8 @@ export class Session {
               beest.hopIn = 0.4;
             } else if (beest.vainHop()) {
               // (off to the mirror, to look at itself)
+            } else if (this.gems.hoardHop(beest)) {
+              // (its gems: gathering them into its hoard, or sitting on it)
             } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
               sfx.rustle(0.3);
@@ -3995,7 +4001,9 @@ export class Session {
             opacity: 0.9,
           });
         }
-        parts.body.position.y = 0.1 + (beest.evolved?.standUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat);
+        // (sitting on its hoard of gems: settled low on it)
+        beest.broodK = (beest.broodK ?? 0) + (((beest.brooding ?? 0) > 0 ? 1 : 0) - (beest.broodK ?? 0)) * Math.min(1, dt * 4);
+        parts.body.position.y = 0.1 + (beest.evolved?.standUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat) - 0.03 * beest.broodK;
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         const hop = beest.hop;
         parts.legs.forEach((leg, i) => {
@@ -4693,6 +4701,8 @@ export class Session {
     this.decay.update(dt);
     if (!still) this.roaches.update(realDt, dt);
     this.shrine.update(realDt, dt);
+    this.fealty.update(dt);
+    this.gems.update(realDt, dt);
     if (!still) this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
     this.stain.update(realDt, dt);
