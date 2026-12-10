@@ -804,7 +804,9 @@ export class Session {
   rubFloor(e) {
     const secret = this.secret;
     const p = e.point;
-    if (p) this.roaches?.disturb(p);
+    // (the straw's stirred where the finger is now)
+    const under = e.ndc ? this.groundPoint(e.ndc, this.nestHeight(p?.x ?? 0, p?.z ?? 0)) : p;
+    if (under) this.roaches?.disturb(under);
     if (!p || secret.found || !this.flattened) return;
     const cfg = tuning.seed;
     const iw = BOX.w / 2 - BOX.wall;

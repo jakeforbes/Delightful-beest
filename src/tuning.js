@@ -490,7 +490,8 @@ export const tuning = {
     recolourAtLeast: 0.6, // the new colour is at least this far from the old (hue and lightness, each −1 … 1)
     count: 2,
     size: 1.95, // its model's scale
-    disturbReach: 0.14, // m: straw stirred this near one sends it scurrying
+    disturbReach: 0.2, // m: straw stirred this near one sends it scurrying (till then it's out of sight)
+    stirSpeed: 0.05, // m/s: the egg rolling faster than this through the straw stirs it
     speed: 0.4, // m/s (real time)
     tapsToPlayDead: 2, // taps within quickSec: it flips over and plays dead
     playDeadSec: 15, // game time
@@ -1132,7 +1133,7 @@ export const tuning = {
   },
 
   straw: {
-    tufts: 8, // loose tufts in the box; each is one meal later
+    tufts: 10, // loose tufts in the box; each is one meal later
     tuftDensity: 25, // light, so the egg can shove them about
   },
 
