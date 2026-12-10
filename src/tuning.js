@@ -664,6 +664,10 @@ export const tuning = {
   bag: {
     capacity: 8, // things it holds
     reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
+    ghostClamp: 0.04, // m a carried thing is held back at the light's edge (the finger gone on past) before a copy follows the finger instead
+    ghostReach: 0.22, // screen heights from the bag the finger comes within, carrying, for the copy (to be seen going in)
+    ghostSize: 1.35, // the copy's size, times a thing's size in the open bag
+    sinkSec: 0.22, // real time the copy takes to drop into the bag's mouth
     fromBottom: 0.17, // screen heights from the bottom edge to the bag's middle (clear of the host's badge in the corner)
   },
 

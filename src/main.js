@@ -1,5 +1,7 @@
 // Boot: physics engine, renderer, input, debug tools, then the game loop.
 
+// (first: from here on, anything that goes wrong is caught and written up)
+import { crash } from './debug/crash.js';
 import '@fontsource/unifrakturmaguntia';
 import '@fontsource/im-fell-english';
 import './style.css';
@@ -16,6 +18,9 @@ async function boot() {
   await RAPIER.init();
 
   const canvas = document.getElementById('view');
+  // the browser dropping the game's drawing (on a phone, most often short of memory): no error is
+  // thrown, the picture just stops: that's written up too
+  canvas.addEventListener('webglcontextlost', () => crash.report(new Error('WebGL context lost: the browser dropped the game\'s drawing (often memory)'), 'webgl'));
   const ps1 = new PS1Renderer(canvas, document.getElementById('stage'));
   const overlay = new Overlay(document.getElementById('overlay'));
 
@@ -28,6 +33,8 @@ async function boot() {
   };
 
   game = new Game({ ps1, overlay, gestures });
+  crash.attach(game);
+  gestures.listeners.add((name, detail) => crash.note(name, detail)); // (touches, for a report)
   gestures.onPress = (hit) => game.session?.onPress(hit);
   gestures.onTapAt = (ndc, hit) => game.session?.onTapAt(ndc, hit) ?? false;
   gestures.onHoldAt = (ndc, hit) => game.session?.onHoldAt(ndc, hit) ?? false;
@@ -54,16 +61,25 @@ async function boot() {
 
   let last = performance.now();
   function frame(now) {
+    // the next frame is asked for first: whatever goes wrong in this one, the game goes on (and
+    // what went wrong is written up: src/debug/crash.js)
+    requestAnimationFrame(frame);
+    crash.frame(now);
     const realDt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    // (where the finger is, while it carries something: the view moves as it nears the screen's edge)
-    if (game.session) game.session.carryNdc = gestures.active?.mode === 'drag' ? gestures.active.lastNdc : null;
-    game.update(realDt);
-    ps1.render(game.session.scene, game.session.camera);
-    debug.update(realDt);
-    requestAnimationFrame(frame);
+    crash.guard('update', () => {
+      if (game.crashTest) {
+        game.crashTest = false;
+        throw new Error('Test crash (from the debug panel)');
+      }
+      // (where the finger is, while it carries something: the view moves as it nears the screen's edge)
+      if (game.session) game.session.carryNdc = gestures.active?.mode === 'drag' ? gestures.active.lastNdc : null;
+      game.update(realDt);
+    });
+    crash.guard('render', () => ps1.render(game.session.scene, game.session.camera));
+    crash.guard('debug', () => debug.update(realDt));
   }
   requestAnimationFrame(frame);
 }
 
-boot();
+boot().catch((err) => crash.report(err, 'boot'));

@@ -654,6 +654,7 @@ export function chatter() {
 
 /** The change: a low, rising, wavering drone. */
 export function evolveDrone(seconds = 3) {
+  seconds = Math.max(0.05, Number(seconds) || 0.05); // (a length of nothing, or less, would throw: Web Audio wants times ahead)
   if (!ready()) return;
   const t = ctx.currentTime;
   for (const [f, g] of [
@@ -866,6 +867,7 @@ export function beg(eager = 0) {
 
 /** A full belly: a soft, throbbing little purr, longer and breathier than the egg's. */
 export function contentPurr(seconds = 1.2) {
+  seconds = Math.max(0.05, Number(seconds) || 0.05); // (a length of nothing, or less, would throw: Web Audio wants times ahead)
   if (!ready()) return;
   const t = ctx.currentTime;
   const src = ctx.createBufferSource();
@@ -1144,6 +1146,7 @@ function choirChord(seconds, strength) {
 
 /** The heavenly choir: many voices swelling into a chord. */
 export function choir(seconds = 2) {
+  seconds = Math.max(0.3, Number(seconds) || 0.3); // (a length of nothing, or less, would throw)
   if (!ready()) return;
   choirChord(seconds, 1.2);
 }
@@ -1561,6 +1564,7 @@ const MOUNTAIN_KING = [
  * takes (seconds), and calls onBeat(i, at) for each note as it's scheduled (at: seconds from now).
  */
 export function tubaRiff(eighthsPerSec = 4, strength = 1, onBeat = null) {
+  eighthsPerSec = Math.max(0.5, Number(eighthsPerSec) || 4); // (no tempo at all would make its times infinite)
   if (!ready()) return (MOUNTAIN_KING.reduce((n, [, l]) => n + l, 0) / eighthsPerSec);
   const t0 = ctx.currentTime + 0.05;
   let at = 0;
@@ -1603,6 +1607,7 @@ export function bagOpen(open = true) {
 
 /** Dropped down the hole: a thin whistle, fading as it falls away into the dark. sec: how long. */
 export function abyssDrop(sec = 3) {
+  sec = Math.max(0.05, Number(sec) || 0.05); // (a length of nothing, or less, would throw: Web Audio wants times ahead)
   if (!ready()) return;
   const t = ctx.currentTime;
   tone(t, sec, { freq: 700, endFreq: 140, type: 'triangle', gain: 0.045, attack: 0.08 });
@@ -1634,6 +1639,7 @@ export function farLanding(kind = 'soft') {
  * die away but swells, deeper and deeper, as if the earth were ringing with it. sec: how long.
  */
 export function bellBelow(sec = 4) {
+  sec = Math.max(0.05, Number(sec) || 0.05); // (a length of nothing, or less, would throw: Web Audio wants times ahead)
   if (!ready()) return;
   const t = ctx.currentTime;
   const out = echoShaft({ delay: 0.42, feedback: 0.82, cutoff: 1100, wet: 1, life: sec + 6 });
@@ -1659,6 +1665,7 @@ export function bellBelow(sec = 4) {
 
 /** The ground shaking: a deep, grinding rumble, and stones knocking. sec: how long. */
 export function quake(sec = 3) {
+  sec = Math.max(0.05, Number(sec) || 0.05); // (a length of nothing, or less, would throw: Web Audio wants times ahead)
   if (!ready()) return;
   const t = ctx.currentTime;
   noise(t, sec, { type: 'lowpass', freq: 140, gain: 0.6, attack: 0.5 });
@@ -1740,6 +1747,7 @@ export function sigil() {
 
 /** A sustained, eerie tone that holds the dead still: two close pitches beating slowly. */
 export function sigilTone(seconds = 10) {
+  seconds = Math.max(1.5, Number(seconds) || 1.5); // (it swells in over 0.8 s and fades over 1 s: any shorter and its times would run backwards, and throw)
   if (!ready()) return;
   const t = ctx.currentTime;
   for (const f of [392, 395.5, 784.5]) {
