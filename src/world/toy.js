@@ -116,6 +116,41 @@ export function ballHop(s, b) {
 
 // ------------------------------------------------------------------ the rat
 
+/** A dead rat lying on its back at `at`: a loose thing to eat (mammal traits). Returns it. */
+export function spawnDeadRat(s, at) {
+  const mesh = makeRat(7);
+  mesh.scale.setScalar(1.4);
+  const inner = mesh;
+  const holder = new THREE.Group();
+  inner.rotation.x = Math.PI; // (on its back)
+  inner.position.y = 0.04;
+  holder.add(inner);
+  holder.position.copy(at);
+  s.scene.add(holder);
+  const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1).setAngularDamping(2));
+  s.world.createCollider(RAPIER.ColliderDesc.cuboid(0.035, 0.015, 0.02).setTranslation(0, 0.015, 0).setDensity(500).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)), body);
+  const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
+  holder.add(target);
+  const dead = {
+    name: 'dead rat',
+    body,
+    mesh: holder,
+    prevVel: new THREE.Vector3(),
+    food: { kind: 'rat', amount: 1 },
+    onTap: () => sfx.squelch(0.2),
+    onRollMove: (e) => s.nudge(dead, e, 0.9, 1),
+    afterEaten: () => s.beest?.becomeMammal(),
+  };
+  s.holdable(dead, 0.12);
+  holder.traverse((o) => (o.userData.entity = dead));
+  s.pickables.push(holder);
+  s.synced.push({ body, object: holder });
+  s.nudgeables.add(dead);
+  s.foods.add(dead);
+  return dead;
+}
+
+
 export class Pet {
   /** @param {import('./session.js').Session} s */
   constructor(s, at) {
@@ -162,37 +197,7 @@ export class Pet {
     s.afterDelay(0.2, () => sfx.squeak());
     s.pickables = s.pickables.filter((x) => x !== this.mesh);
     this.mesh.removeFromParent();
-    // its body, a loose thing to eat
-    const mesh = makeRat(7);
-    mesh.scale.setScalar(1.4);
-    const inner = mesh;
-    const holder = new THREE.Group();
-    inner.rotation.x = Math.PI; // (on its back)
-    inner.position.y = 0.04;
-    holder.add(inner);
-    const at = this.pos.clone().setY(this.pos.y + 0.05);
-    holder.position.copy(at);
-    s.scene.add(holder);
-    const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1).setAngularDamping(2));
-    s.world.createCollider(RAPIER.ColliderDesc.cuboid(0.035, 0.015, 0.02).setTranslation(0, 0.015, 0).setDensity(500).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)), body);
-    const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
-    holder.add(target);
-    const dead = {
-      name: 'dead rat',
-      body,
-      mesh: holder,
-      prevVel: new THREE.Vector3(),
-      food: { kind: 'rat', amount: 1 },
-      onTap: () => sfx.squelch(0.2),
-      onRollMove: (e) => s.nudge(dead, e, 0.9, 1),
-      afterEaten: () => s.beest?.becomeMammal(),
-    };
-    s.holdable(dead, 0.12);
-    holder.traverse((o) => (o.userData.entity = dead));
-    s.pickables.push(holder);
-    s.synced.push({ body, object: holder });
-    s.nudgeables.add(dead);
-    s.foods.add(dead);
+    spawnDeadRat(s, this.pos.clone().setY(this.pos.y + 0.05)); // its body, a loose thing to eat
     // the beest grieves
     const b = s.beest;
     if (b && b.state !== 'dead') {

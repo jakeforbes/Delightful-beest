@@ -611,6 +611,17 @@ export const tuning = {
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,
     mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it
+    ball: {
+      // The ball tossed out up close (5.5, up close): a game
+      toss: 0.12, // m/s it's set rolling across in front of it
+      reach: 0.8, // m: rolled further off than this, the game's over (the ball stays where it is)
+      actEverySec: [0.45, 1.0], // game time between its goes at it
+      hop: 0.16, // m it hops after it at a go
+      push: 0.45, // m/s it knocks it on with its beak, playing
+      savage: 0.9, // m/s it's knocked flying, attacked
+      bliss: 0.25, // happiness a knock, playing (it sways with it, as petted)
+      blowsToBreak: 3, // blows from a full-grown beest (three times changed) that burst it: the rat inside, dead
+    },
     play: {
       // a skull from the bag, let go of beside it up close, calls up a little skeleton for it to play with
       sec: 12, // game time they play before the skeleton falls to dust
@@ -785,10 +796,10 @@ export const tuning = {
   stain: {
     // The ground's stain: green against plague (5.6, pits and water)
     size: 7.2, // m across: the grid laid over the ground
-    cells: 160, // pixels a side (about 4.5 cm each)
+    cells: 320, // pixels a side (about 2.25 cm each: as fine as the ground's other textures)
     tickSec: 0.25, // game time between spreads (and repaints)
     growPerSec: 0.006, // m a second (game time) each source's reach grows, to its most
-    density: 60, // pixels pushed a second, per m² of a source's reach
+    density: 240, // pixels pushed a second, per m² of a source's reach (more pixels, finer: as many as fill the same ground)
     step: 0.34, // how far each push takes a pixel (−1 plague … 1 green)
     pitReach: 1.1, // m: a pit into the abyss spreads plague this far, at most
     pondReach: 0.45, // m: water (green if clear, plague if fetid)

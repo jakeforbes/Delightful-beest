@@ -406,6 +406,24 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
   Its doings at play come every `closeup.play.actEverySec`. A game it liked leaves it
   `closeup.play.soothes` more content; a fright (cowering), that much crosser; ignoring, nothing.
   Tap the skeleton and it jumps and rattles. Another skull, or the mirror, while it plays: a huff.
+- **The ball up close:** drag the ball out of the bag and let go anywhere: it's tossed out beside
+  it, rolling a little across in front of it (`closeup.ball.toss`), and the view draws back to
+  take in both (as with the mirror). A game, while it's within `closeup.ball.reach` of it:
+  **nudge** the ball (a stroke over it) and it rolls, **tap** it and it hops; press and hold to
+  pick it up (it goes back in the bag like anything). Every `closeup.ball.actEverySec` the beest
+  has a go, after its own state:
+  - **Content** (not hungry, not sick, not vicious): it **chases** it, hopping after it
+    (`closeup.ball.hop` at a go), and knocks it on with its beak (`closeup.ball.push`), chirping:
+    each knock makes it more content (`ball.soothes`) and happier (`closeup.ball.bliss`: it sways,
+    as when petted).
+  - **Hungry, or sick** (poisoned): it **pays it no mind**.
+  - **Vicious** (as when it would fight a skeleton: fierce, or a bestial form not docile): it
+    **goes for it**, snapping, and knocks it flying (`closeup.ball.savage`). The ball's too tough
+    for it, and it huffs, cross; but **full-grown** (its third change), `closeup.ball.blowsToBreak`
+    blows **burst it**: the leather splits with a crack, and out falls the **rat** that was
+    inside, dead, on its back: food (`food.rat`, mammal traits), as the pet's body is.
+  Rolled off out of reach, the game's over: the ball lies where it is. Looking up leaves it there
+  too.
 - **With the mirror or a skeleton beside it,** the view draws back to take in both, as if the two
   of them were one thing as big as the span of them (across the view and up it), aimed
   `closeup.pairLookBelow` (rather than `closeup.lookBelow`) below their middle; if the box's walls
@@ -880,8 +898,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   then every `cherub.everySec` (`cherub.maxAlive` at a time), a cherub flutters down out of the
   dark: a plump, pink, curly-haired infant with small white wings and a white sash, cooing. It
   means the beest no harm. It picks a spot in the light, or out at its edge, and hovers low over it; left alone for
-  `cherub.gardenStartSec`, the ground under it starts to turn into a little green garden (turf,
-  grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
+  `cherub.gardenStartSec`, the ground under it starts to turn into a little green garden (turf in
+  a ragged, lumpy patch, never a neat round, two greens mottled over it, a few stray clumps past
+  its edge; grass, a few flowers), grown in `cherub.gardenSec`; then it coos and flies away, and the
   garden stays. A grown garden gives a soft green-gold light: within `cherub.gardenLight` of it
   the dark can't take the beest, and, like a candle's, its light pushes the play space out.
   A grown garden keeps spreading, slowly, to `cherub.gardenMaxScale` of its first size over
@@ -1942,8 +1961,8 @@ in `src/tuning.js`.
 | `cats.walkSpeed` / `.runSpeed` | 0.08 / 0.5 | m/s |
 | `cats.prowlRadius` / `.guardRange` / `.pounceFrom` | 0.5 / 0.7 / 0.16 | m |
 | `cats.restSec` / `.pounceSec` / `.clawEverySec` / `.clawDamage` | 8 / 0.35 / 1 / 1 | |
-| `stain.size` / `.cells` / `.tickSec` | 7.2 m / 160 / 0.25 | Game time |
-| `stain.growPerSec` / `.density` / `.step` | 0.006 m / 60 / 0.34 | |
+| `stain.size` / `.cells` / `.tickSec` | 7.2 m / 320 (2.25 cm pixels) / 0.25 | Game time |
+| `stain.growPerSec` / `.density` / `.step` | 0.006 m / 240 / 0.34 | |
 | `stain.pitReach` / `.pondReach` / `.gardenReach` | 1.1 / 0.45 / 0.3 | m |
 | `stain.fountainReach` / `.fountainPerStage` | 1.0 / 0.15 | m |
 | `stain.sickensPerSec` / `.crossesPerSec` / `.healsPerSec` / `.calmsPerSec` | 0.003 / 0.01 / 0.01 / 0.01 | Game time |
@@ -2122,6 +2141,8 @@ in `src/tuning.js`.
 | `closeup.play.actEverySec` / `.beatsPerSec` | 0.7–1.3 / 2 | Game time / real time |
 | `closeup.play.blowsToBreak` / `.soothes` | 3 / 0.15 | Pecks / temper |
 | `closeup.play.cowerInjury` / `.vainFrom` / `.teaseMania` / `.teaseTemper` | 0.3 / 0.3 / 0.4 / 0.1 | |
+| `closeup.ball.toss` / `.reach` / `.actEverySec` / `.hop` | 0.12 m/s / 0.8 m / 0.45–1.0 (game time) / 0.16 m | The ball up close |
+| `closeup.ball.push` / `.savage` / `.bliss` / `.blowsToBreak` | 0.45 m/s / 0.9 m/s / 0.25 / 3 | |
 | `blood.fingerAmount` | 1 | Of a blood meal: the bead on the fingertip |
 | `blood.lickEverySec` / `.lickAmount` / `.lickStanchSec` | 0.5 / 0.25 / 1.2 | Real time / of a blood meal / of the bleeding |
 | `diet.pickyAfterMeals` | 6 | Meals of plant, flesh and bone |

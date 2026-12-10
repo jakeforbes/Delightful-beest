@@ -367,13 +367,14 @@ export function makeHand(side) {
       parent = joint;
     });
   }
-  // the thumb, on the inner side, angled in across the palm
+  // the thumb, on the outer side (palm up, held out in front, a thumb's on the outside: `side`'s
+  // side of the body), angled a little out and forward
   let parent = g;
   [0.03, 0.022].forEach((len, k) => {
     const joint = new THREE.Group();
     if (k === 0) {
-      joint.position.set(-side * 0.036, 0.004, 0.025);
-      joint.rotation.y = -side * 0.7;
+      joint.position.set(side * 0.036, 0.004, 0.025);
+      joint.rotation.y = side * 0.45;
     } else joint.position.z = 0.03;
     joint.rotation.x = -0.3;
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.0085, len, 5), m.hand);
@@ -1934,9 +1935,40 @@ export function makeCherub() {
 export function makeGarden(seed = 1) {
   const r = rng(seed);
   const g = new THREE.Group();
-  const turf = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), ps1Lambert({ color: 0x4a7a2a }));
-  turf.rotation.x = -Math.PI / 2;
-  g.add(turf);
+  // the turf: not a neat circle but a ragged, lumpy patch, its edge wandering in and out, two
+  // greens mottled over it, and a few stray clumps out past its edge
+  const lumpy = (radius, segs, rough) => {
+    const geo = new THREE.CircleGeometry(radius, segs);
+    const pos = geo.attributes.position;
+    const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
+    const colors = [];
+    const a1 = new THREE.Color(0x4a7a2a);
+    const a2 = new THREE.Color(0x3a6420);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const d = Math.hypot(x, y);
+      if (d > 1e-6) {
+        const a = Math.atan2(y, x);
+        const k = 1 + rough * (0.5 * Math.sin(a * 3 + ph[0]) + 0.3 * Math.sin(a * 5 + ph[1]) + 0.2 * Math.sin(a * 9 + ph[2])) + rough * 0.5 * (r() - 0.5);
+        pos.setXY(i, x * k, y * k);
+      }
+      const c = a1.clone().lerp(a2, r() * 0.8);
+      colors.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, ps1Lambert({ vertexColors: true }));
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  };
+  g.add(lumpy(0.2, 28, 0.32));
+  for (let i = 0; i < 3 + Math.floor(r() * 3); i++) {
+    const a = r() * Math.PI * 2;
+    const clump = lumpy(0.025 + r() * 0.03, 9, 0.4);
+    clump.position.set(Math.cos(a) * (0.2 + r() * 0.05), 0.001, Math.sin(a) * (0.2 + r() * 0.05));
+    g.add(clump);
+  }
   const grass = ps1Lambert({ color: 0x6a9a3a });
   for (let i = 0; i < 26; i++) {
     const a = r() * Math.PI * 2;

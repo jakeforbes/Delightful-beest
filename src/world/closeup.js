@@ -22,6 +22,12 @@
 // ignoring it; after a while (or broken, in a fight) the skeleton falls to dust. With either beside
 // it, the view draws back to take them both in.
 //
+// The ball from the bag, let go of anywhere, is tossed out beside it: a game. Nudge it and it rolls
+// (a stroke over it), tap it and it hops; the beest plays after its own state: chasing it about and
+// knocking it on with its beak (happy), going for it with its beak and snapping (vicious: the ball
+// takes a beating; a full-grown beest, three times changed, bursts it, and the rat inside falls out,
+// dead: food), or paying it no mind (hungry, or sick). Rolled off out of reach, the game's over.
+//
 // Out in the world, everything that comes after it (skeletons, hounds, cats, lizards, cherubs…)
 // holds still while it's seen to up close; the rest of the world goes on meanwhile. Tap anywhere
 // else to look up again; and if it's picked up, grabbed, or taken, or it starts to change, the view
@@ -32,6 +38,7 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { makeSkeleton } from './models.js';
 import { scrub } from './sponge.js';
+import { spawnDeadRat } from './toy.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SKELETON_HEIGHT = 0.42; // (makeSkeleton's, standing)
@@ -137,6 +144,7 @@ export class CloseUp {
     this.withdrawFinger();
     this.unprop();
     this.endPlay();
+    this.ballPlay = null; // (the ball stays where it is, out in the world)
     this.active = false;
     if (s.beest) s.beest.tended = false;
     s.bag.unpeer();
@@ -155,6 +163,7 @@ export class CloseUp {
       this.poke();
       return true;
     }
+    if (e && this.ballPlay && e === this.ballPlay.ball) return false; // (the ball at play: its own tap, a hop)
     if (e && (e === this.s.beest || this.s.bag.owns(e))) return false;
     this.leave();
     return true;
@@ -172,6 +181,8 @@ export class CloseUp {
     if (item.kind === 'sponge') return false;
     // the mirror: propped up beside it, wherever it's let go
     if (item.kind === 'mirror') return this.propMirror(item);
+    // the ball: tossed out beside it, a game
+    if (item.kind === 'ball') return this.tossBall(item);
     const cam = s.camera;
     const m = b.mouth().project(cam);
     const kind = item.ent.food?.kind;
@@ -301,6 +312,7 @@ export class CloseUp {
     if (this.licking) this.lick(realDt);
     if (this.resting) b.pet(tuning.handle.restPxPerSec * realDt); // (a hand resting on it: a slow, steady petting)
     if (this.play) this.updatePlay(realDt, gameDt);
+    if (this.ballPlay) this.updateBall(realDt, gameDt);
     // the mirror just propped up: it turns to look, even hungry (gazing into it, though, it leaves
     // till it's fed: see Session, the mirror)
     if (this.prop) {
@@ -394,6 +406,10 @@ export class CloseUp {
   /** What's beside it up close (the propped mirror, or a skeleton): its middle and size. */
   companion() {
     if (this.prop) return { mid: this.prop.mid, r: this.prop.r };
+    if (this.ballPlay && !this.ballPlay.ball.held) {
+      const p = this.ballPlay.ball.body.translation();
+      return { mid: new THREE.Vector3(p.x, p.y, p.z), r: this.ballPlay.r * 1.5 };
+    }
     if (this.play) {
       const sk = this.play.sk;
       return { mid: sk.mesh.position.clone().addScaledVector(UP, this.play.r), r: this.play.r };
@@ -456,6 +472,121 @@ export class CloseUp {
     s.bag.add(p.item.kind, p.item.ent, p.item.mem);
     s.bag.bounce = 1;
     sfx.bagStow();
+  }
+
+  // ------------------------------------------------------------------ the ball
+
+  /** Is it vicious just now (as when it'd fight a skeleton: fierce, or a bestial form not docile)? */
+  vicious(b) {
+    const tc = tuning.temper;
+    const bestial = b.evolved?.bestial || ['burn', 'peck', 'tongue', 'grab'].includes(b.evolved2?.fights);
+    return b.temper > tc.fierceAbove || (bestial && b.temper > tc.docileBelow);
+  }
+
+  /** The ball from the bag: tossed out beside it, rolling a little across in front of it. A game. */
+  tossBall(item) {
+    const s = this.s;
+    const b = s.beest;
+    if (this.play || this.ballPlay) {
+      sfx.huff(); // (it's busy)
+      return false;
+    }
+    this.unprop(); // (one thing beside it at a time)
+    const ball = s.bag.takeOut(item, { x: 0, y: 0 });
+    const r = 0.03 * tuning.ball.size;
+    const at = this.spot(this.r + r * 2.5);
+    ball.body.setTranslation({ x: at.x, y: at.y + r + 0.06, z: at.z }, true);
+    ball.mesh.position.set(at.x, at.y + r + 0.06, at.z);
+    const m = ball.body.mass();
+    const across = this.side().multiplyScalar((Math.random() < 0.5 ? -1 : 1) * tuning.closeup.ball.toss * m);
+    ball.body.applyImpulse({ x: across.x, y: 0.15 * m, z: across.z }, true);
+    this.ballPlay = { ball, r, next: 0.5, hits: 0, mood: null };
+    sfx.knock(0.35);
+    b.lookAt = 1.5;
+    return true;
+  }
+
+  /** The game with the ball, every frame: after its own state, it chases it, goes for it, or pays it no mind. */
+  updateBall(realDt, gameDt) {
+    const s = this.s;
+    const b = s.beest;
+    const bp = this.ballPlay;
+    const ball = bp.ball;
+    const cfg = tuning.closeup.ball;
+    const over = () => {
+      this.ballPlay = null;
+      b.faceTo = null;
+    };
+    if (ball.gone || ball.stowed) return over(); // (back in the bag, burnt…)
+    if (ball.held) {
+      b.lookAt = Math.max(b.lookAt, 0.6); // (watching it in your hand)
+      return;
+    }
+    const p = ball.body.translation();
+    const at = new THREE.Vector3(p.x, 0, p.z);
+    const gap = at.clone().sub(b.pos).setY(0);
+    const d = gap.length();
+    if (d > cfg.reach) return over(); // rolled off out of reach: that's the end of it
+    bp.mood = b.belly.hungry || (b.poison ?? 0) > 0 ? 'ignoring' : this.vicious(b) ? 'attacking' : 'chasing';
+    bp.next -= gameDt;
+    const act = bp.next <= 0;
+    if (act) bp.next = rand(cfg.actEverySec);
+    if (bp.mood === 'ignoring') {
+      // hungry or sick: it hasn't the heart for it
+      b.faceTo = null;
+      return;
+    }
+    b.faceTo = angleTo(b.pos, at);
+    if (!act || b.hop) return;
+    const near = this.r * 0.8 + bp.r;
+    const dir = gap.clone().normalize();
+    if (d > near * 1.3) {
+      // after it
+      b.startHop(b.pos.clone().addScaledVector(dir, Math.min(cfg.hop, d - near)), bp.mood === 'attacking' ? 0.9 : 0.8, false);
+      if (bp.mood === 'chasing' && Math.random() < 0.4) sfx.chirp(0.5);
+      return;
+    }
+    const m = ball.body.mass();
+    if (bp.mood === 'chasing') {
+      // a knock with its beak, and off it rolls: it's delighted
+      b.peck = 1;
+      b.squash = Math.max(b.squash, 0.6);
+      ball.body.applyImpulse({ x: dir.x * cfg.push * m, y: 0.25 * m, z: dir.z * cfg.push * m }, true);
+      b.temper = Math.max(-1, b.temper - tuning.ball.soothes);
+      b.bliss = Math.min(1, (b.bliss ?? 0) + cfg.bliss);
+      sfx.knock(0.4);
+      if (Math.random() < 0.6) sfx.chirp(0.6);
+      return;
+    }
+    // vicious: it goes for it, snapping, and the ball's knocked flying
+    b.peck = 1;
+    b.snapJaw = 1;
+    b.jerk = 0.6;
+    ball.body.applyImpulse({ x: dir.x * cfg.savage * m, y: 0.4 * m, z: dir.z * cfg.savage * m }, true);
+    sfx.snap();
+    sfx.knock(0.7);
+    bp.hits++;
+    // full-grown (three times changed), it bursts it: and out of it falls the rat, dead
+    if (b.evolved3 && bp.hits >= cfg.blowsToBreak) return this.burstBall();
+    if (bp.hits % 3 === 0) b.huff(); // (too small to do it harm: it's cross about it)
+  }
+
+  /** Burst by a full-grown beest's beak: the leather splits, and the rat inside falls out, dead. */
+  burstBall() {
+    const s = this.s;
+    const b = s.beest;
+    const ball = this.ballPlay.ball;
+    this.ballPlay = null;
+    const p = ball.body.translation();
+    s.removeLoose(ball);
+    s.wares = (s.wares ?? []).filter((w) => w !== ball);
+    sfx.crack(1);
+    sfx.tear?.();
+    s.dustPuff(new THREE.Vector3(p.x, s.groundHeight(p.x, p.z) + 0.02, p.z), false, 10);
+    spawnDeadRat(s, new THREE.Vector3(p.x, p.y + 0.03, p.z));
+    b.faceTo = null;
+    b.squash = 1;
+    sfx.squawk(0.7);
   }
 
   // ------------------------------------------------------------------ a skeleton to play with
