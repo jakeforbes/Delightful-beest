@@ -16,12 +16,17 @@ npm run build      # production build into dist/
 
 ## Hosting and preview links
 
-Connect the repo to Netlify, Vercel or Cloudflare Pages. They detect Vite on their own; if asked:
+- **The shared build:** every push to `main` is built and published to GitHub Pages by
+  `.github/workflows/pages.yml`: <https://jakeforbes.github.io/Delightful-beest/>. Anyone with the
+  link can play it (search engines are asked not to list it). In the repo's Settings → Pages,
+  Source must be "GitHub Actions".
+- **Pull requests:** Netlify builds a preview link for each one, to play on a phone before merging
+  (deploy previews cost no Netlify credits; Netlify's production deploys do, on the free plan).
+
+Any static host works too (Netlify, Vercel, Cloudflare Pages): they detect Vite on their own; if asked:
 
 - Build command: `npm run build`
 - Output directory: `dist`
-
-Each pull request then gets its own preview link to play on a phone.
 
 ## Debug tools
 

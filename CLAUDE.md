@@ -49,7 +49,9 @@ and play-tests on a phone through preview links.
 ## Rules for every change
 
 - Work on a branch and open a pull request. Each pull request gets a preview link for testing on a
-  phone. Don't push straight to `main`.
+  phone. Don't push straight to `main`. Merged to `main`, it's published to GitHub Pages by
+  `.github/workflows/pages.yml` (https://jakeforbes.github.io/Delightful-beest/), the build shared
+  with friends.
 - Touch is the primary input. The mouse must behave like one finger on PC. Check that nothing
   depends on hover, right-click or the keyboard.
 - Keep the debug tools working: the overlay, time-speed, reset and `?start=` stage jumps. Every
