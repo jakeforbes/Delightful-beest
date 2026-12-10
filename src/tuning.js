@@ -11,6 +11,7 @@ export const tuning = {
     rubReversals: 2, // changes of direction before a stroke counts as a rub
     flickPxPerSec: 900, // release speed that turns a drag into a flick
     holdMs: 350, // press and hold still this long to pick something up (a quicker tap is a poke)
+    pickBuzzMs: 8, // every pick-up ticks the phone this long (with a soft "tup")
   },
 
   render: {
@@ -208,7 +209,9 @@ export const tuning = {
 
   handle: {
     // Handling the hatched beest (4, 5.5): petting, swiping, picking up
-    swipePxPerSec: 1000, // a stroke along it faster than this (CSS px/s) is a swipe: it's knocked flat
+    swipePxPerSec: 1500, // a stroke along it faster than this (CSS px/s)…
+    swipeMinPx: 110, // …for this many CSS px of it is a swipe: it's knocked flat (anything less is petting)
+    restPxPerSec: 70, // up close, a hand held still on it pets it as a stroke of this many px a second
     soothePerPx: 0.0003, // each px of a gentle stroke (petting) soothes it this much
     leanPerPx: 0.004, // and it leans into the finger
     purrEverySec: 1.3, // real time: petted, it purrs this often
@@ -221,6 +224,10 @@ export const tuning = {
     swatShove: 0.05, // m it's shoved along the swipe
     swatFallTimes: 1.3, // it lies this many times as long as a fall from a bad landing
     liftHeight: 0.12, // m it's lifted, picked up
+    wriggle: 0.28, // rad: held, it wriggles (twisting and rolling) this much, fully
+    wriggleHeld: 0.35, // of that, just hanging there
+    wriggleDragPx: 500, // CSS px/s carried about for the full wriggle
+    wrigglePerSec: 2.6, // wriggles a second
     throwPerPx: 1 / 700, // flicked as it's let go: m/s per px/s of the flick
     throwMax: 1.4, // m/s at most
     throwUp: 1.0, // m/s up as it leaves the finger
@@ -258,6 +265,7 @@ export const tuning = {
     page: { hunger: 0.05, plant: 0.3 }, // torn out of the merchant's book: sigils (5.7b, the book)
     rat: { hunger: 0.5, animal: 1 }, // the pet, dead: mammal traits (5.7b, the ball)
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
+    beetle: { hunger: 0.15 }, // the shiny beetle: its colour changes, and nothing more (no bug traits, no diet share)
     cherub: { hunger: 0.4, animal: 0.5 },
     // red fruit: treats (5.5), taken picky, devoted or full; no diet tally
     apple: { hunger: 0.6 }, // the whole apple, over its bites; leaves a core
@@ -378,7 +386,12 @@ export const tuning = {
 
   book: {
     // The merchant's book (5.7b)
-    pages: 12, // pages in it to tear out
+    pages: 5, // pages in it to tear out; torn bare, it's no use (but it burns, and it goes on a muck heap)
+    tearPx: 70, // CSS px a page must be pulled over (a stroke across the open book) before it tears out
+    burnSec: 2, // game time in flame (a blaze, the candle's) before it's burnt away
+    viewHeight: 0.4, // up close (double-tap): m above it the view looks down from (nearly straight down, so nothing beside it comes between)…
+    viewBack: 0.07, // …and m back toward you
+    viewFov: 46,
     readReach: 0.4, // m: left open this near, the beest goes to it and reads (not hungry, not seen to up close)
     readChance: 0.5, // each time it thinks what to do next, with an open book near
     readSec: [8, 16], // game time it reads at a go
@@ -399,6 +412,7 @@ export const tuning = {
 
   ball: {
     // The merchant's ball (5.7b): a toy
+    size: 1.8, // times its model (a 3 cm radius): a fist-sized ball
     playReach: 0.6, // m: lying this near, it goes and plays with it (not hungry, not seen to up close)
     playChance: 0.45, // each time it thinks what to do next, with the ball near
     push: 0.5, // m/s it knocks it on with its beak
@@ -471,6 +485,9 @@ export const tuning = {
 
   roach: {
     // Roaches in the straw, from the start, and more coming up out of it.
+    beetleChance: 0.05, // of each one being a shiny beetle instead (eaten: the beest's colour changes at random)
+    recolourSec: 1.5, // real time its colour takes to shimmer over
+    recolourAtLeast: 0.6, // the new colour is at least this far from the old (hue and lightness, each −1 … 1)
     count: 2,
     size: 1.95, // its model's scale
     disturbReach: 0.14, // m: straw stirred this near one sends it scurrying

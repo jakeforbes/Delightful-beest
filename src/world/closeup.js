@@ -237,8 +237,22 @@ export class CloseUp {
     return true;
   }
 
-  /** The finger lifted (or no longer bleeding): it stops licking. */
+  /**
+   * A hand laid on it up close (pressed and held still, the finger not bleeding): petting, gently,
+   * for as long as it rests there. Up close it isn't picked up.
+   */
+  restHand() {
+    const b = this.s.beest;
+    if (!this.active || !b) return false;
+    this.resting = true;
+    b.lean = Math.min(1, b.lean + 0.3);
+    sfx.contentPurr(0.6);
+    return true;
+  }
+
+  /** The finger lifted (or no longer bleeding): it stops licking (and a resting hand's gone). */
   withdrawFinger() {
+    this.resting = false;
     const l = this.licking;
     if (!l) return;
     this.licking = null;
@@ -285,6 +299,7 @@ export class CloseUp {
     if (!this.active) return;
     if (!this.canTend(b)) return this.leave();
     if (this.licking) this.lick(realDt);
+    if (this.resting) b.pet(tuning.handle.restPxPerSec * realDt); // (a hand resting on it: a slow, steady petting)
     if (this.play) this.updatePlay(realDt, gameDt);
     // the mirror just propped up: it turns to look, even hungry (gazing into it, though, it leaves
     // till it's fed: see Session, the mirror)

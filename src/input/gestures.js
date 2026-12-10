@@ -5,11 +5,13 @@
 //   onTap(e)                                         a quick tap: a poke
 //   onDragStart(e) / onDragMove(e) / onDragEnd(e)    e.flick, e.velocity on end
 //   holdToPick (true, or a function returning it)    drag only after press-and-hold: picking up.
+//   canPickUp() (optional)                           …and false: the hold doesn't lift it (onHoldAt hears it).
 //                                                    Moving sooner strokes it instead (onRollMove).
 //   onRollMove(e) / onRollEnd(e)                     one-way strokes, finger lifted between
 //                                                    (e.speed: how fast the finger's moving, px/s)
 //   onRubReversal(e)                                 each change of direction once a stroke is a rub
-// Scene-wide hooks: onTapAt(ndc, hit) can claim a tap; onHoldAt(ndc, hit) can claim a press and
+// Scene-wide hooks: onPickUp(entity) hears every pick-up (a hold, or a carryable thing drawn off
+// at once: isCarried(entity) says which), for the "tup"; onTapAt(ndc, hit) can claim a tap; onHoldAt(ndc, hit) can claim a press and
 // hold on something that isn't picked up (or on nothing), and onHoldEnd() hears when it lifts.
 // The mouse behaves exactly like one finger. With several fingers, the newest one is the
 // finger: a second finger coming down ends the first one's gesture (as if lifted, with no tap),
@@ -115,7 +117,8 @@ export class Gestures {
   hold(a) {
     if (this.active !== a || a.mode) return;
     const e = a.entity;
-    if (!e?.onDragStart || !this.holdToPick(e)) {
+    // (canPickUp: a thing that takes a hold, not a drag, but can't be lifted just now: the beest up close)
+    if (!e?.onDragStart || !this.holdToPick(e) || (e.canPickUp && !e.canPickUp())) {
       // a hold on a surface: the scene may want it (a bleeding finger pooling blood)
       if (this.onHoldAt?.(a.lastNdc, a.hit)) {
         a.mode = 'hold';
@@ -125,6 +128,7 @@ export class Gestures {
     }
     a.mode = 'drag';
     e.onDragStart(this.event({ clientX: a.lastX, clientY: a.lastY }));
+    this.onPickUp?.(e);
     this.emit('pick up', e.name);
   }
 
@@ -136,11 +140,18 @@ export class Gestures {
     while (a.samples.length > 2 && now - a.samples[0].t > 100) a.samples.shift();
 
     const dist = Math.hypot(ev.clientX - a.startX, ev.clientY - a.startY);
+    // held still on something that takes strokes (a hand resting on the beest up close), then
+    // moved: the hold's over, and it's a stroke from here
+    if (a.mode === 'hold' && (a.entity?.onRollMove || a.entity?.onRubReversal) && Math.hypot(ev.clientX - a.lastX, ev.clientY - a.lastY) + (a.holdMoved ?? 0) > tuning.input.slopPx) {
+      this.onHoldEnd?.();
+      a.mode = 'stroke';
+    } else if (a.mode === 'hold') a.holdMoved = (a.holdMoved ?? 0) + Math.hypot(ev.clientX - a.lastX, ev.clientY - a.lastY);
     if (!a.mode && dist > tuning.input.slopPx) {
       const e = a.entity;
       if (e?.onDragStart && !this.holdToPick(e)) {
         a.mode = 'drag';
         e.onDragStart(this.event(ev));
+        if (this.isCarried?.(e)) this.onPickUp?.(e); // (a thing drawn off at once: a firm poop, a thing out of the bag)
         this.emit('drag', e.name);
       } else if (e?.onRollMove || e?.onRubReversal) {
         a.mode = 'stroke';

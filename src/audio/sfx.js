@@ -1824,3 +1824,11 @@ export function hootHoot(strength = 1) {
   const t = ctx.currentTime;
   for (let i = 0; i < 4; i++) tone(t + i * 0.13, 0.1, { freq: 420 + i * 40, endFreq: 400 + i * 40, gain: 0.16 * strength, attack: 0.02 });
 }
+
+/** Something picked up: a small, soft "tup", like a fingertip lifting a thing off a table. */
+export function tup(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.05, { freq: 520, endFreq: 300, gain: 0.16 * strength, attack: 0.002 });
+  noise(t, 0.025, { freq: 1800, q: 2, gain: 0.05 * strength });
+}

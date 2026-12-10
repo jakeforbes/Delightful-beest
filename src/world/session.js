@@ -56,6 +56,7 @@ import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.j
 import { StrawFire } from './fire.js';
 import { LitSpace } from './light.js';
 import { tendPoop } from './mushrooms.js';
+import { BookView } from './bookview.js';
 import { updateSponges } from './sponge.js';
 import { BellSong } from './song.js';
 import { animateForms, fightBack } from './forms.js';
@@ -208,6 +209,7 @@ export class Session {
     this.fountain = new Fountain(this); // the box floor, once Paradise has spread enough
     this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
+    this.bookView = new BookView(this); // the book up close (double-tap it): opening it, tearing out pages
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
     this.fungus = new Fungus(this); // the mushroom wood, fed by mushrooms dropped down holes
     this.trapdoors = new Trapdoors(this); // a trapdoor in the margins, for a world with no hole by the second evolution
@@ -1462,6 +1464,8 @@ export class Session {
   /** Every press with a bleeding finger leaves a little smear of blood on what it touches. */
   onPress(hit) {
     if (this.visit?.blocking) return;
+    // up close, the finger touching it: it leans into it at once (petting starts here)
+    if (this.closeup?.active && hit?.entity === this.beest && this.beest) this.beest.lean = Math.min(1, this.beest.lean + 0.15);
     if (!this.bleeding || !hit?.object || !hit.normal) return;
     if (this.bag?.owns(hit.entity)) return; // (the bag isn't really there to smear)
     // blood on the shell marks the beest inside
@@ -1549,6 +1553,8 @@ export class Session {
     if (hit?.entity?.onHold) return hit.entity.onHold(ndc, hit) ?? false;
     // up close, a bleeding finger held on the beest: it licks the blood from it
     if (this.visit?.closeup && this.bleeding && hit?.entity === this.beest) return this.closeup.offerFinger();
+    // up close, a hand held still on it: laid on it, petting it (it isn't picked up up close)
+    if (this.visit === this.closeup && this.closeup.active && hit?.entity === this.beest) return this.closeup.restHand();
     if (!this.bleeding || this.pooling) return false;
     const e = hit?.entity === this.waters?.ground ? null : hit?.entity; // (the bare earth: as if nothing)
     let at;
@@ -2717,6 +2723,30 @@ export class Session {
       refreshSkin: () => {
         shapeBeestSkin(mesh, t, beest.poison);
       },
+      /**
+       * A shiny beetle eaten (5.2): its colour changes, at random, somewhere between the ends
+       * (pure white, jet, aquarium blue, crimson), shimmering over into it. Nothing else changes.
+       */
+      recolour: () => {
+        const from = { hue: t.hue ?? 0, lightness: t.lightness ?? 0 };
+        let to;
+        do to = { hue: Math.random() * 2 - 1, lightness: Math.random() * 2 - 1 };
+        while (Math.hypot(to.hue - from.hue, to.lightness - from.lightness) < tuning.roach.recolourAtLeast);
+        let k = 0;
+        sfx.shimmer(0.5);
+        this.animations.push((dt) => {
+          k = Math.min(1, k + dt / tuning.roach.recolourSec);
+          const e = k * k * (3 - 2 * k);
+          t.hue = from.hue + (to.hue - from.hue) * e;
+          t.lightness = from.lightness + (to.lightness - from.lightness) * e;
+          beest.refreshSkin();
+          if (Math.random() < dt * 12) {
+            const p = beest.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.04 + Math.random() * 0.06, (Math.random() - 0.5) * 0.08));
+            this.smoke.spawn({ pos: p, vel: new THREE.Vector3(0, 0.05, 0), life: 0.6, size: 0.008, colors: [new THREE.Color().setHSL(Math.random(), 0.8, 0.6), new THREE.Color(0xffffff)], opacity: 0.9 });
+          }
+          return k < 1;
+        });
+      },
       evolved: null, // its evolution, once it has happened
       changing: 0,
       /** Five meals in: it curls up, trembles, glows, and changes. */
@@ -3027,11 +3057,17 @@ export class Session {
       onRollMove: (e) => {
         if (['dead', 'taken', 'evolving', 'held'].includes(beest.state) || beest.drop) return;
         const hc = tuning.handle;
-        if (e.speed >= hc.swipePxPerSec) {
+        // gentle unless plainly not: only a stroke fast (swipePxPerSec) for a good stretch of it
+        // (swipeMinPx) is a swipe that knocks it down; anything less is petting (or, out here, a look)
+        const px = Math.hypot(e.dx, e.dy);
+        if (e.speed >= hc.swipePxPerSec) beest.fastPx = (beest.fastPx ?? 0) + px;
+        else beest.fastPx = Math.max(0, (beest.fastPx ?? 0) - px);
+        if (beest.fastPx >= hc.swipeMinPx) {
           if (!beest.swatted) beest.swat(e);
           return;
         }
         if (beest.swatted) return; // (the rest of a swipe that's knocked it down)
+        if (e.speed >= hc.swipePxPerSec) return; // (fast, but not yet far enough to be a swipe: nothing)
         // petting is up close (the close-up): out here a slow stroke only makes it look round
         if (!beest.tended) {
           beest.lookAt = Math.max(beest.lookAt, 0.6);
@@ -3041,9 +3077,11 @@ export class Session {
       },
       onRollEnd: () => {
         beest.swatted = false;
+        beest.fastPx = 0;
       },
       onRubEnd: () => {
         beest.swatted = false;
+        beest.fastPx = 0;
       },
       /** Petted: soothed by every bit of the stroke, and purring now and then as it goes. */
       pet: (px) => {
@@ -3094,6 +3132,8 @@ export class Session {
       /** Press and hold to pick it up (not when it's dying, gone, or changing). */
       // (up close with a bleeding finger, a press and hold is the finger held out to it to lick)
       holdToPick: () => ['idle', 'wobble', 'fallen'].includes(beest.state) && !beest.abyss && !beest.drop && !(beest.tended && this.bleeding),
+      // (up close it isn't picked up at all: a hand held on it rests there, petting it)
+      canPickUp: () => !beest.tended,
       onDragStart: (e) => {
         if (!beest.holdToPick()) return;
         const hc = tuning.handle;
@@ -3112,7 +3152,9 @@ export class Session {
         beest.startle = Math.max(beest.startle, 0.5);
       },
       onDragMove: (e) => {
-        if (beest.held) this.dragTarget(e.ndc, beest.held, pos);
+        if (!beest.held) return;
+        this.dragTarget(e.ndc, beest.held, pos);
+        beest.dragSpeed = Math.max(beest.dragSpeed ?? 0, e.speed ?? 0); // (it wriggles the more, carried about)
       },
       onDragEnd: (e) => {
         if (!beest.held) return;
@@ -3966,6 +4008,18 @@ export class Session {
         const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring + tuning.handle.swayRoll * happy * Math.sin(beest.swayT);
+        // held up: it wriggles in the hand, a little hanging there, more as it's carried about
+        // (a cross one harder still), twisting this way and that
+        const hc = tuning.handle;
+        beest.dragSpeed = Math.max(0, (beest.dragSpeed ?? 0) - dt * hc.wriggleDragPx * 3);
+        const wriggleGoal = beest.state === 'held' ? Math.min(1.4, hc.wriggleHeld + (1 - hc.wriggleHeld) * Math.min(1, beest.dragSpeed / hc.wriggleDragPx) + 0.4 * Math.max(0, beest.temper)) : 0;
+        beest.wriggleK = (beest.wriggleK ?? 0) + (wriggleGoal - (beest.wriggleK ?? 0)) * Math.min(1, dt * 8);
+        if (beest.wriggleK > 0.01) {
+          const w = beest.t * hc.wrigglePerSec * Math.PI * 2;
+          parts.body.rotation.x += hc.wriggle * beest.wriggleK * Math.sin(w);
+          parts.body.rotation.z += hc.wriggle * 0.6 * beest.wriggleK * Math.sin(w * 1.37 + 1);
+          parts.body.rotation.y = hc.wriggle * 0.8 * beest.wriggleK * Math.sin(w * 0.71 + 2);
+        } else parts.body.rotation.y = 0;
         // sickly and weak beests let their heads hang; clever ones look up at you
         // (melancholy, its pet dead: head low, now and then a sigh)
         beest.melancholy = Math.max(0, (beest.melancholy ?? 0) - gameDt);
@@ -4757,7 +4811,7 @@ export class Session {
     for (const poop of this.poops ?? []) if (!poop.gone) poop.update(realDt, dt);
     if (this.seed && !this.seed.gone) this.seed.update();
     // up close to the beest, what comes after it out in the world holds still (5.5, up close)
-    const still = this.closeup.active;
+    const still = this.closeup.active || this.bookView?.active; // (up close to the beest, or the book)
     if (!still) this.updateFlies(realDt, dt);
     if (!still) this.horde?.update(realDt, dt);
     updateWares(this, realDt, dt);

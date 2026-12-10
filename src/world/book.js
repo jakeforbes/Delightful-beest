@@ -1,9 +1,13 @@
 // The merchant's book (one of his first visit's wares). See 5.7b (the book) in docs/design.md.
 //
-// A little red-bound book. Tap it to flip it open (or shut). Open, a swipe across it tears out a
-// page, which flutters down beside it: food (paper), and a beest that eats pages comes to speak
-// sigils (sigils.js). Left open near the beest, it goes to it and reads, head bobbing over the
-// lines, turning the pages now and then, and grows wise (its wit).
+// A little red-bound book. Tap it to flip it open (or shut); double-tap it to look at it up close
+// (src/world/bookview.js). Open, pull a page across (a stroke over it, far enough) and it tears out:
+// it flutters down beside it (up close, it goes into the bag): food (paper), and a beest that eats
+// pages comes to speak sigils (sigils.js). Left open near the beest, it goes to it and reads, head
+// bobbing over the lines, turning the pages now and then, and grows wise (its wit). It has
+// `book.pages` pages; torn bare, it's only covers: no use, but it burns, and it can go on a
+// muck heap (worked into a poop on the dirt, as straw is: src/world/mushrooms.js). Any book left in
+// flame chars and burns away.
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -12,6 +16,7 @@ import * as sfx from '../audio/sfx.js';
 import { makeBook, makePage } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 import { baggable } from './bag.js';
+import { inFlame } from './toy.js';
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
 
@@ -39,31 +44,80 @@ export function spawnBook(s, at) {
     lastTear: -9,
     prevVel: new THREE.Vector3(),
     onTap: () => {
+      // a second tap close on the first: up close to it (and the first tap's flip is undone)
+      const up = s.bookView;
+      if (!up?.active && s.time - book.lastTap < tuning.closeup.doubleTapSec) {
+        book.lastTap = -9;
+        book.open = !book.open;
+        if (up?.open(book)) return;
+      }
+      book.lastTap = s.time;
       book.open = !book.open;
       sfx.pageTurn();
       sfx.knock(0.15);
     },
-    // open, a swipe across it tears out a page (shut, it's nudged along)
+    lastTap: -9,
+    tug: 0, // px a page has been pulled over, this stroke
+    // open, a page pulled over far enough (a stroke across it) tears out; shut, it's nudged along
     onRollMove: (e) => {
       if (!book.open || book.openK < 0.9) return s.nudge(book, e, 0.9, 1);
-      // (one page a swipe: not again for a moment)
-      if (s.time - book.lastTear < 0.6 || book.pages <= 0) return;
-      book.lastTear = s.time;
-      book.tear();
+      if (book.pages <= 0 || book.tornThisStroke) return; // (bare; or one page a stroke)
+      book.tug += Math.hypot(e.dx, e.dy);
+      if (book.tug >= tuning.book.tearPx) {
+        book.tornThisStroke = true;
+        book.tear();
+      } else if (Math.random() < 0.15) sfx.rustle(0.15); // (the paper giving)
+    },
+    onRollEnd: () => {
+      book.tug = 0;
+      book.tornThisStroke = false;
+    },
+    onRubEnd: () => {
+      book.tug = 0;
+      book.tornThisStroke = false;
     },
     tear: () => {
       book.pages--;
+      book.tug = 0;
       sfx.tear();
       const p = body.translation();
       const page = spawnPage(s, new THREE.Vector3(p.x + (Math.random() - 0.5) * 0.1, p.y + 0.08, p.z + 0.08));
-      page.body.applyImpulse({ x: (Math.random() - 0.5) * 0.002, y: 0.003, z: 0.002 }, true);
-      // the page block thins as they go
+      // up close, it goes into the bag (if there's room); otherwise it flutters down beside it
+      if (!(s.bookView?.active && s.bag?.stow(page))) page.body.applyImpulse({ x: (Math.random() - 0.5) * 0.002, y: 0.003, z: 0.002 }, true);
+      // the page block thins as they go; the last one torn, it's bare boards
       const left = Math.max(0.15, book.pages / tuning.book.pages);
       u.pages.scale.y = left;
       u.pages.position.y = 0.004 + (u.T * left) / 2;
+      if (book.pages <= 0) book.bare();
     },
+    /** Torn bare: no pages left to read or tear, only the covers and a stub of paper. */
+    bare: () => {
+      book.name = 'empty book';
+      u.left.userData.page.visible = false;
+      u.cover.userData.page.visible = false;
+      u.pages.visible = false;
+      u.coverPages.scale.y = 0.15;
+      u.coverPages.position.y = 0.004 + (u.T * 0.15) / 2;
+    },
+    burning: 0, // game time in flame
     update: (dt, gameDt) => {
       s.impactSound(book, (v) => sfx.knock(0.3 * v));
+      // in flame (a blaze, the candle's): it chars, smokes, and burns away
+      const bp = body.translation();
+      const at = new THREE.Vector3(bp.x, bp.y, bp.z);
+      if (!book.held && inFlame(s, at)) {
+        if (!book.burning) sfx.fireStart?.();
+        book.burning += gameDt;
+        const k = Math.min(1, book.burning / tuning.book.burnSec);
+        mesh.traverse((o) => o.material?.color && !o.userData.charFrom && (o.userData.charFrom = o.material.color.clone()));
+        mesh.traverse((o) => o.userData.charFrom && o.material.color.copy(o.userData.charFrom).lerp(new THREE.Color(0x140c08), k));
+        if (Math.random() < dt * 8) s.smoke?.spawn({ pos: at.clone().add(new THREE.Vector3(0, 0.03, 0)), vel: new THREE.Vector3(0, 0.15, 0), life: 1, size: 0.03, grow: 1, colors: [new THREE.Color(0xff8030), new THREE.Color(0x1a1816)], opacity: 0.6 });
+        if (book.burning >= tuning.book.burnSec) return burnAway(s, book);
+      }
+      // a page pulled over: lifting off the right-hand page as the finger draws it
+      const pull = book.open && book.pages > 0 ? Math.min(1, book.tug / tuning.book.tearPx) : 0;
+      u.leaf.visible = pull > 0.02;
+      u.leaf.rotation.z = pull * 1.3;
       book.openK += ((book.open ? 1 : 0) - book.openK) * Math.min(1, dt * 6);
       // the cover swings over on the spine
       const k = book.openK;
@@ -91,6 +145,17 @@ export function spawnBook(s, at) {
   s.pickables.push(mesh);
   s.nudgeables.add(book);
   return book;
+}
+
+/** Burnt in the flame: gone, in a puff of ash and sparks. */
+function burnAway(s, book) {
+  const p = book.body.translation();
+  if (book.readBy) book.readBy.reading = null;
+  s.removeLoose(book);
+  s.wares = (s.wares ?? []).filter((w) => w !== book);
+  sfx.crack(0.5);
+  s.dustPuff(new THREE.Vector3(p.x, s.groundHeight(p.x, p.z) + 0.02, p.z), false, 8);
+  if (s.bookView?.book === book) s.bookView.leave();
 }
 
 /** A page torn out of the book: a loose leaf, light, that drifts. Food (paper). */
@@ -128,7 +193,7 @@ export function spawnPage(s, at) {
 /** The open book nearest the beest, within reach (and in the light), if any. */
 function openBookNear(s, b) {
   for (const w of s.wares ?? []) {
-    if (w.kind !== 'book' || w.gone || w.held || w.stowed || !w.open) continue;
+    if (w.kind !== 'book' || w.gone || w.held || w.stowed || !w.open || w.pages <= 0) continue;
     const p = w.body.translation();
     if (Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < tuning.book.readReach && Math.hypot(p.x, p.z) < s.lightRadius) return w;
   }

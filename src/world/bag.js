@@ -214,6 +214,7 @@ export class Bag {
     item.slotEnt = {
       name: `${kind} (in the bag)`,
       pickPriority: true,
+      carried: true, // (drawn out of the bag: a pick-up, with its "tup")
       onTap: () => {
         item.wiggle = 1;
         // up close, some things are used with a tap too (the mirror: propped up beside it)
