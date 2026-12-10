@@ -131,9 +131,12 @@ fades. He gives the player a box:
   box stays in sight.
 - The tufts are physics objects: the egg pushes them about, and the player can tap them (they
   rustle and hop), drag them and fling them. Later they're food (5.5).
-- **Roaches:** `roach.count` roaches hide under the straw, out of sight. Disturbing the straw near
-  one (tapping, dragging or rolling a tuft, or rubbing the floor, within `roach.disturbReach`)
-  sends it scurrying across the straw with a dry skitter to a new hiding place.
+- **Roaches:** `roach.count` roaches hide under the straw, out of sight: none of them shows, and
+  there's nothing there to tap, till the straw over one is stirred. Stirring the straw near one
+  (within `roach.disturbReach`: tapping, dragging or rolling a tuft, rubbing the straw where the
+  finger goes, the egg rolling through it faster than `roach.stirSpeed`, or the beest hopping
+  about) sends it scurrying across the straw with a dry skitter to a new hiding place, where it's
+  out of sight again.
   - **Tapped twice** (taps within `roach.quickSec` of each other) it **plays dead**: flips onto
     its back, legs twitching, for `roach.playDeadSec`, then rights itself and scurries off.
   - **Tapped `roach.tapsToSquish` times quickly** it's **squished** for good.
@@ -1932,7 +1935,7 @@ in `src/tuning.js`.
 | `beest.fallChance` | 0.7 | At balance 0 |
 | `hunger.firstAfterSec` | 60 | |
 | `hunger.starveSec` | 60 | |
-| `straw.tufts` | 8 | |
+| `straw.tufts` | 10 | |
 | `input.holdMs` | 350 | Press-and-hold to pick up |
 | `input.pickBuzzMs` | 8 | A pick-up ticks the phone this long (with its "tup") |
 | `box.frontFallsPastDeg` | 40 | |
@@ -1997,7 +2000,7 @@ in `src/tuning.js`.
 | `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |
 | `roach.count` / `.size` | 2 / 1.95 | |
-| `roach.disturbReach` | 0.14 | m |
+| `roach.disturbReach` / `.stirSpeed` | 0.2 m / 0.05 m/s | Straw stirred this near sends one scurrying; the egg rolling this fast stirs it |
 | `roach.speed` | 0.4 | m/s |
 | `roach.tapsToPlayDead` / `.tapsToSquish` | 2 / 5 | |
 | `roach.quickSec` | 2.5 | Real time between taps |

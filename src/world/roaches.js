@@ -64,6 +64,10 @@ export class Roaches {
       t: 0,
       pickPriority: true,
       onTap: () => this.tap(roach),
+      // (hidden under the straw it's out of sight, and out of reach of a finger: stir the straw)
+      get pickable() {
+        return roach.state !== 'hidden';
+      },
       // still (playing dead, or squished) it can be picked up, to feed to the beest
       holdToPick: () => roach.state === 'dead' || roach.state === 'squished',
       onDragStart: (e) => this.pickUp(roach, e),
@@ -176,14 +180,25 @@ export class Roaches {
         }
       }
     }
+    // what's stirring the straw just now: the egg rolling, the beest hopping or stepping
+    const stirring = [];
+    const egg = s.egg;
+    if (egg?.body && !egg.gone) {
+      const v = egg.body.linvel();
+      if (Math.hypot(v.x, v.z) > cfg.stirSpeed) stirring.push(egg.body.translation());
+    }
+    if (s.beest?.hop && !s.beest.tended) stirring.push(s.beest.pos);
     for (const r of [...this.list]) {
       r.t += dt;
       if (r.beetle) beetleSheen(r.mesh, s.camera, s.time);
       const { legs, antennae } = r.mesh.userData;
+      r.mesh.visible = r.state !== 'hidden'; // (under the straw, none of it shows)
       if (r.state === 'hidden') {
         // under the straw: just a twitch of the antennae now and then
         for (const [i, a] of antennae.entries()) a.rotation.y = (i ? 1 : -1) * (0.35 + 0.15 * Math.sin(r.t * 3 + i));
         r.pos.y = s.groundHeight(r.pos.x, r.pos.z) - 0.008;
+        // the straw over it stirred by the egg rolling through, or the beest hopping about near it
+        if (stirring.some((p) => Math.hypot(p.x - r.pos.x, p.z - r.pos.z) < cfg.disturbReach)) this.scurry(r);
       } else if (r.state === 'scurry') {
         const to = r.goal.clone().sub(r.pos).setY(0);
         const d = to.length();
