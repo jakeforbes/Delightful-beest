@@ -677,8 +677,10 @@ Every food belongs to a group (`src/sim/diet.js`):
   as far as `light.frameReach`: past that, it's for the player to move the view (below). Carry
   the candle out step by step and the space follows. Taken back in, the edges close in again.
 - **The world, and moving the view.** The world is three times the lit space: out to
-  `world.radius` from the box, mostly dark, with things to find out in it (below). The view can be
-  moved over it, but only within reach of the light:
+  `world.radius` from the box, mostly dark, with things to find out in it (below). Once a wall of
+  the box is down (not before: till the player has found out how to knock one down, the box is
+  all there is, and the view stays on it), the view can be moved over it, but only within reach
+  of the light:
   - **Drag on the bare ground** (or on anything that takes no drag) and the ground follows the
     finger: the view moves. (Wearing the thimble, a rub on the bare earth still digs for water.)
   - **Carrying something** (a loose thing, or the beest) toward the edge of the screen (past
