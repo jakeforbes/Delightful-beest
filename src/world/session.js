@@ -175,7 +175,7 @@ export class Session {
     // the view, moved by the player over the world (5.5, moving the view): an offset (x, z) from
     // where it would otherwise be, kept within reach of the light
     this.pan = new THREE.Vector3();
-    this.canPan = false; // (the stages that allow it set it)
+    this.canPan = false; // (the stages that allow it set it; and not till a wall of the box is down)
     this.setCamera(preset === 'start' ? 'stranger' : preset === 'opened' ? 'egg' : 'box', 0);
 
     // --- physics
@@ -231,6 +231,18 @@ export class Session {
   }
 
   /** The radius of the pool of light round the box: it spreads with each evolution. */
+  /**
+   * Can the view be moved over the world (5.5, moving the view)? Where the stage allows it (set
+   * canPan), and only once a wall of the box is down: till then the box is all there is to see.
+   */
+  get canPan() {
+    return this.panAllowed && Object.values(this.walls ?? {}).some((w) => w.fallen || w.broken);
+  }
+
+  set canPan(allowed) {
+    this.panAllowed = allowed;
+  }
+
   get lightRadius() {
     return tuning.dark.lightRadius * this.lightScale;
   }
