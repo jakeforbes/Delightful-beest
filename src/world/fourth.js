@@ -7,6 +7,11 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
+/** Is it showing (it and everything it's on)? */
+const shown = (o) => {
+  for (; o; o = o.parent) if (!o.visible) return false;
+  return true;
+};
 const _v = new THREE.Vector3();
 
 export class Fourth {
@@ -23,6 +28,7 @@ export class Fourth {
     this.visit = null; // { light, t, a }
     this.rolled = 0;
     this.blessings = 0;
+    this.sprouted = 0; // limbs out (sprouting)
   }
 
   get beest() {
@@ -35,6 +41,7 @@ export class Fourth {
 
   /** Just changed: its timers start. */
   begin() {
+    this.sprouted = 0;
     const g = tuning.grace;
     this.blessIn = rand(g.blessEverySec) * 0.5;
     this.dripIn = rand(g.dripEverySec);
@@ -97,6 +104,7 @@ export class Fourth {
         this.drip();
       }
     }
+    if (e.sprouts) this.sprout(dt);
     if (e.insect === 'scarab') this.scarab(gameDt);
     if (e.insect === 'moth') this.moth(gameDt);
   }
@@ -105,7 +113,7 @@ export class Fourth {
   drip() {
     const e = this.evo;
     const w = e.wounds[Math.floor(Math.random() * e.wounds.length)];
-    if (!w.visible) return;
+    if (!shown(w)) return;
     const at = w.getWorldPosition(new THREE.Vector3());
     this.s.smoke.spawn({
       pos: at,
@@ -133,6 +141,29 @@ export class Fourth {
         colors: [new THREE.Color(0xfff4c0), new THREE.Color(0xd8a840)],
         opacity: 0.8,
       });
+    }
+  }
+
+  /** Sprouting: more limbs as it eats; each new one squirms out from under it. */
+  sprout(dt) {
+    const b = this.beest;
+    const e = this.evo;
+    const cfg = tuning.sprout;
+    const due = Math.min(e.sprouts.length, cfg.start + Math.floor(Math.max(0, b.belly.meals - (e.atMeals ?? 0)) / cfg.everyMeals));
+    while (this.sprouted < due) {
+      const limb = e.sprouts[this.sprouted++];
+      limb.visible = true;
+      limb.userData.grow = 0;
+      b.jerk = 1;
+      sfx.squelch(0.7);
+      this.s.afterDelay(0.3, () => sfx.squelch(0.4));
+    }
+    for (const limb of e.sprouts) {
+      const u = limb.userData;
+      if (!limb.visible || u.grow >= 1) continue;
+      u.grow = Math.min(1, u.grow + dt / cfg.growSec);
+      const k = u.grow * u.grow * (3 - 2 * u.grow);
+      u.holder.scale.setScalar(Math.max(0.001, k));
     }
   }
 
@@ -274,6 +305,16 @@ export class Fourth {
       const right = arm.side > 0;
       const swing = walking ? 0.45 * Math.sin(stride + (right ? 0 : Math.PI)) : 0.04 * Math.sin(b.t * 1.3 + arm.side);
       const bless = right ? k : 0;
+      if (arm.sprout) {
+        // a sprouted arm: hanging, slowly groping about, swinging out as it walks; the first on its
+        // right raised in blessing
+        const blessing = right && arm === e.arms.find((x) => x.sprout && x.side > 0 && shown(x.shoulder)) ? k : 0;
+        const ph = arm.index * 1.7;
+        arm.shoulder.rotation.z = 0.35 * Math.sin(b.t * 0.9 + ph) + (walking ? 0.5 * Math.sin(stride * 0.5 + ph) : 0) + 2.2 * blessing;
+        arm.shoulder.rotation.x = arm.side * (0.15 * Math.sin(b.t * 0.7 + ph * 2) + 0.6 * blessing);
+        arm.elbow.rotation.z = 0.4 + 0.3 * Math.sin(b.t * 1.3 + ph) + 1.2 * blessing;
+        continue;
+      }
       if (arm.elbow) {
         // an arm: hanging at its side (whatever the tilt of its body), swinging as it walks; held
         // out from its sides when it's cross, folded when it's content and still; raised in
@@ -299,6 +340,13 @@ export class Fourth {
         arm.hand.rotation.z = 0.2 * Math.sin(b.t * 2 + arm.side) - 1.6 * bless;
       }
     }
+    // the sprouted legs shuffle as it walks (each in its own time), and twitch now and then
+    for (const leg of e.sprouts ?? []) {
+      if (!leg.visible || leg.userData.arm) continue;
+      const ph = leg.userData.phase;
+      leg.rotation.y = walking ? 0.35 * Math.sin(stride * 0.8 + ph) : 0.04 * Math.sin(b.t * 1.1 + ph);
+      leg.position.y = 0.075 + (walking ? 0.012 * Math.max(0, Math.sin(stride * 0.8 + ph + 1.2)) : 0);
+    }
     // the scarab's extra legs scuttle as it walks
     for (const leg of e.extraLegs ?? []) {
       leg.rotation.z = walking ? 0.5 * Math.sin(stride * 1.3 + leg.userData.phase) : 0.05 * Math.sin(b.t * 2 + leg.userData.phase);
@@ -320,6 +368,7 @@ export class Fourth {
     return {
       'round four': `${e.plan}${e.insect ? ` (${e.insect})` : ''}, grace ${e.grace.toFixed(2)}`,
       ...(e.aspects.blessing ? { blessings: `${this.blessings}${this.blessing > 0 ? ' (blessing now)' : ''}` } : {}),
+      ...(e.sprouts ? { sprouted: `${this.sprouted} of ${e.sprouts.length} limbs` + (this.sprouted < e.sprouts.length ? ` (next at ${(e.atMeals ?? 0) + tuning.sprout.everyMeals * (this.sprouted - tuning.sprout.start + 1)} meals)` : '') } : {}),
       ...(e.insect === 'scarab' ? { 'dung rolled': `${this.rolled}${this.roll ? (this.roll.pushing ? ' (rolling)' : ' (going to it)') : ''}` } : {}),
       ...(e.insect === 'moth' ? { 'to the light': !this.visit ? 'no' : this.visit.near ? `circling (${this.visit.t.toFixed(1)}s)` : 'flying to it' } : {}),
     };

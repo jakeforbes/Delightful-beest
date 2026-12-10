@@ -1451,7 +1451,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     | **Nurturer** | Gardens, the unicorn's patches, the fountain's stage, apple trees, the field, petting (`handle`), flowers eaten, a content beest | A wreath of leaves and little flowers round its neck, big soft eyes | **Tends the land and blesses the folk.** Every `adult.tendEverySec` it either goes to a skeleton or naked soul and **blesses** it (touching it with its beak, in a shimmer of gold: it glows faintly gold from then on and never grabs at the beest), or **tends the land** for `adult.tendSec`: on the garden side, garden springs up round it as it goes (as in the unicorn's hoofprints); on the bone side, it stands in the wheat and the growing wheat within `adult.tendReach` grows `adult.tendBoost` times as fast. |
     | **Tyrant** | Skeletons smashed, cherubs killed, pokes, a cross beest, a meaty diet, skulls, bones and cherubs eaten, a second form that burns, pecks or grabs | A black crown of iron spikes, a spiked iron collar, tusks, red eyes, darker skin | **Eats skeletons and fleshies.** Every `adult.eatEverySec` (sooner if hungry) it picks one out and runs it down; the one it's hunting cowers, shaking, when it comes near, and within `adult.devourReach` it's **devoured** whole, with a crunch (a naked soul in a spray of red): `food.bone`, or `food.flesh` for a soul. The rest are afraid: they scatter from it (`adult.fearRange`). And when it squats, `adult.soulChance` of the time what comes out is not a dropping but a **little naked soul**, small and squealing, which runs off into the dark. |
 - **Round four: the turn.** After `evolve.fourthAfterMeals` more meals it changes a fourth time,
-  `evolve.scale4` bigger, and its body takes one of three shapes, its **plan**: whichever its life
+  `evolve.scale4` bigger, and its body takes one of four shapes, its **plan**: whichever its life
   has leaned toward most (the debug panel can choose). The aim isn't to remake the painting's
   figures one for one, but to let the simulation lead toward them: what it's lived through decides
   what it becomes.
@@ -1460,6 +1460,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   |---|---|---|---|
   | **Upright** (the Garden's hybrids: a beast's head on a man's body) | A base for every adult (`evolve.uprightBase`); the mirror's upright urge; wit (reading); vanity; a kettle worn as a hat; the dead and the folk serving it (fealty) | It stands up: two long straight legs on flat feet, its body upright, bare arms with five-fingered hands where its wings were (its grown wings, if any, stay). Its own head (beak, snout, whatever it grew) stays, on top now | Walks upright, arms swinging; holds its arms out when cross, folds them when content |
   | **Beast** | A beastly second form (blood, flight, flies), fish eaten, bestial traits, mushrooms | Down on all fours: its wings grow into forelegs, its body heavier, its head low and forward | Trots, four legs in turn |
+  | **Sprouting** (after the fruit-selling owl on his nest of human legs) | The owl's red fruit eaten (`sprout.perFruit` each), naked souls' flesh eaten (`sprout.perFlesh`) | Pale, raw-pink human limbs come out from under it: legs splayed down round it to the ground (plump thighs, knees up, flat feet), and arms reaching out from its sides with hands. It starts with `sprout.start` (a leg, an arm), and a new one squirms out, with a squelch and a jolt, every `sprout.everyMeals` meals, up to `sprout.max` (two legs to every arm); each takes `sprout.growSec` to come out | Walks on all of them, each leg shuffling in its own time; the arms grope slowly about, swinging as it goes |
   | **Insect** | Roaches and beetles eaten, moths eaten, poop eaten (the dung path), lights burning | One of two (below) | |
 
   - **Scarab** (the insect from poop and beetles, more Egyptian than Bosch): a domed shell of
@@ -1487,7 +1488,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   stigmata hands as well as an upright one can have his face):
   - `grace.stigmata`: **wounded hands.** If it has no hands, small pale human hands sprout where
     its forelimbs are (forelegs, an insect's front legs, under a moth's wings); each palm has a
-    red wound, and an upright one's feet too; now and then (`grace.dripEverySec`) a drop falls.
+    red wound, and an upright one's feet too (a sprouting one's: every hand and foot it grows); now and then (`grace.dripEverySec`) a drop falls.
   - `grace.robe`: **a rose robe**, as the Creator's: upright, a long robe to its feet; otherwise
     a rose cloth over its back.
   - `grace.blessing`: now and then (`grace.blessEverySec`) it stops, **raises its right hand in
@@ -1507,7 +1508,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     right hand raised; he brings the folk together, and gardens come up where he walks.
   - Later: the Tree-Man (bone, eggshell, calcium), the sow-nun (royalty and greed: coins, the
     bargain), the merman (fish), the great bird the folk ride (flight); the scarab and the moth as
-    insect figures.
+    insect figures; the sprouting one as the owl itself, squatting on its nest of legs and selling
+    the fruit it grew from.
 
 #### The Garden's characters (a catalogue, for where the beest can go)
 
@@ -2092,6 +2094,8 @@ in `src/tuning.js`.
 | `grace.perCherubKilled` / `.perBroken` / `.perPoke` | 0.15 / 0.015 / 0.004 | Grace lost for each |
 | `grace.stigmata` / `.robe` / `.blessing` / `.face` | 0.25 / 0.5 / 0.7 / 0.9 | Grace for each aspect |
 | `grace.blessEverySec` / `.blessSec` / `.dripEverySec` | 18–36 / 3 / 5–10 | Game time |
+| `sprout.perFruit` / `.perFlesh` | 0.12 / 0.2 | Plan score each |
+| `sprout.start` / `.everyMeals` / `.max` / `.growSec` | 2 / 2 / 8 / 1.5 | / meals / / real time |
 | `scarab.rollEverySec` / `.reach` / `.rollSec` | 25–50 / 1.4 m / 8 | Game time |
 | `scarab.pushSpeed` / `.ballGrow` | 0.07 m/s / 1.4 | |
 | `moth4.flyEverySec` / `.reach` / `.circleSec` | 20–45 / 2.4 m / 8 | Game time |

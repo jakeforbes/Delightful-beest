@@ -86,7 +86,7 @@ export class Debug {
         </div>
         <div class="dbg-row">
           <select data-fourthplan>
-            ${['its world', 'upright', 'beast', 'scarab', 'moth'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['its world', 'upright', 'beast', 'limbs', 'scarab', 'moth'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <select data-fourthgrace>
             ${['earned', '0', '0.3', '0.55', '0.75', '1'].map((k) => `<option value="${k}">grace ${k}</option>`).join('')}

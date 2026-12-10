@@ -553,6 +553,16 @@ export const tuning = {
     dripEverySec: [5, 10], // game time between drops from its wounds
   },
 
+  sprout: {
+    // Sprouting (round four, the plan from the owl's red fruit and flesh): pale human limbs come out from under it
+    perFruit: 0.12, // plan score for each red fruit eaten
+    perFlesh: 0.2, // …each naked soul's flesh
+    start: 2, // limbs it has at once (a leg, an arm)
+    everyMeals: 2, // one more every this many meals after
+    max: 8, // at most (legs and arms, in turn: two legs to each arm)
+    growSec: 1.5, // real time a new one takes to come out
+  },
+
   scarab: {
     // The scarab (round four, the insect from dung and beetles): it rolls dung
     rollEverySec: [25, 50], // game time between goes at a poop

@@ -231,6 +231,8 @@ export function fourthEvolutionFrom(w, traits, belly, beest, x = {}, random = Ma
       0.5 * (beest.evolved?.bestial ?? 0) +
       0.6 * Math.min(1, (eaten.fish ?? 0) / meals / Math.max(0.01, cfg.fishShare)) * (eaten.fish ? 1 : 0) +
       0.08 * (eaten.mushroom ?? 0),
+    // sprouting limbs, like the fruit-selling owl's: the owl's red fruit, and flesh
+    limbs: tuning.sprout.perFruit * ((eaten.apple ?? 0) + (eaten.strawberry ?? 0) + (eaten.cherries ?? 0)) + tuning.sprout.perFlesh * (eaten.flesh ?? 0),
     insect:
       0.12 * ((eaten.roach ?? 0) + (eaten.beetle ?? 0)) +
       0.12 * (eaten.moth ?? 0) +
@@ -271,7 +273,7 @@ export function fourthEvolutionFrom(w, traits, belly, beest, x = {}, random = Ma
     blessing: grace >= g.blessing,
     face: grace >= g.face && plan === 'upright',
   };
-  const planName = { upright: 'upright', beast: 'four-footed', insect: insect }[plan];
+  const planName = { upright: 'upright', beast: 'four-footed', limbs: 'sprouting', insect: insect }[plan];
   const graceWord = aspects.face ? 'graced' : aspects.blessing ? 'blessing' : aspects.robe ? 'robed' : aspects.stigmata ? 'wounded' : '';
   const name = [graceWord, planName].filter(Boolean).join(' ');
   return { plan, insect, grace, aspects, name, scores };

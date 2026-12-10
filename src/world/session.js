@@ -3055,7 +3055,7 @@ export class Session {
             evo4.aspects = { stigmata: force.grace >= g.stigmata, robe: force.grace >= g.robe, blessing: force.grace >= g.blessing, face: force.grace >= g.face && evo4.plan === 'upright' };
           }
           const a = evo4.aspects;
-          const planName = { upright: 'upright', beast: 'four-footed', insect: evo4.insect }[evo4.plan];
+          const planName = { upright: 'upright', beast: 'four-footed', limbs: 'sprouting', insect: evo4.insect }[evo4.plan];
           const word = a.face ? 'graced' : a.blessing ? 'blessing' : a.robe ? 'robed' : a.stigmata ? 'wounded' : '';
           evo4.name = [word, planName].filter(Boolean).join(' ');
         }
@@ -3065,7 +3065,7 @@ export class Session {
           look.eyeScale = look.eyeScale.map(() => 0.42);
           look.eyeOpen = look.eyeOpen.map(() => 0.26);
         }
-        beest.evolved4 = { ...evo4, ...notes };
+        beest.evolved4 = { ...evo4, ...notes, atMeals: belly.meals };
         this.fourth.begin();
         t.form = `${evo4.name} (was ${t.form})`;
         beest.state = 'idle';

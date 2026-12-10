@@ -6465,6 +6465,7 @@ export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
     return m;
   };
   const a = evo4.aspects ?? {};
+  const a4 = a;
   const fleshOf = () => (a.stigmata && evo4.plan !== 'upright' ? ps1Lambert({ color: 0xe8cfb4 }) : p.skin);
   const woundMat = ps1Basic({ color: 0x8a0a10 });
   const wound = (parent, at, size = 0.004) => {
@@ -6555,6 +6556,55 @@ export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
     p.head.position.y = p.head.userData.restY = 0.04;
     p.neck.scale.x = p.neck.scale.z = 1.4;
     notes.blessLimb = 'foreleg';
+  } else if (evo4.plan === 'limbs') {
+    // --- sprouting: pale human limbs coming out from under it, a few at first, more as it eats
+    // (Fourth shows them one by one), like the fruit-selling owl's nest of legs: legs splayed down
+    // round it to the ground, and arms from its sides
+    const pale = ps1Lambert({ color: 0xf2c2b0, flatShading: false }); // (raw, pinkish flesh)
+    notes.sprouts = [];
+    const n = tuning.sprout.max;
+    for (let i = 0; i < n; i++) {
+      const isArm = i % 3 === 1; // (leg, arm, leg, leg, arm, leg…)
+      const a = i * 2.39996 + 0.6 + r() * 0.3; // (round it, spread out)
+      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const pivot = new THREE.Group();
+      const holder = new THREE.Group(); // (grows in from nothing)
+      pivot.add(holder);
+      if (!isArm) {
+        // a leg: from under its belly, the knee up and out, the foot flat on the ground
+        pivot.position.set(out.x * 0.03, 0.075, out.z * 0.026);
+        mesh.add(pivot);
+        const knee = out.clone().multiplyScalar(0.052 + r() * 0.012).setY(0.028 + r() * 0.012);
+        const foot = out.clone().multiplyScalar(0.088 + r() * 0.015).setY(-0.072);
+        holder.add(limb(new THREE.Vector3(), knee, 0.015, 0.011, pale)); // (a plump thigh)
+        holder.add(limb(knee, foot, 0.011, 0.0065, pale));
+        const cap = add(holder, new THREE.SphereGeometry(0.012, 6, 4), pale, [knee.x, knee.y, knee.z]);
+        cap.userData.knee = true;
+        const sole = add(holder, new THREE.BoxGeometry(0.014, 0.006, 0.026), pale, [foot.x + out.x * 0.008, -0.072, foot.z + out.z * 0.008], [0, Math.atan2(out.x, out.z), 0]);
+        if (a4.stigmata) wound(sole, new THREE.Vector3(0, 0.004, 0.004), 0.0035);
+      } else {
+        // an arm: from its side, hanging down and out, with a hand
+        const side = out.z >= 0 ? 1 : -1;
+        pivot.position.set(out.x * 0.04, 0.0, side * 0.05);
+        p.body.add(pivot);
+        holder.rotation.set(-side * 1.0, 0, 0); // (reaching out from its side)
+        holder.add(limb(new THREE.Vector3(), new THREE.Vector3(0, -0.042, 0), 0.01, 0.008, pale));
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.042;
+        holder.add(elbow);
+        elbow.add(limb(new THREE.Vector3(), new THREE.Vector3(0, -0.038, 0), 0.008, 0.006, pale));
+        const hand = beestHand(side, pale);
+        hand.scale.setScalar(1.1);
+        hand.position.y = -0.04;
+        elbow.add(hand);
+        if (a4.stigmata) wound(hand, hand.userData.palm);
+        notes.arms.push({ shoulder: pivot, elbow, hand, side, sprout: true, index: i });
+      }
+      pivot.userData = { arm: isArm, out, phase: r() * Math.PI * 2, holder };
+      pivot.visible = false;
+      notes.sprouts.push(pivot);
+    }
+    notes.blessLimb = 'sprout';
   } else if (evo4.insect === 'scarab') {
     // --- the scarab: a domed shell of lapis and gold, more legs, clubbed feelers, a sun disc
     shortLegs();
