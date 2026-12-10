@@ -24,6 +24,7 @@ export const GROUP = {
   blood: 'flesh',
   fly: 'flesh',
   moth: 'flesh',
+  beetle: 'flesh',
   roach: 'flesh',
   lizard: 'flesh',
   fish: 'flesh',

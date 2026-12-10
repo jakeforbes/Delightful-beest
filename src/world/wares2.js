@@ -522,7 +522,21 @@ export function openHole(s, pit) {
   t.position.y = 0.01;
   pit.mesh.add(t);
   pit.target = t;
-  t.userData.entity = { name: 'hole', hole: pit, onHold: () => s.belfry?.peer(pit) };
+  // press and hold on it, or double-tap it: look down it (5.7d)
+  const hole = {
+    name: 'hole',
+    hole: pit,
+    lastTap: -9,
+    onHold: () => s.belfry?.peer(pit),
+    onTap: () => {
+      if (s.time - hole.lastTap < tuning.closeup.doubleTapSec) {
+        hole.lastTap = -9;
+        return s.belfry?.peer(pit);
+      }
+      hole.lastTap = s.time;
+    },
+  };
+  t.userData.entity = hole;
   s.pickables.push(t);
 }
 

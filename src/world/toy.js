@@ -20,10 +20,12 @@ import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 /** The ball, dropped into the box. Returns it (a ware). */
 export function spawnBall(s, at) {
   const mesh = makeBall();
+  const size = tuning.ball.size;
+  mesh.scale.setScalar(size);
   mesh.position.copy(at);
   s.scene.add(mesh);
   const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.4).setAngularDamping(0.6));
-  s.world.createCollider(RAPIER.ColliderDesc.ball(0.03).setDensity(200).setFriction(0.8).setRestitution(0.55).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)), body);
+  s.world.createCollider(RAPIER.ColliderDesc.ball(0.03 * size).setDensity(200 / (size * size)).setFriction(0.8).setRestitution(0.55).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)), body);
   s.synced.push({ body, object: mesh });
   const ball = {
     name: 'ball',
@@ -62,7 +64,7 @@ export function spawnBall(s, at) {
 }
 
 /** Is this point in flame: a blaze in the straw, or a lit candle's flame? */
-function inFlame(s, at) {
+export function inFlame(s, at) {
   for (const b of s.fire?.blazes ?? []) if (Math.hypot(at.x - b.pos.x, at.z - b.pos.z) < (b.radius ?? 0.1) + 0.03) return true;
   for (const w of s.wares ?? []) if (w.kind === 'candle' && !w.gone && !w.stowed && w.flameAt().distanceTo(at) < 0.06) return true;
   return false;

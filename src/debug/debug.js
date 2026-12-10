@@ -131,6 +131,8 @@ export class Debug {
         </div>
         <div class="dbg-row">
           <button data-book>book</button>
+          <button data-bookup>book up close</button>
+          <button data-beetle>beetle</button>
           <button data-ball>ball</button>
           <button data-burnball>rat</button>
           <button data-sigil>sigil: random</button>
@@ -352,6 +354,22 @@ export class Debug {
     // spoken now (each press: the next kind)
     root.querySelector('[data-book]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.spawnWare('book');
+    });
+    // the book up close (dropping it into the box first, if there isn't one out)
+    root.querySelector('[data-bookup]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling') return;
+      const book = (s.wares ?? []).find((w) => w.kind === 'book' && !w.gone) ?? s.spawnWare('book');
+      s.afterDelay(book.body.translation().y > 0.2 ? 1.2 : 0, () => s.bookView.open(book));
+    });
+    // a shiny beetle comes up out of the straw now
+    root.querySelector('[data-beetle]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.roaches) return;
+      s.roaches.forceBeetle = true;
+      const r = s.roaches.spawn();
+      r.goal = s.roaches.spot();
+      r.state = 'scurry';
     });
     root.querySelector('[data-ball]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.spawnWare('ball');

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeMushroom, makeTuft, BOX } from './models.js';
+import { makeMushroom, makeTuft, makePage, BOX } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 /** Every frame for each poop: left alone in the dark long enough, a mushroom comes up from it. */
@@ -22,12 +22,18 @@ export function tendPoop(s, poop, gameDt) {
   // a tuft of straw lying with it, out on the dirt: worked into it
   if (!poop.strawed && !poop.held && onDirt(s, p)) {
     const reach = tuning.mushroom.strawReach;
-    const tuft = (s.tufts ?? []).find((t) => {
-      if (t.gone || t.held || (t.burned ?? 0) > 0.3) return false;
+    const near = (t) => {
       const q = t.body.translation();
       return Math.hypot(q.x - p.x, q.z - p.z) < reach;
-    });
+    };
+    const tuft = (s.tufts ?? []).find((t) => !t.gone && !t.held && (t.burned ?? 0) <= 0.3 && near(t));
+    // (or a book torn bare: its boards and stub of paper go on the muck heap the same)
+    const book = tuft ? null : (s.wares ?? []).find((w) => w.kind === 'book' && w.pages <= 0 && !w.gone && !w.held && !w.stowed && near(w));
     if (tuft) mulch(s, poop, tuft);
+    else if (book) {
+      s.wares = s.wares.filter((w) => w !== book);
+      mulch(s, poop, book, true);
+    }
   }
   // strawed, and on the dirt still: it all goes the faster
   const rate = poop.strawed && onDirt(s, p) ? tuning.mushroom.strawSpeed : 1;
@@ -46,11 +52,12 @@ function onDirt(s, p) {
   return s.groundHeight(p.x, p.z) < 0.002;
 }
 
-/** The straw worked into the poop: the tuft's gone, a little of it bristling out of the top. */
-function mulch(s, poop, tuft) {
+/** The straw (or a bare book) worked into the poop: it's gone, a little of it showing out of the top. */
+function mulch(s, poop, tuft, paper = false) {
   s.removeLoose(tuft);
   poop.strawed = true;
-  const bits = makeTuft(Math.floor(Math.random() * 1000));
+  const bits = paper ? makePage(Math.floor(Math.random() * 1000)) : makeTuft(Math.floor(Math.random() * 1000));
+  if (paper) bits.rotation.x = 0.5;
   const k = poop.mesh.scale.x || 1;
   bits.scale.setScalar(0.55 / k);
   bits.position.y = 0.012 / k;

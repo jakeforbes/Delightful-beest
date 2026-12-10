@@ -2309,7 +2309,17 @@ export function makeBook() {
   g.add(spine);
   cover.rotation.z = Math.PI; // closed
   cover.position.y = 2 * (0.004 + T) + 0.004; // (turned over onto the left half)
-  g.userData = { cover, left, pages: left.userData.block, coverPages: cover.userData.block, W, T };
+  // a leaf being torn out: hinged at the spine, lying on the right-hand page; it lifts as it's
+  // pulled (rotation.z), hidden till then
+  const leaf = new THREE.Group();
+  leaf.position.y = 0.004 + T + 0.001;
+  const leafPage = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.006, L - 0.01), ps1Basic({ map: pageTexture(3), side: THREE.DoubleSide }));
+  leafPage.rotation.x = -Math.PI / 2;
+  leafPage.position.x = W / 2;
+  leaf.add(leafPage);
+  leaf.visible = false;
+  g.add(leaf);
+  g.userData = { cover, left, leaf, pages: left.userData.block, coverPages: cover.userData.block, W, T };
   return g;
 }
 
@@ -6288,4 +6298,89 @@ export function makeOwlMerchant(seed = 1) {
   const sideArms = [-1, 1].map((s) => arm(new THREE.Vector3(s * 0.12, 0.04, -0.02), new THREE.Vector3(s * 0.16, -0.08, 0.02), new THREE.Vector3(s * 0.08, -0.12, 0.06), s));
   g.userData = { body, head, lids, legs, offer, sideArms };
   return g;
+}
+
+/**
+ * A shiny beetle (5.2, roaches: one in `roach.beetleChance` is one of these): a domed oval shell in
+ * two wing-cases, a rounded shield behind its head, short clubbed feelers, six legs; its shell's
+ * colour slides through green, gold, blue and violet with the angle and the light (see
+ * beetleSheen). Same size and frame as a roach (faces +x). userData: legs, antennae, sheen (the
+ * shell's materials, to shimmer).
+ */
+export function makeBeetle(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const sheen = [];
+  const shellMat = () => {
+    const m = ps1Phong({ color: 0x2a8a50, specular: 0x9a9a9a, shininess: 110, emissive: 0x08200c });
+    sheen.push(m);
+    return m;
+  };
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 8, 6, 0, Math.PI), shellMat());
+    wing.position.set(-0.002, 0.006, 0);
+    // (each a half of the dome, meeting at the seam down its back)
+    wing.rotation.set(s > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0);
+    wing.scale.set(1.6, 1, 0.8);
+    g.add(wing);
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.0012, 0.0012), ps1Basic({ color: 0x0a140c }));
+  seam.position.set(-0.002, 0.0145, 0);
+  g.add(seam);
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 7, 5), shellMat());
+  shield.scale.set(0.8, 0.6, 1.15);
+  shield.position.set(0.016, 0.007, 0);
+  g.add(shield);
+  const dark = ps1Basic({ color: 0x0a0a08 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 6, 4), dark);
+  head.position.set(0.024, 0.005, 0);
+  g.add(head);
+  const antennae = [];
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(0.027, 0.006, s * 0.002);
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0007, 0.012, 3), dark);
+    strand.position.x = 0.006;
+    strand.rotation.z = -Math.PI / 2;
+    a.add(strand);
+    const club = new THREE.Mesh(new THREE.SphereGeometry(0.0016, 4, 3), dark);
+    club.position.x = 0.012;
+    a.add(club);
+    a.rotation.y = s * 0.5;
+    a.rotation.z = 0.35;
+    g.add(a);
+    antennae.push(a);
+  }
+  const legs = [];
+  for (let i = 0; i < 6; i++) {
+    const s = i % 2 ? 1 : -1;
+    const leg = new THREE.Group();
+    leg.position.set(0.01 - Math.floor(i / 2) * 0.01, 0.004, s * 0.008);
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.015, 3), dark);
+    seg.position.z = s * 0.007;
+    seg.rotation.x = Math.PI / 2;
+    leg.add(seg);
+    leg.rotation.y = (Math.floor(i / 2) - 1) * -0.5 * s;
+    leg.rotation.x = s * -0.35;
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { legs, antennae, sheen, phase: r() * Math.PI * 2 };
+  return g;
+}
+
+const SHEEN = [new THREE.Color(0x0a9a40), new THREE.Color(0xb89a08), new THREE.Color(0x0a40c0), new THREE.Color(0x7a10b0), new THREE.Color(0x0a9a40)];
+
+/** The beetle's shell this frame: its colour slides round green, gold, blue, violet with the view and time. */
+export function beetleSheen(mesh, camera, time) {
+  const u = mesh.userData;
+  const to = camera.position.clone().sub(mesh.getWorldPosition(new THREE.Vector3())).normalize();
+  const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.getWorldQuaternion(new THREE.Quaternion()));
+  const k = ((((fwd.dot(to) + 1) * 1.2 + time * 0.25 + u.phase) % 4) + 4) % 4;
+  const i = Math.floor(k);
+  const c = SHEEN[i].clone().lerp(SHEEN[i + 1], k - i);
+  for (const m of u.sheen) {
+    m.color.copy(c);
+    m.emissive.copy(c).multiplyScalar(0.32);
+  }
 }

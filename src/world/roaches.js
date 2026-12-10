@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { BOX, makeRoach } from './models.js';
+import { BOX, makeRoach, makeBeetle, beetleSheen } from './models.js';
 import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 export class Roaches {
@@ -42,7 +42,10 @@ export class Roaches {
 
   spawn() {
     const s = this.s;
-    const mesh = makeRoach(Math.floor(Math.random() * 1e6));
+    // now and then, a shiny beetle instead (5.2): the same, but eaten it changes the beest's colour
+    const beetle = Math.random() < tuning.roach.beetleChance || this.forceBeetle;
+    this.forceBeetle = false;
+    const mesh = (beetle ? makeBeetle : makeRoach)(Math.floor(Math.random() * 1e6));
     mesh.scale.setScalar(tuning.roach.size);
     const at = this.spot();
     mesh.position.set(at.x, s.nestHeight(at.x, at.z) - 0.008, at.z);
@@ -51,7 +54,8 @@ export class Roaches {
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.06 / tuning.roach.size, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     mesh.add(target);
     const roach = {
-      name: 'roach',
+      name: beetle ? 'beetle' : 'roach',
+      beetle,
       mesh,
       pos: mesh.position,
       state: 'hidden', // hidden | scurry | dead (playing dead) | squished | fled
@@ -133,16 +137,19 @@ export class Roaches {
     s.world.createCollider(RAPIER.ColliderDesc.ball(0.0115 * tuning.roach.size).setDensity(400).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
     s.synced.push({ body, object: r.mesh });
     const food = {
-      name: r.state === 'squished' ? 'squished roach' : 'roach',
+      name: `${r.state === 'squished' ? 'squished ' : ''}${r.beetle ? 'beetle' : 'roach'}`,
       body,
       mesh: r.mesh,
-      food: { kind: 'roach', amount: 1 },
+      food: { kind: r.beetle ? 'beetle' : 'roach', amount: 1 },
       onTap: () => sfx.squelch(0.2),
       onPick: () => {},
+      afterEaten: () => r.beetle && s.beest?.recolour(),
     };
     s.holdable(food, 0.1);
     r.mesh.traverse((o) => (o.userData.entity = food));
     s.foods.add(food);
+    // a beetle's shell keeps its shimmer, picked up, lying about
+    if (r.beetle) s.animations.push(() => !food.gone && (beetleSheen(r.mesh, s.camera, s.time), true));
     r.loose = food;
     r.state = 'taken';
     this.list = this.list.filter((x) => x !== r);
@@ -171,6 +178,7 @@ export class Roaches {
     }
     for (const r of [...this.list]) {
       r.t += dt;
+      if (r.beetle) beetleSheen(r.mesh, s.camera, s.time);
       const { legs, antennae } = r.mesh.userData;
       if (r.state === 'hidden') {
         // under the straw: just a twitch of the antennae now and then
@@ -224,8 +232,10 @@ export class Roaches {
       r.mesh.removeFromParent();
       s.pickables = s.pickables.filter((x) => x !== r.mesh);
       this.list = this.list.filter((x) => x !== r);
-      b.belly.eat('roach', 1);
-      b.eating = { t: 0, kind: 'roach', chews: 0 };
+      const kind = r.beetle ? 'beetle' : 'roach';
+      b.belly.eat(kind, 1);
+      b.eating = { t: 0, kind, chews: 0 };
+      if (r.beetle) b.recolour();
     }
     return null;
   }
