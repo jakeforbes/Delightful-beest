@@ -1,6 +1,5 @@
 # Publishes main to GitHub Pages on every push: https://jakeforbes.github.io/Delightful-beest/
-# (Pull requests still get Netlify preview links.) The site is shared by link only: index.html asks
-# search engines not to list it. Vite's base is './', so the build works under /Delightful-beest/.
+# The site is shared by link only: index.html asks search engines not to list it. Vite's base is './', so the build works under /Delightful-beest/.
 name: Deploy to GitHub Pages
 
 on:

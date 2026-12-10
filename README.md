@@ -20,10 +20,11 @@ npm run build      # production build into dist/
   `.github/workflows/pages.yml`: <https://jakeforbes.github.io/Delightful-beest/>. Anyone with the
   link can play it (search engines are asked not to list it). In the repo's Settings → Pages,
   Source must be "GitHub Actions".
-- **Pull requests:** Netlify builds a preview link for each one, to play on a phone before merging
-  (deploy previews cost no Netlify credits; Netlify's production deploys do, on the free plan).
+- **Before merging:** there are no per-branch preview links. To try a branch on a phone, run
+  `npm run dev -- --host` on a computer and open the "Network" address it prints on a phone on the
+  same Wi-Fi.
 
-Any static host works too (Netlify, Vercel, Cloudflare Pages): they detect Vite on their own; if asked:
+Any other static host works too (Vercel, Cloudflare Pages…): they detect Vite on their own; if asked:
 
 - Build command: `npm run build`
 - Output directory: `dist`

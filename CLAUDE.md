@@ -2,7 +2,7 @@
 
 Touch-first browser game prototype: a virtual pet with opaque rules, Bosch/Bruegel art and a
 PS1-era renderer. The developer works on it from both a phone (Claude Code cloud sessions) and a PC,
-and play-tests on a phone through preview links.
+and play-tests on a phone: the published build on GitHub Pages, or the dev server on the same Wi-Fi.
 
 ## Read first
 
@@ -48,10 +48,10 @@ and play-tests on a phone through preview links.
 
 ## Rules for every change
 
-- Work on a branch and open a pull request. Each pull request gets a preview link for testing on a
-  phone. Don't push straight to `main`. Merged to `main`, it's published to GitHub Pages by
-  `.github/workflows/pages.yml` (https://jakeforbes.github.io/Delightful-beest/), the build shared
-  with friends.
+- Work on a branch and open a pull request. Don't push straight to `main`. Merged to `main`, it's
+  published to GitHub Pages by `.github/workflows/pages.yml`
+  (https://jakeforbes.github.io/Delightful-beest/), the build shared with friends. There are no
+  per-branch preview links: a branch is tried on a phone with `npm run dev -- --host`.
 - Touch is the primary input. The mouse must behave like one finger on PC. Check that nothing
   depends on hover, right-click or the keyboard.
 - Keep the debug tools working: the overlay, time-speed, reset and `?start=` stage jumps. Every
