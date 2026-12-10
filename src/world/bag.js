@@ -8,6 +8,12 @@
 // thing out of it and it's back in the world, in the finger. Looking down a hole (src/world/belfry.js),
 // a thing dragged out of the bag is dropped down the hole instead; up close to the beest, it's fed
 // to it (whatever is looking on, down a hole or at the beest, is `peering`, and takes the drop).
+//
+// Carrying a thing to it, the thing itself can only go where it can in the world (within the
+// light); so whenever it falls behind the finger, or the finger nears the bag, a copy of it follows
+// the finger on the screen instead (the thing itself out of sight meanwhile), right to the bag,
+// and let go over it, the copy drops down into its mouth. Let go anywhere else, and the thing's
+// back, where it was in the world.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -157,12 +163,54 @@ export class Bag {
     sfx.bagOpen(open);
   }
 
-  /** Is the finger (ndc) over the bag? */
-  over(ndc) {
+  /** Is the finger (ndc) over the bag (within `reach` screen heights of it)? */
+  over(ndc, reach = tuning.bag.reach) {
     if (!ndc || this.shown < 0.5) return false;
     const cam = this.s.camera;
     const p = this.pouch.getWorldPosition(new THREE.Vector3()).project(cam);
-    return Math.hypot((ndc.x - p.x) * cam.aspect, ndc.y - p.y) / 2 < tuning.bag.reach;
+    return Math.hypot((ndc.x - p.x) * cam.aspect, ndc.y - p.y) / 2 < reach;
+  }
+
+  // ---------------------------------------------------------------- carried to it
+
+  /**
+   * A thing the bag would take, carried (every move of the finger): the bag gapes as it comes near;
+   * and wherever the thing can't keep up with the finger (held back at the light's edge), or the
+   * finger's near the bag, a copy of it follows the finger on the screen instead.
+   */
+  carry(ent, ndc) {
+    this.finger = ndc;
+    if (!ndc || !bagKindOf(ent) || ent.gone) return;
+    const cfg = tuning.bag;
+    // (the copy: while the thing's held back at the light's edge, the finger gone on past it, or
+    // the finger's near the bag: not just for trailing the finger a little, as a carried thing does)
+    const want = this.over(ndc, cfg.ghostReach) || !!ent.held?.clamped;
+    if (want && !this.ghost) {
+      const holder = displayModel(bagKindOf(ent), ent);
+      this.rig.add(holder);
+      this.ghost = { ent, holder, ndc };
+      ent.mesh.visible = false; // (the copy's the thing now, under the finger)
+    } else if (!want && this.ghost) this.letGo(ent);
+    if (this.ghost) this.ghost.ndc = ndc;
+  }
+
+  /** Let go, and not into the bag: the copy's gone, and the thing's back where it is in the world. */
+  letGo(ent) {
+    this.finger = null;
+    const g = this.ghost;
+    if (!g || (ent && g.ent !== ent)) return;
+    g.holder.removeFromParent();
+    g.ent.mesh.visible = true;
+    this.ghost = null;
+  }
+
+  /** Into the bag: the copy under the finger drops down into its mouth, shrinking. */
+  sinkGhost(ent) {
+    const g = this.ghost;
+    if (!g || g.ent !== ent) return;
+    this.ghost = null;
+    ent.mesh.visible = true; // (for when it's taken out again)
+    this.sinking = { holder: g.holder, from: g.holder.position.clone(), scale: g.holder.scale.x, t: 0 };
   }
 
   // ---------------------------------------------------------------- in and out
@@ -184,6 +232,8 @@ export class Bag {
       synced: s.synced.find((x) => x.body === ent.body) ?? null,
       pickable: s.pickables.includes(ent.mesh),
     };
+    this.sinkGhost(ent); // (carried here as a copy under the finger: it drops into the mouth)
+    this.finger = null;
     ent.onStow?.();
     ent.held = null;
     ent.gone = true; // (everything that looks at loose things passes it by)
@@ -367,6 +417,25 @@ export class Bag {
     for (const p of this.pouch.userData.petals) p.rotation.z = -(p.userData.lean + 0.25 + 0.55 * this.gape);
     this.lamp.position.set(px - 0.4, py + 0.5, 0.6);
     this.lamp.intensity = 1.1 * this.shown;
+    // a thing carried here: its copy under the finger (a little smaller the nearer the mouth)
+    const g = this.ghost;
+    if (g) {
+      g.holder.position.set(g.ndc.x * aspect, g.ndc.y + 0.04, 0.02); // (just above the fingertip, to be seen)
+      g.holder.scale.setScalar(tuning.bag.ghostSize * (1 - 0.35 * this.near));
+      g.holder.rotation.y += dt * 0.8;
+    }
+    // …let go over it: down into the mouth it goes
+    const sk = this.sinking;
+    if (sk) {
+      sk.t = Math.min(1, sk.t + dt / tuning.bag.sinkSec);
+      const mouthAt = this.pouch.position.clone().add(new THREE.Vector3(0, 0.06, 0.02));
+      sk.holder.position.lerpVectors(sk.from, mouthAt, sk.t * sk.t);
+      sk.holder.scale.setScalar(Math.max(0.001, sk.scale * (1 - sk.t)));
+      if (sk.t >= 1) {
+        sk.holder.removeFromParent();
+        this.sinking = null;
+      }
+    }
     // the open bag's contents, three to a row, up and to the left of it
     // (in a strip along the bottom, to the left of the bag, out of the way of the view: a row
     // of four, and a second above it if need be)

@@ -1,6 +1,7 @@
 // Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
 // Open with ?debug=1, or the small "dbg" button in the corner.
 
+import { crash } from './crash.js';
 import { FRUITS, spawnFruit } from '../world/fruit.js';
 import * as THREE from 'three';
 import { STAGES } from '../game.js';
@@ -142,6 +143,8 @@ export class Debug {
           <button data-burningtorch>burning torch</button>
           <button data-moth>moth demon</button>
           <button data-fanflower>fan flower</button>
+          <button data-crashes>crash reports</button>
+          <button data-crashtest>test crash</button>
           <button data-fruiterer>fruit merchant</button>
           <button data-fruit>fruit</button>
           <button data-strawpoop>straw on poop</button>
@@ -436,6 +439,15 @@ export class Debug {
         tuft.body.setTranslation({ x: at.x + 0.02, y: 0.12, z: at.z }, true);
         tuft.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }
+    });
+    // crash reports: the newest one kept in the browser, to share or send (src/debug/crash.js); a test crash
+    root.querySelector('[data-crashes]').addEventListener('click', () => {
+      const kept = crash.stored();
+      if (!kept.length) return this.addLog('no crash reports kept');
+      crash.show(kept[0]);
+    });
+    root.querySelector('[data-crashtest]').addEventListener('click', () => {
+      game.crashTest = true; // (thrown in the next frame's update, caught and written up like any other)
     });
     // a peacock fan flower, full-grown, by the beest
     root.querySelector('[data-fanflower]').addEventListener('click', () => {

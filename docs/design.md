@@ -1715,6 +1715,14 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   gapes, the frill of its mouth spreading, and swells a little; let go within `bag.reach` of it
   and the thing is stowed (a soft leathery flump): gone from the world, kept just as it was. It
   holds `bag.capacity` things; full, it won't take more (a huff), and the thing drops where it is.
+- **Carried all the way:** a carried thing can only go where it can in the world (within the
+  light), so whenever it's held back at the light's edge (by more than `bag.ghostClamp`, the
+  finger gone on past it toward the bag), or the finger comes within `bag.ghostReach` of the bag,
+  a copy of it (as it would look in the bag, `bag.ghostSize`, a little smaller the nearer the
+  mouth) follows the finger on the screen instead, just above the fingertip, the thing itself out
+  of sight meanwhile. Let go over the bag and the copy drops down into its mouth, shrinking, over
+  `bag.sinkSec`. Let go anywhere else (or bring it back within reach) and the thing's itself again,
+  where it was in the world.
 - **Tap the bag** to open it: what's in it comes up and lies on a dark leather flap beside it, in
   a strip along the bottom of the screen (a row of four, and a second row above if need be),
   little and turning slowly. **Drag a thing out** of it and it's back in the
@@ -1842,6 +1850,20 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|fruiterer|death` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
+- **Crash and freeze reports** (`src/debug/crash.js`): an error anywhere in the game no longer
+  stops it (the frame loop asks for the next frame first, and goes on); it's written up instead,
+  with the error and its stack, the build (its commit), the stage, its meters, the game clock and
+  speed, the device, the last goings-on (touches, stage changes, console warnings) and the last
+  frame times. So are a stall (a frame seconds late, the page in view: the game hung) and the
+  browser dropping the game's drawing (WebGL context lost, usually memory on a phone). The first
+  time each kind turns up, a notice comes up at the top: **Share report** (the phone's share
+  sheet, or a copy) and **Report on GitHub** (a new issue, filled in); errors every frame mean
+  it's stuck, and it offers a reload. The last 5 reports are kept in the browser: the debug
+  panel's **crash reports** shows the newest again; **test crash** throws one, to try it. A
+  report's stack is in the built code: `npm run crash-stack report.txt` (with the build's source
+  maps, made but not served to players) turns it back into source files and lines.
+- A new run (reset, restart, a stage jump) lets go of anything a finger was still holding in the
+  old one first.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
@@ -2136,6 +2158,7 @@ in `src/tuning.js`.
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
 | `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
 | `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
+| `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.22 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |

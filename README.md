@@ -31,6 +31,10 @@ Any other static host works too (Vercel, Cloudflare Pages…): they detect Vite 
 
 ## Debug tools
 
+- **Crash reports:** if something goes wrong, a notice at the top offers **Share report** (share
+  sheet or copy) and **Report on GitHub** (a filled-in issue). Reports are also kept in the
+  browser: debug panel → **crash reports**. To read a report's stack, build its commit and run
+  `npm run crash-stack report.txt`.
 - `?debug=1` opens the debug panel (or tap **dbg** in the top-right corner).
 - `?start=box` (or `title`, `cutscene`, `egg`, `hatchling`, `death`) jumps to a stage.
 - `?start=hatchling&traits=manic` hatches a beest with a preset (also `sickly`, `weak`, `derpy`,

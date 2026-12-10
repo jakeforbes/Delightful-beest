@@ -1,5 +1,6 @@
 // The stage machine and the game clock.
 
+import { crash } from './debug/crash.js';
 import { Session } from './world/session.js';
 import { tuning } from './tuning.js';
 import { title } from './stages/title.js';
@@ -31,6 +32,10 @@ export class Game {
   }
 
   newSession(preset) {
+    // a finger still down on something of the old world (dragging the lid, say) lets go of it now,
+    // while that world's still there: after it's freed, its things can't be touched (the physics
+    // engine would throw at every move of the finger)
+    this.gestures?.abandon();
     this.session?.dispose();
     this.session = new Session(this, preset);
     this.runs++;
@@ -44,6 +49,7 @@ export class Game {
       this.fading = null;
       this.ps1.fade = 1;
     }
+    crash.note('stage', name);
     this.stage?.exit?.(this);
     this.stage = next;
     this.stageName = name;

@@ -738,13 +738,13 @@ export class Session {
         if (lock.attached) return this.lid.onDragMove(e);
         if (!lock.held) return;
         this.dragTarget(e.ndc, lock.held);
-        if (this.bag) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
+        this.bag?.carry(lock, e.ndc); // (the bag gapes as it comes near; a copy follows the finger where the lock can't)
       },
       onDragEnd: (e) => {
         if (lock.attached) return this.lid.onDragEnd(e);
         lock.held = null;
-        if (this.bag) this.bag.finger = null;
-        if (this.bag?.over(e?.ndc)) this.bag.stow(lock); // into the bag (5.7d)
+        if (this.bag?.over(e?.ndc) && this.bag.stow(lock)) return; // into the bag (5.7d)
+        this.bag?.letGo(lock);
       },
       update: (dt) => {
         if (lock.attached) {
@@ -1437,7 +1437,7 @@ export class Session {
     ent.onDragMove = (e) => {
       if (!ent.held) return;
       this.dragTarget(e.ndc, ent.held, ent.body.translation());
-      if (this.bag && bagKindOf(ent)) this.bag.finger = e.ndc; // (the bag gapes as it comes near)
+      if (this.bag && bagKindOf(ent)) this.bag.carry(ent, e.ndc); // (the bag gapes as it comes near; a copy follows the finger where the thing can't)
       ent.onCarry?.(e);
     };
     ent.onDragEnd = (e) => {
@@ -1446,8 +1446,8 @@ export class Session {
       if (!ent.gone && ent.heldGroups) ent.heldGroups.forEach((g, i) => ent.body.collider(i)?.setCollisionGroups(g));
       ent.heldGroups = null;
       const bagKind = bagKindOf(ent);
-      if (bagKind && this.bag) this.bag.finger = null;
       if (bagKind && this.bag?.over(e?.ndc) && this.bag.stow(ent)) return; // into the bag (5.7d)
+      if (bagKind) this.bag?.letGo(ent); // (not into it: the thing's itself again, in the world)
       if (dropped(this, ent)) return; // into the kettle
       ent.onDrop?.();
     };
@@ -4681,10 +4681,14 @@ export class Session {
     const planeY = held.lift !== undefined ? BOX.wall + 0.05 : held.height;
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
     const hit = new THREE.Vector3();
+    held.clamped = true; // (pointing off above the ground: it can't follow)
     if (ray.ray.intersectPlane(plane, hit)) {
       const b = this.light.bounds;
+      const raw = hit.clone();
       hit.x = Math.max(b.xMin + 0.1, Math.min(b.xMax - 0.1, hit.x));
       hit.z = Math.max(b.zMin + 0.1, Math.min(b.zMax - 0.1, hit.z));
+      // (held back at the light's edge, the finger gone on past: the bag shows a copy at the finger)
+      held.clamped = Math.hypot(raw.x - hit.x, raw.z - hit.z) > tuning.bag.ghostClamp;
       held.target.copy(hit);
       // Carried just above whatever is below it, lifted over a standing wall when
       // crossing into or out of the box.
