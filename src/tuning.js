@@ -532,6 +532,45 @@ export const tuning = {
     flowerEverySec: 25, // game time after one blessing before the next swarm
   },
 
+  grace: {
+    // The Creator's aspects (5.7, round four): how much of the young Christ-like Creator of the Eden panel it carries
+    perHoly: 0.025, // grace for each of the fountain's holiness (a stage is 4–7 of it)
+    perBlessing: 0.06, // for each blessing it's given (a nurturer adult)
+    pettedFor: 8000, // CSS px of petting for a whole grace
+    ofContent: 0.15, // at its most content
+    ofChoir: 0.15, // with the heavenly choir
+    perFruit: 0.02, // for each red fruit eaten
+    perFingerBlood: 0.12, // for each meal of the player's own blood drunk (a pricked finger)
+    perCherubKilled: 0.15, // less, for each cherub killed
+    perBroken: 0.015, // less, for each skeleton smashed
+    perPoke: 0.004, // less, for each poke
+    stigmata: 0.25, // grace from which its hands (sprouting, if need be) and feet are wounded
+    robe: 0.5, // …it wears a rose robe
+    blessing: 0.7, // …it raises its right hand in blessing now and then, looking out at you
+    face: 0.9, // …(upright) its face is the Creator's
+    blessEverySec: [18, 36], // game time between blessings
+    blessSec: 3, // game time it holds the blessing
+    dripEverySec: [5, 10], // game time between drops from its wounds
+  },
+
+  scarab: {
+    // The scarab (round four, the insect from dung and beetles): it rolls dung
+    rollEverySec: [25, 50], // game time between goes at a poop
+    reach: 1.4, // m: poops it'll go to
+    rollSec: 8, // game time it pushes a dung ball along
+    pushSpeed: 0.07, // m/s, rolling it
+    ballGrow: 1.4, // the poop, rolled into a ball, is this much bigger
+  },
+
+  moth4: {
+    // The moth (round four, the insect from moths and the lights): drawn to the lights
+    flyEverySec: [20, 45], // game time between goes to a light
+    reach: 2.4, // m: lights it'll go to
+    circleSec: 8, // game time it circles one
+    circleRadius: 0.22, // m
+    hopLift: 1.6, // its hops float: this much higher, and slower
+  },
+
   fruiterer: {
     // The fruit merchant (5.6e): an owl on many legs, selling red fruit for coins
     coinsFrom: 3, // coins in the purse before he comes
@@ -1208,6 +1247,9 @@ export const tuning = {
     scale2: 1.2, // how much bigger again the second form is
     thirdAfterMeals: 8, // meals after the second evolution before the third (the adult)
     scale3: 1.2, // how much bigger again the adult is
+    fourthAfterMeals: 8, // meals after the third before the fourth (the turn: its plan)
+    scale4: 1.15, // how much bigger again
+    uprightBase: 0.5, // every adult leans upright this much, to start with (the other plans must outscore it)
     neglectedBelow: 0.45, // health below this: the adult stays lumpen and derpy
     adultBalance: 0.85, // otherwise it grows steady on its feet (at least this),
     adultCalms: 0.3, // its mania falls to this share,

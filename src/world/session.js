@@ -28,6 +28,7 @@ import {
   fitNeck,
   evolveBeestModel2,
   evolveBeestModel3,
+  evolveBeestModel4,
   makeCog,
   shapeBeest,
   shapeBeestSkin,
@@ -95,8 +96,9 @@ import { Trapdoors } from './trapdoor.js';
 import { EggSim } from '../sim/egg.js';
 import { traitsFromEgg } from '../sim/traits.js';
 import { Belly } from '../sim/belly.js';
-import { evolutionFrom, secondEvolutionFrom, thirdEvolutionFrom, PATHS } from '../sim/evolution.js';
+import { evolutionFrom, secondEvolutionFrom, thirdEvolutionFrom, fourthEvolutionFrom, PATHS } from '../sim/evolution.js';
 import { Adult } from './adult.js';
+import { Fourth } from './fourth.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -145,7 +147,7 @@ export class Session {
     this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
     this.lightScale = 1; // each evolution spreads the light round the box further out
     // what the world has seen, for the adult's personality (5.7, round three)
-    this.tally = { broken: 0, cherubsKilled: 0, petted: 0, poked: 0 };
+    this.tally = { broken: 0, cherubsKilled: 0, petted: 0, poked: 0, fingerBlood: 0 };
     this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
     this.fingerBlood = false; // a bead of blood on the fingertip (pricked in the bag), for the next thing touched
     this.smears = [];
@@ -197,6 +199,7 @@ export class Session {
     this.pet = null; // the rat out of the burnt ball (toy.js)
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
+    this.fourth = new Fourth(this); // round four's ways: its grace, the scarab's dung, the moth's lights
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -1785,6 +1788,23 @@ export class Session {
     b.evolutionDue = true;
   }
 
+  /**
+   * Debug: round four at once (the first three first, if need be). plan upright | beast | scarab |
+   * moth, or null for whatever it's become; grace 0…1, or null for what it's earned.
+   */
+  debugFourth(plan = null, grace = null) {
+    const b = this.beest;
+    if (!b || b.evolved4 || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    if (!b.evolved) b.finishEvolution();
+    if (!b.evolved2) b.finishEvolution();
+    if (!b.evolved3) b.finishEvolution();
+    b.forceFourth = { plan, grace };
+    const e = tuning.evolve;
+    b.belly.meals = Math.max(b.belly.meals, e.afterMeals + e.secondAfterMeals + e.thirdAfterMeals + e.fourthAfterMeals);
+    b.state = ['wobble', 'fallen'].includes(b.state) ? 'idle' : b.state;
+    b.evolutionDue = true;
+  }
+
   /** Its beak, fallen off as it evolved: a loose thing lying in the straw. */
   dropBeak(beest) {
     const beak = beest.mesh.userData.beak ?? beest.mesh.children[0];
@@ -1935,7 +1955,7 @@ export class Session {
       update: (dt, gameDt) => {
         poop.squash = Math.max(0, poop.squash - dt * 4);
         const flat = mesh.userData.flat ? 1 : 0;
-        const k = poop.shrink ?? 1; // (turned to flowers by the cherubs, it sinks away)
+        const k = (poop.shrink ?? 1) * (poop.ball ?? 1); // (turned to flowers by the cherubs, it sinks away; rolled by the scarab, a ball)
         mesh.scale.set(
           (1 + 0.25 * poop.squash) * (1 + 0.6 * flat) * k,
           (1 - 0.35 * poop.squash) * (1 - 0.7 * flat) * k,
@@ -2407,6 +2427,7 @@ export class Session {
         beest.lick = 1;
         beest.peck = 0.6;
         belly.eat('blood', tuning.blood.fingerAmount);
+        this.tally.fingerBlood++;
         beest.eating = { t: 0, kind: 'blood', chews: 0, lap: true };
         sfx.slurp();
         sfx.buzz(8);
@@ -2772,6 +2793,7 @@ export class Session {
         sfx.buzz(40);
       },
       finishEvolution: () => {
+        if (beest.evolved3) return beest.finishFourthEvolution();
         if (beest.evolved2) return beest.finishThirdEvolution();
         if (beest.evolved) return beest.finishSecondEvolution();
         const evo = evolutionFrom(t, belly, { welts: beest.welts, dirt: beest.dirt, injury: beest.injury });
@@ -3006,6 +3028,66 @@ export class Session {
         }
         this.events.dispatchEvent({ type: 'evolved', form: evo3.name, round: 3 });
       },
+      /**
+       * Round four, the turn (5.7): upright, four-footed or an insect, and the Creator's aspects as
+       * far as its grace goes.
+       */
+      finishFourthEvolution: () => {
+        const x = {
+          kettleHat: !!beest.hat,
+          fealty: this.fealty?.value ?? 0,
+          lights: this.braziers?.lightCount?.() ?? 0,
+          holy: this.fountain?.holy ?? 0,
+          blessed: this.adult?.blessed ?? 0,
+          fingerBlood: this.tally.fingerBlood,
+        };
+        const evo4 = fourthEvolutionFrom(this.worldSummary(), t, belly, beest, x);
+        const force = beest.forceFourth;
+        if (force) {
+          beest.forceFourth = null;
+          if (force.plan) {
+            evo4.plan = force.plan === 'scarab' || force.plan === 'moth' ? 'insect' : force.plan;
+            evo4.insect = evo4.plan === 'insect' ? force.plan : null;
+          }
+          if (force.grace != null) {
+            const g = tuning.grace;
+            evo4.grace = force.grace;
+            evo4.aspects = { stigmata: force.grace >= g.stigmata, robe: force.grace >= g.robe, blessing: force.grace >= g.blessing, face: force.grace >= g.face && evo4.plan === 'upright' };
+          }
+          const a = evo4.aspects;
+          const planName = { upright: 'upright', beast: 'four-footed', insect: evo4.insect }[evo4.plan];
+          const word = a.face ? 'graced' : a.blessing ? 'blessing' : a.robe ? 'robed' : a.stigmata ? 'wounded' : '';
+          evo4.name = [word, planName].filter(Boolean).join(' ');
+        }
+        const notes = evolveBeestModel4(mesh, evo4, Math.floor(Math.random() * 1e6), { wings: [...(beest.evolved?.wings ?? []), ...(beest.evolved2?.wings ?? [])] });
+        if (notes.face) {
+          // (a man's eyes, level and even, almond-shaped)
+          look.eyeScale = look.eyeScale.map(() => 0.42);
+          look.eyeOpen = look.eyeOpen.map(() => 0.26);
+        }
+        beest.evolved4 = { ...evo4, ...notes };
+        this.fourth.begin();
+        t.form = `${evo4.name} (was ${t.form})`;
+        beest.state = 'idle';
+        parts.skin.emissive?.setRGB(0, 0, 0);
+        sfx.bellow();
+        this.afterDelay(0.5, () => sfx.bellow());
+        if (evo4.aspects.blessing) sfx.choir?.(1.5);
+        else sfx.chime(0.8);
+        const at = mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0));
+        const colors = evo4.grace >= tuning.grace.robe ? [new THREE.Color(0xfff8e0), new THREE.Color(0xe0a0a8)] : evo4.plan === 'insect' ? [new THREE.Color(0x6080ff), new THREE.Color(0xd8a830)] : [new THREE.Color(0xff8050), new THREE.Color(0x402010)];
+        for (let i = 0; i < 44; i++) {
+          this.flames.spawn({
+            pos: at.clone(),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, Math.random() * 0.9, (Math.random() - 0.5) * 1.1),
+            life: 1,
+            size: 0.05,
+            grow: -0.5,
+            colors,
+          });
+        }
+        this.events.dispatchEvent({ type: 'evolved', form: evo4.name, round: 4 });
+      },
       /** A little puff of something from its evolved form: ember, frost (breath), spore, stink. */
       puff: (kind) => {
         const m = kind === 'frost' ? beest.mouth() : mesh.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.16, (Math.random() - 0.5) * 0.08));
@@ -3228,7 +3310,9 @@ export class Session {
         const clamped = clampTo(to);
         const hitWall = clamped.distanceTo(to) > 0.01;
         // a healthy evolved beest walks; otherwise it hops, with a little crouch first
-        const walk = mayWalk && beest.evolved?.walks && height <= 1;
+        // (round four: they all walk, but the moth, which flutters)
+        const walks = beest.evolved4 ? beest.evolved4.insect !== 'moth' : beest.evolved?.walks;
+        const walk = mayWalk && walks && height <= 1;
         const dist = clamped.distanceTo(pos);
         beest.hop = {
           from: pos.clone(),
@@ -3524,6 +3608,7 @@ export class Session {
             if (beest.evolved && !beest.evolved2 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals) beest.evolutionDue = true;
             // and a third time: the adult
             if (beest.evolved2 && !beest.evolved3 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals + tuning.evolve.thirdAfterMeals) beest.evolutionDue = true;
+            if (beest.evolved3 && !beest.evolved4 && belly.meals >= tuning.evolve.afterMeals + tuning.evolve.secondAfterMeals + tuning.evolve.thirdAfterMeals + tuning.evolve.fourthAfterMeals) beest.evolutionDue = true;
           }
         }
         if (alive && !beest.eating) {
@@ -3860,7 +3945,7 @@ export class Session {
             beest.stride = (beest.stride ?? 0) + dt * 14;
             lift = 0.006 * Math.abs(Math.sin(beest.stride)); // a bob with each step
           } else {
-            lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour) * (beest.evolved?.rigid ? 1 - 0.5 * beest.evolved.rigid : 1);
+            lift = Math.sin(Math.PI * k) * cfg.hopHeight * hop.height * (0.6 + 0.4 * t.vigour) * (beest.evolved?.rigid ? 1 - 0.5 * beest.evolved.rigid : 1) * (beest.evolved4?.insect === 'moth' ? tuning.moth4.hopLift : 1);
           }
           if (hop.t >= 1) beest.land();
         }
@@ -3985,7 +4070,7 @@ export class Session {
         parts.torso.scale.z = parts.torso.userData.baseXZ.z * (1 + 0.16 * fluff);
         parts.torso.scale.y *= 1 + 0.1 * fluff;
         const ev = beest.evolved;
-        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (beest.evolved3 ? tuning.evolve.scale3 : 1) * (1 + (beest.growth ?? 0));
+        const sz = cfg.size * (ev ? tuning.evolve.scale : 1) * (beest.evolved2 ? tuning.evolve.scale2 : 1) * (beest.evolved3 ? tuning.evolve.scale3 : 1) * (beest.evolved4 ? tuning.evolve.scale4 : 1) * (1 + (beest.growth ?? 0));
         // a bony beest hardly squashes or sways; a spongy one squashes all the more
         const give = (ev?.rigid ? 1 - 0.7 * ev.rigid : 1) * (1 + 0.9 * (ev?.spongy ?? 0));
         // happy (petted): a slow, gentle sway from side to side, lingering after the hand's gone
@@ -4019,7 +4104,8 @@ export class Session {
         const mad = t.mania * (0.02 * Math.sin(beest.t * 47)) + struggle; // manic jitter, or struggling
         // upright (evolved so, from the mirror), or rising up on its legs as it stares into it
         beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
-        const upright = (beest.evolved?.upright ?? 0) + 0.35 * beest.mimic;
+        const formed = beest.evolved4 ?? beest.evolved; // (round four's stance replaces the mirror's)
+        const upright = (formed?.upright ?? 0) + 0.35 * beest.mimic;
         parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring + tuning.handle.swayRoll * happy * Math.sin(beest.swayT);
         // held up: it wriggles in the hand, a little hanging there, more as it's carried about
@@ -4135,7 +4221,7 @@ export class Session {
         }
         // (sitting on its hoard of gems: settled low on it)
         beest.broodK = (beest.broodK ?? 0) + (((beest.brooding ?? 0) > 0 ? 1 : 0) - (beest.broodK ?? 0)) * Math.min(1, dt * 4);
-        parts.body.position.y = 0.1 + (beest.evolved?.standUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat) - 0.03 * beest.broodK;
+        parts.body.position.y = 0.1 + ((beest.evolved4 ?? beest.evolved)?.standUp ?? 0) + (beest.evolved4?.trunkUp ?? 0) + 0.012 * (beest.mimic ?? 0) - 0.03 * Math.sin(Math.PI * beest.squat) - 0.03 * beest.broodK;
         parts.tail.rotation.z = Math.PI / 2 + 0.5 + 0.8 * Math.sin(Math.PI * beest.squat);
         parts.tail.rotation.y = 0.45 * (beest.blissK ?? 0) * Math.sin((beest.swayT ?? 0) * 2); // (a lazy wag, swaying)
         const hop = beest.hop;
@@ -4150,8 +4236,9 @@ export class Session {
           let a = Math.sin(beest.t * 30 + i * 3) * 0.12 * trembling + kick;
           let bend = 0;
           if (hop?.walk) {
-            a = 0.55 * Math.sin(beest.stride + i * Math.PI); // a proper stride, legs alternating
-            bend = 0.12 * Math.max(0, Math.sin(beest.stride + i * Math.PI + Math.PI / 2));
+            const ph = beest.stride + i * Math.PI + (leg.userData.stridePhase ?? 0);
+            a = 0.55 * Math.sin(ph); // a proper stride, legs alternating
+            bend = 0.12 * Math.max(0, Math.sin(ph + Math.PI / 2));
           } else if (hop) {
             if (hop.t < 0) {
               bend = 0.35 * ((hop.t + 0.3) / 0.3); // crouching to spring
@@ -4161,8 +4248,9 @@ export class Session {
             }
           }
           leg.rotation.z = a;
-          leg.position.y = 0.07 + (beest.evolved?.standUp ?? 0) - 0.02 * bend; // (longer legs, upright)
+          leg.position.y = 0.07 + ((beest.evolved4 ?? beest.evolved)?.standUp ?? 0) - 0.02 * bend; // (longer legs, upright)
         });
+        this.fourth?.pose(beest, dt, upright);
         if (hop && hop.t < 0) beest.squash = Math.max(beest.squash, 0.6 * ((hop.t + 0.3) / 0.3)); // wind-up
 
         // eyes: blink; half shut while rubbed, wide when startled or manic; shut when dead
@@ -4856,6 +4944,7 @@ export class Session {
     if (!still) this.cats.update(realDt, dt);
     this.minstrel.update(realDt, dt);
     this.adult.update(realDt, dt);
+    this.fourth.update(realDt, dt);
     this.torches.update(realDt, dt);
     if (!still) this.hounds.update(realDt, dt);
     if (!still) this.lure.update(realDt, dt);

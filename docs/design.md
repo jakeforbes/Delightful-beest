@@ -1450,8 +1450,82 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     | **Royalty** | The altar's tier, a banner on it, the windmill, the fountain's stage, the heavenly choir, a singer, a content beest, vanity | A crown (gold, or for the bone family set with finger bones) with a red jewel, a red mantle over its back trimmed with ermine | **Encourages worship.** Every `adult.courtEverySec` it **holds court**: a fanfare, its head held high, and for `adult.courtSec` every skeleton or naked soul not at work comes and kneels in a ring round it (`adult.courtRing`), bowing. Its subjects never lay hands on it. |
     | **Nurturer** | Gardens, the unicorn's patches, the fountain's stage, apple trees, the field, petting (`handle`), flowers eaten, a content beest | A wreath of leaves and little flowers round its neck, big soft eyes | **Tends the land and blesses the folk.** Every `adult.tendEverySec` it either goes to a skeleton or naked soul and **blesses** it (touching it with its beak, in a shimmer of gold: it glows faintly gold from then on and never grabs at the beest), or **tends the land** for `adult.tendSec`: on the garden side, garden springs up round it as it goes (as in the unicorn's hoofprints); on the bone side, it stands in the wheat and the growing wheat within `adult.tendReach` grows `adult.tendBoost` times as fast. |
     | **Tyrant** | Skeletons smashed, cherubs killed, pokes, a cross beest, a meaty diet, skulls, bones and cherubs eaten, a second form that burns, pecks or grabs | A black crown of iron spikes, a spiked iron collar, tusks, red eyes, darker skin | **Eats skeletons and fleshies.** Every `adult.eatEverySec` (sooner if hungry) it picks one out and runs it down; the one it's hunting cowers, shaking, when it comes near, and within `adult.devourReach` it's **devoured** whole, with a crunch (a naked soul in a spray of red): `food.bone`, or `food.flesh` for a soul. The rest are afraid: they scatter from it (`adult.fearRange`). And when it squats, `adult.soulChance` of the time what comes out is not a dropping but a **little naked soul**, small and squealing, which runs off into the dark. |
-- Later evolutions (toward the bird-headed monster on the throne in the Hell panel) are still to
-  be designed.
+- **Round four: the turn.** After `evolve.fourthAfterMeals` more meals it changes a fourth time,
+  `evolve.scale4` bigger, and its body takes one of three shapes, its **plan**: whichever its life
+  has leaned toward most (the debug panel can choose). The aim isn't to remake the painting's
+  figures one for one, but to let the simulation lead toward them: what it's lived through decides
+  what it becomes.
+
+  | Plan | Scores from | Looks | Does |
+  |---|---|---|---|
+  | **Upright** (the Garden's hybrids: a beast's head on a man's body) | A base for every adult (`evolve.uprightBase`); the mirror's upright urge; wit (reading); vanity; a kettle worn as a hat; the dead and the folk serving it (fealty) | It stands up: two long straight legs on flat feet, its body upright, bare arms with five-fingered hands where its wings were (its grown wings, if any, stay). Its own head (beak, snout, whatever it grew) stays, on top now | Walks upright, arms swinging; holds its arms out when cross, folds them when content |
+  | **Beast** | A beastly second form (blood, flight, flies), fish eaten, bestial traits, mushrooms | Down on all fours: its wings grow into forelegs, its body heavier, its head low and forward | Trots, four legs in turn |
+  | **Insect** | Roaches and beetles eaten, moths eaten, poop eaten (the dung path), lights burning | One of two (below) | |
+
+  - **Scarab** (the insect from poop and beetles, more Egyptian than Bosch): a domed shell of
+    lapis and gold down its back, two more pairs of thin legs, short clubbed feelers, dark rims
+    round its eyes, and a golden **sun disc** hanging above its head. It **rolls dung**: now and
+    then (`scarab.rollEverySec`) it goes to a poop lying about within `scarab.reach`, gets behind
+    it and rolls it along the ground (`scarab.pushSpeed`) to somewhere else in the light for a
+    while (`scarab.rollSec`), the poop growing round into a ball (`scarab.ballGrow` times its
+    size), then leaves it: a dung ball, which is still a poop (it rots, it can be eaten, carried,
+    strawed).
+  - **Moth** (the insect from moths and lights): broad mottled moth wings with an eyespot on
+    each, feathery antennae, a ruff of pale fur at its neck. **Drawn to the lights:** now and then
+    (`moth4.flyEverySec`) it goes to the nearest lasting light within `moth4.reach` (into the
+    dark, if that's where it is) and circles it for `moth4.circleSec` (`moth4.circleRadius` out),
+    wings beating, shedding dust. It doesn't walk: it flutters, its hops floating `moth4.hopLift`
+    times higher.
+
+- **Grace: the Creator's aspects.** Apart from its plan, it carries something of the young,
+  Christ-like Creator in the Eden panel, from none to a lot: its **grace**, from the holy things in
+  its life (the fountain's holiness `grace.perHoly`, the blessings it's given as a nurturer
+  `grace.perBlessing`, petting `grace.pettedFor`, being content `grace.ofContent`, the heavenly
+  choir `grace.ofChoir`, red fruit eaten `grace.perFruit`) and the player's own blood it has drunk
+  (`grace.perFingerBlood` a meal: a pricked finger, offered), less its cruelty (cherubs killed
+  `grace.perCherubKilled`, skeletons smashed `grace.perBroken`, pokes `grace.perPoke`). Each threshold passed adds an aspect, whatever its plan (a fish-beest can have
+  stigmata hands as well as an upright one can have his face):
+  - `grace.stigmata`: **wounded hands.** If it has no hands, small pale human hands sprout where
+    its forelimbs are (forelegs, an insect's front legs, under a moth's wings); each palm has a
+    red wound, and an upright one's feet too; now and then (`grace.dripEverySec`) a drop falls.
+  - `grace.robe`: **a rose robe**, as the Creator's: upright, a long robe to its feet; otherwise
+    a rose cloth over its back.
+  - `grace.blessing`: now and then (`grace.blessEverySec`) it stops, **raises its right hand in
+    blessing** (or right foreleg) for `grace.blessSec`, in a shimmer of gold, and **looks out at
+    you**, turned to the view, while it does.
+  - `grace.face` (upright only): its own face gives way to a man's, recognizably the Creator in
+    the PS1 way: young, a short brown beard, long hair parted in the middle, calm dark eyes.
+  The form's name says so: "wounded", "robed", "blessing", "graced". (The debug panel's "turn"
+  row gives round four at once, choosing its plan and grace or leaving them to its life.)
+
+- **Round five: the figure** (to come, the next to build): what the fourth plan was heading for.
+  - **The Prince of Hell:** an upright tyrant wearing the kettle. Blue-skinned, the kettle become
+    a cauldron on its head, its feet in jugs. A tall latrine-throne rises over the hole into the
+    abyss and it sits there; it seizes the folk and the dead, and anything handed to it, swallows
+    them, and they drop out below into the pit.
+  - **The Eden Lord:** an upright nurturer at the top of its grace: the Creator himself, his
+    right hand raised; he brings the folk together, and gardens come up where he walks.
+  - Later: the Tree-Man (bone, eggshell, calcium), the sow-nun (royalty and greed: coins, the
+    bargain), the merman (fish), the great bird the folk ride (flight); the scarab and the moth as
+    insect figures.
+
+#### The Garden's characters (a catalogue, for where the beest can go)
+
+- **Eden (left panel):** the young, Christ-like Creator, his right hand raised in blessing, his left
+  holding Eve's wrist, no crown or halo, looking out at the viewer (grace, the Eden Lord); the
+  Fountain of Life with its owl (the fountain); the unicorn (the unicorn); a three-headed lizard
+  and a three-headed bird, a sea-unicorn, a spoonbill-fish (still to come).
+- **The Garden (centre):** a man embracing a giant owl (the fruit merchant); couples in bubbles;
+  figures riding giant birds (the great bird); a fish walking on land, mermaids (the merman, fish
+  traits); giant strawberries and cherries (red fruit); riders on unicorns and beasts; the naked
+  folk (the naked folk).
+- **Hell (right panel):** the bird-headed Prince on his latrine-throne, swallowing and excreting
+  the damned, a cauldron on his head (the kettle hat, the Prince); the drunkard vomiting into the
+  pit, the miser excreting coins; the sow in a nun's veil pressing a quill and a contract on a
+  man (the sow-nun); the hare carrying a man (the hell-hare); knives between giant ears; a man
+  crucified on a harp, a lute, a hurdy-gurdy, pink bagpipes, a choir singing from a score on a
+  backside (the minstrel, the choir); the Tree-Man, his eggshell body on tree-trunk legs in boats
+  (the Tree-Man); the burning city; the hounds.
 
 ### 5.7b The merchant
 
@@ -2012,6 +2086,16 @@ in `src/tuning.js`.
 | `food.fish` | hunger 0.35, animal 0.6 | |
 | `evolve.fishShare` | 0.25 | Share of meals that are fish |
 | `evolve.thirdAfterMeals` / `.scale3` | 8 / 1.2 | |
+| `evolve.fourthAfterMeals` / `.scale4` / `.uprightBase` | 8 / 1.15 / 0.5 | / / plan score every adult starts upright with |
+| `grace.perHoly` / `.perBlessing` / `.pettedFor` | 0.025 / 0.06 / 8000 px | Grace per point of holiness / blessing given / for a whole grace of petting |
+| `grace.ofContent` / `.ofChoir` / `.perFruit` / `.perFingerBlood` | 0.15 / 0.15 / 0.02 / 0.12 | At its most content / with the choir / per red fruit / per meal of the player's blood |
+| `grace.perCherubKilled` / `.perBroken` / `.perPoke` | 0.15 / 0.015 / 0.004 | Grace lost for each |
+| `grace.stigmata` / `.robe` / `.blessing` / `.face` | 0.25 / 0.5 / 0.7 / 0.9 | Grace for each aspect |
+| `grace.blessEverySec` / `.blessSec` / `.dripEverySec` | 18–36 / 3 / 5–10 | Game time |
+| `scarab.rollEverySec` / `.reach` / `.rollSec` | 25–50 / 1.4 m / 8 | Game time |
+| `scarab.pushSpeed` / `.ballGrow` | 0.07 m/s / 1.4 | |
+| `moth4.flyEverySec` / `.reach` / `.circleSec` | 20–45 / 2.4 m / 8 | Game time |
+| `moth4.circleRadius` / `.hopLift` | 0.22 m / 1.6 | |
 | `evolve.neglectedBelow` | 0.45 | Health |
 | `evolve.adultBalance` / `.adultCalms` / `.adultWit` | 0.85 / 0.3 / 0.55 | |
 | `adult.courtEverySec` / `.courtSec` / `.courtRing` | 60 / 15 / 0.3 m | Game time |

@@ -85,6 +85,15 @@ export class Debug {
           <button data-adult>adult</button>
         </div>
         <div class="dbg-row">
+          <select data-fourthplan>
+            ${['its world', 'upright', 'beast', 'scarab', 'moth'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <select data-fourthgrace>
+            ${['earned', '0', '0.3', '0.55', '0.75', '1'].map((k) => `<option value="${k}">grace ${k}</option>`).join('')}
+          </select>
+          <button data-fourth>turn</button>
+        </div>
+        <div class="dbg-row">
           <button data-plague>plague</button>
           <button data-green>green</button>
           <button data-hare>hare</button>
@@ -231,6 +240,12 @@ export class Debug {
     root.querySelector('[data-adult]').addEventListener('click', () => {
       const way = root.querySelector('[data-adultway]').value;
       game.session?.debugAdult(way === 'its world' ? null : way);
+    });
+    // round four at once: its plan and its grace, or whatever its world makes them
+    root.querySelector('[data-fourth]').addEventListener('click', () => {
+      const plan = root.querySelector('[data-fourthplan]').value;
+      const grace = root.querySelector('[data-fourthgrace]').value;
+      game.session?.debugFourth(plan === 'its world' ? null : plan, grace === 'earned' ? null : Number(grace));
     });
     // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
     const blot = (sign) => {

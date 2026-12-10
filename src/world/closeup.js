@@ -300,6 +300,7 @@ export class CloseUp {
     if (l.sipped >= 1 - 1e-6) {
       l.sipped -= 1;
       b.belly.eat('blood', 0, true);
+      if (s.tally) s.tally.fingerBlood++;
     }
   }
 

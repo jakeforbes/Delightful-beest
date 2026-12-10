@@ -201,3 +201,78 @@ export function thirdEvolutionFrom(w, traits, belly, beest, random = Math.random
   const name = (neglected ? 'lumpen ' : '') + titles[personality][family];
   return { family, personality, neglected, health, name, scores, familyScores };
 }
+
+/**
+ * Round four: the turn (5.7). Its body takes one of three shapes, its plan (upright, beast or
+ * insect, the insect a scarab or a moth), whichever its life has leaned toward most; and apart from
+ * that, its grace (0 … 1): how much of the young Creator of the Eden panel it carries.
+ *   w: the world (Session.worldSummary); x: the rest of its life, gathered by the session:
+ *   { kettleHat, fealty (−1 … 1), lights (lasting lights burning), holy (the fountain's holiness),
+ *     blessed (blessings it's given as a nurturer), fingerBlood (the player's blood drunk, meals) }
+ */
+export function fourthEvolutionFrom(w, traits, belly, beest, x = {}, random = Math.random) {
+  const cfg = tuning.evolve;
+  const g = tuning.grace;
+  const eaten = belly.eaten ?? {};
+  const meals = Math.max(1, belly.meals ?? 1);
+  const path = beest.evolved2?.path;
+  const content = Math.max(0, -w.temper);
+  const scores = {
+    upright:
+      cfg.uprightBase +
+      0.6 * (traits.biped ?? 0) +
+      0.3 * Math.max(0, (traits.wit ?? 0.5) - 0.5) +
+      0.4 * (traits.vanity ?? 0) +
+      (x.kettleHat ? 0.4 : 0) +
+      0.25 * Math.max(0, x.fealty ?? 0),
+    beast:
+      (['blood', 'flight', 'flies'].includes(path) ? 0.5 : 0) +
+      (path === 'ice' || path === 'mushroom' ? 0.2 : 0) +
+      0.5 * (beest.evolved?.bestial ?? 0) +
+      0.6 * Math.min(1, (eaten.fish ?? 0) / meals / Math.max(0.01, cfg.fishShare)) * (eaten.fish ? 1 : 0) +
+      0.08 * (eaten.mushroom ?? 0),
+    insect:
+      0.12 * ((eaten.roach ?? 0) + (eaten.beetle ?? 0)) +
+      0.12 * (eaten.moth ?? 0) +
+      (path === 'poop' ? 0.5 : 0) +
+      0.04 * (eaten.poop ?? 0) +
+      0.08 * (x.lights ?? 0) +
+      (beest.bugged ? 0.15 : 0),
+  };
+  let plan = 'upright';
+  let best = -Infinity;
+  for (const [k, v] of Object.entries(scores)) {
+    const jittered = v + random() * 0.01;
+    if (jittered > best) {
+      best = jittered;
+      plan = k;
+    }
+  }
+  // the insect: a scarab from dung and beetles, a moth from moths and the lights
+  const scarab = (path === 'poop' ? 0.5 : 0) + 0.04 * (eaten.poop ?? 0) + 0.15 * (eaten.beetle ?? 0) + 0.05 * (eaten.roach ?? 0);
+  const moth = 0.15 * (eaten.moth ?? 0) + 0.08 * (x.lights ?? 0);
+  const insect = plan === 'insect' ? (scarab >= moth ? 'scarab' : 'moth') : null;
+  // grace: the holy in its life, and the player's own blood drunk, less its cruelty
+  const grace = clamp(
+    g.perHoly * (x.holy ?? 0) +
+      g.perBlessing * (x.blessed ?? 0) +
+      (w.petted ?? 0) / g.pettedFor +
+      g.ofContent * content +
+      (traits.choir ? g.ofChoir : 0) +
+      g.perFruit * ((eaten.apple ?? 0) + (eaten.strawberry ?? 0) + (eaten.cherries ?? 0)) +
+      g.perFingerBlood * (x.fingerBlood ?? 0) -
+      g.perCherubKilled * (w.cherubsKilled ?? 0) -
+      g.perBroken * (w.broken ?? 0) -
+      g.perPoke * (w.poked ?? 0),
+  );
+  const aspects = {
+    stigmata: grace >= g.stigmata,
+    robe: grace >= g.robe,
+    blessing: grace >= g.blessing,
+    face: grace >= g.face && plan === 'upright',
+  };
+  const planName = { upright: 'upright', beast: 'four-footed', insect: insect }[plan];
+  const graceWord = aspects.face ? 'graced' : aspects.blessing ? 'blessing' : aspects.robe ? 'robed' : aspects.stigmata ? 'wounded' : '';
+  const name = [graceWord, planName].filter(Boolean).join(' ');
+  return { plan, insect, grace, aspects, name, scores };
+}

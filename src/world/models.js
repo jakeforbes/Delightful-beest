@@ -3085,6 +3085,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
         const arm = new THREE.Group();
         arm.position.set(0.02, 0.02, s * 0.048);
         arm.rotation.set(s * 0.25, 0, -0.35);
+        arm.userData.mirrorArm = true; // (round four's arms take their place)
         p.torso.add(arm);
         add(arm, new THREE.CylinderGeometry(0.005, 0.004, 0.045, 4), p.skin, [0, -0.022, 0]);
         add(arm, new THREE.SphereGeometry(0.007, 5, 4), p.skin, [0.003, -0.047, 0], [0, 0, 0], [1, 1.3, 0.7]);
@@ -6415,4 +6416,299 @@ export function beetleSheen(mesh, camera, time) {
     m.color.copy(c);
     m.emissive.copy(c).multiplyScalar(0.32);
   }
+}
+
+// ------------------------------------------------------------------ round four: the turn (5.7)
+
+function canvasTex(size, paintFn) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  paintFn(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+
+/** A small human hand for the beest, fingers along local −y (hanging), palm facing in (toward −side·z). */
+function beestHand(side, mat) {
+  const holder = new THREE.Group();
+  const hand = makeHand(side);
+  hand.traverse((o) => o.material && (o.material = mat));
+  hand.scale.setScalar(0.2);
+  // (makeHand: fingers along +z, palm up: turned so the fingers hang and the palm faces its body)
+  hand.rotation.set(Math.PI / 2, 0, side > 0 ? Math.PI : 0);
+  holder.add(hand);
+  holder.userData.hand = hand;
+  // where its palm is, to wound it (in the holder: a little down the hand, on the palm side)
+  holder.userData.palm = new THREE.Vector3(0, -0.008, -side * 0.003);
+  return holder;
+}
+
+/**
+ * Round four (5.7): its plan (upright, beast, insect: a scarab or a moth), and its grace (the
+ * Creator's aspects: wounded hands, a rose robe, the blessing, his face). Returns notes for how it
+ * moves: standUp and upright (as the mirror's), arms ([{ shoulder, elbow, hand, side }]), extraLegs
+ * (the scarab's), mothWings, sunDisc, blessLimb (raised in blessing), wounds (where drops fall from).
+ */
+export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  const notes = { arms: [], wounds: [], extraLegs: [] };
+  const add = (parent, geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    m.scale.set(...scale);
+    parent.add(m);
+    return m;
+  };
+  const a = evo4.aspects ?? {};
+  const fleshOf = () => (a.stigmata && evo4.plan !== 'upright' ? ps1Lambert({ color: 0xe8cfb4 }) : p.skin);
+  const woundMat = ps1Basic({ color: 0x8a0a10 });
+  const wound = (parent, at, size = 0.004) => {
+    const w = add(parent, new THREE.SphereGeometry(size, 5, 3), woundMat, [at.x, at.y, at.z], [0, 0, 0], [1, 1, 0.4]);
+    notes.wounds.push(w);
+    return w;
+  };
+  for (const w of p.wings) w.visible = false; // (whatever it grows, its old wing-stubs go)
+  // its grown wings stay on the upright one; the beast's become forelegs, the insect's are its own
+  if (evo4.plan !== 'upright') for (const w of prev.wings ?? []) w.visible = false;
+  notes.upright = 0;
+  notes.standUp = 0;
+  const shortLegs = () => p.legs.forEach((hip) => (hip.scale.y = 1));
+
+  if (evo4.plan === 'upright') {
+    // --- it stands up: long straight legs on flat feet, a longer trunk, arms with hands
+    const k = 1.75;
+    for (const hip of p.legs) {
+      hip.scale.y = k;
+      hip.children.forEach((c, i) => i > 0 && (c.visible = false)); // (the bird's toes)
+      const foot = add(hip, new THREE.BoxGeometry(0.036, 0.006 / k, 0.018), p.shin, [0.01, -0.066, 0]);
+      if (a.stigmata) wound(foot, new THREE.Vector3(0.004, 0.004 / k, 0), 0.0035);
+    }
+    notes.standUp = 0.066 * (k - 1);
+    notes.upright = 1.4;
+    // its body a trunk: long (along its x, tipped up to stand), flatter front to back, its hips
+    // under it and its head on top
+    p.torso.scale.set(1.55, 0.78, 0.85);
+    notes.trunkUp = 0.035;
+    p.tail.visible = false;
+    p.head.position.x = 0.128;
+    p.head.position.y = p.head.userData.restY = -0.01;
+    p.neck.userData.base.set(0.075, -0.004, 0);
+    for (const side of [-1, 1]) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0.062, -0.004, side * 0.052);
+      p.body.add(shoulder);
+      const flesh = p.skin;
+      add(shoulder, new THREE.SphereGeometry(0.016, 5, 4), flesh, [0, 0, 0]);
+      add(shoulder, new THREE.CylinderGeometry(0.012, 0.01, 0.055, 5), flesh, [0, -0.0275, 0]);
+      const elbow = new THREE.Group();
+      elbow.position.y = -0.055;
+      shoulder.add(elbow);
+      add(elbow, new THREE.SphereGeometry(0.0105, 5, 4), flesh, [0, 0, 0]);
+      add(elbow, new THREE.CylinderGeometry(0.01, 0.0075, 0.05, 5), flesh, [0, -0.025, 0]);
+      const hand = beestHand(side, flesh);
+      hand.scale.setScalar(1.25);
+      hand.position.y = -0.052;
+      elbow.add(hand);
+      if (a.stigmata) {
+        wound(hand, hand.userData.palm);
+        wound(hand, hand.userData.palm.clone().setZ(side * 0.003)); // (through: on the back too)
+      }
+      notes.arms.push({ shoulder, elbow, hand, side });
+    }
+    notes.blessLimb = 'arm';
+    p.torso.traverse((o) => o.userData.mirrorArm && (o.visible = false));
+  } else if (evo4.plan === 'beast') {
+    // --- down on all fours: its wings grown into forelegs, its hind legs set back, heavier, head low
+    shortLegs();
+    p.torso.traverse((o) => o.userData.mirrorArm && (o.visible = false));
+    p.torso.scale.x *= 1.22;
+    p.torso.scale.y *= 1.05;
+    for (const hip of p.legs) hip.position.x = -0.03;
+    const fore = [];
+    for (const side of [-1, 1]) {
+      const hip = new THREE.Group();
+      hip.position.set(0.05, 0.07, side * 0.03);
+      mesh.add(hip);
+      add(hip, new THREE.CylinderGeometry(0.011, 0.008, 0.066, 5), p.shin, [0, -0.033, 0]);
+      if (a.stigmata) {
+        // its forefeet are hands, palm down, wounded
+        const hand = beestHand(side, fleshOf());
+        hand.rotation.z = Math.PI / 2; // (fingers forward, flat on the ground)
+        hand.position.set(0.012, -0.064, 0);
+        hip.add(hand);
+        wound(hand, hand.userData.palm);
+        wound(hand, hand.userData.palm.clone().setZ(side * 0.003));
+        notes.arms.push({ shoulder: hip, elbow: null, hand, side, foreleg: true });
+      } else add(hip, new THREE.SphereGeometry(0.011, 5, 3), p.shin, [0.006, -0.066, 0], [0, 0, 0], [1.4, 0.5, 1.1]);
+      fore.push(hip);
+    }
+    // (they step with the hind leg on the other side: a trot)
+    fore.forEach((hip, i) => (hip.userData.stridePhase = Math.PI));
+    p.legs.push(...fore);
+    // its head carried low and forward, on a thicker neck
+    p.head.position.x = 0.072;
+    p.head.position.y = p.head.userData.restY = 0.04;
+    p.neck.scale.x = p.neck.scale.z = 1.4;
+    notes.blessLimb = 'foreleg';
+  } else if (evo4.insect === 'scarab') {
+    // --- the scarab: a domed shell of lapis and gold, more legs, clubbed feelers, a sun disc
+    shortLegs();
+    const lapis = ps1Phong({ color: 0x1c3a8c, specular: 0xb0c0ff, shininess: 60 });
+    const gold = ps1Phong({ color: 0xd8a830, specular: 0xfff0c0, shininess: 80, emissive: 0x302008 });
+    for (const side of [-1, 1]) {
+      add(p.torso, new THREE.SphereGeometry(0.06, 9, 6, 0, Math.PI), lapis, [-0.004, 0.012, side * 0.001], [side > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0], [1.15, 1, 0.95]);
+    }
+    add(p.torso, new THREE.BoxGeometry(0.13, 0.004, 0.006), gold, [-0.004, 0.072, 0]); // (the seam)
+    add(p.torso, new THREE.TorusGeometry(0.068, 0.004, 3, 16), gold, [-0.004, 0.012, 0], [Math.PI / 2, 0, 0], [1.15, 0.95, 1]); // (its rim)
+    const dark = ps1Basic({ color: 0x0c0a08 });
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 ? 1 : -1;
+      const leg = new THREE.Group();
+      leg.position.set(0.035 - Math.floor(i / 2) * 0.05, 0.0, side * 0.055);
+      p.body.add(leg);
+      add(leg, new THREE.CylinderGeometry(0.004, 0.003, 0.06, 4), dark, [0, -0.03, side * 0.012], [side * 0.5, 0, 0]);
+      leg.userData.phase = r() * Math.PI * 2;
+      notes.extraLegs.push(leg);
+    }
+    for (const side of [-1, 1]) {
+      const ant = add(p.skull, new THREE.CylinderGeometry(0.0015, 0.0015, 0.03, 3), dark, [0.02, 0.03, side * 0.012], [side * 0.4, 0, -0.5]);
+      add(ant, new THREE.SphereGeometry(0.005, 5, 3), dark, [0, 0.016, 0], [0, 0, 0], [1, 1.6, 1]);
+    }
+    for (const eye of p.eyes) add(eye, new THREE.TorusGeometry(0.013, 0.0025, 3, 10), dark, [0, 0, 0], [0, Math.PI / 2, 0]); // (kohl)
+    // the sun disc, above its head
+    const sun = add(p.head, new THREE.SphereGeometry(0.026, 10, 8), ps1Basic({ color: 0xffd060 }), [-0.005, 0.075, 0], [0, 0, 0], [1, 1, 0.3]);
+    add(sun, new THREE.TorusGeometry(0.027, 0.003, 3, 16), gold, [0, 0, 0]);
+    notes.sunDisc = sun;
+    // (its beak shrunk to a scarab's toothed clypeus)
+    p.beak.scale.y *= 0.5;
+    p.jaw.scale.multiplyScalar(0.6);
+    if (a.stigmata) {
+      // its front legs end in small hands
+      for (const leg of notes.extraLegs.slice(0, 2)) {
+        const side = leg.position.z > 0 ? 1 : -1;
+        const hand = beestHand(side, fleshOf());
+        hand.position.set(0, -0.058, side * 0.028);
+        hand.scale.setScalar(0.8);
+        leg.add(hand);
+        wound(hand, hand.userData.palm);
+        notes.arms.push({ shoulder: leg, elbow: null, hand, side, insectLeg: true });
+      }
+    }
+    notes.blessLimb = 'insectLeg';
+  } else if (evo4.insect === 'moth') {
+    // --- the moth: broad mottled wings (folded back like a roof at rest), feathery feelers, a ruff
+    shortLegs();
+    const wingTex = canvasTex(32, (x, n) => {
+      x.fillStyle = '#8a7258';
+      x.fillRect(0, 0, n, n);
+      for (let i = 0; i < 90; i++) {
+        x.fillStyle = r() < 0.5 ? 'rgba(60,44,30,0.6)' : 'rgba(200,180,150,0.5)';
+        x.fillRect(Math.floor(r() * n), Math.floor(r() * n), 2, 1);
+      }
+      x.fillStyle = '#2a1c12';
+      x.beginPath();
+      x.arc(n * 0.6, n * 0.5, 5, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#d8c070';
+      x.beginPath();
+      x.arc(n * 0.6, n * 0.5, 2.5, 0, Math.PI * 2);
+      x.fill();
+    });
+    const wingMat = ps1Lambert({ map: wingTex, side: THREE.DoubleSide });
+    notes.mothWings = [];
+    for (const side of [-1, 1]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(0.01, 0.05, side * 0.012);
+      p.body.add(hinge);
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.bezierCurveTo(0.05, 0.02, 0.12, 0.05, 0.13, 0.0);
+      sh.bezierCurveTo(0.12, -0.06, 0.05, -0.08, 0, -0.05);
+      sh.lineTo(0, 0);
+      const geo = new THREE.ShapeGeometry(sh, 6);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 0.13, (pos.getY(i) + 0.08) / 0.13);
+      const wing = new THREE.Mesh(geo, wingMat);
+      // (the shape lies in its xy: turned to stretch out sideways and back from the hinge)
+      wing.rotation.set(-Math.PI / 2, 0, side > 0 ? -2.2 : 2.2);
+      wing.scale.set(1, side, 1);
+      hinge.add(wing);
+      hinge.userData.side = side;
+      notes.mothWings.push(hinge);
+    }
+    const pale = ps1Lambert({ color: 0xe4dcc8 });
+    for (let i = 0; i < 10; i++) {
+      const u = (i / 10) * Math.PI * 2;
+      add(p.body, new THREE.ConeGeometry(0.008, 0.026, 3), pale, [0.04 + Math.cos(u) * 0.006, 0.05, Math.sin(u) * 0.028], [Math.sin(u) * 0.8, 0, -0.9 + Math.cos(u) * 0.3]);
+    }
+    const dark = ps1Lambert({ color: 0x5a4a38 });
+    for (const side of [-1, 1]) {
+      const ant = new THREE.Group();
+      ant.position.set(0.012, 0.03, side * 0.012);
+      ant.rotation.set(side * 0.5, 0, -0.4);
+      p.skull.add(ant);
+      add(ant, new THREE.CylinderGeometry(0.0012, 0.0012, 0.045, 3), dark, [0, 0.0225, 0]);
+      for (let j = 0; j < 7; j++) for (const b of [-1, 1]) add(ant, new THREE.BoxGeometry(0.0008, 0.0008, 0.009), dark, [0, 0.008 + j * 0.005, b * 0.004], [0, 0, 0]);
+    }
+    if (a.stigmata) {
+      for (const side of [-1, 1]) {
+        const hand = beestHand(side, fleshOf());
+        hand.position.set(0.05, -0.03, side * 0.03);
+        hand.scale.setScalar(0.85);
+        p.body.add(hand);
+        wound(hand, hand.userData.palm);
+        notes.arms.push({ shoulder: hand, elbow: null, hand, side, small: true });
+      }
+    }
+    notes.blessLimb = 'small';
+  }
+
+  // --- grace: the rose robe
+  if (a.robe) {
+    const rose = ps1Lambert({ color: 0xc8727a, side: THREE.DoubleSide });
+    if (evo4.plan === 'upright') {
+      // a long robe from its chest to its feet, standing straight (on the mesh, not the tipped body)
+      const top = 0.1 + notes.standUp + notes.trunkUp + 0.06;
+      const robe = add(mesh, new THREE.CylinderGeometry(0.045, 0.078, top - 0.004, 9, 1, true), rose, [0.005, (top + 0.004) / 2, 0]);
+      notes.robe = robe;
+      p.torso.material = rose; // (the body under it: robed too, wherever it shows)
+      add(p.body, new THREE.SphereGeometry(0.068, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2.2), rose, [0.03, 0.0, 0], [0, 0, -1.05], [1.05, 0.9, 1.05]); // (over its shoulders)
+    } else {
+      add(p.torso, new THREE.SphereGeometry(0.06, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2.4), rose, [0, 0.01, 0], [0, 0, 0], [1.08, 1.05, 1.08]);
+    }
+  }
+
+  // --- grace: the face (upright only): the young Creator's, PS1-plain
+  if (a.face) {
+    for (const part of [p.beak, p.jaw]) if (part) part.visible = false;
+    p.head.traverse((o) => {
+      if (o.userData.grown) o.visible = false;
+    });
+    const flesh = ps1Lambert({ color: 0xe2b896 });
+    const hair = ps1Lambert({ color: 0x4a2c18 });
+    p.skull.material = flesh;
+    p.skull.scale.set(0.95, 1.12, 0.84);
+    add(p.skull, new THREE.SphereGeometry(0.037, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.25), hair, [-0.004, 0.002, 0], [0, 0, 0.45], [1.02, 1.02, 1.05]); // (the hair, parted: back over the crown)
+    add(p.skull, new THREE.BoxGeometry(0.03, 0.002, 0.0025), flesh, [0.004, 0.038, 0], [0, 0, 0.3]); // (the parting)
+    for (const side of [-1, 1]) add(p.skull, new THREE.BoxGeometry(0.034, 0.06, 0.008), hair, [-0.008, -0.016, side * 0.031], [0, 0, 0.12]); // (long locks to its shoulders)
+    add(p.skull, new THREE.BoxGeometry(0.012, 0.06, 0.06), hair, [-0.03, -0.018, 0], [0, 0, -0.1]); // (and down its back)
+    add(p.skull, new THREE.SphereGeometry(0.02, 6, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), hair, [0.02, -0.016, 0], [0, 0, 0.4], [0.8, 1.15, 1.05]); // (a short beard)
+    add(p.skull, new THREE.ConeGeometry(0.005, 0.014, 4), flesh, [0.035, 0.0, 0], [0, 0, -Math.PI / 2]); // (a nose)
+    // (calm, dark eyes, on the front of its face, not a bird's on the sides of its head)
+    for (const [i, eye] of p.eyes.entries()) eye.position.set(0.027, 0.007, (i ? 1 : -1) * 0.0105);
+    for (const pupil of p.pupils) {
+      pupil.material = ps1Basic({ color: 0x2a1a10 });
+      pupil.position.set(0.008, 0.001, 0);
+      pupil.scale.setScalar(1.35);
+      pupil.userData.home = pupil.position.clone();
+    }
+    notes.face = true;
+  }
+  return notes;
 }
