@@ -756,11 +756,16 @@ const COOKED_SKIN = new THREE.Color(0x8a5a3a);
 //   down:  through raw umber (his earths) to jet (the black of the Hell panel)
 //   right: through a pale, grey lapis to aquarium blue (the blue-green of his waters and globes)
 //   left:  through the Garden's rose flesh-pink to crimson (madder, the red of the Hell panel)
-const WHITE_SKIN = new THREE.Color(0xfbf9f4);
-const UMBER_SKIN = new THREE.Color(0x5e3e2a);
+// (up and down it goes grey, with a touch of yellow: the whites a little cooler than they look, as
+// the box's amber light warms them)
+const WHITE_SKIN = new THREE.Color(0xe4eafc); // ivory
+const PALE_GREY_SKIN = new THREE.Color(0xa8b0c2); // halfway up: a pale, warm grey
+const UMBER_SKIN = new THREE.Color(0x4c5262); // halfway down: a dark, warm grey
 const JET_SKIN = new THREE.Color(0x0b0909);
-const LAPIS_SKIN = new THREE.Color(0x98b2c4);
-const AQUA_SKIN = new THREE.Color(0x1c9cb4);
+// (the blues are a little purer and more violet than they look, against the box's amber light)
+const ROBIN_SKIN = new THREE.Color(0x8cd4f4); // a robin's eggshell
+const LAPIS_SKIN = new THREE.Color(0x2f62d8); // lapis, ultramarine
+const NAVY_SKIN = new THREE.Color(0x101c6a); // deep navy
 const ROSE_SKIN = new THREE.Color(0xe0988c);
 const CRIMSON_SKIN = new THREE.Color(0xa40f1c);
 
@@ -774,13 +779,21 @@ function toward(color, x, mid, end, amount) {
 /** The colour shifts from how the egg was rolled: hue −1 red … +1 blue, lightness −1 dark … +1 light. */
 export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
   // all the way to pure white or jet at the ends (rolled up or down the full way)
-  if (lightness > 0) toward(color, lightness, WHITE_SKIN.clone().lerp(color, 0.5), WHITE_SKIN, amount);
+  if (lightness > 0) toward(color, lightness, PALE_GREY_SKIN, WHITE_SKIN, amount);
   else if (lightness < 0) toward(color, -lightness, UMBER_SKIN, JET_SKIN, amount);
-  if (hue) {
-    // the hue itself is lightened or darkened too, so a dark red stays dark and a pale blue pale
-    const [mid, end] = hue > 0 ? [LAPIS_SKIN, AQUA_SKIN] : [ROSE_SKIN, CRIMSON_SKIN];
+  if (hue > 0) {
+    // blue: its blue chosen by how light it is, from a robin's eggshell (rolled up) through lapis
+    // to a deep navy (rolled down), and well on the way to it by halfway (not through a grey: the
+    // box's amber light greys a pale blue as it is)
+    const end = lightness >= 0 ? LAPIS_SKIN.clone().lerp(ROBIN_SKIN, lightness) : LAPIS_SKIN.clone().lerp(NAVY_SKIN, -lightness);
+    color.lerp(end, (1 - Math.pow(1 - hue, 1.6)) * amount);
+  } else if (hue < 0) {
+    // red: through the Garden's rose flesh-pink to crimson, lightened or darkened to suit (a dark
+    // red stays dark: darker than it was, never lighter)
     const shade = (c) => c.clone().lerp(lightness > 0 ? WHITE_SKIN : JET_SKIN, 0.45 * Math.abs(lightness));
-    toward(color, Math.abs(hue), shade(mid), shade(end), amount);
+    const end = shade(CRIMSON_SKIN);
+    const mid = lightness >= 0 ? shade(ROSE_SKIN) : color.clone().lerp(end, 0.5);
+    toward(color, -hue, mid, end, amount);
   }
   return color;
 }
