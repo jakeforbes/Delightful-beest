@@ -1513,11 +1513,79 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   The form's name says so: "wounded", "robed", "blessing", "graced". (The debug panel's "turn"
   row gives round four at once, choosing its plan and grace or leaving them to its life.)
 
+- **The throne.** Not a round or a tier: any adult (from round three on) that grows vain or
+  despotic enough comes to it, whatever its personality, plan or grace. What it does there, and
+  what the throne looks like, comes out of the same few things in its life, so a Christ-faced
+  vain beest blessing the naked folk from a rose throne and a blue bird-headed tyrant swallowing
+  them off a latrine are two ends of one system, with every mix between.
+  - **Its claim**, a score checked as it lives (`throne.checkEverySec`): its vanity
+    (`throne.ofVanity`), its royalty and tyrant scores from round three (`throne.ofRoyalty`,
+    `throne.ofTyrant`), how much the dead serve it (fealty above 0, `throne.ofServed`), its
+    cruelty lately (fealty's, `throne.ofCruelty`), the folk it's devoured as an adult
+    (`throne.perDevoured` each), the kettle worn as a hat (`throne.ofKettle`) and standing
+    upright (`throne.ofUpright`). Held at `throne.claimAt` or more for `throne.claimSec`, while
+    it's idle, **a throne rises**: the ground shakes and it grinds up out of the earth over
+    `throne.riseSec`, in a cloud of dust.
+  - **Where:** over an open hole into the abyss, if there's one it can get to within
+    `throne.pitReach` (the Prince's latrine over the pit). Otherwise wherever it is: against the
+    back wall if it's in the box, out in the light if the walls are down. It always faces you.
+  - **Its two leanings**, both 0 … 1 and worked out afresh at every audience:
+    - **Appetite:** its tyrant score (`throne.appetiteOfTyrant`), its cruelty
+      (`throne.appetiteOfCruelty`), a meaty diet (`throne.appetiteOfMeat`), being hungry
+      (`throne.appetiteOfHunger`) and a beastly form (`throne.appetiteOfBeast`), less its grace
+      (`throne.appetiteLessGrace`).
+    - **Benevolence:** its grace (round four), and its nurturer score (`throne.blessOfNurturer`).
+  - **What the throne looks like** is fixed as it rises, from those leanings, its vanity and its
+    family; any mix of them shows at once:
+    - Plain oak, high-backed, with arms. **Foul** (appetite `throne.foulFrom` or more): the
+      seat is a latrine, a round hole in it, and its legs stand in clay jugs; over the pit it's
+      open beneath, otherwise a great clay pot sits under it. **Spiked** (tyrant score
+      `throne.spikesFrom` or more): iron bands and a row of iron spikes along its back and arms.
+      **Vain** (vanity `throne.mirrorFrom` or more): a round mirror set in the top of its back.
+      **Bony** (the bone family, or `throne.skullsAfter` devoured): skulls on the ends of its
+      arms. **Gilded** (benevolence `throne.gildFrom` or more): the oak turns to gold, with a
+      rose cushion and a rose cloth over its back; past `throne.canopyFrom`, a rose canopy on
+      two gold posts, and a gold sunburst at the top of its back.
+    - **The holy tyrant's throne** (gilded, and foul or spiked as well): a reliquary. Everything
+      is gold, the spikes too and the skulls gilded, the sunburst's rays are spikes, and under
+      the latrine's hole, in place of the clay pot, a great gold chalice.
+    - Its name says which: "latrine-throne", "throne over the pit", "spiked throne", "vain
+      throne", "throne of grace", "reliquary throne", or plain "throne".
+  - **Sitting:** it goes to the throne, climbs up and sits, facing you, its legs out over the
+    seat's edge, for `throne.sitSec`; then it gets down and goes about its life for
+    `throne.offSec`, and goes back. It gets down sooner if it's very hungry, picked up, grabbed
+    or knocked over. While it sits, its own adult ways (court, tending, hunting) wait, and the
+    folk never lay hands on it.
+  - **Audiences:** every `throne.audienceEverySec` while it sits, the nearest skeleton or naked
+    soul about (not one heard in the last `throne.againSec`) is called up: it walks to the foot
+    of the throne (`throne.footOut` in front) and kneels for `throne.kneelSec`. Then two rolls:
+    - Its benevolence: it **blesses** the one kneeling. It raises its right hand (if it has the
+      blessing, else it bows its head over it), and the one kneeling glows gold from then on and
+      never grabs at it.
+    - Its appetite: it **swallows** it. It leans down, seizes it, lifts it to its mouth and gulps
+      it down whole (`food.bone`, or `food.flesh` for a soul, as the tyrant's devouring). After
+      `throne.passSec` it strains, and the one swallowed drops out beneath the seat: over the
+      pit, down into the abyss, gone; in the pot or the chalice, a skeleton comes out as a
+      clatter of bones that sink away, and a soul as a little naked soul, squealing, that runs
+      off into the dark.
+    - Both: blessed first, and then swallowed (the holy tyrant's way, but any mix can do it);
+      what comes out of a blessed one still glows gold. Neither: it nods, and the one kneeling
+      backs away and goes about its business.
+  - **Offerings:** a skeleton or soul you carry and set down near the foot of the throne
+    (`throne.offerReach`) while it sits is called up at once, and judged the same way. Food set
+    down there it leans down and eats.
+  - **Overthrown:** if the dead turn on it (fealty going hostile because it demands more than
+    it's feared for, 5.6) while it sits, they rock the throne for `throne.toppleSec`, and it
+    topples: the beest is thrown down, and the throne lies broken on its side and sinks away
+    into the earth over `throne.sinkSec`. Its claim has to hold for `throne.againAfterSec`
+    before another rises.
+  - Debug: the panel's **throne** button raises one at once (an adult first, if need be), with
+    the leanings its life gives it or as chosen: **vain**, **foul**, **holy** or **holy
+    tyrant**; **audience** calls the next one up now.
+
 - **Round five: the figure** (to come, the next to build): what the fourth plan was heading for.
   - **The Prince of Hell:** an upright tyrant wearing the kettle. Blue-skinned, the kettle become
-    a cauldron on its head, its feet in jugs. A tall latrine-throne rises over the hole into the
-    abyss and it sits there; it seizes the folk and the dead, and anything handed to it, swallows
-    them, and they drop out below into the pit.
+    a cauldron on its head, its feet in jugs. Its throne (above) is the foul one over the pit.
   - **The Eden Lord:** an upright nurturer at the top of its grace: the Creator himself, his
     right hand raised; he brings the folk together, and gardens come up where he walks.
   - Later: the Tree-Man (bone, eggshell, calcium), the sow-nun (royalty and greed: coins, the
@@ -1961,6 +2029,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
+- **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
+  for the beest at once, making it an adult first if it isn't; **audience** calls the next
+  skeleton or soul up to it now.
 - Trait presets for testing the hatchling: **hatch as** in the debug panel, or
   `?start=hatchling&traits=` with `healthy`, `sickly`, `weak`, `manic`, `derpy`, `clever`,
   `lopsided`, `stumbling`, `wretched` (a bit of everything) or `stillborn`; for its looks,
@@ -2120,6 +2191,18 @@ in `src/tuning.js`.
 | `adult.tendEverySec` / `.tendSec` / `.tendReach` / `.tendBoost` | 12 / 10 / 0.25 m / 3 | Game time |
 | `adult.blessReach` / `.devourReach` / `.fearRange` | 0.14 / 0.14 / 0.3 | m |
 | `adult.eatEverySec` / `.soulChance` | 35 / 0.35 | Game time / |
+| `throne.checkEverySec` / `.claimAt` / `.claimSec` / `.riseSec` | 2 / 0.6 / 20 / 4 | Game time / claim / game time / real time |
+| `throne.ofVanity` / `.ofRoyalty` / `.ofTyrant` / `.ofServed` / `.ofCruelty` | 0.7 / 0.3 / 0.35 / 0.3 / 0.4 | Claim, at the most of each |
+| `throne.perDevoured` / `.ofKettle` / `.ofUpright` | 0.04 / 0.2 / 0.1 | Claim |
+| `throne.pitReach` | 1.2 m | A hole this near that it can get to: the throne goes over it |
+| `throne.appetiteOfTyrant` / `.appetiteOfCruelty` / `.appetiteOfMeat` / `.appetiteOfHunger` / `.appetiteOfBeast` / `.appetiteLessGrace` | 0.35 / 0.5 / 0.3 / 0.25 / 0.15 / 0.6 | Appetite |
+| `throne.blessOfNurturer` | 0.3 | Benevolence, besides its grace |
+| `throne.foulFrom` / `.spikesFrom` / `.mirrorFrom` / `.gildFrom` / `.canopyFrom` | 0.35 / 0.6 / 0.5 / 0.3 / 0.65 | Appetite / tyrant score / vanity / benevolence / benevolence |
+| `throne.skullsAfter` | 4 | Devoured |
+| `throne.sitSec` / `.offSec` | 40–80 / 15–30 | Game time |
+| `throne.audienceEverySec` / `.kneelSec` / `.passSec` / `.againSec` | 6–12 / 2.5 / 3 / 60 | Game time |
+| `throne.footOut` / `.offerReach` | 0.18 / 0.22 | m |
+| `throne.toppleSec` / `.sinkSec` / `.againAfterSec` | 3 / 20 / 120 | Game time |
 | `food.flesh` | hunger 0.5, animal 1 | |
 | `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |

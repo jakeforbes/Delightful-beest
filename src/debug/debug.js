@@ -94,6 +94,13 @@ export class Debug {
           <button data-fourth>turn</button>
         </div>
         <div class="dbg-row">
+          <select data-thronelook>
+            ${['its life', 'vain', 'foul', 'holy', 'holy tyrant'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-throne>throne</button>
+          <button data-audience>audience</button>
+        </div>
+        <div class="dbg-row">
           <button data-plague>plague</button>
           <button data-green>green</button>
           <button data-hare>hare</button>
@@ -246,6 +253,15 @@ export class Debug {
       const plan = root.querySelector('[data-fourthplan]').value;
       const grace = root.querySelector('[data-fourthgrace]').value;
       game.session?.debugFourth(plan === 'its world' ? null : plan, grace === 'earned' ? null : Number(grace));
+    });
+    // a throne at once (its look from its life, or chosen); the next one called up to it now
+    root.querySelector('[data-throne]').addEventListener('click', () => {
+      const look = root.querySelector('[data-thronelook]').value;
+      game.session?.debugThrone(look === 'its life' ? null : look);
+    });
+    root.querySelector('[data-audience]').addEventListener('click', () => {
+      const th = game.session?.throne;
+      if (th?.seated && !th.aud) th.call();
     });
     // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
     const blot = (sign) => {

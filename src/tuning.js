@@ -987,6 +987,47 @@ export const tuning = {
     soulChance: 0.35, // chance a tyrant's dropping comes out a little naked soul instead
   },
 
+  throne: {
+    // The throne (5.7): any adult vain or despotic enough. Its claim, and what it does there
+    checkEverySec: 2, // game time between checks of its claim
+    ofVanity: 0.7, // claim at its vainest
+    ofRoyalty: 0.3, // …for each of its royalty score (round three)
+    ofTyrant: 0.35, // …for each of its tyrant score
+    ofServed: 0.3, // …with the dead serving it fully (fealty 1)
+    ofCruelty: 0.4, // …at its cruellest lately (fealty's cruelty)
+    perDevoured: 0.04, // …for each one it's devoured as an adult
+    ofKettle: 0.2, // …wearing the kettle as a hat
+    ofUpright: 0.1, // …standing upright (round four)
+    claimAt: 0.6, // claim from which a throne rises
+    claimSec: 20, // game time the claim must hold first
+    riseSec: 4, // real time it takes to grind up out of the earth
+    pitReach: 1.2, // m: an open hole this near (that it can get to): the throne goes over it
+    appetiteOfTyrant: 0.35, // appetite for each of its tyrant score
+    appetiteOfCruelty: 0.5, // …at its cruellest
+    appetiteOfMeat: 0.3, // …on an all-meat diet
+    appetiteOfHunger: 0.25, // …hungry
+    appetiteOfBeast: 0.15, // …a beastly form
+    appetiteLessGrace: 0.6, // less, at full grace
+    blessOfNurturer: 0.3, // benevolence for each of its nurturer score, besides its grace
+    foulFrom: 0.35, // appetite from which its throne is a latrine
+    spikesFrom: 0.6, // tyrant score from which it's spiked with iron
+    mirrorFrom: 0.5, // vanity from which a mirror is set in its back
+    gildFrom: 0.3, // benevolence from which it's gilded, with rose cloth
+    canopyFrom: 0.65, // …and from which it has a canopy and a sunburst
+    skullsAfter: 4, // devoured, for skulls on its arms
+    sitSec: [40, 80], // game time it sits
+    offSec: [15, 30], // game time it's down, before going back
+    audienceEverySec: [6, 12], // game time between audiences, while it sits
+    kneelSec: 2.5, // game time the one called up kneels before it's judged
+    passSec: 3, // game time before the one swallowed drops out below
+    againSec: 60, // game time before the same one can be called up again
+    footOut: 0.18, // m in front of the throne, where they kneel
+    offerReach: 0.22, // m from the foot: a skeleton or soul set down this near is an offering
+    toppleSec: 3, // game time the rebels rock it before it topples
+    sinkSec: 20, // game time the broken throne takes to sink away
+    againAfterSec: 120, // game time its claim must hold before another rises
+  },
+
   bone: {
     // The age of bone: the skin refused, the skeletons farm (5.6 in the design doc)
     plots: 10, // the wheat field: two rows of plots beside the altar

@@ -42,6 +42,7 @@ export class Adult {
   /** Does this skeleton keep its hands off the beest? (its subjects; the blessed) */
   spares(sk) {
     const way = this.way;
+    if (this.s.throne?.seated) return true; // (enthroned, none lays a hand on it)
     return way === 'royalty' || (way === 'nurturer' && sk.blessed);
   }
 
@@ -55,6 +56,11 @@ export class Adult {
     const b = this.beest;
     if (!b || !this.way || ['dead', 'taken'].includes(b.state)) return null;
     const cfg = tuning.adult;
+    // on its throne: called up to it, or rocking it (throne.js)
+    const throne = this.s.throne;
+    const duty = throne?.drive(sk, dt);
+    if (duty) return duty;
+    if (throne?.busy) return null;
     if (this.way === 'royalty' && this.court > 0 && !sk.guard && !sk.carrying) {
       // to court: kneel in a ring round it
       const a = sk.id * 2.39996;
@@ -209,6 +215,13 @@ export class Adult {
     const b = this.beest;
     const way = this.way;
     if (!way || !b || ['dead', 'taken', 'evolving'].includes(b.state)) return;
+    if (this.s.throne?.busy) {
+      // (on its throne, or on its way there: its own ways wait)
+      this.court = 0;
+      this.tend = null;
+      this.prey = null;
+      return;
+    }
     const cfg = tuning.adult;
     if (way === 'royalty') {
       this.courtIn ??= cfg.courtEverySec * 0.3;

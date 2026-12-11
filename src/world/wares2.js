@@ -753,7 +753,8 @@ function updateHoles(s, dt) {
   const b = s.beest;
   if (b && !b.hop && !b.abyss && !['dead', 'taken'].includes(b.state)) {
     const h = over(b.pos);
-    if (h) b.fallIntoAbyss(h.at);
+    // (not the one its throne stands over, while it's on it or climbing up: throne.js)
+    if (h && !(h === s.throne?.t?.pit && s.throne.busy)) b.fallIntoAbyss(h.at);
   }
   for (const sk of [...(s.horde?.list ?? [])]) {
     if (['held', 'grab'].includes(sk.state)) continue;
