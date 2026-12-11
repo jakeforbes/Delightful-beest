@@ -3320,10 +3320,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     const a = evo.spongy;
     p.skin.color.lerp(new THREE.Color(0xe6dccb), 0.55 * a);
     p.shin.color.lerp(new THREE.Color(0xd0c4b0), 0.45 * a);
-    p.torso.userData.baseY = (p.torso.userData.baseY ?? p.torso.scale.y) * (1 + 0.12 * a);
-    p.torso.scale.x *= 1 + 0.15 * a;
-    p.torso.scale.z *= 1 + 0.15 * a;
-    p.skull.scale.multiplyScalar(1 + 0.08 * a);
+    puffUp(p, a);
     const pore = ps1Basic({ color: 0x8a7a62 });
     const pit = (parent, n, rad) => {
       for (let i = 0; i < n; i++) {
@@ -3503,6 +3500,74 @@ export function poseFeatherWing(wing, spread) {
 }
 
 /**
+ * Shorten a cone (the beak, or its lower half) to `k` of its length, its root kept where it was,
+ * so it stays rooted in the face.
+ */
+function shortenCone(cone, k) {
+  const axis = new THREE.Vector3(0, 1, 0).applyEuler(cone.rotation);
+  const len = cone.geometry.parameters.height * cone.scale.y;
+  const root = cone.position.clone().addScaledVector(axis, -len / 2);
+  cone.scale.y *= k;
+  cone.position.copy(root).addScaledVector(axis, (len * k) / 2);
+}
+
+/**
+ * Mushrooms eaten (`a` 0 … 1): puffier, and less of a bird. Its body and head round and soft, its
+ * legs thick as stalks, its beak a short blunt nub gone soft and pale, its wings and tail stubs.
+ */
+function puffUp(p, a) {
+  p.torso.userData.baseY = (p.torso.userData.baseY ?? p.torso.scale.y) * (1 + 0.2 * a);
+  p.torso.scale.x *= 1 + 0.28 * a;
+  p.torso.scale.z *= 1 + 0.3 * a;
+  p.skull.scale.multiplyScalar(1 + 0.16 * a);
+  shortenCone(p.beak, 1 - 0.5 * a);
+  p.beak.scale.x *= 1 + 0.25 * a;
+  p.beak.scale.z *= 1 + 0.25 * a;
+  if (p.jaw.children[0]) shortenCone(p.jaw.children[0], 1 - 0.5 * a);
+  // (its horn gone soft and pale, more like the rest of it)
+  p.beak.material = p.beak.material.clone();
+  p.beak.material.color.lerp(new THREE.Color(0xb8a088), 0.6 * a);
+  if (p.jaw.children[0]) p.jaw.children[0].material = p.beak.material;
+  for (const w of p.wings ?? []) w.scale.multiplyScalar(1 - 0.5 * a);
+  if (p.tail) p.tail.scale.multiplyScalar(1 - 0.6 * a);
+  for (const leg of p.legs ?? []) {
+    leg.scale.x *= 1 + 0.6 * a;
+    leg.scale.z *= 1 + 0.6 * a;
+  }
+}
+
+/**
+ * A fungal beest's own cap (its head grown into a mushroom, on a mostly mushroom diet): a broad
+ * brown dome flecked with cream, pale gills under the brim, on top of its skull like a hat.
+ */
+function growCap(p, seed) {
+  const r = rng(seed + 77);
+  const cap = new THREE.Group();
+  const brown = ps1Lambert({ color: 0x8a5a36, flatShading: false });
+  const cream = ps1Lambert({ color: 0xece2c8 });
+  const gills = ps1Lambert({ color: 0xd8c8a8, side: THREE.DoubleSide });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), brown);
+  dome.scale.y = 0.62;
+  cap.add(dome);
+  const under = new THREE.Mesh(new THREE.RingGeometry(0.014, 0.052, 16, 2), gills);
+  under.rotation.x = Math.PI / 2;
+  under.position.y = 0.001;
+  cap.add(under);
+  for (let i = 0; i < 11; i++) {
+    const u = r() * Math.PI * 2;
+    const v = 0.25 + r() * 1.1;
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.005 + r() * 0.004, 5, 3), cream);
+    f.position.set(Math.cos(u) * Math.cos(v) * 0.052, Math.sin(v) * 0.052 * 0.62, Math.sin(u) * Math.cos(v) * 0.052);
+    f.scale.set(1, 0.4, 1);
+    cap.add(f);
+  }
+  cap.position.set(-0.004, 0.02, 0);
+  cap.rotation.z = 0.14; // (tipped back a little)
+  p.skull.add(cap);
+  return cap;
+}
+
+/**
  * The second evolution (5.7, round two): one path, the strongest thing in its life so far,
  * shapes it again, bigger. Layered on top of whatever it already is.
  * Returns notes for the session: parts to animate (flames, gears, pipes, wings, brackets).
@@ -3586,18 +3651,19 @@ export function evolveBeestModel2(mesh, evo2, seed = 1) {
       break;
     }
     case 'mushroom': {
-      // fungal: shelves of bracket fungus up its flanks, a pale cap on its head
+      // fungal: puffier still, the beak nearly gone, shelves of bracket fungus up its flanks;
+      // on a mostly mushroom diet, its own head grown into a mushroom cap, and spores
+      puffUp(p, 0.6);
+      p.skin.color.lerp(new THREE.Color(0xe6dccb), 0.3);
       const shelf = ps1Lambert({ color: 0xd8c8a0, emissive: new THREE.Color(0x1a1e10), side: THREE.DoubleSide });
       for (let i = 0; i < 6; i++) {
         const s = i % 2 ? 1 : -1;
-        add(p.torso, new THREE.CircleGeometry(0.025 + r() * 0.012, 8, 0, Math.PI), shelf, [-0.03 + r() * 0.05, -0.01 + r() * 0.04, s * 0.05], [Math.PI / 2, 0, s > 0 ? 0 : Math.PI]);
+        add(p.torso, new THREE.CircleGeometry(0.025 + r() * 0.012, 8, 0, Math.PI), shelf, [-0.03 + r() * 0.05, -0.01 + r() * 0.04, s * 0.06], [Math.PI / 2, 0, s > 0 ? 0 : Math.PI]);
       }
-      const cap = makeMushroom(seed);
-      cap.scale.setScalar(0.55);
-      cap.position.set(-0.01, 0.025, 0);
-      cap.rotation.z = 0.3;
-      p.skull.add(cap);
-      notes.spores = true;
+      if (evo2.capped) {
+        notes.cap = growCap(p, seed);
+        notes.spores = true;
+      }
       break;
     }
     case 'blood': {

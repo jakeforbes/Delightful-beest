@@ -35,15 +35,48 @@ export function tendPoop(s, poop, gameDt) {
       mulch(s, poop, book, true);
     }
   }
-  // strawed, and on the dirt still: it all goes the faster
-  const rate = poop.strawed && onDirt(s, p) ? tuning.mushroom.strawSpeed : 1;
+  // strawed, and on the dirt still: it all goes the faster; and spores settled on it (a capped
+  // fungal beest near: sporesNear) faster again, in the light as well as the dark
+  const spored = sporesNear(s, p);
+  const rate = (poop.strawed && onDirt(s, p) ? tuning.mushroom.strawSpeed : 1) * (spored ? tuning.spores.speed : 1);
   if (poop.sprout) return growSprout(s, poop, gameDt * rate);
-  if (poop.held || !s.light.isDark(p)) {
+  if (poop.held || (!spored && !s.light.isDark(p))) {
     poop.darkSec = 0; // touched, or in the light: it starts over
     return;
   }
   poop.darkSec = (poop.darkSec ?? 0) + gameDt * rate;
   if (poop.darkSec >= tuning.mushroom.growSec) startSprout(s, poop);
+}
+
+/** Is `p` within reach of a capped fungal beest's spores? */
+export function sporesNear(s, p) {
+  const b = s.beest;
+  if (!b?.evolved2?.spores || b.state === 'dead') return false;
+  return Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < tuning.spores.reach;
+}
+
+/**
+ * Every frame: a capped fungal beest's spores settle round it, and now and then a ripe mushroom
+ * comes up by itself on bare dirt within their reach (at most spores.maxSprouts lying about).
+ */
+export function spreadSpores(s, gameDt) {
+  const b = s.beest;
+  const cfg = tuning.spores;
+  if (!b?.evolved2?.spores || b.state === 'dead') return;
+  s.sporeSprouts = (s.sporeSprouts ?? []).filter((m) => !m.gone && !m.stowed && !m.held);
+  s.sporeIn = (s.sporeIn ?? cfg.sproutEverySec * 0.5) - gameDt;
+  if (s.sporeIn > 0) return;
+  s.sporeIn = cfg.sproutEverySec * (0.7 + Math.random() * 0.6);
+  if (s.sporeSprouts.length >= cfg.maxSprouts) return;
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 0.1 + Math.random() * (cfg.reach - 0.1);
+    const at = new THREE.Vector3(b.pos.x + Math.cos(a) * r, 0, b.pos.z + Math.sin(a) * r);
+    if (!onDirt(s, at) || Math.hypot(at.x, at.z) > s.lightRadius + 0.3 || (s.wares2?.holes ?? []).some((h) => h.open && Math.hypot(h.at.x - at.x, h.at.z - at.z) < 0.2)) continue;
+    s.sporeSprouts.push(sproutMushroom(s, at, 'mushroom'));
+    sfx.rustle(0.2);
+    return;
+  }
 }
 
 /** Out on the bare dirt: not in the box (on its straw), not on a fallen wall. */

@@ -734,6 +734,14 @@ export const tuning = {
     dropReach: 1.3, // let go within this many of the hole's radii (on the screen) to drop it in
   },
 
+  spores: {
+    // The capped fungal beest's spores (5.7, round two): they settle round it, and mushrooms come
+    reach: 0.5, // m round it
+    speed: 3, // a poop there grows its mushroom this much faster (and in the light)
+    sproutEverySec: 25, // game time between a mushroom coming up by itself in reach
+    maxSprouts: 6, // of those lying about, at most
+  },
+
   fungus: {
     // mushrooms dropped down holes: the mushroom wood (src/world/fungus.js)
     perLevel: 3, // mushrooms down the holes for each level (the first three start it)
@@ -1386,6 +1394,7 @@ export const tuning = {
     adultCalms: 0.3, // its mania falls to this share,
     adultWit: 0.55, // and it's at least this sharp
     spongyPerMushroom: 0.5,
+    mushroomCapShare: 0.5, // of all it's eaten, mushrooms: the fungal beest grows a cap, and spores
     bugPerRoach: 0.5,
     bipedFrom: 0.15, // a bipedal urge below this leaves no mark on its evolution // each roach eaten: this much more of a bug at the next evolution (to 1) // each mushroom eaten: this much paler and spongier when it evolves (to 1)
     frogShare: 0.5, // more than this share of its meals flies (and moths): it grows froggish

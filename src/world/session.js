@@ -56,7 +56,7 @@ import { G_WORLD, G_LID, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js
 import { spawnWare, updateWares, chipBoard, litByCandle, moths } from './wares.js';
 import { StrawFire } from './fire.js';
 import { LitSpace } from './light.js';
-import { tendPoop } from './mushrooms.js';
+import { tendPoop, spreadSpores } from './mushrooms.js';
 import { BookView } from './bookview.js';
 import { updateSponges } from './sponge.js';
 import { BellSong } from './song.js';
@@ -1762,7 +1762,7 @@ export class Session {
 
   /**
    * Debug: give the beest a diet and health, five meals, and let it evolve at once.
-   * kind: straw | blood | calcium | sickly | flower | flies | fish
+   * kind: straw | blood | calcium | sickly | flower | flies | fish | mushroom
    */
   debugEvolve(kind) {
     const b = this.beest;
@@ -1776,6 +1776,7 @@ export class Session {
       flower: { plant: 4, animal: 1 },
       flies: { animal: 1, plant: 0.4 },
       fish: { animal: 2.4, plant: 1 },
+      mushroom: { plant: 5 },
     };
     Object.assign(belly.diet, { plant: 0, animal: 0, iron: 0, calcium: 0, poop: 0 }, diets[kind]);
     belly.meals = Math.max(belly.meals, tuning.evolve.afterMeals);
@@ -1786,6 +1787,7 @@ export class Session {
     if (kind === 'flower') this.traits.bloom = true;
     if (kind === 'flies') belly.eaten = { fly: 4, straw: 1 };
     if (kind === 'fish') belly.eaten = { fish: 4, straw: 1 };
+    if (kind === 'mushroom') belly.eaten = { mushroom: 5 }; // (all mushrooms: spongy, and later the fungal beest's cap)
     b.state = b.state === 'wobble' || b.state === 'fallen' ? 'idle' : b.state;
     b.evolutionDue = true;
   }
@@ -5072,6 +5074,7 @@ export class Session {
     this.fanFlowers?.update(realDt, dt);
     this.pet?.update(realDt, dt);
     updateReading(this, this.beest, dt);
+    spreadSpores(this, dt); // (a capped fungal beest's spores: mushrooms come up round it)
     if (!still) this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);
     this.stain.update(realDt, dt);
