@@ -1028,6 +1028,38 @@ export const tuning = {
     againAfterSec: 120, // game time its claim must hold before another rises
   },
 
+  peach: {
+    // The giant peach (5.7d): the merchant's apple down a hole, and what comes of it
+    arriveAfterSec: 8, // game time after the apple lands, far below
+    arriveOut: 0.25, // m past the light's edge, where it comes to rest
+    radius: 0.2, // m
+    maxSpeed: 0.9, // m/s: the fastest a swipe rolls it
+    follow: 0.9, // how much of the swipe's speed it takes
+    friction: 1.6, // how fast it slows (a share of its speed a second)
+    lightIn: 0.15, // m inside the light's edge (at least), for a tap to count
+    tapsToOpen: 8, // taps to burst it
+    emergeSec: 1.5, // game time between the two climbing out
+    growAfterSec: 2, // game time after the second's out, the tree or windmill begins
+    witherSec: 40, // game time the peach takes to shrivel and sink away round its foot
+    spreadStart: 0.3, // m: the gardeners' first patches, this far from the tree at most
+    spreadPer: 0.04, // m further for every patch
+    spreadMax: 1.0, // m at most
+    gardenSec: 6, // game time a gardener kneels for a patch
+    maxPlots: 10, // the farmers' plots, at most
+    cutSec: 3, // game time a farmer takes to cut a ripe plot into a sheaf
+    bakeSec: 6, // game time a sheaf's in the Tree-Man's tavern before a loaf comes out
+    treeManSize: 1.25, // the Tree-Man, grown: times its model (about 0.6 m tall)
+    perPoop: 0.08, // its growth (0 … 1) for each poop fed to it
+    perCorpse: 0.15, // …for each corpse
+    feedReach: 0.25, // m from its foot: a poop or corpse set down this near is drawn in
+    openAt: 0.75, // growth at which its back cracks open, and the ladder comes down
+    folkEverySec: 40, // game time between one coming out and the next
+    maxFolk: 4, // of its own about, at most
+    folkSooner: 0.1, // a share sooner for each meal fed past the full (at most 0.7)
+    lookEverySec: [15, 30], // game time between its looks out at you
+    lookSec: 4, // game time it holds the look
+  },
+
   bone: {
     // The age of bone: the skin refused, the skeletons farm (5.6 in the design doc)
     plots: 10, // the wheat field: two rows of plots beside the altar

@@ -101,6 +101,14 @@ export class Debug {
           <button data-audience>audience</button>
         </div>
         <div class="dbg-row">
+          <select data-peachside>
+            ${['its world', 'garden', 'farm'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-peach>peach</button>
+          <button data-burst>burst</button>
+          <button data-feedtm>feed</button>
+        </div>
+        <div class="dbg-row">
           <button data-plague>plague</button>
           <button data-green>green</button>
           <button data-hare>hare</button>
@@ -263,6 +271,13 @@ export class Debug {
       const th = game.session?.throne;
       if (th?.seated && !th.aud) th.call();
     });
+    // the giant peach at once (its pair chosen, or its world's); burst; the Tree-Man fed a quarter
+    root.querySelector('[data-peach]').addEventListener('click', () => {
+      const side = root.querySelector('[data-peachside]').value;
+      if (game.stageName === 'hatchling') game.session?.peach.debugArrive(side === 'its world' ? null : side);
+    });
+    root.querySelector('[data-burst]').addEventListener('click', () => game.session?.peach.debugBurst());
+    root.querySelector('[data-feedtm]').addEventListener('click', () => game.session?.peach.debugFeed());
     // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
     const blot = (sign) => {
       const s = game.session;

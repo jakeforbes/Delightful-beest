@@ -745,6 +745,7 @@ function updateHoles(s, dt) {
     const h = over(p);
     if (!h || p.y > 0.12) continue;
     fallIn(s, ent.mesh, h);
+    if (ent.fromMerchant) s.peach?.appleDown(); // (the merchant's apple: the giant peach, peach.js)
     const mesh = ent.mesh;
     s.removeLoose(ent);
     s.scene.add(mesh); // removeLoose took it out of the scene; put it back to watch it fall
