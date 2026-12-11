@@ -32,6 +32,7 @@ export class EggSim {
     this.streak = 0; // taps in the current streak
     this.cooldown = 0; // seconds left before the streak ends
     this.time = 0; // game time since the egg was revealed
+    this.stoodSec = 0; // game time it has stood on end (human legs)
     this.dead = null; // 'broken' | 'burned'
     this.phase = 'egg'; // 'egg' | 'hatching' | 'hatched'
     this.listeners = {};
@@ -203,6 +204,7 @@ export class EggSim {
       'cook sec': this.cookSec.toFixed(1),
       'hot rubs': this.overWarmRubs,
       'egg time': this.time.toFixed(1),
+      ...(this.stoodSec ? { 'stood on end': `${this.stoodSec.toFixed(1)}s${this.stoodSec >= tuning.egg.standForLegsSec ? ' (human legs)' : ''}` } : {}),
       'hatch at': this.hatchAt.toFixed(0),
       phase: this.phase,
     };

@@ -180,6 +180,10 @@ The egg has four hidden meters. Nothing on screen shows the numbers (except the 
 - **Care:** a rub counts as a warm period if warmth ends up in the good range
   (`warmth.goodMin`–`warmth.cookStart`) and at least `care.minGapSec` has passed since the last
   counted warm period.
+  - Before any care, once: `egg.firstShakeSec` after the egg is revealed, it gives a **little
+    shake by itself**, rocking to and fro `egg.firstShakeRocks` times (`egg.firstShakeRockSec`
+    apart) with a soft knock and a rustle of the straw; no crack. Something's in there. (Not if
+    it's already stirring.)
   - Care 1: the egg starts to stir: a small jolt every `egg.stirEverySec`.
   - Care 2: the egg shakes as the creature inside moves, every `egg.shakeEverySec`.
 - Care is checked when a rub ends, so one long rub that goes past `warmth.cookStart` doesn't count.
@@ -274,6 +278,11 @@ for the rest of the session, through evolution as well.
   - right: through a pale grey lapis, to **aquarium blue** (the blue-green of his waters);
   - left: through the Garden's rose flesh-pink, to **crimson** (madder).
   Both at once: the hue lightened or darkened to suit (a pale aquamarine, an oxblood).
+- **Human legs from standing:** if the egg is left **standing on end** (either end up, within
+  `egg.standTilt` of upright, and still: under `egg.standStill`) for `egg.standForLegsSec` all
+  told, the beest hatches on **human legs** instead of a bird's: pale, plump-thighed, with
+  knees, calves and flat feet with toes, whatever colour the rest of it is. They stay through
+  its changes (only longer when it stands upright).
 - **Beak from rolling about:** the more the egg is rolled, every way added up (Rolled far), the
   longer the beak: from `traits.beakScale` [0] never rolled to [1] at `traits.beakPerScreen` screen
   heights.
@@ -2184,6 +2193,8 @@ in `src/tuning.js`.
 | `dirt.vigourPerRoll` / `.gutPerRoll` | 0.05 / 0.05 | |
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
+| `egg.firstShakeSec` / `.firstShakeRocks` / `.firstShakeRockSec` | 20 / 3 / 0.16 | The first little shake, before any care (game time / / real time) |
+| `egg.standTilt` / `.standStill` / `.standForLegsSec` | 0.42 rad / 0.25 / 10 | Standing on end: human legs (game time) |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
 | `fail.burnSpreadSec` | 2.5 | Real time |
 | `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |

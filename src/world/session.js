@@ -1168,13 +1168,28 @@ export class Session {
         if (egg.active) {
           sim.update(gameDt);
           egg.stir(gameDt);
+          // stood on end (either end up), still: that time adds up (human legs)
+          if (sim.phase === 'egg' && !sim.dead) {
+            const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now);
+            const lv = body.linvel();
+            const av = body.angvel();
+            const still = Math.hypot(lv.x, lv.y, lv.z) < cfg.standStill && Math.hypot(av.x, av.y, av.z) < cfg.standStill;
+            egg.standing = Math.abs(up.y) > Math.cos(cfg.standTilt) && still;
+            if (egg.standing) sim.stoodSec += gameDt;
+          }
         }
         egg.feedback(dt);
         if (egg.hatch) this.updateHatch(dt);
       },
-      /** The creature inside stirs (care 1) or shakes (care 2+). */
+      /** The creature inside stirs (care 1) or shakes (care 2+); before that, once, a little shake. */
       stir: (gameDt) => {
-        if (sim.dead || sim.care < 1) return;
+        if (sim.dead) return;
+        if (!egg.firstShaken && sim.care < 1 && sim.phase === 'egg' && sim.time >= cfg.firstShakeSec) {
+          egg.firstShaken = true;
+          egg.rocks = { left: cfg.firstShakeRocks, in: 0, dir: Math.random() < 0.5 ? -1 : 1 };
+          sfx.rustle(0.18);
+        }
+        if (sim.care < 1) return;
         egg.stirIn -= gameDt;
         if (egg.stirIn > 0) return;
         const range = sim.care >= 2 ? cfg.shakeEverySec : cfg.stirEverySec;
@@ -1245,6 +1260,21 @@ export class Session {
           if (egg.popIn <= 0) {
             egg.popIn = 0.25 + Math.random() * (0.9 - 0.5 * k);
             sfx.crack(0.12 + 0.15 * k); // the shell ticking and popping in the heat
+          }
+        }
+        // the first little shake: it rocks to and fro a few times, by itself (no crack)
+        if (egg.rocks) {
+          egg.rocks.in -= dt;
+          if (egg.rocks.in <= 0) {
+            const m = body.mass();
+            const k = egg.rocks.left === cfg.firstShakeRocks ? 1 : 0.8; // (the first rock the hardest)
+            body.applyTorqueImpulse({ x: egg.rocks.dir * 0.0022 * k, y: 0, z: egg.rocks.dir * 0.0016 * k }, true);
+            body.applyImpulse({ x: 0, y: 0.03 * m, z: 0 }, true);
+            sfx.knock(0.07);
+            if (Math.random() < 0.6) sfx.rustle(0.1);
+            egg.rocks.dir *= -1;
+            egg.rocks.in = cfg.firstShakeRockSec;
+            if (--egg.rocks.left <= 0) egg.rocks = null;
           }
         }
         if (this.time < egg.sloshUntil) {
