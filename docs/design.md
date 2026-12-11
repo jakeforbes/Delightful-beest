@@ -1588,7 +1588,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     a cauldron on its head, its feet in jugs. Its throne (above) is the foul one over the pit.
   - **The Eden Lord:** an upright nurturer at the top of its grace: the Creator himself, his
     right hand raised; he brings the folk together, and gardens come up where he walks.
-  - Later: the Tree-Man (bone, eggshell, calcium), the sow-nun (royalty and greed: coins, the
+  - Later: the Tree-Man as a figure the beest becomes (bone, eggshell, calcium; the world's own
+    Tree-Man grows out of the giant peach, 5.7d), the sow-nun (royalty and greed: coins, the
     bargain), the merman (fish), the great bird the folk ride (flight); the scarab and the moth as
     insect figures; the sprouting one as the owl itself, squatting on its nest of legs and selling
     the fruit it grew from.
@@ -1975,6 +1976,65 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   `fungus.shedMax` lie about): food for a pale, spongy evolution (5.5), or more for the holes.
 - From level `fungus.glowFromLevel` their gills and flecks **glow**, pulsing slowly, pale green.
 
+#### The giant peach
+
+- **The merchant's apple down a hole** (the one he sold, not one off a tree: let go over an open
+  hole, or dropped in looking down it), once a run: `peach.arriveAfterSec` after it lands, far
+  below, the ground gives a soft shudder and **a giant peach** rolls in out of the dark and comes
+  to rest at the outskirts, just past the edge of the light (`peach.arriveOut` beyond it), on
+  whichever side of the box can be seen best. It's huge (`peach.radius` round its middle: taller
+  than any hatchling, as tall as a grown beest): round, with a cleft down one side, a short stem
+  and a leaf, its skin yellow flushed rose, glowing a little in the dark.
+- **Swipe across it** (a stroke) and it rolls the way you swiped, turning over as it goes, and
+  slows to a stop (`peach.friction`); faster swipes roll it faster (up to `peach.maxSpeed`). It
+  can't roll up onto the box, or off into the dark further than it came in; it shoves loose things
+  aside.
+- **Tap it** to burst it open. Only in the light (its middle `peach.lightIn` or more inside the
+  light's edge): out in the margins a tap only rocks it, with a dull thump. In the light each tap is a soft thud and
+  a wobble; it bruises, darker with each, and after half of `peach.tapsToOpen` a split runs down
+  its cleft. At `peach.tapsToOpen` it bursts: a wet tearing, a spray of juice, and a ragged hole
+  opens in its side, the stone dark and wrinkled inside. So where you roll it to is where what
+  comes out of it will grow.
+- **A pair climbs out**, one after the other (`peach.emergeSec` apart): which pair depends on the side the world has taken
+  (5.6, the skin). On the **garden side** (the skin given, or the world greener than it is bony:
+  gardens, trees, the fountain) two naked souls, **gardeners**; on the **bone side** (the skin
+  refused, or the altar, the field or the windmill outweighing the green) two skeletons,
+  **farmers**. Neither side yet: gardeners. They never lay hands on the beest.
+- **And out of the hole it grows**, `peach.growAfterSec` after the second's out:
+  - On the garden side, **an apple tree** (a sapling first, as from a core: 5.7c), bearing
+    apples in time, the peach shrivelling round its foot (darker, smaller, sinking into the
+    earth over `peach.witherSec`).
+  - On the bone side, **the Tree-Man** of the Hell panel. It starts as **a white seedling**, pale
+    as bone, in the split peach, and grows only as it's **fed**: a poop (`peach.perPoop`) or a
+    corpse (`peach.perCorpse`: bones or a skull, a dead cherub, lizard, fish or rat, flesh) set
+    down within `peach.feedReach` of it is drawn down into the earth at its foot, with a wet
+    gulp. As it grows (0 … 1): the peach splits in two, and two gnarled white trunks grow up out
+    of it for legs, each standing in a half of the peach (as his stand in boats); between them a
+    great eggshell swells for a body, branches poking out through it; then a pale man's face at
+    its front end, turned to look back over its shoulder, and a broad pink disc on its head with
+    a bagpipe on it. At `peach.openAt` **its back cracks open**: a dark tavern inside glowing
+    warm, and a ladder let down from it to the ground.
+  - Open, every `peach.folkEverySec` (while fewer than `peach.maxFolk` of its own are about) one
+    **comes out and climbs down the ladder**: a skeleton, or one of the naked folk if the skin's
+    been given. Down, it joins the farmers. Fed past the full, it grows no more, but sends them
+    sooner (`peach.folkSooner` for each meal since it was grown).
+  - Now and then (`peach.lookEverySec`) the face turns slowly to look out at you, holds it for
+    `peach.lookSec`, and turns back.
+- **The gardeners spread garden:** they go out from the tree to a spot on bare ground in the
+  light (at first within `peach.spreadStart` of it, `peach.spreadPer` further with every patch,
+  up to `peach.spreadMax`), kneel there for `peach.gardenSec`, and a patch of garden comes up, as in
+  the unicorn's hoofprints, the ground greening round it.
+- **The farmers spread farm:** they break plots of wheat in rings round the Tree-Man (up to
+  `peach.maxPlots`, a new one as soon as the last is sown), kneel at a bare one for
+  `bone.tillSec` and sow it; it grows and ripens as the bone field's does (`bone.growSec`). A
+  ripe one they cut (`peach.cutSec`) into a sheaf, and carry it to the farm's windmill if
+  there's one (5.6), to be ground; otherwise, once its back is open, to the foot of the
+  Tree-Man's ladder, and it's taken up into the tavern: after `peach.bakeSec` a loaf of coarse
+  bread is tossed out of the hole in its back. (Before that, they lay the sheaves at its feet.)
+  The plot lies stubble a while (`bone.stubbleSec`), then bare again for sowing.
+- Debug: the panel's **peach** button rolls it in at once (with **garden** or **farm** to choose
+  the pair); **burst** bursts it where it lies; **feed** grows the Tree-Man a quarter.
+
 ### 5.8 Death
 
 On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
@@ -2029,6 +2089,8 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
+- **Peach** (with **its world**, **garden** or **farm**) rolls the giant peach in at once;
+  **burst** bursts it open where it lies; **feed** grows the Tree-Man a quarter at once (5.7d).
 - **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
   for the beest at once, making it an adult first if it isn't; **audience** calls the next
   skeleton or soul up to it now.
@@ -2203,6 +2265,15 @@ in `src/tuning.js`.
 | `throne.audienceEverySec` / `.kneelSec` / `.passSec` / `.againSec` | 6–12 / 2.5 / 3 / 60 | Game time |
 | `throne.footOut` / `.offerReach` | 0.18 / 0.22 | m |
 | `throne.toppleSec` / `.sinkSec` / `.againAfterSec` | 3 / 20 / 120 | Game time |
+| `peach.arriveAfterSec` / `.arriveOut` / `.radius` | 8 / 0.25 m / 0.2 m | Game time after the apple lands / past the light's edge / |
+| `peach.maxSpeed` / `.follow` / `.friction` | 0.9 m/s / 0.9 / 1.6 | Rolling: its top speed, how much of the swipe it takes, slowing (per second) |
+| `peach.lightIn` / `.tapsToOpen` | 0.15 m / 8 | Inside the light's edge, to tap it open |
+| `peach.emergeSec` / `.growAfterSec` / `.witherSec` | 1.5 / 2 / 40 | Game time |
+| `peach.spreadStart` / `.spreadPer` / `.spreadMax` / `.gardenSec` | 0.3 / 0.04 / 1.0 m / 6 | m / m a patch / m / game time |
+| `peach.maxPlots` / `.cutSec` / `.bakeSec` | 10 / 3 / 6 | / game time / game time |
+| `peach.treeManSize` / `.lookEverySec` / `.lookSec` | 1.25 / 15–30 / 4 | Times its model (about 0.6 m tall) / game time / game time |
+| `peach.perPoop` / `.perCorpse` / `.feedReach` / `.openAt` | 0.08 / 0.15 / 0.25 m / 0.75 | Growth |
+| `peach.folkEverySec` / `.maxFolk` / `.folkSooner` | 40 / 4 / 0.1 | Game time / / a share sooner for each meal past the full (at most 0.7) |
 | `food.flesh` | hunger 0.5, animal 1 | |
 | `cherub.gardenGrowSec` / `.gardenMaxScale` | 300 / 1.8 | Game time / |
 | `roach.breedEverySec` / `.maxAlive` | 30–90 / 6 | Game time between new ones, until the box's floor is gone |

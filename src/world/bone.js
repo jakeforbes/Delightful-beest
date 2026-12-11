@@ -360,20 +360,7 @@ export class BoneAge {
     const s = this.s;
     const pile = this.pile;
     if (!pile || this.mill) return;
-    const cfg = tuning.bone;
-    const mesh = makeWindmill(Math.floor(Math.random() * 1000));
-    mesh.scale.setScalar(cfg.millSize);
-    mesh.position.copy(pile.pos).add(new THREE.Vector3(0, -0.45 * cfg.millSize, 0));
-    s.scene.add(mesh);
-    const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pile.pos.x, pile.pos.y, pile.pos.z));
-    s.world.createCollider(
-      RAPIER.ColliderDesc.cylinder(0.15 * cfg.millSize, 0.09 * cfg.millSize).setTranslation(0, 0.15 * cfg.millSize, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
-      body,
-    );
-    const entity = { name: 'the windmill', onTap: () => sfx.creak?.(0.5) };
-    mesh.traverse((o) => (o.userData.entity = entity));
-    s.pickables.push(mesh);
-    this.mill = { pos: pile.pos.clone(), mesh, rise: 0, queue: 0, grind: 0, loaves: 0, spin: 0 };
+    this.mill = this.makeMill(pile.pos);
     // the heap goes down into the earth as it comes up
     const heap = pile.mesh;
     let t = 0;
@@ -388,6 +375,28 @@ export class BoneAge {
     sfx.grind(1.2);
     sfx.darkStir(0.7);
     s.afterDelay(1, () => sfx.chatter());
+  }
+
+  /**
+   * A windmill at `pos`, set to grind up out of the earth (updateMill, or the peach's: peach.js).
+   * Returns { pos, mesh, rise, queue, grind, loaves, spin }.
+   */
+  makeMill(pos) {
+    const s = this.s;
+    const cfg = tuning.bone;
+    const mesh = makeWindmill(Math.floor(Math.random() * 1000));
+    mesh.scale.setScalar(cfg.millSize);
+    mesh.position.copy(pos).add(new THREE.Vector3(0, -0.45 * cfg.millSize, 0));
+    s.scene.add(mesh);
+    const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pos.x, pos.y, pos.z));
+    s.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(0.15 * cfg.millSize, 0.09 * cfg.millSize).setTranslation(0, 0.15 * cfg.millSize, 0).setCollisionGroups(groups(G_WORLD, G_LOOSE | G_THROWN)),
+      body,
+    );
+    const entity = { name: 'the windmill', onTap: () => sfx.creak?.(0.5) };
+    mesh.traverse((o) => (o.userData.entity = entity));
+    s.pickables.push(mesh);
+    return { pos: pos.clone(), mesh, rise: 0, queue: 0, grind: 0, loaves: 0, spin: 0 };
   }
 
   /** Its door, in the world: where sheaves go in and loaves come out. */
@@ -417,9 +426,8 @@ export class BoneAge {
   }
 
   /** Out of the door, a loaf of coarse dark bread, in a puff of flour. */
-  spawnLoaf() {
+  spawnLoaf(at = this.millDoor(), centre = this.mill.pos) {
     const s = this.s;
-    const at = this.millDoor();
     const mesh = makeLoaf(Math.floor(Math.random() * 1e6));
     s.scene.add(mesh);
     const body = s.world.createRigidBody(
@@ -430,7 +438,7 @@ export class BoneAge {
     );
     s.world.createCollider(RAPIER.ColliderDesc.ball(0.025).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
     const mass = body.mass();
-    const outward = at.clone().sub(this.mill.pos).setY(0).normalize();
+    const outward = at.clone().sub(centre).setY(0).normalize();
     body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     mesh.add(target);
@@ -450,7 +458,7 @@ export class BoneAge {
     s.synced.push({ body, object: mesh });
     s.nudgeables.add(loaf);
     s.foods.add(loaf);
-    this.mill.loaves++;
+    if (this.mill && centre === this.mill.pos) this.mill.loaves++;
     for (let i = 0; i < 8; i++) {
       s.smoke.spawn({
         pos: at.clone().add(new THREE.Vector3(0, 0.02, 0)),

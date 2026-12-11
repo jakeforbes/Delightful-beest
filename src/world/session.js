@@ -100,6 +100,7 @@ import { evolutionFrom, secondEvolutionFrom, thirdEvolutionFrom, fourthEvolution
 import { Adult } from './adult.js';
 import { Fourth } from './fourth.js';
 import { Throne } from './throne.js';
+import { Peach } from './peach.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -202,6 +203,7 @@ export class Session {
     this.adult = new Adult(this); // the adult beest's ways (round three)
     this.fourth = new Fourth(this); // round four's ways: its grace, the scarab's dung, the moth's lights
     this.throne = new Throne(this); // the throne, for an adult vain or despotic enough
+    this.peach = new Peach(this); // the giant peach: the merchant's apple down a hole
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -5005,6 +5007,7 @@ export class Session {
     this.adult.update(realDt, dt);
     this.fourth.update(realDt, dt);
     this.throne.update(realDt, dt);
+    this.peach.update(realDt, dt);
     this.torches.update(realDt, dt);
     if (!still) this.hounds.update(realDt, dt);
     if (!still) this.lure.update(realDt, dt);

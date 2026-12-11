@@ -205,6 +205,8 @@ export class Peering {
           this.phase = 'look';
           // mushrooms feed something down there; enough, and up it comes (src/world/fungus.js)
           if (['mushroom', 'toadstool', 'healcap'].includes(kind) && s.fungus.feed()) this.spores = 3;
+          // the merchant's apple: a while after, the giant peach (src/world/peach.js)
+          if (f.item.ent?.fromMerchant) s.peach?.appleDown();
         }
         this.t = 0;
       }

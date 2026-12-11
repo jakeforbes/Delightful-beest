@@ -6993,3 +6993,248 @@ export function makeThrone({ foul = false, pit = false, spikes = false, mirror =
   g.userData = { seatY: SEAT, depth: D, width: W, back: BACK, chute: new THREE.Vector3(0, 0.02, -0.01), pot };
   return g;
 }
+
+/**
+ * The giant peach (5.7d): radius 1 (scale it), stem up, its cleft down the front (+z), its skin
+ * yellow flushed rose. userData: skin (its material, for bruising), split (the crack down its
+ * cleft, hidden), hole (the ragged hole burst in its front, the stone in it: hidden).
+ */
+export function makeGiantPeach() {
+  const g = new THREE.Group();
+  const geo = new THREE.SphereGeometry(1, 16, 12);
+  const pos = geo.attributes.position;
+  const cols = [];
+  const yellow = new THREE.Color(0xf0b450);
+  const rose = new THREE.Color(0xd2503c);
+  const blushDir = new THREE.Vector3(0.6, 0.35, 0.7).normalize();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    // its cleft: a crease down the front, from the stem to the bottom
+    if (v.z > 0) v.multiplyScalar(1 - 0.09 * Math.exp(-((v.x / 0.16) ** 2)) * v.z);
+    v.y *= 0.94;
+    pos.setXYZ(i, v.x, v.y, v.z);
+    const k = Math.max(0, v.clone().normalize().dot(blushDir));
+    const c = yellow.clone().lerp(rose, Math.min(1, k * k * 1.3));
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  const skin = ps1Lambert({ vertexColors: true, flatShading: false, emissive: new THREE.Color(0x2a1406) });
+  g.add(new THREE.Mesh(geo, skin));
+  // a short woody stem in the dip at the top, and a leaf
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.16, 5), ps1Lambert({ color: 0x5a3a1e }));
+  stem.position.y = 0.94;
+  stem.rotation.z = 0.2;
+  g.add(stem);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 4), ps1Lambert({ color: 0x4a7a2a }));
+  leaf.scale.set(1, 0.12, 0.45);
+  leaf.position.set(0.2, 0.98, 0.05);
+  leaf.rotation.set(0.3, 0.4, -0.35);
+  g.add(leaf);
+  // the split down its cleft (once it's been tapped half open)
+  const split = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.04), ps1Basic({ color: 0x5a1a08 }));
+  split.position.set(0, 0.05, 0.9);
+  split.rotation.x = 0.1;
+  split.visible = false;
+  g.add(split);
+  // the hole it bursts open in: ragged, dark, the wrinkled stone in it
+  const hole = new THREE.Group();
+  const rim = new THREE.Shape();
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 0.5 * (0.8 + 0.3 * Math.abs(Math.sin(i * 2.7)));
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r * 1.2;
+    if (i === 0) rim.moveTo(x, y);
+    else rim.lineTo(x, y);
+  }
+  const flesh = new THREE.Mesh(new THREE.ShapeGeometry(rim), ps1Lambert({ color: 0xe88a30, side: THREE.DoubleSide }));
+  hole.add(flesh);
+  const dark = new THREE.Mesh(new THREE.ShapeGeometry(rim), ps1Basic({ color: 0x2a0e04, side: THREE.DoubleSide }));
+  dark.scale.setScalar(0.75);
+  dark.position.z = 0.01;
+  hole.add(dark);
+  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), ps1Lambert({ color: 0x6a3a22 }));
+  stone.scale.set(0.8, 1.1, 0.5);
+  stone.position.set(0.03, -0.05, 0.02);
+  hole.add(stone);
+  hole.position.set(0, -0.05, 0.93);
+  hole.visible = false;
+  g.add(hole);
+  g.userData = { skin, split, hole };
+  return g;
+}
+
+/**
+ * The Tree-Man of the Hell panel (5.7d, the giant peach), as it grows out of the peach: about
+ * 0.6 m tall at scale 1, facing +z, its foot at the origin. Its long eggshell body lies along x on
+ * two gnarled white trunks, each stood in a half of the peach; its head (Bosch's own face, the
+ * stranger's: Belting took the Tree-Man for a self-portrait) at the +x end, turned to look back
+ * over its shoulder, a pink disc on it with a bagpipe; its back (the -x end) broken open on a
+ * warm-lit tavern, a ladder let down to it. Every part is placed for full growth; the grower
+ * scales and shows them (userData: seedling, legs, halves, body, head, hat, back, ladder, door).
+ */
+export function makeTreeMan(peachRadius = 0.1) {
+  const g = new THREE.Group();
+  const bark = ps1Lambert({ color: 0xddd6c4 });
+  const barkDark = ps1Lambert({ color: 0xb8ae98 });
+  const shell = ps1Lambert({ color: 0xeee8da, flatShading: false });
+  // the seedling: a pale stem and two pale leaves, between the peach's halves
+  const seedling = new THREE.Group();
+  const sstem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.008, 0.07, 4), ps1Lambert({ color: 0xf6f3ea, emissive: new THREE.Color(0x202020) }));
+  sstem.position.y = 0.035;
+  seedling.add(sstem);
+  for (const side of [-1, 1]) {
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 3), ps1Lambert({ color: 0xf2efe6 }));
+    lf.scale.set(1, 0.25, 0.55);
+    lf.position.set(side * 0.016, 0.07, 0);
+    lf.rotation.z = side * 0.5;
+    seedling.add(lf);
+  }
+  g.add(seedling);
+  // the peach's two halves, cut faces up, each a boat for a foot
+  const halves = [];
+  for (const side of [-1, 1]) {
+    const h = new THREE.Group();
+    const skin = new THREE.Mesh(new THREE.SphereGeometry(peachRadius, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ps1Lambert({ color: 0xd86a40, side: THREE.DoubleSide }));
+    skin.position.y = peachRadius * 0.9;
+    h.add(skin);
+    const flesh = new THREE.Mesh(new THREE.CircleGeometry(peachRadius * 0.95, 10), ps1Lambert({ color: 0xe8a040 }));
+    flesh.rotation.x = -Math.PI / 2;
+    flesh.position.y = peachRadius * 0.9;
+    h.add(flesh);
+    h.position.set(side * (peachRadius + 0.03), 0, 0);
+    h.rotation.z = side * 0.25;
+    g.add(h);
+    halves.push(h);
+  }
+  // the legs: two gnarled trunks, knees bent, from the halves up to its body
+  const BODY_Y = 0.4;
+  const trunk = (a, b, r0, r1, mat = bark) => {
+    const d = b.clone().sub(a);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 6), mat);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    return m;
+  };
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    const foot = new THREE.Vector3(side * (peachRadius + 0.03), peachRadius * 0.7, 0);
+    const shin = new THREE.Vector3(side * (peachRadius + 0.055), 0.12, 0.02);
+    const knee = new THREE.Vector3(side * (peachRadius + 0.05), 0.22, 0.045);
+    const hip = new THREE.Vector3(side * 0.06, BODY_Y - 0.04, 0);
+    // (thick at the foot, crooked, knotted at the knee)
+    leg.add(trunk(foot, shin, 0.038, 0.03));
+    leg.add(trunk(shin, knee, 0.03, 0.026));
+    leg.add(trunk(knee, hip, 0.026, 0.02));
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 4), bark);
+    knot.position.copy(knee);
+    knot.scale.set(1, 0.8, 1);
+    leg.add(knot);
+    // a broken-off branch or two
+    leg.add(trunk(knee, knee.clone().add(new THREE.Vector3(side * 0.05, 0.035, 0.02)), 0.008, 0.003, barkDark));
+    leg.add(trunk(foot.clone().lerp(knee, 0.4), foot.clone().lerp(knee, 0.4).add(new THREE.Vector3(-side * 0.03, 0.02, 0.03)), 0.006, 0.002, barkDark));
+    g.add(leg);
+    legs.push(leg);
+  }
+  // the body: a great eggshell lying along x
+  const body = new THREE.Group();
+  body.position.y = BODY_Y + 0.06;
+  const egg = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), shell);
+  egg.scale.set(1.55, 0.95, 1);
+  body.add(egg);
+  // branches poking out through the shell
+  for (const [x, z, a] of [[0.05, 0.04, 0.3], [-0.06, -0.03, -0.4], [0.12, -0.02, 0.8]]) {
+    body.add(trunk(new THREE.Vector3(x, 0.05, z), new THREE.Vector3(x + Math.sin(a) * 0.04, 0.2, z), 0.012, 0.004, barkDark));
+  }
+  // its back, broken open on the tavern (shown once it's grown enough)
+  const back = new THREE.Group();
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.085, 9), ps1Basic({ color: 0x1a0a04 }));
+  back.add(hole);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), ps1Basic({ color: 0xd87a28 }));
+  glow.position.z = 0.004;
+  back.add(glow);
+  // a little table and a figure at it, in the glow
+  const table = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), ps1Basic({ color: 0x3a1a08 }));
+  table.position.set(0.005, -0.02, 0.008);
+  back.add(table);
+  const sitter = new THREE.Mesh(new THREE.SphereGeometry(0.01, 5, 4), ps1Basic({ color: 0x3a1a08 }));
+  sitter.position.set(-0.015, -0.003, 0.008);
+  back.add(sitter);
+  // shards of shell round its ragged edge
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.022 + 0.012 * ((i * 7) % 3), 3), shell);
+    sh.position.set(Math.cos(a) * 0.082, Math.sin(a) * 0.082, -0.01);
+    sh.rotation.set(0.5, 0, a - Math.PI / 2); // (jagged, curling back in)
+    back.add(sh);
+  }
+  back.position.set(-0.19, 0.01, 0.06);
+  back.rotation.y = -0.95; // (opening out behind it, and a little toward the view)
+  back.visible = false;
+  body.add(back);
+  g.add(body);
+  // the head: at its front end, turned to look back over its shoulder
+  const head = new THREE.Group();
+  head.position.set(0.21, BODY_Y + 0.17, 0.02);
+  const m = materials();
+  const face = new THREE.Mesh(makeBoschHeadGeometry(), m.face);
+  face.scale.setScalar(0.45);
+  head.add(face);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.06, 6), shell);
+  neck.position.y = -0.08;
+  head.add(neck);
+  // the disc on its head, pink, and the bagpipe on it
+  const hat = new THREE.Group();
+  const pink = ps1Lambert({ color: 0xd8909a });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.014, 14), pink);
+  hat.add(disc);
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), ps1Lambert({ color: 0xe0a0a8 }));
+  bag.scale.set(1.3, 0.8, 0.9);
+  bag.position.set(0.01, 0.035, 0);
+  hat.add(bag);
+  const drone = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.11, 5), ps1Lambert({ color: 0x5a3a20 }));
+  drone.position.set(-0.03, 0.09, 0);
+  drone.rotation.z = 0.35;
+  hat.add(drone);
+  const chanter = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.009, 0.07, 5), ps1Lambert({ color: 0x5a3a20 }));
+  chanter.position.set(0.06, 0.02, 0);
+  chanter.rotation.z = -1.2;
+  hat.add(chanter);
+  hat.position.y = 0.085;
+  hat.rotation.z = -0.12;
+  head.add(hat);
+  head.rotation.y = -1.9; // (over its shoulder: back along its length, toward the view)
+  g.add(head);
+  // the ladder, let down from its back to the ground (shown once it's open)
+  const ladder = new THREE.Group();
+  const wood = ps1Lambert({ color: 0x6a4a2a });
+  // from the ground out behind it, up to the hole in its back (as it is when grown)
+  const holeAt = new THREE.Vector3(-0.19, BODY_Y + 0.07, 0.06);
+  const out = new THREE.Vector3(Math.sin(-0.95), 0, Math.cos(-0.95)); // (the way the hole faces)
+  const base = holeAt.clone().setY(0).addScaledVector(out, 0.2);
+  const up = holeAt.clone().addScaledVector(out, 0.02).sub(base);
+  const L = up.length();
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.008, L, 0.008), wood);
+    rail.position.set(sx * 0.025, L / 2, 0);
+    ladder.add(rail);
+  }
+  for (let i = 1; i < 8; i++) {
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.006, 0.006), wood);
+    rung.position.y = (i / 8) * L;
+    ladder.add(rung);
+  }
+  ladder.position.copy(base);
+  const yAx = up.clone().normalize();
+  const xAx = new THREE.Vector3(out.z, 0, -out.x); // (its rungs across the way to the hole)
+  xAx.addScaledVector(yAx, -xAx.dot(yAx)).normalize();
+  ladder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, new THREE.Vector3().crossVectors(xAx, yAx)));
+  ladder.visible = false;
+  g.add(ladder);
+  const top = new THREE.Vector3(0, L, 0);
+  g.userData = { seedling, legs, halves, body, head, hat, back, ladder, ladderTop: top, bodyY: BODY_Y };
+  return g;
+}

@@ -42,6 +42,7 @@ export function spawnWare(s, kind) {
   const at = new THREE.Vector3(0.22, 0.45, -0.05);
   const ware = { bell: spawnBell, thimble: spawnThimble, candle: spawnCandle, book: spawnBook, ball: spawnBall, apple: spawnApple, kettle: spawnKettle, shovel: spawnShovel }[kind](s, at);
   ware.pickPriority = true; // small things by a wall: the finger means them, not the wall
+  if (kind === 'apple') ware.fromMerchant = true; // (down a hole, it brings the giant peach: peach.js)
   s.wares.push(ware);
   sfx.thud(0.3);
   return ware;
