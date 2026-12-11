@@ -99,6 +99,7 @@ import { Belly } from '../sim/belly.js';
 import { evolutionFrom, secondEvolutionFrom, thirdEvolutionFrom, fourthEvolutionFrom, PATHS } from '../sim/evolution.js';
 import { Adult } from './adult.js';
 import { Fourth } from './fourth.js';
+import { Throne } from './throne.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -200,6 +201,7 @@ export class Session {
     this.boneAge = new BoneAge(this); // the skin refused: wheat, the reaper, the cow, guards
     this.adult = new Adult(this); // the adult beest's ways (round three)
     this.fourth = new Fourth(this); // round four's ways: its grace, the scarab's dung, the moth's lights
+    this.throne = new Throne(this); // the throne, for an adult vain or despotic enough
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -1835,6 +1837,29 @@ export class Session {
     b.evolutionDue = true;
   }
 
+  /**
+   * A throne for it at once (5.7, the throne), making it an adult first if it isn't. `look`: null
+   * for the leanings its life gives it, or 'vain', 'foul', 'holy' or 'holy tyrant'.
+   */
+  debugThrone(look = null) {
+    const b = this.beest;
+    if (!b || ['dead', 'taken'].includes(b.state)) return;
+    if (b.state === 'evolving') return void this.afterDelay(0.5, () => this.debugThrone(look)); // (once it's changed)
+    if (!b.evolved3) {
+      if (!b.evolutionDue && b.state !== 'evolving') this.debugAdult(look === 'foul' ? 'tyrant' : look === 'holy' ? 'nurturer' : 'royalty');
+      this.afterDelay(0.5, () => this.debugThrone(look)); // (once it's changed)
+      return;
+    }
+    if (b.state !== 'idle') return void this.afterDelay(0.5, () => this.debugThrone(look));
+    if (this.throne.t) {
+      this.throne.t.mesh.removeFromParent();
+      this.throne.t = null;
+      this.throne.mode = 'off';
+      this.throne.seatK = 0;
+    }
+    this.throne.raise(look);
+  }
+
   /** Its beak, fallen off as it evolved: a loose thing lying in the straw. */
   dropBeak(beest) {
     const beak = beest.mesh.userData.beak ?? beest.mesh.children[0];
@@ -2622,6 +2647,8 @@ export class Session {
         this.afterDelay(0.4, () => sfx.deathCry());
         beest.die('fell into the abyss');
       },
+      /** Where it can go: inside the walls, except on sides whose wall has fallen. */
+      bounds: () => bounds(),
       /** The nearest food lying about, if it's close enough to go after. */
       nearestFood: () => {
         let best = null;
@@ -4021,6 +4048,7 @@ export class Session {
           // (dragged off by skeletons, hoisted up and over a standing wall: skeletons.js)
           if (beest.grabbedBy.size < 2) beest.hoist = 0;
           pos.y = this.groundHeight(pos.x, pos.z) + (beest.hoist ?? 0);
+          pos.y += this.throne?.lift(beest) ?? 0; // (up on its throne)
         }
         body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
         mesh.position.set(pos.x, pos.y + lift, pos.z);
@@ -4136,7 +4164,8 @@ export class Session {
         beest.mimic = (beest.mimic ?? 0) + ((beest.staring ? Math.min(1, 0.3 + (t.biped ?? 0)) : 0) - (beest.mimic ?? 0)) * Math.min(1, dt * 2);
         const formed = beest.evolved4 ?? beest.evolved; // (round four's stance replaces the mirror's)
         const upright = (formed?.upright ?? 0) + 0.35 * beest.mimic;
-        parts.body.rotation.z = Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
+        const seatK = this.throne?.seatK ?? 0;
+        parts.body.rotation.z = 0.55 * seatK * Math.max(0, 1 - upright) + Math.sin(beest.t * 40) * 0.08 * trembling - 0.25 * beest.lean + 0.15 * beest.startle + 0.4 * beest.jerk + 0.35 * (beest.cower ?? 0) + 0.3 * gapeEnv + mad + upright;
         parts.body.rotation.x = Math.sin(beest.t * 33) * 0.06 * trembling + Math.sin(beest.t * 70) * 0.012 * purring + tuning.handle.swayRoll * happy * Math.sin(beest.swayT);
         // held up: it wriggles in the hand, a little hanging there, more as it's carried about
         // (a cross one harder still), twisting this way and that
@@ -4277,7 +4306,7 @@ export class Session {
               a = k < 0.5 ? -0.7 * (k / 0.5) : -0.7 + 1.1 * ((k - 0.5) / 0.5); // kick back, then reach forward
             }
           }
-          leg.rotation.z = a;
+          leg.rotation.z = a * (1 - seatK) + 1.35 * seatK; // (sitting: its legs out over the seat's edge)
           leg.position.y = 0.07 + ((beest.evolved4 ?? beest.evolved)?.standUp ?? 0) - 0.02 * bend; // (longer legs, upright)
         });
         this.fourth?.pose(beest, dt, upright);
@@ -4975,6 +5004,7 @@ export class Session {
     this.minstrel.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.fourth.update(realDt, dt);
+    this.throne.update(realDt, dt);
     this.torches.update(realDt, dt);
     if (!still) this.hounds.update(realDt, dt);
     if (!still) this.lure.update(realDt, dt);

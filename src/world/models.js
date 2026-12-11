@@ -6819,3 +6819,177 @@ export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
   }
   return notes;
 }
+
+/**
+ * The beest's throne (5.7, the throne): high-backed, with arms, facing +z. Built at a nominal size
+ * (the seat 0.14 up, 0.24 wide, the back 0.5 high) and scaled to the beest. What it's like comes
+ * from the beest's life, and any mix of these shows at once:
+ *   foul    a latrine: a round hole in the seat, its legs stood in clay jugs, and under it a great
+ *           clay pot (or nothing, over the pit: `pit`)
+ *   spikes  iron bands, and iron spikes along its back and arms
+ *   mirror  a round mirror set in the top of its back
+ *   skulls  skulls on the ends of its arms
+ *   gilded  gold in place of oak, a rose cushion and a rose cloth over its back
+ *   canopy  (gilded) a rose canopy on two gold posts, and a gold sunburst atop its back
+ *   holy    (gilded, and foul or spiked) the reliquary: all of it gold, the skulls gilded, the
+ *           sunburst's rays spikes, and under the hole a gold chalice in place of the pot
+ * userData: seatY, depth, chute (where what's swallowed comes out, under the seat), pot.
+ */
+export function makeThrone({ foul = false, pit = false, spikes = false, mirror = false, skulls = false, gilded = false, canopy = false, holy = false } = {}) {
+  const SEAT = 0.14;
+  const W = 0.24;
+  const D = 0.2;
+  const BACK = 0.5;
+  const ARM = SEAT + 0.075;
+  const gold = ps1Phong({ color: 0xc89a38, specular: 0xfff0a0, shininess: 40 });
+  const oak = ps1Lambert({ map: woodTexture(), color: 0x8a6440 });
+  const frame = gilded ? gold : oak;
+  const iron = holy ? gold : ps1Lambert({ color: 0x2c2a2a });
+  const rose = ps1Lambert({ color: 0xc06a7a });
+  const clay = ps1Lambert({ color: 0x8e5a38 });
+  const g = new THREE.Group();
+  const box = (w, h, d, x, y, z, m = frame) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    b.position.set(x, y, z);
+    g.add(b);
+    return b;
+  };
+  const lathe = (pts, m, segs = 10) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs), m);
+  // the legs (a foul one's stood in clay jugs, as the Prince's feet)
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      box(0.026, SEAT, 0.026, sx * (W / 2 - 0.013), SEAT / 2, sz * (D / 2 - 0.013));
+      if (foul) {
+        const jug = lathe([[0, 0], [0.022, 0.002], [0.03, 0.02], [0.026, 0.045], [0.018, 0.055], [0.02, 0.062]], holy ? gold : clay, 8);
+        jug.material = jug.material.clone();
+        jug.material.side = THREE.DoubleSide;
+        jug.position.set(sx * (W / 2 - 0.013), 0, sz * (D / 2 - 0.013));
+        g.add(jug);
+      }
+    }
+  // the seat: a slab, or a latrine's, with a round hole in it
+  const seatT = 0.022;
+  if (foul) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-W / 2, -D / 2);
+    shape.lineTo(W / 2, -D / 2);
+    shape.lineTo(W / 2, D / 2);
+    shape.lineTo(-W / 2, D / 2);
+    shape.lineTo(-W / 2, -D / 2);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0.01, 0.055, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+    const seat = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: seatT, bevelEnabled: false, curveSegments: 10 }), frame);
+    seat.rotation.x = -Math.PI / 2;
+    seat.position.y = SEAT - seatT;
+    g.add(seat);
+    if (gilded) {
+      // (a rose ring round the hole, for a cushion)
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.012, 4, 12), rose);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, SEAT + 0.004, -0.01);
+      g.add(ring);
+    }
+  } else {
+    box(W, seatT, D, 0, SEAT - seatT / 2, 0);
+    box(W - 0.02, 0.06, 0.01, 0, SEAT - 0.05, D / 2 - 0.005); // (an apron in front)
+    if (gilded) {
+      const cushion = box(W - 0.03, 0.022, D - 0.03, 0, SEAT + 0.009, 0.005, rose);
+      cushion.scale.y = 1;
+    }
+  }
+  // under the hole: a great clay pot, or the holy tyrant's chalice (nothing, over the pit)
+  let pot = null;
+  if (foul && !pit) {
+    pot = holy
+      ? lathe([[0, 0], [0.045, 0.003], [0.02, 0.012], [0.01, 0.03], [0.012, 0.05], [0.05, 0.065], [0.062, 0.1], [0.064, SEAT - 0.03]], gold, 12)
+      : lathe([[0, 0], [0.04, 0.004], [0.066, 0.04], [0.07, 0.07], [0.058, SEAT - 0.035], [0.064, SEAT - 0.028]], clay, 10);
+    pot.material = pot.material.clone();
+    pot.material.side = THREE.DoubleSide;
+    pot.position.set(0, 0, -0.01);
+    g.add(pot);
+    const dark = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), ps1Basic({ color: holy ? 0x3a2008 : 0x1a0e06 }));
+    dark.rotation.x = -Math.PI / 2;
+    dark.position.set(0, SEAT - 0.05, -0.01);
+    g.add(dark);
+  }
+  // the back: two tall posts and a panel between
+  for (const sx of [-1, 1]) box(0.03, BACK, 0.03, sx * (W / 2 - 0.015), BACK / 2, -D / 2 + 0.015);
+  box(W - 0.03, BACK - SEAT - 0.04, 0.016, 0, (BACK + SEAT) / 2, -D / 2 + 0.012);
+  box(W + 0.03, 0.026, 0.034, 0, BACK - 0.013, -D / 2 + 0.015); // (a cresting rail)
+  if (gilded) {
+    // a rose cloth hung down its back, gold-fringed
+    box(W - 0.07, BACK - SEAT - 0.1, 0.004, 0, (BACK + SEAT) / 2 - 0.01, -D / 2 + 0.023, rose);
+    box(W - 0.07, 0.01, 0.006, 0, SEAT + 0.035, -D / 2 + 0.024, gold);
+  }
+  // the arms
+  for (const sx of [-1, 1]) {
+    box(0.024, 0.016, D, sx * (W / 2 - 0.012), ARM, 0.005);
+    box(0.02, ARM - SEAT, 0.02, sx * (W / 2 - 0.012), (ARM + SEAT) / 2, D / 2 - 0.01);
+  }
+  const topY = BACK;
+  // spikes: iron bands across the back, spikes along its top and down its arms
+  if (spikes) {
+    for (const y of [SEAT + 0.08, BACK - 0.1]) box(W - 0.02, 0.012, 0.024, 0, y, -D / 2 + 0.016, iron);
+    const spike = (x, y, z, h = 0.05) => {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.008, h, 4), iron);
+      c.position.set(x, y + h / 2, z);
+      g.add(c);
+    };
+    for (let i = 0; i < 7; i++) spike(-W / 2 + 0.005 + (i * (W - 0.01)) / 6, topY, -D / 2 + 0.015, i % 2 ? 0.045 : 0.07);
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) spike(sx * (W / 2 - 0.012), ARM + 0.008, -D / 2 + 0.05 + i * 0.06, 0.03);
+  }
+  // a gold sunburst atop its back (the holy tyrant's rays are spikes)
+  let burstAt = null;
+  if (gilded && canopy) {
+    burstAt = new THREE.Vector3(0, topY + 0.06, -D / 2 + 0.02);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), gold);
+    disc.position.copy(burstAt);
+    g.add(disc);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const len = i % 2 ? 0.035 : 0.06;
+      const ray = holy ? new THREE.Mesh(new THREE.ConeGeometry(0.007, len, 4), gold) : new THREE.Mesh(new THREE.BoxGeometry(0.006, len, 0.004), gold);
+      ray.position.set(burstAt.x + Math.cos(a) * (0.04 + len / 2), burstAt.y + Math.sin(a) * (0.04 + len / 2), burstAt.z);
+      ray.rotation.z = a - Math.PI / 2;
+      g.add(ray);
+    }
+  }
+  // a mirror set in the top of its back (in the sunburst, if it has one)
+  if (mirror) {
+    // (standing up off the top of its back, to be seen over the head of the one sitting)
+    const at = burstAt ? burstAt.clone().add(new THREE.Vector3(0, 0, 0.004)) : new THREE.Vector3(0, BACK + 0.1, -D / 2 + 0.015);
+    if (!burstAt) box(0.01, 0.08, 0.01, 0, BACK + 0.04, -D / 2 + 0.015, gilded ? gold : iron);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.034, 12), ps1Phong({ color: 0xb8c8d8, specular: 0xffffff, shininess: 90 }));
+    glass.position.copy(at);
+    g.add(glass);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.006, 4, 12), gilded ? gold : iron);
+    rim.position.copy(at);
+    g.add(rim);
+  }
+  // skulls on the ends of its arms (gilded, on the reliquary)
+  if (skulls) {
+    for (const sx of [-1, 1]) {
+      const sk = makeLooseSkull();
+      if (holy) sk.traverse((o) => o.isMesh && (o.material = gold));
+      sk.rotation.y = -Math.PI / 2;
+      sk.scale.setScalar(0.62);
+      sk.position.set(sx * (W / 2 - 0.012), ARM + 0.026, D / 2 - 0.008);
+      g.add(sk);
+    }
+  }
+  // a rose canopy on two gold posts behind it, reaching out over the seat
+  if (gilded && canopy) {
+    // (shallow, and tipped up at the front, so it doesn't hide the one sitting from above)
+    const CAN = BACK + 0.2;
+    const CD = 0.13;
+    const cz = -D / 2 + CD / 2 - 0.02;
+    for (const sx of [-1, 1]) box(0.014, CAN, 0.014, sx * (W / 2 + 0.03), CAN / 2, -D / 2 - 0.01, gold);
+    const roof = box(W + 0.1, 0.014, CD, 0, CAN, cz, rose);
+    roof.rotation.x = 0.35;
+    const fringe = box(W + 0.1, 0.03, 0.006, 0, CAN + 0.005, cz + CD / 2 - 0.005, gold);
+    fringe.position.y += Math.sin(0.35) * (CD / 2);
+  }
+  g.userData = { seatY: SEAT, depth: D, width: W, back: BACK, chute: new THREE.Vector3(0, 0.02, -0.01), pot };
+  return g;
+}

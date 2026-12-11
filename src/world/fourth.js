@@ -51,6 +51,7 @@ export class Fourth {
 
   /** Free to do as it likes (not eating, carried, fallen, busy with its adult ways). */
   free(b) {
+    if (this.s.throne?.mode === 'going') return false;
     return b.state === 'idle' && !b.eating && !b.held && (b.squat ?? 0) <= 0 && !this.s.adult?.tend && !(this.s.adult?.court > 0) && !this.s.adult?.prey;
   }
 
@@ -173,7 +174,7 @@ export class Fourth {
     const cfg = tuning.scarab;
     const R = this.roll;
     if (!R) {
-      if (!this.free(b) || this.blessing > 0) return;
+      if (!this.free(b) || this.blessing > 0 || this.s.throne?.busy) return;
       this.rollIn -= gameDt;
       if (this.rollIn > 0) return;
       this.rollIn = rand(cfg.rollEverySec);
@@ -242,7 +243,7 @@ export class Fourth {
     const cfg = tuning.moth4;
     const V = this.visit;
     if (!V) {
-      if (!this.free(b) || this.blessing > 0) return;
+      if (!this.free(b) || this.blessing > 0 || this.s.throne?.busy) return;
       this.flyIn -= gameDt;
       if (this.flyIn > 0) return;
       this.flyIn = rand(cfg.flyEverySec);
