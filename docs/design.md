@@ -269,11 +269,16 @@ for the rest of the session, through evolution as well.
   rolling in that direction. Rolling also counts toward Turns, so a strongly coloured beest
   risks poor balance. The colours are Bosch's (the Garden of Earthly Delights), each way through a
   middle colour (over the first half) to an extreme (at the full shift):
-  - up: toward lead white, to **pure white**;
-  - down: through raw umber, to **jet black**;
-  - right: through a pale grey lapis, to **aquarium blue** (the blue-green of his waters);
+  - up: through a pale warm grey, to **ivory white**;
+  - down: through a dark warm grey, to **jet black** (greys with a touch of yellow, a little
+    cooler than they look, as the box's amber light warms them);
+  - right: to **blue**, which blue by how light it is: a **robin's eggshell** rolled up, **lapis**
+    (ultramarine) level, a **deep navy** rolled down; well on the way by halfway, not through a
+    grey (the blues are a little purer and more violet than they look, against the box's amber
+    light, which greys them);
   - left: through the Garden's rose flesh-pink, to **crimson** (madder).
-  Both at once: the hue lightened or darkened to suit (a pale aquamarine, an oxblood).
+  Both at once: the hue lightened or darkened to suit (a robin's egg, a navy, an oxblood; a dark
+  red or blue is darker than its plain colour, never lighter).
 - **Beak from rolling about:** the more the egg is rolled, every way added up (Rolled far), the
   longer the beak: from `traits.beakScale` [0] never rolled to [1] at `traits.beakPerScreen` screen
   heights.
