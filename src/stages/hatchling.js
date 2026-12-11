@@ -144,6 +144,7 @@ export const hatchling = {
       ...s.fourth.meters(),
       ...s.throne.meters(),
       ...s.peach.meters(),
+      ...s.band.meters(),
       ...s.stain.meters(),
       ...s.hares.meters(),
       ...s.gardenAge.meters(),

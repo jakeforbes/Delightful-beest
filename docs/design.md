@@ -1084,6 +1084,74 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     beat, a sway, its head bobbing; out of time at first, and the better it's learned, the more
     in time and the bigger; good at it, it twirls at the end of each phrase. His music calms it
     (`minstrel.calms` a second).
+- **The band (5d, after the minstrel):** more players out of the musical Hell of the right panel
+  can come, and once two or more are about they play together: one leads its own tune and the
+  rest join in, each adding its own part. (All three tunes are long out of copyright; the band
+  plays its own rough arrangements.)
+  - **The pipes:** the pink bagpipe off the Tree-Man's hat (5.7d), come alive. A bloated pink bag
+    on two thin bird legs, with three drone pipes sticking up out of its back (red cords and
+    tassels on them), the chanter hanging down in front like a long nose, and two small dark
+    eyes. It comes in one of two ways:
+    - Once the Tree-Man is fully grown, `pipes.offHatAfterSec` later the bagpipe on his hat
+      wheezes, hops down off his disc, and waddles off to the band. His hat is bare after.
+    - Failing that, once the minstrel has played `pipes.afterMinstrelPlays` times, it comes
+      waddling in out of the dark by itself.
+    It plays a bagpipe version of Mussorgsky's **Night on Bald Mountain** (1867), in D minor:
+    the whirling figure climbing, the plunge, the brass call, over a drone on D and A, its
+    chanter flicking grace notes. Its bag swells and squeezes as it plays.
+  - **The harpist:** a being out of heaven. Tall and slender in a pale robe, pale and calm,
+    golden-haired with a faint gold halo, great wings of blue, green and gold, a gold harp in
+    its arms. It never touches the ground: it hangs a little above it, bobbing. It comes down
+    out of the dark above, slowly, in a shaft of light with a soft chord (`harpist.descendSec`),
+    once the world is holy enough (checked every `harpist.checkEverySec`):
+    - the beest's grace (round four) is `harpist.graceFrom` or more, or
+    - it went the choir's way in round two, or
+    - its throne is gilded.
+    It plays the opening of Handel's **"Hallelujah" chorus** from *Messiah* (1741), in D major,
+    plucked on the harp, with a rolled chord at the start of each bar.
+  - **Who joins in:** once two or more players are about, the band has played
+    `band.joinAfterSongs` tunes, and a tune is playing, every `band.joinEverySec` (game time) one
+    more of Hell's musicians comes in out of the dark to join, each only once, in any order:
+    - **The hurdy-gurdy man:** a pale, naked, pot-bellied man with a hurdy-gurdy on a strap,
+      turning its crank. He drones under and doubles the tune an octave up, buzzing, on the two
+      Hell tunes. He sits out the Hallelujah.
+    - **The drummer:** a squat grey-green demon with little horns and a great drum on his belly,
+      beating it. He keeps the beat for every tune, a heavy stroke at each bar.
+    - **The singing backside:** a naked man on all fours with a score written across his
+      backside, and two little singers walking behind him reading it, mouths open. They sing
+      under the tune (a third below) on the Hallelujah and on Bald Mountain; Mountain King is
+      not on his backside.
+  - **Playing together:** each of the three leaders (the minstrel, the pipes, the harpist) keeps
+    its own rest between tunes (`minstrel.restSec`, `pipes.restSec`, `harpist.restSec`). When
+    one's rest runs out and nothing's playing, it strikes up its tune. Every other player about
+    joins with its part:
+    - the minstrel's horn on the bass (the first note of each bar, low)
+    - the pipes' drone, on the tune's home note and its fifth
+    - the harp's plucked harmony (a third below)
+    - the hurdy-gurdy, the drum and the singing backside as above
+    The Mountain King goes at the minstrel's tempo (faster each time); Bald Mountain and the
+    Hallelujah at their own (`pipes.tempo`, `harpist.tempo`, sixteenths a second). Every player
+    bounces to the beat while it plays. Skeletons near any of them may dance, and the beest dances
+    to any tune once it's learned to (`minstrel.danceRange`, `.danceChance`, `.learnRange`…). Each
+    takes its place round the front of the box, in the light, `band.spacing` apart; tapped, each
+    gives a little note of its own.
+  - **The ears with the knife:** once there are `ears.musicians` or more players about,
+    `ears.afterSec` later the ears come rolling in out of the dark, after the great pair in the
+    Hell panel: two huge pale ears, an arrow run through both, a long knife blade jutting out
+    between them. The ears turn as wheels on the arrow, the blade held steady, pointing ahead.
+    - **Rolling:** they roll slowly (`ears.rollSpeed`) round and round the band
+      (`ears.circleRadius` out from it).
+    - **Listening:** while a tune plays they stop, turn toward the players, and rock to it, the
+      blade quivering on the beat.
+    - **In their way:** a skeleton or soul within `ears.crushReach` of the blade as they roll is
+      cut down and crushed, breaking to bones. The beest is only bowled aside (`ears.knock`) and
+      startled, never cut.
+    - **Leaving:** once fewer than `ears.musicians` players are about for `ears.leaveAfterSec`,
+      they roll away into the dark (and may come again).
+    - **Tapped,** they flinch, with a ringing whine.
+  - Debug: the panel's **band** row brings in **pipes**, **harpist**, a **joiner** (the next one)
+    or the **ears** at once, and **play** starts the next tune now (led by whichever leader is
+    about).
 - **The fruit merchant (5e):** the first time the purse holds `fruiterer.coinsFrom` coins, some
   time within `fruiterer.firstWithinSec` after (not at once: let it be a surprise), once the beest
   is calm and nothing else is on, we cut to a close-up like the minstrel's, against the dark: an
@@ -2242,6 +2310,12 @@ in `src/tuning.js`.
 | `minstrel.tempo` / `.speedUp` / `.maxTempo` | 3.2 / 1.12 / 7 | Eighths a second |
 | `minstrel.danceRange` / `.danceChance` | 0.9 m / 0.4 | |
 | `minstrel.learnRange` / `.learnPerSec` / `.dancesFrom` / `.calms` | 0.45 m / 0.025 / 0.3 / 0.01 | |
+| `band.joinAfterSongs` / `.joinEverySec` / `.spacing` / `.walkSpeed` | 3 / 30 / 0.26 m / 0.1 m/s | / game time / / |
+| `pipes.offHatAfterSec` / `.afterMinstrelPlays` / `.firstPlaySec` / `.restSec` / `.tempo` | 30 / 4 / 6 / 18 / 9 | Game time / / game time / game time / sixteenths a second |
+| `pipes.size` / `harpist.size` | 1 / 0.72 | Times their models (about 0.3 m and 0.6 m tall) |
+| `harpist.graceFrom` / `.checkEverySec` / `.descendSec` / `.firstPlaySec` / `.restSec` / `.tempo` | 0.5 / 5 / 6 / 8 / 22 / 7 | / game time / real time / game time / game time / sixteenths a second |
+| `ears.musicians` / `.afterSec` / `.leaveAfterSec` | 2 / 20 / 30 | Players / game time / game time |
+| `ears.size` / `.rollSpeed` / `.circleRadius` / `.crushReach` / `.knock` | 1 / 0.16 m/s / 0.8 m / 0.12 m / 0.5 m/s | Times its model (about 0.4 m tall) / / out from the band / from the blade's tip / |
 | `hare.plagueToSummon` / `.summonDelaySec` | 0.5 m² / 4 | |
 | `hare.size` / `.walkSpeed` / `.sniffSec` / `.hornEverySec` | 1.3 / 0.12 / 6 / 30 | m/s; game time |
 | `hare.trailRadius` / `.trailAmount` | 0.1 / 0.35 | |

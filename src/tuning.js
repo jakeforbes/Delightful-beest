@@ -926,6 +926,47 @@ export const tuning = {
     calms: 0.01, // his music calms the beest this much a second
   },
 
+  band: {
+    // The band (5d): the minstrel, the pipes, the harpist, and those who join them
+    joinAfterSongs: 3, // tunes the band has played before anyone joins
+    joinEverySec: 30, // game time between one joining and the next, while a tune plays
+    spacing: 0.26, // m between players' places round the front of the box
+    walkSpeed: 0.1, // m/s, coming in out of the dark
+  },
+
+  pipes: {
+    // The pipes: the bagpipe off the Tree-Man's hat, come alive
+    offHatAfterSec: 30, // game time after the Tree-Man's grown before it hops down
+    afterMinstrelPlays: 4, // or: the minstrel's tunes before it comes by itself
+    firstPlaySec: 6, // game time after it's taken its place before it first leads
+    restSec: 18, // game time between its tunes (more or less)
+    tempo: 9, // sixteenths a second: Night on Bald Mountain
+    size: 1,
+  },
+
+  harpist: {
+    // The harpist: down out of heaven, when the world's holy enough
+    graceFrom: 0.5, // the beest's grace (round four) that brings it
+    checkEverySec: 5, // game time
+    descendSec: 6, // real time it takes to come down
+    firstPlaySec: 8, // game time after it's come down before it first leads
+    restSec: 22, // game time between its tunes (more or less)
+    tempo: 7, // sixteenths a second: the Hallelujah
+    size: 0.72,
+  },
+
+  ears: {
+    // The ears with the knife: rolling in once two or more players are about
+    musicians: 2, // players about for them to come
+    afterSec: 20, // game time after there are that many
+    leaveAfterSec: 30, // game time with fewer before they roll away
+    size: 1,
+    rollSpeed: 0.16, // m/s
+    circleRadius: 0.8, // m out from the band
+    crushReach: 0.12, // m from the blade's tip: a skeleton or soul this near is cut down
+    knock: 0.5, // m/s: the beest, bowled aside
+  },
+
   hare: {
     // The hell-hare: the unicorn's opposite (5.6)
     plagueToSummon: 0.5, // m² of plague before it comes

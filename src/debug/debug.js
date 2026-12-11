@@ -109,6 +109,14 @@ export class Debug {
           <button data-feedtm>feed</button>
         </div>
         <div class="dbg-row">
+          band:
+          <button data-band="pipes">pipes</button>
+          <button data-band="harpist">harpist</button>
+          <button data-band="joiner">joiner</button>
+          <button data-band="ears">ears</button>
+          <button data-band="play">play</button>
+        </div>
+        <div class="dbg-row">
           <button data-plague>plague</button>
           <button data-green>green</button>
           <button data-hare>hare</button>
@@ -278,6 +286,8 @@ export class Debug {
     });
     root.querySelector('[data-burst]').addEventListener('click', () => game.session?.peach.debugBurst());
     root.querySelector('[data-feedtm]').addEventListener('click', () => game.session?.peach.debugFeed());
+    // the band: a player (or the ears) at once, or the next tune now
+    for (const btn of root.querySelectorAll('[data-band]')) btn.addEventListener('click', () => game.stageName === 'hatchling' && game.session?.band.debugBring(btn.dataset.band));
     // the ground's stain: a patch of plague, or of green, beside the box; the hell-hare at once
     const blot = (sign) => {
       const s = game.session;
@@ -310,7 +320,7 @@ export class Debug {
     });
     root.querySelector('[data-play]').addEventListener('click', () => {
       const s = game.session;
-      if (s?.minstrel.m && s.minstrel.playing <= 0) {
+      if (s?.minstrel.m && s.minstrel.playing <= 0 && !(s.band?.playing > 0)) {
         s.minstrel.m.state = 'rest';
         s.minstrel.m.pos.copy(s.minstrel.m.post);
         s.minstrel.play();

@@ -10,8 +10,8 @@
 //
 // Staying (Minstrel, below), he plants himself by the box and every so often strikes up his tune
 // on the horn (the creeping theme of Grieg's "In the Hall of the Mountain King", a little faster
-// each time). Skeletons near him are sometimes moved to dance; and the beest, kept near him while
-// he plays, learns to dance too, and then dances whenever he plays.
+// each time). The band (band.js) plays it, and the others' tunes, with him on the bass: skeletons
+// near the players are sometimes moved to dance, and the beest learns to dance too.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -440,46 +440,30 @@ export class Minstrel {
     this.restIn = cfg.firstPlaySec;
   }
 
-  /** The beat of his tune, in eighths since he started it (or null, if he's not playing). */
+  /** The beat of the tune he's playing, in eighths since it began (or null, if he's not playing). */
   get beat() {
     if (this.playing <= 0) return null;
-    return (this.s.time - this.startedAt) * this.tempo;
+    return (this.s.time - this.startedAt) * (this.beatRate ?? this.tempo);
   }
 
-  /** He strikes up the tune: each time a little faster (and back to slow once it's a gallop). */
+  /**
+   * He strikes up his tune: each time a little faster (and back to slow once it's a gallop). The
+   * band (band.js) plays it, with everyone else about joining in, and calls accompany() back.
+   * (Skeletons near the players may dance, and the beest dances once it's learned: band.js.)
+   */
   play() {
-    const s = this.s;
-    const cfg = tuning.minstrel;
-    const m = this.m;
-    const dur = sfx.tubaRiff(this.tempo, 1);
-    this.playing = dur + 0.1;
-    this.startedAt = s.time + 0.05;
+    this.led = true;
     this.played++;
-    m.state = 'play';
-    // skeletons (and the naked folk) near him may be moved to dance
-    // (even one clinging to the beest may let go of it to dance)
-    for (const sk of s.horde?.list ?? []) {
-      if (!['walk', 'grab'].includes(sk.state) || sk.carrying || sk.kind === 'banner') continue;
-      if (sk.pos.distanceTo(m.pos) > cfg.danceRange) continue;
-      if (Math.random() < cfg.danceChance) {
-        if (sk.state === 'grab') {
-          s.horde.release(sk);
-          sk.state = 'walk';
-        }
-        sk.dancing = dur;
-        sk.danceSpin = Math.random() < 0.5 ? -1 : 1;
-      }
-    }
+    return this.s.band.perform('mountain', this.tempo, 'minstrel');
   }
 
-  /** A skeleton's part in it (from its walk, before everything else): dancing, or null. */
-  drive(sk, dt) {
-    if (!(sk.dancing > 0)) return null;
-    sk.dancing -= dt;
-    if (this.playing <= 0) sk.dancing = 0;
-    // round and round, bobbing to the beat
-    sk.heading += sk.danceSpin * dt * 2.2;
-    return { speed: 0, mood: 'dance' };
+  /** He plays along (or leads): `dur` seconds, at `eighths` a second. */
+  accompany(dur, eighths) {
+    if (!this.m) return;
+    this.playing = dur + 0.1;
+    this.startedAt = this.s.time + 0.05;
+    this.beatRate = eighths;
+    this.m.state = 'play';
   }
 
   update(dt, gameDt) {
@@ -510,8 +494,12 @@ export class Minstrel {
         this.playing -= dt;
         if (this.playing <= 0) {
           m.state = 'rest';
-          this.restIn = cfg.restSec * (0.7 + Math.random() * 0.6);
-          this.tempo = this.tempo * cfg.speedUp > cfg.maxTempo ? cfg.tempo : this.tempo * cfg.speedUp;
+          if (this.led) {
+            // (his own tune: a rest after, and faster next time)
+            this.led = false;
+            this.restIn = cfg.restSec * (0.7 + Math.random() * 0.6);
+            this.tempo = this.tempo * cfg.speedUp > cfg.maxTempo ? cfg.tempo : this.tempo * cfg.speedUp;
+          }
         }
         // notes rising out of the horn's bell
         if (Math.random() < dt * 6) {
@@ -520,31 +508,11 @@ export class Minstrel {
         }
       } else {
         this.restIn -= gameDt;
-        if (this.restIn <= 0 && b && !['dead', 'taken'].includes(b.state)) this.play();
+        if (this.restIn <= 0 && b && !['dead', 'taken'].includes(b.state) && !(s.band?.playing > 0)) this.play();
       }
     }
     m.pos.y = s.groundHeight(m.pos.x, m.pos.z);
-    this.updateBeest(gameDt);
     this.pose(m, dt, speed);
-  }
-
-  /** The beest: kept near him while he plays, it learns to dance; once it can, it dances to him. */
-  updateBeest(gameDt) {
-    const s = this.s;
-    const cfg = tuning.minstrel;
-    const b = s.beest;
-    if (!b) return;
-    const beat = this.beat;
-    if (beat === null) {
-      b.dancing = null;
-      return;
-    }
-    const near = b.pos.distanceTo(this.m.pos) < cfg.learnRange;
-    if (near) b.danceSkill = Math.min(1, (b.danceSkill ?? 0) + cfg.learnPerSec * gameDt);
-    b.temper = Math.max(-1, b.temper - cfg.calms * gameDt);
-    const free = ['idle', 'wobble'].includes(b.state) && !b.hop && !b.eating && !(b.squat > 0) && !b.grabbedBy?.size;
-    b.dancing = free && (b.danceSkill ?? 0) >= cfg.dancesFrom ? { beat, skill: b.danceSkill } : null;
-    if (b.dancing) b.hopIn = Math.max(b.hopIn, 0.5); // (it stays put to dance)
   }
 
   pose(m, dt, speed) {
