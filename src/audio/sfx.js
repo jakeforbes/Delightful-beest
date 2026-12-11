@@ -1840,3 +1840,276 @@ export function tup(strength = 1) {
   tone(t, 0.05, { freq: 520, endFreq: 300, gain: 0.16 * strength, attack: 0.002 });
   noise(t, 0.025, { freq: 1800, q: 2, gain: 0.05 * strength });
 }
+
+// ------------------------------------------------------------------ the band (5d, the band)
+
+// The tunes, as [semitones above its home note (null: a rest), length in units]. All three are
+// long out of copyright; these are the band's own rough arrangements.
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const MINOR = [0, 2, 3, 5, 7, 8, 10, 11]; // (with the raised seventh for its leading note)
+export const SONGS = {
+  // Grieg, "In the Hall of the Mountain King" (1875): the minstrel's, in eighths, from B1
+  mountain: { home: 61.74, perBar: 8, perBeat: 2, scale: MINOR, notes: MOUNTAIN_KING.map(([s, l]) => [s < 0 ? null : s, l]) },
+  // Mussorgsky, "Night on Bald Mountain" (1867): the pipes', in sixteenths, from D4. The whirling
+  // figure climbing three times, the plunge, and the brass call
+  bald: {
+    home: 293.66,
+    perBar: 16,
+    perBeat: 4,
+    scale: MINOR,
+    notes: [
+      [0, 1], [2, 1], [3, 1], [2, 1], [0, 1], [-1, 1], [0, 1], [2, 1],
+      [3, 1], [5, 1], [7, 1], [5, 1], [3, 1], [2, 1], [3, 1], [5, 1],
+      [7, 1], [8, 1], [10, 1], [8, 1], [7, 1], [6, 1], [7, 1], [8, 1],
+      [12, 2], [10, 1], [8, 1], [7, 1], [5, 1], [3, 1], [2, 1],
+      [0, 6], [3, 2], [2, 4], [-1, 4],
+      [0, 1], [2, 1], [3, 1], [2, 1], [0, 1], [-1, 1], [0, 2], [-5, 4], [0, 4],
+    ],
+  },
+  // Handel, the "Hallelujah" chorus from Messiah (1741): the harpist's, in sixteenths, from D4
+  messiah: {
+    home: 293.66,
+    perBar: 16,
+    perBeat: 4,
+    scale: MAJOR,
+    notes: [
+      [12, 6], [7, 2], [9, 2], [7, 2], [null, 2], [12, 1], [7, 1],
+      [9, 2], [7, 2], [null, 2], [12, 1], [12, 1], [12, 2], [12, 2], [null, 2], [12, 1], [12, 1],
+      [12, 2], [12, 2], [null, 2], [14, 1], [14, 1], [14, 2], [14, 2], [null, 2], [16, 1], [16, 1],
+      [16, 2], [14, 2], [null, 2], [7, 2], [9, 2], [11, 2], [12, 4],
+    ],
+  },
+};
+
+/** How long a tune takes at `unitsPerSec`. */
+export function songLength(key, unitsPerSec) {
+  return SONGS[key].notes.reduce((n, [, l]) => n + l, 0) / Math.max(0.5, unitsPerSec);
+}
+
+/** A third below, in the tune's scale. */
+function thirdBelow(semis, scale) {
+  const oct = Math.floor(semis / 12);
+  const pc = ((semis % 12) + 12) % 12;
+  const degs = scale.filter((d) => d !== 11 || scale.length === 7); // (step on the natural seventh)
+  let i = 0;
+  for (let k = 0; k < degs.length; k++) if (Math.abs(degs[k] - pc) < Math.abs(degs[i] - pc)) i = k;
+  let j = i - 2;
+  let o = oct;
+  if (j < 0) {
+    j += degs.length;
+    o--;
+  }
+  return o * 12 + degs[j];
+}
+
+function voiceGain(t, dur, peak, { attack = 0.01, release = 0.05, out = master } = {}) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.setValueAtTime(peak, t + Math.max(attack, dur - release));
+  g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.01);
+  g.connect(out);
+  return g;
+}
+
+function osc(type, freq, t, dur, into, detune = 0) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.detune.value = detune;
+  o.connect(into);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+  return o;
+}
+
+/** The pipes' chanter: reedy and nasal, with a high grace note flicked in at the start. */
+function chanterNote(t, f, dur, str) {
+  const g = voiceGain(t, dur, 0.06 * str, { attack: 0.008, release: 0.02 });
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = f * 2.2;
+  bp.Q.value = 0.9;
+  bp.connect(g);
+  const o = osc('sawtooth', f, t, dur, bp);
+  osc('square', f, t, dur, bp, 4);
+  if (dur > 0.09) {
+    // the grace note: a flick up to high G before the note proper
+    o.frequency.setValueAtTime(783.99, t);
+    o.frequency.setValueAtTime(f, t + 0.028);
+  }
+}
+
+/** The pipes' drones: the home note and its fifth, low, steady, swelling in and out. */
+function droneNotes(t, f, dur, str) {
+  const g = voiceGain(t, dur, 0.026 * str, { attack: 0.4, release: 0.4 });
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1100;
+  lp.connect(g);
+  osc('sawtooth', f, t, dur, lp, -3);
+  osc('sawtooth', f * 1.5, t, dur, lp, 3);
+  osc('sawtooth', f / 2, t, dur, lp);
+}
+
+/** The harp: a pluck, bright and quickly fading. */
+function harpPluck(t, f, dur, str) {
+  const ring = Math.min(1.6, Math.max(0.35, dur * 3));
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.09 * str, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+  g.connect(master);
+  osc('triangle', f, t, ring, g);
+  const h = ctx.createGain();
+  h.gain.value = 0.3;
+  h.connect(g);
+  osc('sine', f * 2, t, ring * 0.6, h);
+}
+
+/** The hurdy-gurdy: a buzzing, rosined wheel on a string. */
+function gurdyNote(t, f, dur, str) {
+  const g = voiceGain(t, dur, 0.035 * str, { attack: 0.03, release: 0.04 });
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2400;
+  lp.connect(g);
+  osc('sawtooth', f, t, dur, lp, -6);
+  osc('sawtooth', f, t, dur, lp, 6);
+  noise(t, dur, { freq: f * 3, q: 6, gain: 0.025 * str, attack: 0.02 });
+}
+
+/** The drum: a deep stroke (an accented one louder, with a rattle). */
+function drumHit(t, accent) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(accent ? 0.3 : 0.18, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+  g.connect(master);
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(accent ? 120 : 140, t);
+  o.frequency.exponentialRampToValueAtTime(50, t + 0.25);
+  o.connect(g);
+  o.start(t);
+  o.stop(t + 0.4);
+  noise(t, 0.06, { type: 'lowpass', freq: accent ? 900 : 500, gain: accent ? 0.12 : 0.06 });
+}
+
+/** The singing backside's singers: an "ah", a little wobbly. */
+function singAh(t, f, dur, str) {
+  const g = voiceGain(t, dur, 0.05 * str, { attack: 0.05, release: 0.08 });
+  const f1 = ctx.createBiquadFilter();
+  f1.type = 'bandpass';
+  f1.frequency.value = 750;
+  f1.Q.value = 3;
+  const f2 = ctx.createBiquadFilter();
+  f2.type = 'bandpass';
+  f2.frequency.value = 1150;
+  f2.Q.value = 4;
+  f1.connect(g);
+  f2.connect(g);
+  for (const d of [-7, 8]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    o.detune.value = d;
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 5 + Math.random();
+    const vg = ctx.createGain();
+    vg.gain.value = f * 0.008;
+    vib.connect(vg).connect(o.frequency);
+    o.connect(f1);
+    o.connect(f2);
+    o.start(t);
+    vib.start(t);
+    o.stop(t + dur + 0.1);
+    vib.stop(t + dur + 0.1);
+  }
+}
+
+const VOICES = { horn: tubaNote, chanter: chanterNote, drone: droneNotes, harp: harpPluck, gurdy: gurdyNote, sing: singAh };
+
+/**
+ * The band plays a tune once through, `unitsPerSec` fast. parts: [{ role, voice, strength }]:
+ * role 'melody' (the tune), 'octave' (the tune an octave up), 'bass' (low, a note a half-bar),
+ * 'drone' (the home note and fifth throughout), 'harmony' (a third below the tune), 'chords' (a
+ * rolled chord each bar, on the harp) or 'drum' (a stroke a beat). voice: horn, chanter, drone,
+ * harp, gurdy, sing. Returns how long it takes (seconds).
+ */
+export function playSong(key, unitsPerSec, parts) {
+  const song = SONGS[key];
+  const ups = Math.max(0.5, Number(unitsPerSec) || 4);
+  const total = song.notes.reduce((n, [, l]) => n + l, 0) / ups;
+  if (!ready()) return total;
+  const t0 = ctx.currentTime + 0.05;
+  const hz = (semis, shift = 0) => song.home * 2 ** ((semis + shift) / 12);
+  // when each note falls, in units
+  const timed = [];
+  let u = 0;
+  for (const [s, l] of song.notes) {
+    timed.push({ s, at: u, len: l });
+    u += l;
+  }
+  const firstIn = (from, to) => timed.find((n) => n.s !== null && n.at >= from && n.at < to) ?? timed.filter((n) => n.s !== null && n.at < to).pop();
+  // (the minstrel's tune is already down low; the others sit an octave or two above the bass)
+  const low = key === 'mountain' ? 0 : -24;
+  for (const part of parts) {
+    const voice = VOICES[part.voice];
+    const str = part.strength ?? 1;
+    if (part.role === 'drum') {
+      for (let b = 0; b < u; b += song.perBeat) drumHit(t0 + b / ups, b % song.perBar === 0);
+      continue;
+    }
+    if (part.role === 'drone') {
+      droneNotes(t0, hz(0, low + (key === 'mountain' ? 12 : 0)), total, str);
+      continue;
+    }
+    if (part.role === 'bass' || part.role === 'chords') {
+      const step = part.role === 'bass' ? song.perBar / 2 : song.perBar;
+      for (let b = 0; b < u; b += step) {
+        const n = firstIn(b, b + step);
+        if (!n) continue;
+        const dur = Math.min(step, u - b) / ups;
+        const root = n.s + low + (part.role === 'chords' ? 12 : 0);
+        if (part.role === 'bass') voice(t0 + b / ups, hz(root), dur * 0.9, str);
+        else {
+          const third = song.scale === MAJOR ? 4 : 3;
+          [0, third, 7, 12].forEach((iv, k) => voice(t0 + b / ups + k * 0.045, hz(root + iv), dur, str * 0.7));
+        }
+      }
+      continue;
+    }
+    for (const n of timed) {
+      if (n.s === null) continue;
+      const dur = n.len / ups;
+      let s = n.s;
+      if (part.role === 'octave') s += key === 'mountain' ? 24 : 12;
+      else if (part.role === 'harmony') s = thirdBelow(n.s, song.scale) + (key === 'mountain' ? 24 : 0);
+      else if (part.role === 'melody' && key === 'mountain' && part.voice !== 'horn') s += 24;
+      voice(t0 + n.at / ups, hz(s), dur * (part.voice === 'harp' ? 1 : 0.9), str);
+    }
+  }
+  return total;
+}
+
+/** A player's note when tapped: a squeal of pipes, a harp string, a drum stroke, a wheeze… */
+export function bandTap(kind) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  if (kind === 'pipes') chanterNote(t, 440, 0.35, 1);
+  else if (kind === 'harpist') [0, 4, 7].forEach((s, k) => harpPluck(t + k * 0.06, 587.33 * 2 ** (s / 12), 0.5, 1));
+  else if (kind === 'gurdy') gurdyNote(t, 220, 0.4, 1);
+  else if (kind === 'drummer') drumHit(t, true);
+  else if (kind === 'backside') singAh(t, 330, 0.5, 1);
+  else if (kind === 'ears') {
+    tone(t, 0.9, { freq: 2400, endFreq: 2300, type: 'sine', gain: 0.03 });
+    tone(t, 0.6, { freq: 3610, type: 'sine', gain: 0.012 });
+  }
+}
+
+/** The bagpipe, filling and wheezing (as it comes alive, or begins). */
+export function bagWheeze(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.5, { freq: 900, q: 1.5, gain: 0.08 * strength, attack: 0.1 });
+  tone(t + 0.15, 0.5, { freq: 220, endFreq: 330, type: 'sawtooth', gain: 0.03 * strength });
+}

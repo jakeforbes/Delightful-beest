@@ -101,6 +101,7 @@ import { Adult } from './adult.js';
 import { Fourth } from './fourth.js';
 import { Throne } from './throne.js';
 import { Peach } from './peach.js';
+import { Band } from './band.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -204,6 +205,7 @@ export class Session {
     this.fourth = new Fourth(this); // round four's ways: its grace, the scarab's dung, the moth's lights
     this.throne = new Throne(this); // the throne, for an adult vain or despotic enough
     this.peach = new Peach(this); // the giant peach: the merchant's apple down a hole
+    this.band = new Band(this); // the minstrel's band: the pipes, the harpist and the rest, and the ears (5d)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -5077,6 +5079,7 @@ export class Session {
     if (!still) this.gardenAge.update(realDt, dt);
     if (!still) this.cats.update(realDt, dt);
     this.minstrel.update(realDt, dt);
+    this.band.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.fourth.update(realDt, dt);
     this.throne.update(realDt, dt);

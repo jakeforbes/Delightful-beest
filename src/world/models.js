@@ -7340,3 +7340,457 @@ export function makeTreeMan(peachRadius = 0.1) {
   g.userData = { seedling, legs, halves, body, head, hat, back, ladder, ladderTop: top, bodyY: BODY_Y };
   return g;
 }
+
+// ------------------------------------------------------------------ the band (5d, the band)
+// All face +x, their feet at the origin, like the minstrel.
+
+const bandBlob = (parent, mat, x, y, z, sx, sy, sz, segs = 10) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, segs, Math.max(5, Math.round(segs * 0.7))), mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  parent.add(m);
+  return m;
+};
+const bandStick = (parent, mat, a, b, r0, r1 = r0, segs = 6) => {
+  const d = b.clone().sub(a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), segs), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  parent.add(m);
+  return m;
+};
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/**
+ * The pipes: the Tree-Man's pink bagpipe come alive. A bloated pink bag on two thin bird legs,
+ * three drones up out of its back with red cords, the chanter hanging in front like a long nose,
+ * two small dark eyes. About 0.3 m tall. userData: bag, drones, chanter, legs, eyes.
+ */
+export function makePipes() {
+  const pink = ps1Lambert({ color: 0xe0a0a8, flatShading: false });
+  const wood = ps1Lambert({ color: 0x5a3a20 });
+  const ivory = ps1Lambert({ color: 0xeee4c8 });
+  const red = ps1Lambert({ color: 0xa02020 });
+  const shank = ps1Lambert({ color: 0xc89a7a });
+  const dark = ps1Basic({ color: 0x0a0605 }, { fine: tuning.render.faceSnap });
+  const g = new THREE.Group();
+  const bag = new THREE.Group();
+  bag.position.y = 0.16;
+  g.add(bag);
+  bandBlob(bag, pink, 0, 0, 0, 0.085, 0.07, 0.065, 12);
+  // the drones, up and back out of it, ivory-ringed, with red cords and tassels
+  const drones = [];
+  for (const [z, len, lean] of [[-0.03, 0.17, 0.5], [0, 0.2, 0.6], [0.03, 0.15, 0.45]]) {
+    const d = new THREE.Group();
+    d.position.set(-0.03, 0.04, z);
+    d.rotation.set(z * 4, 0, lean);
+    bag.add(d);
+    bandStick(d, wood, V3(0, 0, 0), V3(0, len, 0), 0.007, 0.0055);
+    for (const k of [0.35, 0.7]) bandStick(d, ivory, V3(0, len * k - 0.006, 0), V3(0, len * k + 0.006, 0), 0.0085);
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.007, 0.02, 7), ivory);
+    bell.position.y = len + 0.008;
+    d.add(bell);
+    drones.push(d);
+  }
+  const cord = bandStick(bag, red, V3(-0.04, 0.12, -0.04), V3(-0.08, 0.13, 0.05), 0.003);
+  void cord;
+  for (const z of [-0.04, 0.05]) {
+    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.03, 5), red);
+    tassel.position.set(z < 0 ? -0.04 : -0.08, 0.1, z);
+    bag.add(tassel);
+  }
+  // the chanter, its nose: hanging down in front, holes down it
+  const chanter = new THREE.Group();
+  chanter.position.set(0.07, -0.01, 0);
+  chanter.rotation.z = -0.35;
+  bag.add(chanter);
+  bandStick(chanter, wood, V3(0, 0, 0), V3(0, -0.11, 0), 0.007, 0.009);
+  const cbell = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.018, 7), ivory);
+  cbell.position.y = -0.115;
+  chanter.add(cbell);
+  for (let i = 0; i < 4; i++) bandBlob(chanter, dark, 0.008, -0.03 - i * 0.018, 0, 0.0025, 0.0025, 0.0025, 5);
+  // the blowpipe's stock, where it joins the bag (its mouth)
+  bandStick(bag, shank, V3(0.065, 0.02, 0), V3(0.085, 0.01, 0), 0.01, 0.009);
+  // two small dark eyes, above the chanter
+  const eyes = [];
+  for (const z of [-1, 1]) {
+    const w = bandBlob(bag, ps1Basic({ color: 0xf4ecdc }, { fine: tuning.render.faceSnap }), 0.07, 0.03, z * 0.022, 0.011, 0.011, 0.009, 8);
+    bandBlob(w, dark, 0.6, 0.05, 0, 0.55, 0.6, 0.55, 8);
+    eyes.push(w);
+  }
+  // thin bird legs, three-toed
+  const legs = [];
+  for (const z of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(0, 0.11, z * 0.03);
+    g.add(leg);
+    bandStick(leg, shank, V3(0, 0, 0), V3(0.01, -0.11, 0), 0.0045, 0.0035);
+    for (const a of [-0.6, 0, 0.6]) bandStick(leg, shank, V3(0.01, -0.108, 0), V3(0.01 + Math.cos(a) * 0.025, -0.11, Math.sin(a) * 0.025), 0.0025, 0.0015);
+    legs.push(leg);
+  }
+  g.userData = { bag, drones, chanter, legs, eyes, bell: cbell };
+  return g;
+}
+
+/**
+ * The harpist: a being out of heaven, tall and slender in a pale robe, golden-haired, a faint
+ * gold halo, great wings of blue, green and gold, a gold harp in its arms. About 0.6 m tall.
+ * userData: body, head, wings, harp, strings, arms, halo.
+ */
+export function makeHarpist() {
+  const robe = ps1Lambert({ color: 0xe8eef4, emissive: new THREE.Color(0x182028) });
+  const skin = ps1Lambert({ color: 0xf0dcc8, flatShading: false });
+  const hair = ps1Lambert({ color: 0xd8b050 });
+  const gold = ps1Phong({ color: 0xd0a038, specular: 0xfff0b0, shininess: 60 });
+  const glow = ps1Basic({ color: 0xffe8a0, transparent: true, opacity: 0.55 });
+  const dark = ps1Basic({ color: 0x302018 }, { fine: tuning.render.faceSnap });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  // the robe: a long bell, the hem a little above the ground (it hangs in the air)
+  const robeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.09, 0.38, 10, 1, true), robe);
+  robeMesh.material.side = THREE.DoubleSide;
+  robeMesh.position.y = 0.24;
+  body.add(robeMesh);
+  bandBlob(body, robe, 0, 0.43, 0, 0.045, 0.04, 0.05);
+  // the head: pale, calm, gold hair
+  const head = new THREE.Group();
+  head.position.y = 0.5;
+  body.add(head);
+  bandBlob(head, skin, 0, 0, 0, 0.032, 0.038, 0.032, 12);
+  bandBlob(head, hair, -0.008, 0.012, 0, 0.036, 0.034, 0.036, 10);
+  bandBlob(head, hair, -0.02, -0.025, 0, 0.025, 0.04, 0.034, 8);
+  for (const z of [-1, 1]) bandBlob(head, dark, 0.029, 0.004, z * 0.011, 0.003, 0.0035, 0.003, 6);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.004, 4, 20), glow);
+  halo.position.set(-0.015, 0.045, 0);
+  halo.rotation.set(Math.PI / 2, 0.35, 0);
+  head.add(halo);
+  // the wings: long feathers fanned up and back, blue, green and gold
+  const wings = [];
+  const plumes = [0x3a5aa8, 0x3a8a6a, 0xd0a038, 0x6a4aa0, 0x3a8a6a];
+  for (const z of [-1, 1]) {
+    const w = new THREE.Group();
+    w.position.set(-0.03, 0.42, z * 0.03);
+    body.add(w);
+    plumes.forEach((c, i) => {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), ps1Lambert({ color: c }));
+      const len = 0.13 + i * 0.025;
+      f.scale.set(0.022, len, 0.006);
+      f.position.set(-0.02 - i * 0.012, len * 0.75 - 0.04, z * (0.02 + i * 0.012));
+      f.rotation.set(z * (0.35 + i * 0.12), 0, 0.5 + i * 0.12);
+      w.add(f);
+    });
+    wings.push(w);
+  }
+  // the harp, upright before it: a gold frame, a soundbox along its back edge, strings
+  const harp = new THREE.Group();
+  harp.position.set(0.07, 0.27, 0);
+  body.add(harp);
+  bandStick(harp, gold, V3(0, -0.09, 0), V3(0.005, 0.13, 0), 0.006); // the pillar
+  bandStick(harp, gold, V3(0.005, 0.13, 0), V3(-0.08, 0.09, 0), 0.006); // the neck
+  bandStick(harp, gold, V3(-0.08, 0.09, 0), V3(-0.02, -0.09, 0), 0.012, 0.008); // the soundbox
+  bandStick(harp, gold, V3(-0.02, -0.09, 0), V3(0, -0.09, 0), 0.006);
+  const strings = new THREE.Group();
+  harp.add(strings);
+  const strMat = ps1Basic({ color: 0xf8f0d8 });
+  for (let i = 0; i < 6; i++) {
+    const k = (i + 0.5) / 6;
+    const top = V3(0.005 + (-0.085) * k, 0.13 - 0.04 * k, 0);
+    const bot = V3(-0.02 * k, -0.09 + (0.18 * (1 - k)) * 0.0, 0);
+    bandStick(strings, strMat, top, V3(top.x * 0.4 - 0.012 * k, -0.085 + 0.17 * k * k, 0), 0.0012, 0.0012, 3);
+    void bot;
+  }
+  // its arms, round the harp, hands to the strings
+  const arms = [];
+  for (const z of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(0, 0.42, z * 0.04);
+    body.add(arm);
+    bandStick(arm, robe, V3(0, 0, 0), V3(0.03, -0.09, z * 0.01), 0.012, 0.009);
+    bandStick(arm, skin, V3(0.03, -0.09, z * 0.01), V3(0.055, -0.13, -z * 0.012), 0.006, 0.005);
+    arms.push(arm);
+  }
+  g.userData = { body, head, wings, harp, strings, arms, halo };
+  return g;
+}
+
+/**
+ * The hurdy-gurdy man: pale, naked, pot-bellied, a hurdy-gurdy slung across him, turning its
+ * crank. About 0.33 m tall. userData: body, head, crank, legs, arms.
+ */
+export function makeGurdyMan() {
+  const skin = ps1Lambert({ color: 0xe8c8b0, flatShading: false });
+  const wood = ps1Lambert({ color: 0x8a5a30 });
+  const dark = ps1Basic({ color: 0x1a0e08 }, { fine: tuning.render.faceSnap });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.12;
+  g.add(body);
+  bandBlob(body, skin, 0, 0.06, 0, 0.06, 0.075, 0.055, 12);
+  const head = new THREE.Group();
+  head.position.set(0.01, 0.17, 0);
+  body.add(head);
+  bandBlob(head, skin, 0, 0, 0, 0.035, 0.038, 0.034, 10);
+  bandBlob(head, skin, 0.034, -0.004, 0, 0.012, 0.016, 0.01, 6); // (a long nose)
+  for (const z of [-1, 1]) bandBlob(head, dark, 0.03, 0.012, z * 0.013, 0.004, 0.004, 0.004, 6);
+  bandBlob(head, dark, 0.031, -0.018, 0, 0.003, 0.004, 0.012, 6); // (singing, a little)
+  // the hurdy-gurdy across his belly: a fat wooden body, the keybox, the wheel's crank at its end
+  const box = new THREE.Group();
+  box.position.set(0.06, 0.05, 0);
+  box.rotation.y = 0.3;
+  body.add(box);
+  bandBlob(box, wood, 0, 0, 0, 0.03, 0.028, 0.07, 10);
+  const keys = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.08), wood);
+  keys.position.set(0.005, 0.025, 0.02);
+  box.add(keys);
+  const crank = new THREE.Group();
+  crank.position.set(0, 0, -0.075);
+  box.add(crank);
+  bandStick(crank, wood, V3(0, 0, 0), V3(0, 0.03, -0.01), 0.003);
+  bandStick(crank, wood, V3(0, 0.03, -0.01), V3(0.012, 0.03, -0.02), 0.004);
+  const arms = [];
+  for (const z of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(0.01, 0.11, z * 0.05);
+    body.add(arm);
+    bandStick(arm, skin, V3(0, 0, 0), V3(0.05, -0.05, -z * 0.01), 0.01, 0.007);
+    arms.push(arm);
+  }
+  const legs = [];
+  for (const z of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(0, 0.01, z * 0.025);
+    body.add(leg);
+    bandStick(leg, skin, V3(0, 0, 0), V3(0.005, -0.12, 0), 0.013, 0.009);
+    bandBlob(leg, skin, 0.012, -0.123, 0, 0.018, 0.006, 0.01, 6);
+    legs.push(leg);
+  }
+  g.userData = { body, head, crank, legs, arms };
+  return g;
+}
+
+/**
+ * The drummer: a squat grey-green demon with little horns, a great drum on his belly, beating
+ * it. About 0.3 m tall. userData: body, head, drum, sticks (the two forearms), legs.
+ */
+export function makeDrummer() {
+  const skin = ps1Lambert({ color: 0x6a7a5a });
+  const horn = ps1Lambert({ color: 0xd8ccb0 });
+  const hide = ps1Lambert({ color: 0xe8dcc0 });
+  const rim = ps1Lambert({ color: 0x9a2a1a });
+  const wood = ps1Lambert({ color: 0x4a2a14 });
+  const eye = ps1Basic({ color: 0xe8c030 }, { fine: tuning.render.faceSnap });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.1;
+  g.add(body);
+  bandBlob(body, skin, 0, 0.05, 0, 0.06, 0.065, 0.058);
+  const head = new THREE.Group();
+  head.position.set(0.005, 0.14, 0);
+  body.add(head);
+  bandBlob(head, skin, 0, 0, 0, 0.04, 0.034, 0.04);
+  bandBlob(head, skin, 0.035, -0.008, 0, 0.018, 0.012, 0.022, 7); // (a snout)
+  for (const z of [-1, 1]) {
+    bandBlob(head, eye, 0.03, 0.012, z * 0.016, 0.006, 0.005, 0.005, 6);
+    bandStick(head, horn, V3(0, 0.028, z * 0.02), V3(-0.012, 0.06, z * 0.03), 0.007, 0.001, 5);
+  }
+  // the drum, slung on his belly, its heads to either side
+  const drum = new THREE.Group();
+  drum.position.set(0.07, 0.04, 0);
+  body.add(drum);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.075, 12), rim);
+  shell.rotation.x = Math.PI / 2;
+  drum.add(shell);
+  for (const z of [-1, 1]) {
+    const head2 = new THREE.Mesh(new THREE.CircleGeometry(0.052, 12), hide);
+    head2.position.z = z * 0.038;
+    head2.rotation.y = z > 0 ? 0 : Math.PI;
+    drum.add(head2);
+  }
+  // his arms, a stick in each fist, over the drum
+  const sticks = [];
+  for (const z of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(0.02, 0.1, z * 0.055);
+    body.add(arm);
+    bandStick(arm, skin, V3(0, 0, 0), V3(0.04, -0.02, z * 0.01), 0.01, 0.008);
+    const fore = new THREE.Group();
+    fore.position.set(0.04, -0.02, z * 0.01);
+    arm.add(fore);
+    bandStick(fore, wood, V3(0, 0, 0), V3(0.06, 0.01, -z * 0.03), 0.004, 0.0035);
+    bandBlob(fore, hide, 0.062, 0.01, -z * 0.031, 0.007, 0.007, 0.007, 6);
+    sticks.push(fore);
+  }
+  const legs = [];
+  for (const z of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(0, 0.0, z * 0.03);
+    body.add(leg);
+    bandStick(leg, skin, V3(0, 0, 0), V3(0.01, -0.1, 0), 0.014, 0.01);
+    bandBlob(leg, skin, 0.015, -0.102, 0, 0.02, 0.007, 0.012, 6);
+    legs.push(leg);
+  }
+  g.userData = { body, head, drum, sticks, legs };
+  return g;
+}
+
+/** A score, for a backside: five staff lines and notes on pale vellum. */
+function scoreTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 32;
+  const x = c.getContext('2d');
+  x.fillStyle = '#efe4c8';
+  x.fillRect(0, 0, 64, 32);
+  x.strokeStyle = '#3a2a1a';
+  x.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    x.beginPath();
+    x.moveTo(2, 6 + i * 4 + 0.5);
+    x.lineTo(62, 6 + i * 4 + 0.5);
+    x.stroke();
+  }
+  x.fillStyle = '#1a100a';
+  const notes = [16, 14, 12, 14, 18, 20, 22, 18, 12, 10];
+  notes.forEach((y, i) => {
+    x.fillRect(5 + i * 5.6, y, 3, 2);
+    x.fillRect(7 + i * 5.6, y - 6, 1, 6);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  return t;
+}
+
+/**
+ * The singing backside: a naked man on all fours, a score written across his backside, and two
+ * little singers walking behind him, reading it, mouths open. About 0.15 m tall (the singers
+ * 0.17). userData: man, legs (his four), singers (each: { g, mouth }), score.
+ */
+export function makeBackside() {
+  const skin = ps1Lambert({ color: 0xeacab4, flatShading: false });
+  const dark = ps1Basic({ color: 0x1a0e08 }, { fine: tuning.render.faceSnap });
+  const g = new THREE.Group();
+  const man = new THREE.Group();
+  man.position.y = 0.08;
+  g.add(man);
+  bandBlob(man, skin, 0, 0.02, 0, 0.08, 0.04, 0.045, 12); // his back
+  bandBlob(man, skin, -0.07, 0.035, 0, 0.045, 0.045, 0.05, 10); // his backside, up
+  bandBlob(man, skin, 0.09, 0.0, 0, 0.03, 0.03, 0.028, 10); // his head, hung low
+  for (const z of [-1, 1]) bandBlob(man, dark, 0.115, 0.006, z * 0.01, 0.003, 0.003, 0.003, 6);
+  // the score across it, facing up and back
+  const score = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.04), ps1Lambert({ map: scoreTexture(), side: THREE.DoubleSide }));
+  score.position.set(-0.075, 0.078, 0);
+  score.rotation.set(-Math.PI / 2, 0, Math.PI / 2 + 0.3);
+  score.rotation.order = 'YXZ';
+  score.rotation.set(-1.2, -Math.PI / 2, 0);
+  man.add(score);
+  const legs = [];
+  for (const [x, z] of [[0.06, -1], [0.06, 1], [-0.08, -1], [-0.08, 1]]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0, z * 0.03);
+    man.add(leg);
+    bandStick(leg, skin, V3(0, 0, 0), V3(0.005, -0.08, z * 0.005), 0.011, 0.008);
+    legs.push(leg);
+  }
+  // two little singers behind, reading it
+  const singers = [];
+  for (const z of [-1, 1]) {
+    const sg = new THREE.Group();
+    sg.position.set(-0.17, 0, z * 0.05);
+    g.add(sg);
+    bandBlob(sg, skin, 0, 0.09, 0, 0.022, 0.04, 0.02, 8);
+    bandStick(sg, skin, V3(0, 0.06, -0.008), V3(0, 0, -0.01), 0.007);
+    bandStick(sg, skin, V3(0, 0.06, 0.008), V3(0, 0, 0.01), 0.007);
+    bandBlob(sg, skin, 0.004, 0.15, 0, 0.02, 0.022, 0.02, 8);
+    const mouth = bandBlob(sg, dark, 0.02, 0.143, 0, 0.003, 0.006, 0.006, 6);
+    for (const k of [-1, 1]) bandBlob(sg, dark, 0.018, 0.155, k * 0.007, 0.0025, 0.0025, 0.0025, 5);
+    singers.push({ g: sg, mouth });
+  }
+  g.userData = { man, legs, singers, score };
+  return g;
+}
+
+/**
+ * The ears with the knife, out of the Hell panel: two huge pale ears side by side, an arrow run
+ * through both (their axle), a long knife blade jutting forward between them. About 0.4 m tall.
+ * The ears turn on the arrow (userData.wheels); the blade and arrow (userData.carriage) don't.
+ */
+export function makeEars() {
+  const flesh = ps1Lambert({ color: 0xe6c2a8, flatShading: false });
+  const inner = ps1Lambert({ color: 0xb87868, flatShading: false });
+  const steel = ps1Phong({ color: 0xd8dce4, specular: 0xffffff, shininess: 90, emissive: new THREE.Color(0x282c34) });
+  const wood = ps1Lambert({ color: 0x3a2414 });
+  const R = 0.19;
+  const g = new THREE.Group();
+  const wheels = [];
+  for (const z of [-1, 1]) {
+    const w = new THREE.Group();
+    w.position.set(0, R, z * 0.07);
+    g.add(w);
+    // the ear: a tall flat shell, the helix rolled round its top and back, the ridge inside it,
+    // the dark hollow of the concha down toward the front, the soft lobe hanging below
+    const ear = new THREE.Group();
+    ear.scale.z = z; // (the two are mirror images, their hollows facing out)
+    w.add(ear);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(R, 14, 10), flesh);
+    shell.scale.set(0.72, 1, 0.2);
+    ear.add(shell);
+    const helix = new THREE.Mesh(new THREE.TorusGeometry(R * 0.78, R * 0.1, 6, 16, Math.PI * 1.35), flesh);
+    helix.scale.set(0.9, 1.2, 1);
+    helix.rotation.z = -0.25; // (from the front, over the top, down the back)
+    helix.position.set(-0.01, 0.01, 0.025);
+    ear.add(helix);
+    const antihelix = new THREE.Mesh(new THREE.TorusGeometry(R * 0.45, R * 0.06, 5, 12, Math.PI * 1.1), flesh);
+    antihelix.rotation.z = 0.5;
+    antihelix.position.set(-0.015, 0.02, 0.03);
+    ear.add(antihelix);
+    const concha = new THREE.Mesh(new THREE.SphereGeometry(R * 0.36, 10, 8), inner);
+    concha.scale.set(0.8, 1, 0.25);
+    concha.position.set(0.02, -0.035, 0.03);
+    ear.add(concha);
+    const canal = new THREE.Mesh(new THREE.SphereGeometry(R * 0.12, 8, 6), ps1Basic({ color: 0x2a1008 }));
+    canal.scale.set(1, 1, 0.3);
+    canal.position.set(0.04, -0.03, 0.04);
+    ear.add(canal);
+    const lobe = new THREE.Mesh(new THREE.SphereGeometry(R * 0.26, 8, 6), flesh);
+    lobe.scale.set(0.9, 1.1, 0.45);
+    lobe.position.set(0.035, -R * 0.82, 0.01);
+    ear.add(lobe);
+    wheels.push(w);
+  }
+  // the carriage: the arrow through them both, and the knife between, pointing ahead
+  const carriage = new THREE.Group();
+  carriage.position.y = R;
+  g.add(carriage);
+  bandStick(carriage, wood, V3(0, 0, -0.2), V3(0, 0, 0.2), 0.008);
+  for (const k of [-1, 1]) {
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.002, 0.02), ps1Lambert({ color: 0xd8d0c0 }));
+    fl.position.set(0, k * 0.012, -0.2);
+    fl.rotation.x = k * 0.6;
+    carriage.add(fl);
+  }
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.035, 4), steel);
+  head.rotation.x = Math.PI / 2;
+  head.position.z = 0.215;
+  carriage.add(head);
+  const knife = new THREE.Group();
+  knife.rotation.z = -0.25; // (tipped down a little, ahead)
+  carriage.add(knife);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), wood);
+  handle.position.set(-0.08, 0, 0);
+  knife.add(handle);
+  const bladeShape = new THREE.Shape();
+  // (a broad blade, its edge underneath, its back straight, its point sweeping up)
+  bladeShape.moveTo(0, -0.04);
+  bladeShape.lineTo(0.26, -0.03);
+  bladeShape.lineTo(0.36, 0.02);
+  bladeShape.lineTo(0.2, 0.03);
+  bladeShape.lineTo(0, 0.032);
+  bladeShape.lineTo(0, -0.04);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape, { depth: 0.006, bevelEnabled: false }), steel);
+  blade.position.set(-0.03, 0, -0.003);
+  knife.add(blade);
+  g.userData = { wheels, carriage, knife, radius: R, tip: V3(0.31, 0, 0) };
+  return g;
+}
