@@ -92,6 +92,12 @@ export const tuning = {
     rubHoldSec: 0.35, // the egg is held still this long after each change of direction while rubbing
     stirEverySec: [4, 7], // care 1: the creature stirs this often (game time)
     shakeEverySec: [1.5, 3], // care 2: it shakes this often
+    firstShakeSec: 20, // game time after it's revealed: a little shake by itself, once (not if it's already stirring)
+    firstShakeRocks: 3, // rocks to and fro, that once
+    firstShakeRockSec: 0.16, // real time between rocks
+    standTilt: 0.42, // rad: within this of upright (either end up), the egg's standing on end
+    standStill: 0.25, // m/s, rad/s: and nearly still
+    standForLegsSec: 10, // game time stood on end, all told: it hatches with human legs
   },
 
   shell: {

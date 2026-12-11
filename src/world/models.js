@@ -846,6 +846,44 @@ function shapeBeestNeckAndBeak(p, t) {
  * malformation, and eyes that show its wits and mania. Pass `dead` for a stillbirth.
  * Returns per-part rest values that the animation builds on.
  */
+/**
+ * Human legs in place of a bird's (5.4: the egg stood on end): pale, plump-thighed, knees bent a
+ * little forward, flat feet with toes. The bird's leg and toes are hidden; each hip's human leg is
+ * marked (hip.userData.human) so later changes leave it be.
+ */
+function giveHumanLegs(p) {
+  const flesh = ps1Lambert({ color: 0xf0d0be }); // (a pale man's, whatever colour the rest of it is)
+  for (const hip of p.legs) {
+    for (const c of hip.children) c.visible = false;
+    const leg = new THREE.Group();
+    leg.userData.humanLeg = true;
+    hip.add(leg);
+    const knee = new THREE.Vector3(0.007, -0.033, 0);
+    const ankle = new THREE.Vector3(0, -0.062, 0);
+    leg.add(limb(new THREE.Vector3(0, 0.002, 0), knee, 0.014, 0.009, flesh)); // (a plump thigh)
+    leg.add(limb(knee, ankle, 0.0088, 0.005, flesh));
+    const calf = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 6, 4), flesh); // (the swell of the calf)
+    calf.position.set(0.0, -0.043, 0);
+    calf.scale.set(1, 1.7, 1);
+    leg.add(calf);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0092, 5, 4), flesh);
+    cap.position.copy(knee);
+    leg.add(cap);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.013), flesh);
+    foot.position.set(0.008, -0.0642, 0);
+    leg.add(foot);
+    const heel = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 5, 3), flesh);
+    heel.position.set(-0.002, -0.063, 0);
+    leg.add(heel);
+    for (let i = 0; i < 4; i++) {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.0035, 0.0022), flesh);
+      toe.position.set(0.0225, -0.0652, -0.0048 + i * 0.0032);
+      leg.add(toe);
+    }
+    hip.userData.human = true;
+  }
+}
+
 export function shapeBeest(mesh, t, seed = 1) {
   const p = mesh.userData;
   const r = rng(seed);
@@ -869,6 +907,7 @@ export function shapeBeest(mesh, t, seed = 1) {
   const [wingA, wingB] = side < 0 ? p.wings : [...p.wings].reverse();
   wingA.scale.set(1 - 0.9 * m, 1, 1 - 0.6 * m); // shrivelled stub
   wingB.scale.set(1 + 0.3 * m, 1, 1);
+  if (t.humanLegs) giveHumanLegs(p);
   const [legA] = side < 0 ? p.legs : [...p.legs].reverse();
   legA.scale.y = 1 - 0.35 * m; // one short leg: it limps
   p.tail.rotation.y = side * 0.8 * m;
@@ -3085,7 +3124,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     for (const hip of p.legs) {
       hip.scale.y = k;
       hip.position.y = 0.066 * k + 0.004;
-      if (b > 0.45) {
+      if (b > 0.45 && !hip.userData.human) {
         hip.children.forEach((c, i) => i > 0 && (c.visible = false)); // (the bird's toes)
         add(hip, new THREE.BoxGeometry(0.034, 0.005 / k, 0.016), p.shin, [0.01, -0.066, 0]);
       }
@@ -3171,7 +3210,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     p.skin.color.lerp(new THREE.Color(0x8a8a5a), 0.2 * a); // only a sallow tinge
     for (const leg of p.legs) {
       add(leg, new THREE.SphereGeometry(0.013, 6, 4), p.skin, [-0.003, -0.014, 0], [0, 0, 0], [1.2, 1.1, 1]); // a thick thigh
-      add(leg, new THREE.BoxGeometry(0.04, 0.002, 0.03), p.shin, [0.018, -0.066, 0]); // long webbed toes
+      if (!leg.userData.human) add(leg, new THREE.BoxGeometry(0.04, 0.002, 0.03), p.shin, [0.018, -0.066, 0]); // long webbed toes
     }
     notes.tongue = addTongue(p);
   }
@@ -6498,6 +6537,11 @@ export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
     const k = 1.75;
     for (const hip of p.legs) {
       hip.scale.y = k;
+      if (hip.userData.human) {
+        // (its own human legs, only longer)
+        if (a.stigmata) wound(hip.children.find((c) => c.userData.humanLeg), new THREE.Vector3(0.008, -0.061, 0), 0.0032);
+        continue;
+      }
       hip.children.forEach((c, i) => i > 0 && (c.visible = false)); // (the bird's toes)
       const foot = add(hip, new THREE.BoxGeometry(0.036, 0.006 / k, 0.018), p.shin, [0.01, -0.066, 0]);
       if (a.stigmata) wound(foot, new THREE.Vector3(0.004, 0.004 / k, 0), 0.0035);

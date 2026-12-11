@@ -36,6 +36,8 @@ export function traitsFromEgg(sim) {
     fireproof: sim.peakWarmth >= tuning.warmth.smoulder,
     // never warmed: it comes out cold, pale and sickly, shivering
     cold: care === 0,
+    // left standing on end long enough: it comes out on human legs
+    humanLegs: sim.stoodSec >= tuning.egg.standForLegsSec,
     weak: false, // (only from the debug preset now: the egg always hatches something that lives)
     sickly: care <= 1,
   };
@@ -84,6 +86,7 @@ export const TRAIT_PRESETS = {
   'long beak': { ...healthy, beak: 1 },
   'long neck': { ...healthy, neck: 1, beak: 0.6 },
   stubby: { ...healthy, neck: -1, beak: 0 },
+  'human legs': { ...healthy, humanLegs: true },
   stillborn: { ...healthy, symmetry: 0, stillborn: true },
 };
 
@@ -105,6 +108,7 @@ export function describeTraits(t) {
     ...(t.stillborn ? { stillborn: 'yes' } : {}),
     ...(t.fireproof ? { fireproof: 'yes' } : {}),
     ...(t.cold ? { cold: 'yes' } : {}),
+    ...(t.humanLegs ? { 'human legs': 'yes' } : {}),
     ...(t.musical ? { musical: f(t.musical) } : {}),
     ...(t.choir ? { 'heavenly choir': 'yes' } : {}),
     ...(t.biped ? { 'upright urge': t.biped.toFixed(2) } : {}),
