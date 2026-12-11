@@ -171,7 +171,7 @@ export function thirdEvolutionFrom(w, traits, belly, beest, random = Math.random
   const family = Math.max(familyScores.bone, familyScores.garden) < 0.2 ? 'plain' : familyScores.bone >= familyScores.garden ? 'bone' : 'garden';
   const scores = {
     royalty: 0.15 * w.altarTier + (w.bannered ? 0.3 : 0) + (traits.choir ? 0.5 : 0) + (beest.evolved?.sings ? 0.2 : 0) + 0.1 * w.fountainStage + (w.windmill ? 0.25 : 0) + 0.2 * content + 0.6 * (traits.vanity ?? 0),
-    nurturer: 0.12 * w.gardens + 0.005 * w.patches + 0.12 * w.fountainStage + 0.15 * w.trees + 0.01 * w.plots + w.petted / 4000 + 0.5 * content + 0.1 * (eaten.flower ?? 0),
+    nurturer: 0.12 * w.gardens + 0.005 * w.patches + 0.12 * w.fountainStage + 0.15 * w.trees + 0.01 * w.plots + w.petted / 4000 + 0.5 * content + 0.1 * (eaten.flower ?? 0) + tuning.evolve.nurturerOfPiety * (traits.piety ?? 0),
     tyrant:
       0.08 * w.broken +
       0.15 * w.cherubsKilled +
@@ -262,7 +262,8 @@ export function fourthEvolutionFrom(w, traits, belly, beest, x = {}, random = Ma
       g.ofContent * content +
       (traits.choir ? g.ofChoir : 0) +
       g.perFruit * ((eaten.apple ?? 0) + (eaten.strawberry ?? 0) + (eaten.cherries ?? 0)) +
-      g.perFingerBlood * (x.fingerBlood ?? 0) -
+      g.perFingerBlood * (x.fingerBlood ?? 0) +
+      g.ofPiety * (traits.piety ?? 0) -
       g.perCherubKilled * (w.cherubsKilled ?? 0) -
       g.perBroken * (w.broken ?? 0) -
       g.perPoke * (w.poked ?? 0),

@@ -137,6 +137,8 @@ export function spawnBook(s, at) {
     },
   };
   s.holdable(book, 0.12);
+  // let go near the beest (out of the bag, or picked up): a gift, and it reads it
+  book.onDrop = () => giveBook(s, book);
   baggable(book, 'book');
   const target = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
   target.position.y = 0.02;
@@ -237,6 +239,76 @@ export function updateReading(s, b, gameDt) {
   // facing it, head down over it, bobbing along the lines
   b.heading = Math.atan2(-(p.z - b.pos.z), p.x - b.pos.x);
   b.hopIn = Math.max(b.hopIn, 0.5);
-  b.traits.wit = Math.min(1, b.traits.wit + tuning.book.witPerSec * gameDt);
-  b.wisdom = (b.wisdom ?? 0) + tuning.book.witPerSec * gameDt;
+  // wiser, shrewder, more pious (a book it was given, the more so)
+  const cfg = tuning.book;
+  const k = (r.given ? cfg.givenMult : 1) * gameDt;
+  const t = b.traits;
+  t.wit = Math.min(1, t.wit + cfg.witPerSec * k);
+  t.shrewd = Math.min(1, (t.shrewd ?? 0) + cfg.shrewdPerSec * k);
+  t.piety = Math.min(1, (t.piety ?? 0) + cfg.pietyPerSec * k);
+  b.wisdom = (b.wisdom ?? 0) + cfg.witPerSec * k;
+  if (r.given && r.left <= gameDt) {
+    // done: a look up at you, thanks
+    b.lookAt = Math.max(b.lookAt, 1.5);
+    sfx.chirp(0.6);
+  }
+}
+
+/**
+ * The book let go near the beest: a gift. It falls open at its feet, and the beest looks up at
+ * you, chirps, and reads it, longer, and more to it, than one it finds. Hungry it won't; torn bare,
+ * there's nothing to read. Returns true if it's taken.
+ */
+export function giveBook(s, book) {
+  const b = s.beest;
+  const cfg = tuning.book;
+  if (!b || book.gone || book.stowed || !['idle', 'wobble'].includes(b.state) || b.held || b.drop) return false;
+  const p = book.body.translation();
+  if (Math.hypot(p.x - b.pos.x, p.z - b.pos.z) > cfg.giveReach) return false;
+  if (book.pages <= 0) return false;
+  if (b.belly.hungry) {
+    b.decline('full');
+    return false;
+  }
+  // it falls open at its feet, before it
+  const f = new THREE.Vector3(Math.cos(b.heading), 0, -Math.sin(b.heading));
+  const at = b.pos.clone().addScaledVector(f, 0.1);
+  book.body.setTranslation({ x: at.x, y: s.groundHeight(at.x, at.z) + 0.03, z: at.z }, true);
+  book.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  book.open = true;
+  b.reading?.book && (b.reading.book.readBy = null);
+  b.reading = { book, left: rand(cfg.givenReadSec), given: true };
+  book.readBy = b;
+  b.hop = null;
+  b.lookAt = Math.max(b.lookAt, 1.2);
+  b.peck = 0.6;
+  sfx.chirp(1);
+  sfx.pageTurn();
+  return true;
+}
+
+/** When it thinks what to do next: pious, calm and fed, now and then it prays. Returns true if so. */
+export function prayHop(s, b) {
+  const cfg = tuning.book;
+  const piety = b.traits.piety ?? 0;
+  if (piety < cfg.prayFrom || b.belly.hungry || b.temper > 0.3 || b.reading || b.praying > 0) return false;
+  if (Math.random() > cfg.prayChance * piety) return false;
+  b.praying = rand(cfg.praySec);
+  sfx.note(true, true);
+  return true;
+}
+
+/** Every frame, praying: still, head bowed, eyes shut, gold motes rising off it. */
+export function updatePraying(s, b, dt, gameDt) {
+  if (!(b?.praying > 0)) return;
+  if (b.state !== 'idle' || b.hop || b.held || b.eating || b.grabbedBy?.size) {
+    b.praying = 0;
+    return;
+  }
+  b.praying -= gameDt;
+  b.hopIn = Math.max(b.hopIn, 0.5);
+  if (Math.random() < dt * 5) {
+    const at = b.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0.06 + Math.random() * 0.06, (Math.random() - 0.5) * 0.08));
+    s.smoke?.spawn({ pos: at, vel: new THREE.Vector3(0, 0.08, 0), life: 1.4, size: 0.006, grow: 0, colors: [new THREE.Color(0xffe8a0), new THREE.Color(0xc89838)], opacity: 0.9 });
+  }
 }
