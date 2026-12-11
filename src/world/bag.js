@@ -60,8 +60,11 @@ function copyOf(ent) {
   return m;
 }
 
-/** A little model of a thing, to sit in the open bag, about `size` across, centred. */
-function displayModel(kind, ent) {
+/**
+ * A little model of a thing, to sit in the open bag, about `size` across, centred; glowing a little
+ * (for the bag's dark), unless `glow` is false (the copy carried under the finger).
+ */
+function displayModel(kind, ent, glow = true) {
   const make = { bell: makeBell, shovel: makeShovel, mirror: () => makeMirror(8) }[kind];
   const m = make ? make() : ent ? copyOf(ent) : makeMushroom();
   m.userData.glint?.removeFromParent(); // (the mirror's glint: a sprite, which would throw out its size)
@@ -82,8 +85,18 @@ function displayModel(kind, ent) {
     o.renderOrder = ON_TOP;
     if (!o.material) return;
     o.material.fog = false;
-    // (lit a little from within, so it can be made out in the bag's dark)
-    if (o.material.emissive) o.material.emissive.copy(o.material.color).multiplyScalar(0.45);
+    // (in the bag, lit a little from within, so it can be made out in the dark: its own colours
+    // glowing, the texture's too; a thing coloured by its texture or its vertices is white, and a
+    // white glow would wash it out, so those glow by their texture, or hardly at all. Carried under
+    // the finger, out over the view, it's lit as it is in the world, and doesn't glow.)
+    if (o.material.emissive && glow) {
+      if (o.material.map) {
+        o.material.emissive.setScalar(0.45);
+        o.material.emissiveMap = o.material.map;
+        o.material.needsUpdate = true;
+      } else if (o.material.vertexColors) o.material.emissive.setScalar(0.1);
+      else o.material.emissive.copy(o.material.color).multiplyScalar(0.45);
+    }
   });
   // the mirror's glass catches the light (nothing to reflect in there)
   const glass = m.userData.glass;
@@ -186,7 +199,7 @@ export class Bag {
     // the finger's near the bag: not just for trailing the finger a little, as a carried thing does)
     const want = this.over(ndc, cfg.ghostReach) || !!ent.held?.clamped;
     if (want && !this.ghost) {
-      const holder = displayModel(bagKindOf(ent), ent);
+      const holder = displayModel(bagKindOf(ent), ent, false);
       this.rig.add(holder);
       this.ghost = { ent, holder, ndc };
       ent.mesh.visible = false; // (the copy's the thing now, under the finger)
