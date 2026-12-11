@@ -756,8 +756,11 @@ const COOKED_SKIN = new THREE.Color(0x8a5a3a);
 //   down:  through raw umber (his earths) to jet (the black of the Hell panel)
 //   right: through a pale, grey lapis to aquarium blue (the blue-green of his waters and globes)
 //   left:  through the Garden's rose flesh-pink to crimson (madder, the red of the Hell panel)
-const WHITE_SKIN = new THREE.Color(0xfbf9f4);
-const UMBER_SKIN = new THREE.Color(0x5e3e2a);
+// (up and down it goes grey, with a touch of yellow: the whites a little cooler than they look, as
+// the box's amber light warms them)
+const WHITE_SKIN = new THREE.Color(0xe4eafc); // ivory
+const PALE_GREY_SKIN = new THREE.Color(0xa8b0c2); // halfway up: a pale, warm grey
+const UMBER_SKIN = new THREE.Color(0x4c5262); // halfway down: a dark, warm grey
 const JET_SKIN = new THREE.Color(0x0b0909);
 // (the blues are a little purer and more violet than they look, against the box's amber light)
 const ROBIN_SKIN = new THREE.Color(0x8cd4f4); // a robin's eggshell
@@ -776,7 +779,7 @@ function toward(color, x, mid, end, amount) {
 /** The colour shifts from how the egg was rolled: hue −1 red … +1 blue, lightness −1 dark … +1 light. */
 export function rollTint(color, hue = 0, lightness = 0, amount = 1) {
   // all the way to pure white or jet at the ends (rolled up or down the full way)
-  if (lightness > 0) toward(color, lightness, WHITE_SKIN.clone().lerp(color, 0.5), WHITE_SKIN, amount);
+  if (lightness > 0) toward(color, lightness, PALE_GREY_SKIN, WHITE_SKIN, amount);
   else if (lightness < 0) toward(color, -lightness, UMBER_SKIN, JET_SKIN, amount);
   if (hue > 0) {
     // blue: its blue chosen by how light it is, from a robin's eggshell (rolled up) through lapis
