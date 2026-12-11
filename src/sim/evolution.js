@@ -42,8 +42,9 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
   const fishShare = belly.meals ? (belly.eaten?.fish ?? 0) / belly.meals : 0;
   const fish = fishShare >= cfg.fishShare ? Math.min(1, fishShare * 1.5) : 0;
 
-  // Mushrooms: pale and spongy.
+  // Mushrooms: pale, puffy and spongy (and less of a bird: they're plants, but not straw).
   const spongy = clamp((belly.eaten?.mushroom ?? 0) * cfg.spongyPerMushroom);
+  const fungal = clamp(belly.meals ? ((belly.eaten?.mushroom ?? 0) / belly.meals) * 1.2 : 0);
 
   // Staring into the mirror: it wants to stand up as its reflection does (and so is less of a bird).
   const biped = (traits.biped ?? 0) >= cfg.bipedFrom ? clamp(traits.biped) : 0;
@@ -57,8 +58,8 @@ export function evolutionFrom(traits, belly, marks, random = Math.random) {
     bug: clamp((belly.eaten?.roach ?? 0) * cfg.bugPerRoach), // roaches eaten: shell plates, antennae, more legs
     frog, // frog traits: a throat sac, bulging eyes, warts, webbed toes, a sticky tongue
     fish, // fish traits: scales, a fin down its back, fins for wings, a tail fin, gills, staring eyes
-    // straw keeps it a bird, and more so (less so the more of a frog it is)
-    bird: share.plant >= 0.35 && share.plant * (1 - frog) * (1 - biped) * (1 - fish) >= 0.2 ? share.plant * (1 - frog) * (1 - biped) * (1 - fish) : 0,
+    // straw keeps it a bird, and more so (less so the more of a frog it is, or of a mushroom)
+    bird: share.plant >= 0.35 && share.plant * (1 - frog) * (1 - biped) * (1 - fish) * (1 - fungal) >= 0.2 ? share.plant * (1 - frog) * (1 - biped) * (1 - fish) * (1 - fungal) : 0,
     bestial: !frog && !fish && share.animal >= cfg.dietThreshold ? share.animal : 0, // blood makes it less of one (flies make a frog instead, fish a fish)
     rigid: share.calcium >= cfg.dietThreshold ? share.calcium : 0, // calcium stiffens it
     uneven,
@@ -140,7 +141,9 @@ export function secondEvolutionFrom(traits, belly, beest, random = Math.random) 
       path = k;
     }
   }
-  return { path, ...PATHS[path], scores };
+  // a fungal beest on a mostly mushroom diet grows a cap of its own, and breathes spores
+  const capped = path === 'mushroom' && share('mushroom') >= tuning.evolve.mushroomCapShare;
+  return { path, ...PATHS[path], scores, capped };
 }
 
 // ------------------------------------------------------------------ round three: the adult

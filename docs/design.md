@@ -1487,9 +1487,15 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     tongues dead flies and moths lying about too, and an idle one flicks its tongue now and then
     (`evolve.tongueFlickEverySec`). Flies' nourishment is mostly animal, but a fly-eater grows
     frog traits instead of beastly ones, and fewer feathers.
-  - **Mushrooms eaten** (each one `evolve.spongyPerMushroom`, up to 1): pale and spongy. Its
-    skin blanches toward a mushroom's off-white, its body puffs up soft, its hide is pitted all
-    over with pores, and it squashes like a sponge when it lands.
+  - **Mushrooms eaten** (each one `evolve.spongyPerMushroom`, up to 1): pale, puffy and spongy,
+    and less of a bird:
+    - Its skin blanches toward a mushroom's off-white, and its hide is pitted all over with pores.
+    - Its body and head puff up round and soft, and its legs thicken like stalks.
+    - Its beak shrinks to a short blunt nub, gone soft and pale.
+    - Its wings and tail shrink to stubs.
+    - It squashes like a sponge when it lands.
+    - Mushrooms are plants, but they don't keep it a bird as straw does: the more of its meals
+      were mushrooms, the less feathered it comes out.
   - **A cog eaten:** clockwork: a brass wind-up key in its back that turns as it goes, a cog
     turning in a dark window in each flank, brass rivets, and a dry tick, tick.
   - **Roaches eaten** (each one `evolve.bugPerRoach`, up to 1): bug traits: a dark glossy shell
@@ -1520,12 +1526,24 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   | **Ice** | Cold at hatching | Frost beest: pale blue, a ridge and crown of icicles, an icy beak, frosty breath | **Pecking**, and the peck freezes it, rimed and glittering, for `fight.freezeSec` |
   | **Flight** | Feathered (straw) | High-flier: great wings of long separate flight feathers that fold at its sides and fan open and beat as it hops, a fanned tail | **Pecking** |
   | **Flies** | Frog traits, flies and moths eaten | Toad-tongue: crowded with warts, sallow green, the tongue (it gets one if it had none) | **Slapping with its tongue** |
-  | **Mushroom** | Mushrooms eaten | Fungal beest: shelves of bracket fungus up its flanks, a mushroom cap on its head, spores | **Grabbing:** seized, shaken and flung |
+  | **Mushroom** | Mushrooms eaten | Fungal beest: puffier still, the beak nearly gone, shelves of bracket fungus up its flanks. On a mostly mushroom diet, a mushroom cap and spores (below) | **Grabbing:** seized, shaken and flung |
   | **Blood** | Beastly, blood drunk | Gnasher: tusks, a hump of muscle, raw red skin, hooked claws | **Pecking** (biting) |
   | **Music** | The heavenly choir (most), or musical | Choir beest: a row of brass organ pipes up its back that thrum as it sings, a gold sheen | **Charming with song:** skeletons near it stop, sway with their arms up, and wander off into the dark |
   | **Clockwork** | A cog eaten | Clockwork beest: brass plates, gears turning on its back and flanks, ticking | **Grabbing** |
   | **Poop** | Poop eaten | Dung beest: crusted with dung, a stink rising, three flies circling it | **Grabbing** |
 
+- **The fungal beest's cap and spores:** if, when it goes the mushroom way, at least
+  `evolve.mushroomCapShare` of all it's eaten has been mushrooms, its own head grows into a
+  mushroom.
+  - **The cap:** a broad brown dome flecked with cream, pale gills under its brim. It grows out of
+    the top of its skull and sits on it like a hat, overhanging its eyes. (It isn't a mushroom
+    plant set on its head.)
+  - **Spores:** it breathes out pale spores as it goes, and they settle round it, within
+    `spores.reach`:
+    - A poop there grows its mushroom `spores.speed` times as fast, in the light as well as the
+      dark.
+    - Every `spores.sproutEverySec` a ripe mushroom comes up by itself on bare dirt somewhere
+      in reach (at most `spores.maxSprouts` of these lying about).
 - **Fighting back:** a second-evolution beest strikes at a skeleton within its reach
   (`fight.reach`, by how it fights; one clinging to it first), every `fight.everySec`. Blows
   take `fight.damage` of a skeleton's hit points (`skeleton.hp`); one that's left standing is
@@ -2631,7 +2649,8 @@ in `src/tuning.js`.
 | `mushroom.toadstoolChance` / `.healcapChance` | 0.2 / 0.15 | |
 | `food.mushroom` | hunger 0.25, plant 0.3 | |
 | `food.toadstool` / `food.healcap` / `food.sword` | hunger 0.2, plant 0.2 / hunger 0.05 / hunger 0.15, iron 1 | |
-| `evolve.spongyPerMushroom` | 0.5 | |
+| `evolve.spongyPerMushroom` / `.mushroomCapShare` | 0.5 / 0.5 | / of all it's eaten |
+| `spores.reach` / `.speed` / `.sproutEverySec` / `.maxSprouts` | 0.5 m / 3 / 25 (game time) / 6 | |
 | `evolve.bugPerRoach` | 0.5 | |
 | `candle.sparkChancePerSec` | 0.08 | Game time |
 | `candle.strawReach` | 0.12 | m |

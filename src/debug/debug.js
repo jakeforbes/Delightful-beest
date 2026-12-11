@@ -47,7 +47,7 @@ export class Debug {
         </div>
         <div class="dbg-row">
           <select data-evolve>
-            ${['straw', 'blood', 'calcium', 'sickly', 'flower', 'flies', 'fish'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['straw', 'blood', 'calcium', 'sickly', 'flower', 'flies', 'fish', 'mushroom'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-evolve-now>evolve on</button>
         </div>
