@@ -136,6 +136,7 @@ export const hatchling = {
       ...(s.pet ? s.pet.meters() : {}),
       ...(b?.reading ? { reading: `${b.reading.left.toFixed(0)}s more` } : {}),
       ...(b?.wisdom ? { 'wise (from reading)': `+${b.wisdom.toFixed(2)} wit` } : {}),
+      ...(b?.traits?.shrewd || b?.traits?.piety ? { 'shrewd, pious': `${(b.traits.shrewd ?? 0).toFixed(2)}, ${(b.traits.piety ?? 0).toFixed(2)}${b.praying > 0 ? ' (praying)' : ''}` } : {}),
       ...(b?.melancholy > 0 ? { melancholy: `${b.melancholy.toFixed(0)}s` } : {}),
       ...(b?.traits.mammal ? { mammal: b.traits.mammal.toFixed(2) } : {}),
       ...s.boneAge.meters(),
