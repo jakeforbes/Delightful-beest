@@ -404,6 +404,17 @@ export const tuning = {
     readSec: [8, 16], // game time it reads at a go
     witPerSec: 0.004, // wisdom (wit) a second of reading
     turnEverySec: [3, 6], // game time between it turning a page as it reads
+    shrewdPerSec: 0.004, // shrewdness a second of reading
+    pietyPerSec: 0.003, // piety a second of reading
+    giveReach: 0.22, // m: the book let go this near the beest is given to it
+    givenReadSec: [20, 30], // game time it reads a book it's given
+    givenMult: 2.5, // and it gets this much more from it
+    wiseToToadstools: 0.3, // shrewdness from which it can tell a toadstool, and spurns it
+    slipChance: 0.6, // for each of shrewdness: a skeleton reaching for it may grab at air
+    slipEverySec: 3, // game time: (each skeleton gets one try in this long)
+    prayFrom: 0.25, // piety from which it prays
+    prayChance: 0.12, // each time it thinks what to do, for each of piety
+    praySec: [3, 6], // game time it prays
   },
 
   sigil: {
@@ -542,6 +553,7 @@ export const tuning = {
   grace: {
     // The Creator's aspects (5.7, round four): how much of the young Christ-like Creator of the Eden panel it carries
     perHoly: 0.025, // grace for each of the fountain's holiness (a stage is 4–7 of it)
+    ofPiety: 0.5, // at its most pious (reading: 5.7b, the book)
     perBlessing: 0.06, // for each blessing it's given (a nurturer adult)
     pettedFor: 8000, // CSS px of petting for a whole grace
     ofContent: 0.15, // at its most content
@@ -955,6 +967,7 @@ export const tuning = {
   harpist: {
     // The harpist: down out of heaven, when the world's holy enough
     graceFrom: 0.5, // the beest's grace (round four) that brings it
+    pietyFrom: 0.6, // or its piety (reading)
     checkEverySec: 5, // game time
     descendSec: 6, // real time it takes to come down
     firstPlaySec: 8, // game time after it's come down before it first leads
@@ -1059,6 +1072,8 @@ export const tuning = {
     appetiteOfBeast: 0.15, // …a beastly form
     appetiteLessGrace: 0.6, // less, at full grace
     blessOfNurturer: 0.3, // benevolence for each of its nurturer score, besides its grace
+    blessOfPiety: 0.4, // …and at its most pious
+    appetiteLessPiety: 0.3, // appetite less, at its most pious
     foulFrom: 0.35, // appetite from which its throne is a latrine
     spikesFrom: 0.6, // tyrant score from which it's spiked with iron
     mirrorFrom: 0.5, // vanity from which a mirror is set in its back
@@ -1393,6 +1408,7 @@ export const tuning = {
     adultBalance: 0.85, // otherwise it grows steady on its feet (at least this),
     adultCalms: 0.3, // its mania falls to this share,
     adultWit: 0.55, // and it's at least this sharp
+    nurturerOfPiety: 0.4, // round three: its piety leans it toward the nurturer
     spongyPerMushroom: 0.5,
     mushroomCapShare: 0.5, // of all it's eaten, mushrooms: the fungal beest grows a cap, and spores
     bugPerRoach: 0.5,

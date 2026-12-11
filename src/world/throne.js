@@ -105,9 +105,10 @@ export class Throne {
           c.appetiteOfMeat * meat +
           (b.belly.hungry ? c.appetiteOfHunger : 0) +
           c.appetiteOfBeast * beastly -
-          c.appetiteLessGrace * grace,
+          c.appetiteLessGrace * grace -
+          c.appetiteLessPiety * (b.traits.piety ?? 0),
       ),
-      benevolence: clamp(grace + c.blessOfNurturer * (sc.nurturer ?? 0)),
+      benevolence: clamp(grace + c.blessOfNurturer * (sc.nurturer ?? 0) + c.blessOfPiety * (b.traits.piety ?? 0)),
       tyrant: sc.tyrant ?? 0,
       vanity: b.traits.vanity ?? 0,
     };

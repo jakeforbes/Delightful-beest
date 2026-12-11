@@ -67,7 +67,7 @@ import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
 import { Sigils } from './sigils.js';
-import { readHop, updateReading } from './book.js';
+import { readHop, updateReading, prayHop, updatePraying } from './book.js';
 import { ballHop } from './toy.js';
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
@@ -1864,7 +1864,7 @@ export class Session {
         if (E.holdT <= 0) {
           // a new glance, held a while
           E.holdT = (0.8 + Math.random() * 2.6) / (1 + t.mania);
-          E.you = Math.random() < 0.35;
+          E.you = Math.random() < 0.35 + 0.3 * (t.shrewd ?? 0); // (a shrewd one keeps an eye on you)
           const f = new THREE.Vector3(Math.cos(beest.heading), 0, -Math.sin(beest.heading));
           E.at.copy(beest.pos).addScaledVector(f, 0.5).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.05 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6));
         }
@@ -1879,7 +1879,7 @@ export class Session {
     const angry = Math.max(beest.temper ?? 0, beest.evolved3?.personality === 'tyrant' ? 0.8 : 0);
     const slant = 0.6 * angry - 0.45 * pleading;
     E.slant += (slant - E.slant) * Math.min(1, dt * 3);
-    const narrow = 0.3 * angry + 0.12 * pleading; // (and lowered a little, either way)
+    const narrow = 0.3 * angry + 0.12 * pleading + 0.15 * (t.shrewd ?? 0); // (and lowered a little, either way; knowing, if shrewd)
     E.narrow = (E.narrow ?? 0) + (narrow - (E.narrow ?? 0)) * Math.min(1, dt * 3);
     const ease = 1 - Math.exp(-dt * (t.wit < 0.3 ? 6 : 16));
     const q = new THREE.Quaternion();
@@ -2525,6 +2525,7 @@ export class Session {
        */
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
+        if (kind === 'toadstool' && (t.shrewd ?? 0) >= tuning.book.wiseToToadstools) return 'picky'; // (shrewd, it can tell one)
         if (beest.poison > 0) return 'sick';
         if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)
         if (!belly.wantsFood) return 'full';
@@ -4053,6 +4054,8 @@ export class Session {
               // (its gems: gathering them into its hoard, or sitting on it)
             } else if (readHop(this, beest)) {
               // (an open book near: off to read it)
+            } else if (prayHop(this, beest)) {
+              // (pious, calm and fed: it prays a while)
             } else if (ballHop(this, beest)) {
               // (the ball near: knocking it about)
             } else if (roll < 0.25) {
@@ -4264,7 +4267,7 @@ export class Session {
         // (melancholy, its pet dead: head low, now and then a sigh)
         beest.melancholy = Math.max(0, (beest.melancholy ?? 0) - gameDt);
         if (beest.melancholy > 0 && Math.random() < dt / 9) sfx.sigh();
-        const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0) + (beest.melancholy > 0 ? 0.4 : 0) + (beest.reading ? 0.45 + 0.08 * Math.sin(beest.t * 2.6) : 0) - 0.5 * Math.min(1, (beest.speaking ?? 0) * 3);
+        const droop = (1 - t.vigour) * 0.35 + (down ? 0.4 : 0) + (beest.melancholy > 0 ? 0.4 : 0) + (beest.reading ? 0.45 + 0.08 * Math.sin(beest.t * 2.6) : 0) + (beest.praying > 0 ? 0.55 : 0) - 0.5 * Math.min(1, (beest.speaking ?? 0) * 3);
         parts.head.rotation.z =
           -0.9 * Math.sin(Math.PI * beest.peck) +
           Math.sin(beest.t * (2.3 + 6 * t.mania)) * (0.08 + 0.15 * t.mania) -
@@ -4401,6 +4404,7 @@ export class Session {
         }
         beest.blinking = Math.max(0, beest.blinking - dt);
         let open = beest.blinking > 0 ? 0.1 : Math.max(0.35, 1 - 0.6 * beest.lean) * (1 + 0.35 * beest.startle) * (1 - 0.6 * purring); // content: eyes half shut
+        if (beest.praying > 0) open = 0.12; // (praying: eyes shut)
         if (beest.state === 'dead') open = 0.08;
         else if (down) open *= 0.5;
         const wide = 1 + 0.3 * beest.startle + 0.2 * t.mania;
@@ -5074,6 +5078,7 @@ export class Session {
     this.fanFlowers?.update(realDt, dt);
     this.pet?.update(realDt, dt);
     updateReading(this, this.beest, dt);
+    updatePraying(this, this.beest, realDt, dt);
     spreadSpores(this, dt); // (a capped fungal beest's spores: mushrooms come up round it)
     if (!still) this.boneAge.update(realDt, dt);
     this.waters.update(realDt, dt);

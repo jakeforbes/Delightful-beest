@@ -158,7 +158,7 @@ export class Band {
   holy() {
     const b = this.s.beest;
     if (!b) return false;
-    return (b.evolved4?.grace ?? 0) >= tuning.harpist.graceFrom || b.evolved2?.path === 'music' || !!this.s.throne?.t?.look?.gilded;
+    return (b.evolved4?.grace ?? 0) >= tuning.harpist.graceFrom || (b.traits.piety ?? 0) >= tuning.harpist.pietyFrom || b.evolved2?.path === 'music' || !!this.s.throne?.t?.look?.gilded;
   }
 
   // ------------------------------------------------------------------ playing
