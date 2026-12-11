@@ -672,32 +672,79 @@ export function makeBeest() {
   body.add(neck);
   neck.userData.base = new THREE.Vector3(0.0284, 0.0274, 0); // (in the body: its shoulders)
   neck.userData.top = new THREE.Vector3(-0.0024, -0.0024, 0); // (in the head: inside its skull)
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), skin);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), skin);
   head.add(skull);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 5), horn);
+  // the beak: broad at its root, sunk into the face, so it grows out of it
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.0145, 0.09, 6), horn);
   beak.rotation.z = -Math.PI / 2 - 0.25;
   beak.position.set(0.07, -0.012, 0);
   head.add(beak);
+  // the lining of its mouth, a nestling's bright gape: the palate under the beak, the tongue in
+  // the lower half (hidden shut, seen open)
+  const gapeRed = ps1Lambert({ color: 0xd8484a });
+  const palate = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.08, 6), gapeRed);
+  palate.position.set(0.0028, -0.004, 0); // (local +x is down, along the cone)
+  palate.scale.set(0.8, 1, 0.85);
+  beak.add(palate);
   // the lower half of the beak, hinged so it can open (whimpering, chewing)
   const jaw = new THREE.Group();
   jaw.position.set(0.028, -0.02, 0);
-  const lower = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.07, 4), horn);
+  const lower = new THREE.Mesh(new THREE.ConeGeometry(0.0105, 0.07, 6), horn);
   lower.rotation.z = -Math.PI / 2 - 0.3;
   lower.position.set(0.034, -0.008, 0);
   jaw.add(lower);
+  const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.0095, 0.058, 6), gapeRed);
+  tongue.position.set(-0.0055, -0.005, 0); // (local -x is up, into the mouth)
+  tongue.scale.set(0.55, 1, 1.15); // (flat and broad: the floor of its mouth)
+  lower.add(tongue);
   head.add(jaw);
+  // the soft corners of its mouth, pale, joining beak to face (they stretch as it opens)
+  const flange = ps1Lambert({ color: 0xf0d8a0 });
+  const gapes = [];
+  for (const s of [-1, 1]) {
+    const corner = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 8, 6), flange);
+    corner.position.set(0.029, -0.019, s * 0.0128);
+    corner.scale.set(1.25, 0.7, 0.5);
+    corner.userData.baseScale = corner.scale.clone();
+    head.add(corner);
+    gapes.push(corner);
+  }
   const eyes = [];
   const pupils = [];
+  const fine = { fine: tuning.render.faceSnap };
+  const eyeWhite = ps1Basic({ color: 0xf2ebdc }, fine);
+  const pupilMat = ps1Basic({ color: 0x0a0605 }, fine);
+  const glintMat = ps1Basic({ color: 0xffffff }, fine);
+  const lidMat = ps1Lambert({ color: 0xd8b4a0, flatShading: false }, fine); // (its skin's colour, kept in step: session.js)
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
-    eye.position.set(0.016, 0.012, s * 0.026);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), white);
+    eye.position.set(0.018, 0.012, s * 0.0255);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), eyeWhite);
     eye.add(ball);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 5, 3), black);
-    pupil.position.set(0.004, 0.001, s * 0.008);
+    // the pupil: a dark disc on the eye's surface, turned (aim) to look about
+    const aim = new THREE.Group();
+    eye.add(aim);
+    const holder = new THREE.Group();
+    aim.add(holder);
+    const pupilGeo = new THREE.SphereGeometry(0.0068, 10, 6);
+    pupilGeo.scale(1, 1, 0.4);
+    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
     pupil.userData.home = pupil.position.clone();
-    eye.add(pupil);
+    holder.add(pupil);
     pupils.push(pupil);
+    // a glint of light in it, high on the pupil
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0019, 5, 4), glintMat);
+    glint.position.set(0.0022, 0.0028, 0.0018);
+    holder.add(glint);
+    // the upper lid: a cap of skin over the eye, swung down to blink and narrow, tilted with its mood
+    const lid = new THREE.Group();
+    eye.add(lid);
+    const hinge = new THREE.Group();
+    lid.add(hinge);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0129, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
+    hinge.add(cap);
+    eye.userData = { ball, aim, holder, glint, lid, hinge, side: s };
+    setEyeHome(eye, new THREE.Vector3(0.62, 0.1, s * 0.78)); // (a little forward of sideways: it can look at you)
     head.add(eye);
     eyes.push(eye);
   }
@@ -721,9 +768,61 @@ export function makeBeest() {
     legs.push(hip);
   }
 
-  g.userData = { body, torso, tail, wings, head, neck, skull, beak, jaw, eyes, pupils, legs, skin, shin };
+  g.userData = { body, torso, tail, wings, head, neck, skull, beak, jaw, eyes, pupils, legs, skin, shin, gapes, lidMat, mouth: [palate, tongue] };
   fitNeck(g.userData);
   return g;
+}
+
+/**
+ * Which way an eye of the beest looks when it looks straight ahead (`dir`, in the head): its
+ * pupil sits there on the eye's surface, its glint up and forward of it, its lid hinged across it.
+ */
+export function setEyeHome(eye, dir) {
+  const u = eye.userData;
+  const h = dir.clone().normalize();
+  const r = 0.0118;
+  u.home = h;
+  u.holder.position.copy(h).multiplyScalar(r);
+  u.holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h);
+  // the lid's frame: its z along the gaze, its y up (as near as can be)
+  const z = h.clone();
+  const x = new THREE.Vector3(0, 1, 0).cross(z).normalize();
+  const y = z.clone().cross(x);
+  u.lid.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  u.lidBase = u.lid.quaternion.clone();
+  u.aim.quaternion.identity();
+}
+
+/**
+ * Small teeth for a snout, tucked inside the beak's edges so they show only when it opens: an
+ * upper row hanging from just inside the upper beak's rim, a lower row standing in the lower
+ * half (which moves with the jaw). `a`: how bestial (more, and further back on a shorter snout).
+ */
+function addTeeth(p, mat, a) {
+  const geo = new THREE.ConeGeometry(0.0032, 0.011, 3);
+  const row = (cone, parent, down, n) => {
+    // along the cone from near its root toward its tip, just inside its rim, in `parent`'s space
+    cone.updateMatrix();
+    const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(cone.quaternion); // (root to tip)
+    const len = cone.geometry.parameters.height * cone.scale.y;
+    const rad = cone.geometry.parameters.radius;
+    const root = cone.position.clone().addScaledVector(axis, -len / 2);
+    const dn = new THREE.Vector3(1, 0, 0).applyQuaternion(cone.quaternion); // (the cone's local x: down)
+    for (let i = 0; i < n; i++) {
+      const k = 0.18 + (i / Math.max(1, n - 1)) * 0.45;
+      for (const s of [-1, 1]) {
+        const t = new THREE.Mesh(geo, mat);
+        const at = root.clone().addScaledVector(axis, len * k).addScaledVector(dn, (down ? 1 : -1) * rad * (1 - k) * 0.55);
+        at.z += s * rad * (1 - k) * 0.55;
+        t.position.copy(at);
+        t.rotation.z = down ? Math.PI : 0; // (pointing down from above, up from below)
+        parent.add(t);
+      }
+    }
+  };
+  const n = 2 + Math.round(a);
+  row(p.beak, p.head, true, n);
+  row(p.jaw.children[0], p.jaw, false, n);
 }
 
 const NECK_LENGTH = 0.04;
@@ -3172,7 +3271,7 @@ export function evolveBeestModel(mesh, evo, seed = 1) {
     p.beak.position.x -= 0.025 * a;
     p.jaw.scale.multiplyScalar(1 - 0.4 * a);
     const tooth = ps1Basic({ color: 0xf0e8d8 });
-    for (let i = 0; i < 6; i++) add(p.head, new THREE.ConeGeometry(0.0035, 0.012, 3), tooth, [0.045 - a * 0.02, -0.022, (i - 2.5) * 0.007], [Math.PI, 0, 0]);
+    addTeeth(p, tooth, a);
     for (const s of [-1, 1]) add(p.skull, new THREE.ConeGeometry(0.01, 0.035 * (0.6 + a), 4), p.skin, [-0.01, 0.03, s * 0.022], [s * 0.4, 0, 0.35]);
     for (const wing of p.wings) wing.scale.multiplyScalar(1 - 0.75 * a);
     for (const wing of notes.wings ?? []) wing.scale.multiplyScalar(1 - 0.5 * a);
@@ -3505,7 +3604,7 @@ export function evolveBeestModel2(mesh, evo2, seed = 1) {
       // a gnasher: tusks, a hump of muscle, raw red skin, hooked claws
       p.skin.color.lerp(new THREE.Color(0x9a3020), 0.45);
       const tusk = ps1Lambert({ color: 0xe8dcc0 });
-      for (const s of [-1, 1]) add(p.head, new THREE.ConeGeometry(0.006, 0.04, 5), tusk, [0.04, -0.02, s * 0.015], [s * 0.3, 0, -1.9]);
+      for (const s of [-1, 1]) add(p.jaw, new THREE.ConeGeometry(0.0055, 0.036, 5), tusk, [0.014, 0.008, s * 0.019], [s * 0.35, 0, -0.55]); // (from the lower jaw, up beside the beak)
       add(p.torso, new THREE.SphereGeometry(0.04, 7, 5), p.skin, [-0.01, 0.04, 0], [0, 0, 0], [1.1, 0.7, 0.9]);
       for (const leg of p.legs) for (const a of [-0.5, 0, 0.5]) add(leg, new THREE.ConeGeometry(0.003, 0.016, 3), tusk, [0.03 + Math.cos(a) * 0.006, -0.066, -Math.sin(a) * 0.006], [0, a, -Math.PI / 2]);
       break;
@@ -5244,7 +5343,7 @@ export function evolveBeestModel3(mesh, evo3, seed = 1) {
       add(collar, new THREE.ConeGeometry(0.003, 0.014, 3), iron, [Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0], [0, 0, a - Math.PI / 2]);
     }
     const tusk = ps1Basic({ color: 0xf0e8d0 });
-    for (const s of [-1, 1]) add(p.head, new THREE.ConeGeometry(0.004, 0.022, 4), tusk, [0.03, -0.022, s * 0.016], [0, 0, -0.5]);
+    for (const s of [-1, 1]) add(p.jaw, new THREE.ConeGeometry(0.004, 0.022, 4), tusk, [0.008, 0.006, s * 0.018], [s * 0.25, 0, -0.45]); // (from the lower jaw, beside the beak)
     for (const pupil of p.pupils) pupil.material = ps1Basic({ color: 0xd01010 });
   }
   // neglected: lumpen and lopsided still
@@ -6808,10 +6907,13 @@ export function evolveBeestModel4(mesh, evo4, seed = 1, prev = {}) {
     add(p.skull, new THREE.SphereGeometry(0.02, 6, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), hair, [0.02, -0.016, 0], [0, 0, 0.4], [0.8, 1.15, 1.05]); // (a short beard)
     add(p.skull, new THREE.ConeGeometry(0.005, 0.014, 4), flesh, [0.035, 0.0, 0], [0, 0, -Math.PI / 2]); // (a nose)
     // (calm, dark eyes, on the front of its face, not a bird's on the sides of its head)
-    for (const [i, eye] of p.eyes.entries()) eye.position.set(0.027, 0.007, (i ? 1 : -1) * 0.0105);
+    for (const [i, eye] of p.eyes.entries()) {
+      eye.position.set(0.027, 0.007, (i ? 1 : -1) * 0.0105);
+      if (eye.userData.holder) setEyeHome(eye, new THREE.Vector3(1, 0.04, (i ? 1 : -1) * 0.12));
+    }
     for (const pupil of p.pupils) {
-      pupil.material = ps1Basic({ color: 0x2a1a10 });
-      pupil.position.set(0.008, 0.001, 0);
+      pupil.material = ps1Basic({ color: 0x2a1a10 }, { fine: tuning.render.faceSnap });
+      pupil.position.set(0, 0, 0);
       pupil.scale.setScalar(1.35);
       pupil.userData.home = pupil.position.clone();
     }

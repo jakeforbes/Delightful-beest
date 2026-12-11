@@ -1840,6 +1840,81 @@ export class Session {
   }
 
   /**
+   * Its eyes, every frame: where it looks (at you when you touch it or it's frightened or
+   * pleading; at its food; where it's hopping; otherwise glances about, now and then at you,
+   * holding each look), how wide its pupils are (wide content or pleading, pinpricks startled),
+   * its lids (blinks, drowsy, heavy on a witless one, slanted angry or sad), and the soft corners
+   * of its mouth stretching as it opens. Eased, never jumpy.
+   */
+  poseEyes(beest, parts, look, t, open, wide, purring, dt) {
+    const E = (beest.gaze ??= { at: new THREE.Vector3(), holdT: 0, you: false, dil: 1, slant: 0, goal: new THREE.Vector3() });
+    const cam = this.camera.position;
+    const dead = beest.state === 'dead';
+    let goal = null;
+    if (!dead) {
+      if (beest.state === 'held' || beest.startle > 0.2 || beest.lean > 0.1 || purring > 0.1 || beest.whimper > 0.3) goal = cam;
+      else if (beest.eating) goal = E.goal.copy(beest.mouth()).add(new THREE.Vector3(0, -0.15, 0));
+      else if (beest.hop?.to) goal = E.goal.copy(beest.hop.to).setY(beest.hop.to.y + 0.03);
+      if (!goal) {
+        E.holdT -= dt;
+        if (E.holdT <= 0) {
+          // a new glance, held a while
+          E.holdT = (0.8 + Math.random() * 2.6) / (1 + t.mania);
+          E.you = Math.random() < 0.35;
+          const f = new THREE.Vector3(Math.cos(beest.heading), 0, -Math.sin(beest.heading));
+          E.at.copy(beest.pos).addScaledVector(f, 0.5).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.05 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6));
+        }
+        goal = E.you ? cam : E.at;
+      }
+    }
+    // pupils: wide when content or pleading, small when startled or manic
+    const pleading = Math.max(beest.whimper ?? 0, beest.belly.hungry ? 0.5 : 0);
+    const dil = Math.max(0.5, Math.min(1.45, (1 + 0.35 * purring + 0.3 * pleading) * (1 - 0.45 * beest.startle)));
+    E.dil += (dil - E.dil) * Math.min(1, dt * 4);
+    // lids: slanted down at the inner corner when angry, at the outer when sad
+    const angry = Math.max(beest.temper ?? 0, beest.evolved3?.personality === 'tyrant' ? 0.8 : 0);
+    const slant = 0.6 * angry - 0.45 * pleading;
+    E.slant += (slant - E.slant) * Math.min(1, dt * 3);
+    const narrow = 0.3 * angry + 0.12 * pleading; // (and lowered a little, either way)
+    E.narrow = (E.narrow ?? 0) + (narrow - (E.narrow ?? 0)) * Math.min(1, dt * 3);
+    const ease = 1 - Math.exp(-dt * (t.wit < 0.3 ? 6 : 16));
+    const q = new THREE.Quaternion();
+    const twist = new THREE.Quaternion();
+    look.eyeRefs.forEach((eye, i) => {
+      const u = eye.userData;
+      eye.scale.setScalar(look.eyeScale[i] * wide);
+      if (!u.aim) {
+        eye.scale.y = look.eyeOpen[i] * open; // (an old eye, without lids)
+        return;
+      }
+      if (goal) {
+        // turn the pupil toward it, as far as an eye can turn
+        const d = eye.worldToLocal(goal.clone()).normalize();
+        const h = u.home;
+        const ang = h.angleTo(d);
+        const max = 0.75;
+        if (ang > max) d.copy(h).lerp(d, max / ang).normalize();
+        q.setFromUnitVectors(h, d);
+        u.aim.quaternion.slerp(q, ease);
+      }
+      u.holder.scale.setScalar(E.dil);
+      // the lid: from wide, through open (-1.15), to shut (+pi/2)
+      const lidOpen = (look.eyeOpen[i] / look.eyeScale[i]) * (dead ? 0 : open);
+      const c = Math.max(-0.25, Math.min(1, 1 - lidOpen + (dead ? 0 : E.narrow)));
+      u.hinge.rotation.x = -1.15 + c * (1.15 + Math.PI / 2);
+      twist.setFromAxisAngle(new THREE.Vector3(0, 0, 1), E.slant * u.side);
+      u.lid.quaternion.copy(u.lidBase).multiply(twist);
+    });
+    // the lids keep its skin's colour (or its face's)
+    if (parts.lidMat) parts.lidMat.color.copy(parts.skull.material.color);
+    // the corners of its mouth stretch as it opens
+    const jawOpen = Math.max(0, -parts.jaw.rotation.z);
+    for (const g of parts.gapes ?? []) g.scale.set(g.userData.baseScale.x, g.userData.baseScale.y * (1 + 1.8 * jawOpen), g.userData.baseScale.z);
+    // and the red of its mouth shows only when it's open (shut, the beak's edges meet clean)
+    for (const m of parts.mouth ?? []) m.visible = jawOpen > 0.06;
+  }
+
+  /**
    * A throne for it at once (5.7, the throne), making it an adult first if it isn't. `look`: null
    * for the leanings its life gives it, or 'vain', 'foul', 'holy' or 'holy tyrant'.
    */
@@ -4325,9 +4400,7 @@ export class Session {
         if (beest.state === 'dead') open = 0.08;
         else if (down) open *= 0.5;
         const wide = 1 + 0.3 * beest.startle + 0.2 * t.mania;
-        look.eyeRefs.forEach((eye, i) => {
-          eye.scale.set(look.eyeScale[i] * wide, look.eyeOpen[i] * open, look.eyeScale[i] * wide);
-        });
+        this.poseEyes(beest, parts, look, t, open, wide, purring, dt);
       },
     };
     this.horde = new SkeletonHorde(this, { loose: groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE) });

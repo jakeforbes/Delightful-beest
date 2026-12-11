@@ -34,7 +34,8 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   `render.saturation`).
 - **Renderer:** draw at a low internal resolution (480 pixels tall, about 220–300 wide in portrait) and scale up with
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
-  and a limited colour palette.
+  and a limited colour palette. The beest's eyes, pupils and lids snap to a grid `render.faceSnap`
+  times finer, so its small face stays steady and readable while the rest wobbles.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
 - **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
@@ -325,6 +326,24 @@ for the rest of the session, through evolution as well.
 thin legs with bird feet, stubby featherless wings and a little pointed tail. It can grow into
 something much larger; the bird-headed monster on the throne in the Hell panel is the obvious
 direction for its evolutions.
+
+**Its face** is what you read it by, so it's a little finer than the rest:
+- The beak is broad at its root and grows out of the face. At the corners of its mouth are soft,
+  pale gape flanges, like a nestling's, which stretch as it opens. Open, its mouth is a bright
+  red gape (palate and tongue); shut, the beak's edges meet clean.
+- Its eyes sit a little forward of sideways, so it can look at you. Each has a dark round pupil
+  with a glint of light high on it, and an upper lid of skin.
+- **Where it looks:** at you while you hold, rub or startle it, or while it whimpers; down at
+  its food as it eats; where it's hopping. Otherwise it glances about, holding each look a
+  moment (shorter when manic), now and then at you. The pupils turn smoothly, never darting
+  every frame; a witless one's are slower.
+- **Pupils:** wide when content or pleading (hungry, whimpering), pinpricks when startled.
+- **Lids:** they blink, droop when it's rubbed, sit heavy on a witless one and pull back wide when
+  startled. With its mood they slant: lower at the inner corner when angry (its temper, or a
+  tyrant), at the outer corner when pleading.
+- Teeth on a beastly snout sit just inside the beak's edges, the upper from the beak and the
+  lower in the jaw, so they show when it opens and move with it. Tusks grow from the lower jaw,
+  up beside the beak.
 
 Its look and movement vary with its traits (see "How traits show" in 5.4).
 

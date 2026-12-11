@@ -21,6 +21,7 @@ export const tuning = {
     colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
     contrast: 1.14, // final-pass contrast round the mid-tones
     saturation: 1.12,
+    faceSnap: 4, // the beest's eyes and lids snap to a grid this many times finer (steadier: they're tiny)
   },
 
   death: {

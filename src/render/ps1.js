@@ -10,11 +10,12 @@ const snapUniform = { value: new THREE.Vector2(200, 400) };
 
 /**
  * Patch a built-in material (Lambert, Basic, Phong) for vertex snapping and
- * affine texture mapping. Returns the same material.
+ * affine texture mapping. Returns the same material. `fine`: snap to a grid that many times
+ * finer, for tiny things the full wobble would make jitter (the beest's eyes: render.faceSnap).
  */
-export function ps1ify(material) {
+export function ps1ify(material, { fine = 1 } = {}) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uSnap = snapUniform;
+    shader.uniforms.uSnap = fine === 1 ? snapUniform : { get value() { return snapUniform.value.clone().multiplyScalar(fine); } };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -47,13 +48,13 @@ export function ps1ify(material) {
         #endif`,
       );
   };
-  material.customProgramCacheKey = () => 'ps1';
+  material.customProgramCacheKey = () => (fine === 1 ? 'ps1' : `ps1-${fine}`);
   return material;
 }
 
 /** A Lambert material with PS1 treatment. */
-export function ps1Lambert(params) {
-  return ps1ify(new THREE.MeshLambertMaterial({ flatShading: true, ...params }));
+export function ps1Lambert(params, opts) {
+  return ps1ify(new THREE.MeshLambertMaterial({ flatShading: true, ...params }), opts);
 }
 
 /** A shiny material with PS1 treatment, for metal and wet things. */
@@ -62,8 +63,8 @@ export function ps1Phong(params) {
 }
 
 /** An unlit material with PS1 treatment. */
-export function ps1Basic(params) {
-  return ps1ify(new THREE.MeshBasicMaterial(params));
+export function ps1Basic(params, opts) {
+  return ps1ify(new THREE.MeshBasicMaterial(params), opts);
 }
 
 const postVertex = /* glsl */ `
