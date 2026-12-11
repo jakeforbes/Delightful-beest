@@ -1813,8 +1813,33 @@ Then he holds his shears out toward the player, snicking them open and shut, and
     hungry it goes to it (`book.readChance` each time it thinks what to do) and reads, for
     `book.readSec` (not one torn bare): standing at its side, head down over it, bobbing along the lines, a page
     turning over now and then (`book.turnEverySec`). Each second it reads it grows wiser
-    (`book.witPerSec` of wit: steadier, cleverer, 5.4). Shut it, take it, or let it get hungry,
-    and it stops.
+    (`book.witPerSec` of wit: steadier, cleverer, 5.4), shrewder (`book.shrewdPerSec`) and more
+    pious (`book.pietyPerSec`). Shut it, take it, or let it get hungry, and it stops.
+  - **Given to it:** carry the book (out of the bag, or picked up) and let it go within
+    `book.giveReach` of the beest, and it's a gift. The book falls open at its feet. The beest
+    looks up at you with a pleased chirp, bends over it and reads, longer than when it finds a
+    book (`book.givenReadSec`), and everything it gets from it comes `book.givenMult` times as
+    fast. When it's done it looks up at you again. Hungry, it won't (a shake of the head), and
+    torn bare there's nothing to read.
+  - **Wise, shrewd and holy:** what reading gives it stays.
+    - **Wise:** its wit (5.4): steadier, cleverer.
+    - **Shrewd** (a trait, 0 … 1):
+      - It can tell a toadstool now (`book.wiseToToadstools` shrewd or more), and spurns one
+        offered, as a picky beest spurns food.
+      - Each time a skeleton reaches for it (at most once in `book.slipEverySec` for each), it
+        may (`book.slipChance` for each of shrewdness) sidestep with a hop. The skeleton grabs
+        at air and stumbles.
+      - Its lids sit a little lower, knowing (5.5, its face), and it glances up at you more
+        often.
+    - **Inclined to holiness** (piety, a trait, 0 … 1):
+      - It grows its grace in round four (`grace.ofPiety` at its most) and leans it toward the
+        nurturer in round three (`evolve.nurturerOfPiety`).
+      - On a throne, it's kinder: more benevolent (`throne.blessOfPiety`) and less hungry for
+        its subjects (`throne.appetiteLessPiety`).
+      - At `harpist.pietyFrom` it's holy enough to bring the harpist down (5d, the band).
+      - From `book.prayFrom`, when it's calm, fed and has nothing else to do, now and then
+        (`book.prayChance` for each of piety) it **prays** for `book.praySec`: head bowed, eyes
+        shut, still, a soft chord and gold motes rising off it.
   - **Sigils:** each page the beest eats is **one sigil**: at a random moment within
     `sigil.withinSec` of eating it (held back while it's seized, held or eating), it opens its
     beak wide, head up, and speaks it: a many-voiced intoning, and a glowing glyph (new each
@@ -2408,6 +2433,11 @@ in `src/tuning.js`.
 | `book.tearPx` / `.burnSec` | 70 CSS px / 2 (game time) | |
 | `book.viewHeight` / `.viewBack` / `.viewFov` | 0.4 m / 0.07 m / 46 | Up close |
 | `book.readSec` / `.turnEverySec` / `.witPerSec` | 8–16 / 3–6 / 0.004 | Game time / wit a second |
+| `book.shrewdPerSec` / `.pietyPerSec` | 0.004 / 0.003 | A second of reading |
+| `book.giveReach` / `.givenReadSec` / `.givenMult` | 0.22 m / 20–30 / 2.5 | / game time / |
+| `book.wiseToToadstools` / `.slipChance` / `.slipEverySec` | 0.3 / 0.6 / 3 | Shrewdness / for each of shrewdness / game time |
+| `book.prayFrom` / `.prayChance` / `.praySec` | 0.25 / 0.12 / 3–6 | Piety / each time it thinks what to do, for each of piety / game time |
+| `grace.ofPiety` / `evolve.nurturerOfPiety` / `throne.blessOfPiety` / `throne.appetiteLessPiety` / `harpist.pietyFrom` | 0.5 / 0.4 / 0.4 / 0.3 / 0.6 | |
 | `sigil.withinSec` / `.lastsSec` | 120 / 10 | Game time |
 | `sigil.reach` / `.blastReach` / `.toneReach` | 0.6 / 0.2 / 0.7 | m |
 | `sigil.blastPush` / `.poops` | 1.4 m/s / 3–5 | |

@@ -243,6 +243,25 @@ export class SkeletonHorde {
     }
   }
 
+  /**
+   * A shrewd beest (it's read: 5.7b, the book) may sidestep a skeleton reaching for it: one try for
+   * each skeleton every book.slipEverySec. Returns true if it slipped away.
+   */
+  slips(sk, b) {
+    const cfg = tuning.book;
+    const shrewd = b.traits.shrewd ?? 0;
+    if (shrewd <= 0 || b.state !== 'idle' || b.hop) return false;
+    const now = this.s.clock ?? this.s.time;
+    if (now - (sk.slipAt ?? -Infinity) < cfg.slipEverySec) return false;
+    sk.slipAt = now;
+    if (Math.random() >= shrewd * cfg.slipChance) return false;
+    const away = b.pos.clone().sub(sk.pos).setY(0).normalize().multiplyScalar(0.15);
+    b.startHop(b.pos.clone().add(away));
+    this.stun(sk);
+    sfx.chirp(0.5);
+    return true;
+  }
+
   stun(sk) {
     if (sk.grabbing) {
       // knocked loose, it staggers back from the beest
@@ -358,6 +377,8 @@ export class SkeletonHorde {
             speed = cfg.walkSpeed * (close ? 1.2 : 1.6);
             sk.pos.addScaledVector(to.normalize(), Math.min(d, speed * dt));
           } else mood = 'pause';
+        } else if (!b.grabbedBy.has(sk) && b.state !== 'held' && !this.s.adult?.spares(sk) && !this.s.gardenAge?.spares(sk) && this.slips(sk, b)) {
+          // (shrewd, it sidestepped: the skeleton grabs at air and stumbles)
         } else if (!b.grabbedBy.has(sk) && b.state !== 'held' && !this.s.adult?.spares(sk) && !this.s.gardenAge?.spares(sk)) {
           sk.state = 'grab';
           sk.grabbing = true;
