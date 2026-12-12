@@ -659,7 +659,7 @@ export const tuning = {
 
   shovel: {
     digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
-    holeRadius: 0.13, // m
+    holeRadius: 0.195, // m
     maxHoles: 2,
     brokenLingerSec: 8, // game time the broken shovel's pieces lie by the hole before they sink away
   },
@@ -669,7 +669,7 @@ export const tuning = {
     from: 0.2, // m out past the edge of the light, at least
     to: 0.45, // and at most
     pullReach: 0.07, // screen heights the ring must be pulled to tear it free of the earth
-    size: 0.3, // m across the door
+    size: 0.45, // m across the door (over a hole of shovel.holeRadius)
     openAngle: 1.0, // radians: lift the door past this and let go, and it falls open
     glow: 0.4, // m round an open trapdoor its red glow lights (so it stays in the play space)
   },
