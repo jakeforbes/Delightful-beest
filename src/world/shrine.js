@@ -406,6 +406,10 @@ export class Shrine {
     // a skull to bring in (to the altar, or the windmill's pile), or one lying about to fetch
     const skullWork = this.skullDrive(sk, dt);
     if (skullWork) return skullWork;
+    // what they've made (bread, eggs, mushrooms) they take to the beest's offering altar (and
+    // build it first): offering.js
+    const offering = this.s.offering?.drive(sk, dt, (goal, speed, stop) => this.walk(sk, goal, speed, dt, stop));
+    if (offering) return offering;
     const focus = this.focus;
     // eggshell: they bring in loose pieces lying in the light
     if (sk.carrying?.kind === 'shell') {
@@ -572,6 +576,7 @@ export class Shrine {
     else if (c.kind === 'apple') spawnApple(this.s, sk.pos.clone().setY(0.06));
     else if (c.kind === 'gem') this.s.gems?.spawn(sk.pos.clone(), c.colour);
     else if (c.kind === 'shell') this.s.spawnShards(sk.pos.clone().setY(0.04), 1, null, 0.2);
+    else if (c.kind === 'good') this.s.offering?.dropGood(sk, c);
     else this.s.spawnPoop(sk.pos.clone(), c.quality);
   }
 
@@ -843,7 +848,9 @@ export class Shrine {
             const at = new THREE.Vector3(altar.pos.x + Math.cos(a) * r, 0, altar.pos.z + Math.sin(a) * r);
             const inBox = Math.abs(at.x) < 0.62 && Math.abs(at.z) < 0.42;
             if (inBox || s.groundHeight(at.x, at.z) > 0.002 || Math.hypot(at.x, at.z) > s.lightRadius + 0.2) continue;
-            this.mushrooms.push(sproutMushroom(s, at));
+            const m = sproutMushroom(s, at);
+            this.mushrooms.push(m);
+            if (m.food.kind !== 'toadstool') s.offering?.produced(m, 'mushroom'); // (they know a toadstool)
             this.muck = Math.max(0, this.muck - 0.5);
             sfx.squelch(0.25);
             break;
@@ -869,7 +876,7 @@ export class Shrine {
         if (s.birds.eggs.filter((e) => !e.gone).length < cfg.maxEggs) {
           const at = this.topOfAltar();
           const a = Math.random() * Math.PI * 2;
-          s.birds.layEgg(at, new THREE.Vector3(Math.cos(a) * 0.25, 0, Math.abs(Math.sin(a)) * 0.25 + 0.1));
+          s.offering?.produced(s.birds.layEgg(at, new THREE.Vector3(Math.cos(a) * 0.25, 0, Math.abs(Math.sin(a)) * 0.25 + 0.1)), 'egg');
           sfx.knock(0.2);
         }
       }

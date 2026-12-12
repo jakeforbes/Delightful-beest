@@ -8026,3 +8026,82 @@ export function addAltarCrowns(g, top) {
   }
   return { straw, shell };
 }
+
+/**
+ * The offering altar the skeletons build for the beest in its box (5.6, the offering altar): a
+ * low block of rough grey stones with a slab laid on it, two skulls set grinning in its face, a
+ * white linen cloth with a red border over the slab and hanging down the front, and a stub of
+ * tallow candle at each back corner. Its front faces +z. userData: pieces (in the order they're
+ * built), top (the cloth's top, local y), slots (local spots on top for what's laid on it),
+ * half ({x, y, z} half-size, for its collider), flames.
+ */
+export function makeOfferingAltar(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const pieces = [];
+  const W = 0.17;
+  const D = 0.1;
+  const H = 0.038;
+  // the base: six rough blocks of grey stone, two rows of three
+  for (let j = 0; j < 2; j++) {
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Color(0x77716a).multiplyScalar(0.8 + r() * 0.35);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(W / 3 - 0.004, H - r() * 0.004, D / 2 - 0.004), ps1Lambert({ color: c }));
+      b.position.set((i - 1) * (W / 3) + (r() - 0.5) * 0.004, H / 2, (j - 0.5) * (D / 2));
+      b.rotation.y = (r() - 0.5) * 0.08;
+      pieces.push(b);
+    }
+  }
+  // two skulls set in its face, grinning out
+  for (const sx of [-1, 1]) {
+    const sk = makeLooseSkull();
+    sk.scale.setScalar(0.5);
+    sk.position.set(sx * W * 0.3, H * 0.45, D / 2 + 0.002);
+    sk.rotation.set(0, -Math.PI / 2, (r() - 0.5) * 0.2);
+    pieces.push(sk);
+  }
+  // the slab
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 0.016, 0.01, D + 0.014), ps1Lambert({ color: 0x8c867b }));
+  slab.position.y = H + 0.005;
+  pieces.push(slab);
+  // the cloth: over the top and down the front, a red border along its hem
+  const cloth = new THREE.Group();
+  const linen = ps1Lambert({ color: 0xe8e2d2 });
+  const red = ps1Lambert({ color: 0x8a1c14 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.002, D + 0.004), linen);
+  top.position.y = H + 0.011;
+  cloth.add(top);
+  const fall = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.026, 0.002), linen);
+  fall.position.set(0, H - 0.002, D / 2 + 0.008);
+  cloth.add(fall);
+  const hem = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.005, 0.0025), red);
+  hem.position.set(0, H - 0.014, D / 2 + 0.008);
+  cloth.add(hem);
+  const cross = new THREE.Group(); // a little red cross stitched on the fall
+  cross.add(new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.0025), red));
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.003, 0.0025), red);
+  arm.position.y = 0.002;
+  cross.add(arm);
+  cross.position.set(0, H + 0.002, D / 2 + 0.0085);
+  cloth.add(cross);
+  pieces.push(cloth);
+  // two stubs of candle at its back corners, lit
+  const flames = [];
+  for (const sx of [-1, 1]) {
+    const c = new THREE.Group();
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.022 + r() * 0.01, 6), ps1Lambert({ color: 0xe0d2a8 }));
+    wax.position.y = wax.geometry.parameters.height / 2;
+    c.add(wax);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.012, 5), ps1Basic({ color: 0xffb347 }));
+    flame.position.y = wax.geometry.parameters.height + 0.006;
+    c.add(flame);
+    flames.push(flame);
+    c.position.set(sx * (W / 2 - 0.004), H + 0.012, -D / 2 + 0.006);
+    pieces.push(c);
+  }
+  for (const p of pieces) g.add(p);
+  const slots = [];
+  for (const z of [0.022, -0.02]) for (const x of [-0.048, 0, 0.048]) slots.push(new THREE.Vector3(x, H + 0.012, z));
+  g.userData = { pieces, top: H + 0.012, slots, half: { x: W / 2 + 0.008, y: (H + 0.012) / 2, z: D / 2 + 0.007 }, flames };
+  return g;
+}

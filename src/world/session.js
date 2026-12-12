@@ -103,6 +103,7 @@ import { Throne } from './throne.js';
 import { Peach } from './peach.js';
 import { Band } from './band.js';
 import { Birds } from './birds.js';
+import { Offering } from './offering.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -208,6 +209,7 @@ export class Session {
     this.peach = new Peach(this); // the giant peach: the merchant's apple down a hole
     this.band = new Band(this); // the minstrel's band: the pipes, the harpist and the rest, and the ears (5d)
     this.birds = new Birds(this); // the altar's eggs, and the little birds hatched from them (5.6)
+    this.offering = new Offering(this); // the offering altar the skeletons build the beest, and what they bring it (5.6)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -2722,8 +2724,8 @@ export class Session {
       eatEgg: () => {
         beest.eggsEaten = (beest.eggsEaten ?? 0) + 1;
         if (!t.reptile) return beest.becomeReptile();
-        if (beest.eggsEaten > tuning.egg.reptileMost) return;
-        addReptileScales(mesh, Math.floor(Math.random() * 1e6), beest.eggsEaten / tuning.egg.reptileMost);
+        if (beest.eggsEaten > tuning.laidEgg.reptileMost) return;
+        addReptileScales(mesh, Math.floor(Math.random() * 1e6), beest.eggsEaten / tuning.laidEgg.reptileMost);
         sfx.hiss();
       },
       /** A lizard eaten: reptile traits. */
@@ -5102,6 +5104,7 @@ export class Session {
     this.minstrel.update(realDt, dt);
     this.band.update(realDt, dt);
     this.birds.update(realDt, dt);
+    this.offering.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.fourth.update(realDt, dt);
     this.throne.update(realDt, dt);

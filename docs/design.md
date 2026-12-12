@@ -1298,16 +1298,34 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
       tip them in. Every `shrine.eggEverySec` the altar lays an egg: a small speckled egg, pale
       green-blue, that rolls off its ledge onto the ground (at most `shrine.maxEggs` lying about).
       - **An egg** is a loose thing: carried, kept in the bag, thrown. Left lying, it wobbles,
-        cracks and hatches after `egg.hatchSec` (not in the bag). A little bird hops out, and
+        cracks and hatches after `laidEgg.hatchSec` (not in the bag). A little bird hops out, and
         the shell falls in pieces, more eggshell for the altar.
       - **Eaten** (food `food.egg`, flesh), an egg makes the beest more of a reptile. The first
         gives it reptile traits (as a lizard does: scales, a frill, slit pupils). Each one after
-        adds more scales and turns its skin greener and duller, up to `egg.reptileMost` eggs'
+        adds more scales and turns its skin greener and duller, up to `laidEgg.reptileMost` eggs'
         worth.
       - **The birds** are Bosch's little birds of the Garden: a goldfinch, a hoopoe, a
         kingfisher, a robin. They hop about the light pecking at the ground, flutter up and fly
         to another spot now and then, and flit off from the beest when it comes close, or when
         tapped. Up to `bird.max` live in the world at once.
+  - **The offering altar:** what the altar's work makes is for the beest: the mushrooms its muck
+    brings up (not a toadstool: they know one), the eggs it lays, and the windmill's bread. As
+    soon as there's any of it lying about, the skeletons build the beest an altar of its own, one
+    for all of it, in its box: against the long wall on the altar's side, toward the end away
+    from it, facing into the box. (With the farm, there's nothing to bring till the windmill's
+    up and baking, so the windmill's built first.) They climb into the box, and two of them at a
+    time (`offering.builders`) kneel at its ends and work at it; its pieces go up one by one as
+    they do, in `offering.buildSec` of their work: six rough blocks of grey stone, two skulls set
+    grinning in its face, a slab, a white linen cloth with a red border and a little red cross
+    hanging down its front, and a stub of tallow candle at each back corner, lit. It's
+    `offering.size` times the model's size.
+    - Built, they fetch the goods lying about in the light and carry them to it, climbing in, and
+      lay each on its top and bow to it (`offering.bowSec`). It holds `offering.maxGoods`; while
+      it's full, they leave the rest lying.
+    - What's on it is the beest's: it eats from it as from the ground (when it's very hungry), and
+      the player can take a thing off it to feed it by hand, or put it in the bag. An egg left on
+      it still hatches, and the bird hops off.
+    - Knocked about while carrying one, a skeleton drops it where it stands, to be fetched again.
   - **It grows with skulls, by the Fibonacci sequence:** a skull lying still within
     `shrine.skullReach` of the altar (times its size) rolls to it and is set in the ground round
     its foot, grinning outward: each one turned on from the last by the golden angle, out along a
@@ -1428,7 +1446,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
       dropped) within `bone.millReach` of it is taken in too. While it has sheaves in, it grinds:
       the sails turn hard (`bone.grindSailSpeed`), the stones rumble, and every `bone.grindSec`
       a round loaf of coarse dark bread tumbles out of the door in a puff of flour. The beest
-      eats loaves (`food.bread`); they can be picked up, rolled and thrown.
+      eats loaves (`food.bread`); they can be picked up, rolled and thrown. The skeletons take
+      the loaves to the beest's offering altar (5.6, the offering altar), building it first if
+      there isn't one.
   - **Sanitation duty:** the skeletons now work for it. Each picks the nearest poop nobody else
     is fetching (not one the hidden seed is planted in), creeps to it at `shrine.workSpeed` times
     its pace, scoops it up and carries it at arm's length to the shrine, and tips it in. With
@@ -2255,7 +2275,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   now** brings his second visit.
 - **Altar** row: **poop**, **straw** or **eggshell** gives the altar that (raising one first if
   there isn't one), so it takes that focus at once; **egg** lays an egg at the beest's feet;
-  **hatch** hatches every egg about now (5.6, the altar's focus).
+  **hatch** hatches every egg about now (5.6, the altar's focus); **offering altar** builds the
+  beest's offering altar at once (raising the altar first if need be) and lays a loaf, an egg
+  and a mushroom by the altar for the skeletons to bring to it.
 - **Peach** (with **its world**, **garden** or **farm**) rolls the giant peach in at once;
   **burst** bursts it open where it lies; **feed** grows the Tree-Man a quarter at once (5.7d).
 - **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
@@ -2752,7 +2774,9 @@ in `src/tuning.js`.
 | `shrine.mushroomEverySec` / `.mushroomRing` / `.maxMushrooms` | 30 / 0.3 m / 5 | Game time, while there's muck |
 | `shrine.flyEverySec` / `.maxFlies` | 20 / 6 | Game time, while there's muck |
 | `shrine.eggEverySec` / `.maxEggs` | 45 / 4 | Game time |
-| `egg.hatchSec` / `.reptileMost` | 60 / 5 | Game time / eggs eaten |
+| `offering.size` / `.buildSec` / `.builders` | 1.5 / 30 / 2 | Scale / game time of work / skeletons at once |
+| `offering.maxGoods` / `.layReach` / `.bowSec` | 6 / 0.04 / 1.5 | Things on it / m / s |
+| `laidEgg.hatchSec` / `.reptileMost` | 60 / 5 | Game time / eggs eaten |
 | `food.egg` | hunger 0.3, animal 0.6 | |
 | `bird.max` / `.hopSpeed` / `.flySpeed` / `.shyRadius` | 8 / 0.12 m/s / 0.6 m/s / 0.25 m | |
 | `shrine.pickReach` / `.deliverReach` | 0.06 / 0.18 | m |

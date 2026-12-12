@@ -756,7 +756,17 @@ export const tuning = {
     dropReach: 1.3, // let go within this many of the hole's radii (on the screen) to drop it in
   },
 
-  egg: {
+  offering: {
+    // The offering altar the skeletons build the beest (5.6, the offering altar)
+    size: 1.5, // its scale (the model's 0.17 m wide)
+    buildSec: 30, // game time of work to build it (the builders' together)
+    builders: 2, // skeletons at the building at once
+    maxGoods: 6, // things it holds on its top
+    layReach: 0.04, // m: how near its front a skeleton comes to lay a thing on it
+    bowSec: 1.5, // s: how long it bows, having laid a thing on it
+  },
+
+  laidEgg: {
     // The altar's eggs (5.6, the altar's focus)
     hatchSec: 60, // game time lying before it hatches (not in the bag)
     reptileMost: 5, // eggs eaten, for the most reptile it gets

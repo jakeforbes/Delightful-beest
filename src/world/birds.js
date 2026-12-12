@@ -191,7 +191,7 @@ export class Birds {
   // ------------------------------------------------------------------ every frame
 
   update(dt, gameDt) {
-    const cfg = tuning.egg;
+    const cfg = tuning.laidEgg;
     this.eggs = this.eggs.filter((e) => !e.gone || e.stowed); // (one in the bag is kept: it may come out)
     for (const egg of this.eggs) {
       if (egg.held || egg.stowed || egg.gone) continue;

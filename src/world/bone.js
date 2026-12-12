@@ -434,8 +434,11 @@ export class BoneAge {
     sfx.rustle(0.5);
   }
 
-  /** Out of the door, a loaf of coarse dark bread, in a puff of flour. */
-  spawnLoaf(at = this.millDoor(), centre = this.mill.pos) {
+  /**
+   * Out of the door, a loaf of coarse dark bread, in a puff of flour. `still`: just set down at
+   * `at` (laid on the offering altar: offering.js). Returns it.
+   */
+  spawnLoaf(at = this.millDoor(), centre = this.mill.pos, still = false) {
     const s = this.s;
     const mesh = makeLoaf(Math.floor(Math.random() * 1e6));
     s.scene.add(mesh);
@@ -448,7 +451,7 @@ export class BoneAge {
     s.world.createCollider(RAPIER.ColliderDesc.ball(0.025).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
     const mass = body.mass();
     const outward = at.clone().sub(centre).setY(0).normalize();
-    body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
+    if (!still) body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     mesh.add(target);
     const loaf = {
@@ -467,6 +470,7 @@ export class BoneAge {
     s.synced.push({ body, object: mesh });
     s.nudgeables.add(loaf);
     s.foods.add(loaf);
+    if (still) return loaf;
     if (this.mill && centre === this.mill.pos) this.mill.loaves++;
     for (let i = 0; i < 8; i++) {
       s.smoke.spawn({
@@ -480,6 +484,7 @@ export class BoneAge {
       });
     }
     sfx.thud?.(0.3);
+    return loaf;
   }
 
   updatePile() {
@@ -525,7 +530,7 @@ export class BoneAge {
       if (mill.grind >= cfg.grindSec) {
         mill.grind = 0;
         mill.queue--;
-        this.spawnLoaf();
+        s.offering?.produced(this.spawnLoaf(), 'bread'); // (the skeletons take it to the offering altar)
       }
     }
     const goal = grinding ? cfg.grindSailSpeed : cfg.sailSpeed;
