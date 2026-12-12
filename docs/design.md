@@ -92,7 +92,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
-| 5f | Bruegel (the altar's goods lying about, unminded, for `bruegel.afterSec`, 5.6) | The player gives him the bag (the skeletons are taught order) or not; back to the hatchling |
+| 5f | Bruegel (the altar's goods lying about, unminded, for `bruegel.afterSec`, 5.6) | The player sits for his portrait (the skeletons are taught order) or not; back to the hatchling |
 | — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -1188,7 +1188,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     waits till it does.
   - He blinks, slow; while you choose, his head tilts this way and that, and turns toward the
     coin you're carrying. Poked in the face, he ruffles up (and goes).
-- **Bruegel: the bag for order (5f):** once the skeletons' altar has made something for the
+- **Bruegel: sit for a portrait (5f):** once the skeletons' altar has made something for the
   beest (bread, an egg, a mushroom: the offering altar, 5.6) and there's been some of it lying
   about, unminded, for `bruegel.afterSec` of game time all told, once the beest is calm, a
   stranger walks up out of the dark behind the box and stops there, as the merchant does: Pieter
@@ -1201,18 +1201,36 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - "Thise bony wightes ben an unruly route."
   - "Fy, for shame!"
   - "I knowe a litel sleighte to teche hem ordre."
-  - "Ye may have it for but a smal prys. Yif me youre bagge."
+  - "Ye may have it for but a smal prys."
+  - "Sitte ye for me, that I may peynte youre visage."
 
-  At the last line he holds out his left hand, palm up. The player's bag comes up into the bottom
-  left of the view (whether there's anything in it or not), **glimmering**: little gold stars wink
-  on and off about it, and a warm light pulses on it, to show it's what he wants. The last line
-  stays at the bottom.
-  - **Yes:** drag the bag into his open hand (let go within `bruegel.palmReach` of it). It goes
-    into his hand. He turns it over and shakes out what's in it, which falls into the box. He
-    says "The bargayn is maad.", tucks the bag away and goes back into the dark with it. **The bag
-    is gone for good:** it never shows again, and nothing can be kept (things carried are only
-    ever set down). The skeletons are taught order (5.6: the offering altar, their hats).
-  - **No:** tap anywhere but the bag and his hand, or poke his face, or leave his hand empty for
+  At the last line he holds out his left hand, palm up, **glimmering** (little gold stars wink on
+  and off about it), and the last line stays at the bottom.
+  - **Yes:** tap his open hand (take it). He nods; his easel unfolds beside him, its panel turned
+    to him, and he turns to it. Then **the sitting:** the front camera's view shows in an oval
+    gilt frame in the middle of the screen, mirrored, the rest dimmed (the phone asks first
+    whether the game may use the camera). Once there's a picture, a count from `bruegel.sitSec`
+    (3, 2, 1) and a flash, and the frame is taken; the camera is stopped at once. With no camera
+    (none, refused, not allowed: the camera needs https, so not on the dev server over Wi-Fi), or
+    nothing from it within `bruegel.cameraWaitSec`, he paints the beest instead, as seen from a
+    little in front of it. He paints for `bruegel.paintSec`, dabbing at the panel. Then he holds
+    the painting up before you in a dark frame with a gilt edge, and after `bruegel.shownSec`
+    says (one line at a time):
+    - "Lo, my beste werk!"
+    - "The bargayn is seled."
+    - "I shal brynge youre bones in good array."
+
+    The painting goes back on the easel and he goes into the dark with it. The skeletons are
+    taught order (5.6: the offering altar, their hats). **The photo goes nowhere:** it's taken,
+    painted and shown on the phone, sent nowhere and kept nowhere; it's gone when he is.
+  - **The painting** (`src/render/portrait.js`): a low-fi Bruegel. The likeness, cropped 4:5 about
+    the face and smoothed down to `bruegel.paintW` × `bruegel.paintH` pixels; its levels stretched
+    and warmed; each pixel matched to a small palette of his colours (bone black, umbers, raw
+    sienna, yellow ochre, flesh, lead white, warm grey, greens, vermilion, madder, slate blue, a
+    winter sky) through a 4 × 4 ordered dither; dark umber pen lines where the light changes
+    sharply, as in his drawings; then blown up without smoothing, with a canvas weave, a few fine
+    cracks, a yellowed varnish and a darkened edge.
+  - **No:** tap anywhere but his hand, or poke his face, or leave his hand untaken for
     `bruegel.waitSec`. He scowls and says "Kepe thanne youre unruly bones.", and goes. He doesn't
     come again; the skeletons stay as they are.
 - **The hell-hare** (the unicorn's opposite): when `hare.plagueToSummon` m² of the ground has gone
@@ -2085,8 +2103,6 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 
 #### The bag
 
-(Given to Bruegel (5f), the bag is gone for good, and none of this holds any more.)
-
 - Some things can be kept: **the shovel, the hand bell, the mirror, the broken lock, the sponge and any food
   that can be carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
@@ -2316,10 +2332,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   there isn't one), so it takes that focus at once; **egg** lays an egg at the beest's feet;
   **hatch** hatches every egg about now (5.6, the altar's focus); **offering altar** builds the
   beest's offering altar at once (raising the altar first if need be, and teaching the skeletons
-  order: the bag's given up) and lays a loaf, an egg and a mushroom by the altar for the skeletons
+  order) and lays a loaf, an egg and a mushroom by the altar for the skeletons
   to bring to it; **bruegel** brings Bruegel now (raising the altar first if need be); **taught**
-  makes his bargain at once (the bag's given up, its contents tipped into the box, and the
-  skeletons are taught order). `?start=bruegel` jumps straight to his visit.
+  makes his bargain at once (the skeletons are taught order, with no sitting). `?start=bruegel` jumps straight to his visit.
 - **Peach** (with **its world**, **garden** or **farm**) rolls the giant peach in at once;
   **burst** bursts it open where it lies; **feed** grows the Tree-Man a quarter at once (5.7d).
 - **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
@@ -2817,7 +2832,9 @@ in `src/tuning.js`.
 | `shrine.flyEverySec` / `.maxFlies` | 20 / 6 | Game time, while there's muck |
 | `shrine.eggEverySec` / `.maxEggs` | 45 / 4 | Game time |
 | `bruegel.afterSec` / `.size` | 40 / 1 | Game time the altar's goods lie unminded / his scale |
-| `bruegel.palmReach` / `.waitSec` / `.bagSize` | 0.12 / 30 / 0.3 | Screen heights / real time / m |
+| `bruegel.waitSec` / `.cameraWaitSec` / `.sitSec` | 30 / 20 / 3 | Real time |
+| `bruegel.paintSec` / `.shownSec` | 4 / 2.5 | Real time |
+| `bruegel.paintW` / `.paintH` | 72 / 90 | The painting's own pixels |
 | `offering.size` / `.buildSec` / `.builders` | 1.5 / 30 / 2 | Scale / game time of work / skeletons at once |
 | `offering.maxGoods` / `.layReach` / `.bowSec` | 6 / 0.04 / 1.5 | Things on it / m / s |
 | `laidEgg.hatchSec` / `.reptileMost` | 60 / 5 | Game time / eggs eaten |

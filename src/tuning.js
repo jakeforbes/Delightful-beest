@@ -757,12 +757,16 @@ export const tuning = {
   },
 
   bruegel: {
-    // Bruegel's visit: the bag for the skeletons' order (5.6f)
+    // Bruegel's visit: sit for his portrait, for the skeletons' order (5.6f)
     afterSec: 40, // game time the altar's goods have lain about, unminded, before he comes
     size: 1, // his scale
-    palmReach: 0.12, // screen heights from his palm the bag must be let go within
     waitSec: 30, // real time he waits with his hand out before he takes it for a no
-    bagSize: 0.3, // m: the bag's width in his hand
+    cameraWaitSec: 20, // real time to wait on the camera (the permission asked) before he paints the beest instead
+    sitSec: 3, // real time, the face in the frame, before the likeness is taken (the count)
+    paintSec: 4, // real time he works at the easel
+    paintW: 72, // the painting's own pixels, across (it's 4:5)
+    paintH: 90,
+    shownSec: 2.5, // real time the painting is held up before he speaks
   },
 
   offering: {

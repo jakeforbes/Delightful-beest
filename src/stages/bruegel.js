@@ -1,8 +1,8 @@
 // Stage 5.6f: Bruegel's visit. Once the skeletons' altar has made things for the beest and they've
 // lain about unminded a while, Pieter Bruegel the Elder walks up out of the dark and offers to teach
-// the skeletons order, for the player's bag. See 5.6f in docs/design.md. The visit itself is
-// src/world/bruegel.js; afterwards it's back to the hatchling stage (the skeletons taught, and the
-// bag gone, if the bargain was made).
+// the skeletons order, if the player will sit for his portrait. See 5.6f in docs/design.md. The
+// visit itself is src/world/bruegel.js; afterwards it's back to the hatchling stage (the skeletons
+// taught, if the bargain was made).
 
 import { TRAIT_PRESETS } from '../sim/traits.js';
 import { BruegelVisit } from '../world/bruegel.js';
@@ -22,6 +22,7 @@ export const bruegel = {
     s.setCamera('merchant', 2.5);
     game.gestures.enabled = true;
     s.visit = new BruegelVisit(s, game.overlay, {
+      renderer: game.ps1.renderer,
       onDone: (accepted) => {
         s.bruegelDeal = accepted ? 'made' : 'refused';
         if (accepted) s.teachOrder();

@@ -312,3 +312,57 @@ body {
   color: #f0e2c4;
   font: inherit;
 }
+
+/* Bruegel's sitting (5.6f): the front camera's view in an oval frame, the rest dimmed; a count; a flash */
+.ov-sitter {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ov-sitter .oval {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 58%;
+  aspect-ratio: 4 / 5;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #b08a3a;
+  box-shadow: 0 0 0 200vmax rgba(6, 4, 3, 0.62), inset 0 0 0 2px #2a1a10;
+  background: #1d140b;
+}
+.ov-sitter video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+.ov-sitter .count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 51%;
+  text-align: center;
+  font-size: clamp(2.2rem, 12vw, 3.4rem);
+  color: #e8d6a8;
+  text-shadow: 0 2px 0 #1d140b;
+}
+.ov-sitter .flash {
+  position: absolute;
+  inset: 0;
+  background: #fff8e8;
+  opacity: 0;
+  pointer-events: none;
+}
+.ov-sitter .flash.on {
+  animation: sitter-flash 0.35s ease-out;
+}
+@keyframes sitter-flash {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
