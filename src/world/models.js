@@ -2447,6 +2447,25 @@ export function addReptileTraits(mesh, seed = 1) {
 }
 
 /**
+ * More of a reptile (eggs eaten, after the first: 5.6, the altar's focus): a few more plates
+ * down its back and flanks, its skin greener and duller. `k`: how far along (0 … 1).
+ */
+export function addReptileScales(mesh, seed = 1, k = 0.5) {
+  const r = rng(seed);
+  const p = mesh.userData;
+  p.skin.color.lerp(new THREE.Color(0x6a7a48), 0.18);
+  const scale = ps1Lambert({ color: p.skin.color.clone().multiplyScalar(0.55) });
+  for (let i = 0; i < 6; i++) {
+    const u = (r() - 0.5) * 0.11;
+    const side = r() < 0.5 ? -1 : 1;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.003, 0.016), scale);
+    plate.position.set(u, 0.03 - Math.abs(u) * 0.2 - r() * 0.02 * k, side * (0.03 + r() * 0.02 * k));
+    plate.rotation.set(side * (0.6 + r() * 0.4), r(), -u * 6);
+    p.torso.add(plate);
+  }
+}
+
+/**
  * The merchant's book (5.7b): a thick little book bound in red leather, with brass clasps, lying
  * flat, its spine along z at x = 0. Two halves, hinged at the spine: the right one (userData.cover)
  * turned over onto the left when closed (rotation.z = π), flat beside it when open (0). Each
@@ -7859,4 +7878,151 @@ export function makeEars() {
   knife.add(blade);
   g.userData = { wheels, carriage, knife, radius: R, tip: V3(0.31, 0, 0) };
   return g;
+}
+
+// ------------------------------------------------------------------ the altar's focus (5.6)
+
+/** A small bird's egg, laid by the altar: pale green-blue, speckled brown. Origin at its middle. */
+export function makeBirdEgg(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const shellMat = ps1Lambert({ color: new THREE.Color(0xc8e0d8).lerp(new THREE.Color(0xe8e4d0), r() * 0.5), flatShading: false });
+  const egg = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), shellMat);
+  egg.scale.set(1, 1.3, 1);
+  g.add(egg);
+  const speck = ps1Basic({ color: 0x6a4a2a });
+  for (let i = 0; i < 9; i++) {
+    const u = r() * Math.PI * 2;
+    const v = (r() - 0.3) * 1.3;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.0018 + r() * 0.0014, 4, 3), speck);
+    d.position.set(Math.cos(u) * Math.cos(v) * 0.016, Math.sin(v) * 0.0205, Math.sin(u) * Math.cos(v) * 0.016);
+    g.add(d);
+  }
+  g.userData = { egg, shell: shellMat };
+  return g;
+}
+
+/**
+ * A little bird of the Garden: a goldfinch, a hoopoe, a kingfisher or a robin (by `kind`, or at
+ * random). Faces +x, its feet at the origin, about 0.06 m tall. userData: body, head, wings, tail,
+ * legs, kind.
+ */
+export function makeLittleBird(seed = 1, kind = null) {
+  const r = rng(seed);
+  const kinds = {
+    goldfinch: { body: 0xb89a6a, breast: 0xe8dcc0, head: 0x1a1210, face: 0xc8282a, wing: 0x1a1410, bar: 0xe8c828 },
+    hoopoe: { body: 0xd89a5a, breast: 0xe8b07a, head: 0xd89a5a, face: 0xd89a5a, wing: 0x1a1410, bar: 0xf0ece0, crest: true },
+    kingfisher: { body: 0x2a7ab8, breast: 0xd87a2a, head: 0x2a6aa8, face: 0xf0e8d8, wing: 0x2a8ac8, bar: 0x3ab0d8, longBeak: true },
+    robin: { body: 0x7a6248, breast: 0xd8662a, head: 0x7a6248, face: 0xd8662a, wing: 0x6a5238, bar: 0x8a7258 },
+  };
+  kind ??= Object.keys(kinds)[Math.floor(r() * 4)];
+  const c = kinds[kind];
+  const mat = (hex) => ps1Lambert({ color: hex, flatShading: false });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.025;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), mat(c.body));
+  torso.scale.set(1.3, 1, 1);
+  body.add(torso);
+  const breast = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mat(c.breast));
+  breast.position.set(0.008, -0.004, 0);
+  body.add(breast);
+  const head = new THREE.Group();
+  head.position.set(0.02, 0.014, 0);
+  body.add(head);
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), mat(c.head)));
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), mat(c.face));
+  face.position.set(0.005, -0.002, 0);
+  head.add(face);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.003, c.longBeak ? 0.022 : 0.01, 4), ps1Lambert({ color: kind === 'hoopoe' ? 0x2a2018 : 0x3a3028 }));
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.set(0.012 + (c.longBeak ? 0.008 : 0.003) + (kind === 'hoopoe' ? 0.005 : 0), -0.001, 0);
+  if (kind === 'hoopoe') beak.scale.set(1, 2, 1);
+  head.add(beak);
+  for (const z of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 5, 4), ps1Basic({ color: 0x0a0605 }, { fine: tuning.render.faceSnap }));
+    eye.position.set(0.006, 0.003, z * 0.008);
+    head.add(eye);
+  }
+  if (c.crest) {
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.018, 4), mat(0xd8823a));
+      f.position.set(-0.002 - i * 0.003, 0.012, 0);
+      f.rotation.z = 0.4 + i * 0.25;
+      head.add(f);
+    }
+  }
+  const wings = [];
+  for (const z of [-1, 1]) {
+    const w = new THREE.Group();
+    w.position.set(0.002, 0.006, z * 0.014);
+    body.add(w);
+    const feathers = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 5), mat(c.wing));
+    feathers.scale.set(1.4, 0.45, 0.35);
+    feathers.position.x = -0.008;
+    w.add(feathers);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.003, 0.004), mat(c.bar));
+    bar.position.set(-0.006, 0.001, z * 0.003);
+    w.add(bar);
+    wings.push(w);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.003, 0.012), mat(c.wing));
+  tail.position.set(-0.028, 0.004, 0);
+  tail.rotation.z = 0.35;
+  body.add(tail);
+  const legs = [];
+  const legMat = ps1Lambert({ color: 0x5a4030 });
+  for (const z of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.016, 3), legMat);
+    leg.position.set(0, 0.008, z * 0.006);
+    g.add(leg);
+    legs.push(leg);
+  }
+  g.userData = { body, head, wings, tail, legs, kind };
+  return g;
+}
+
+/**
+ * The altar's focus, worn on its top: a crown of wheat (straw) or a nest with a speckled egg in
+ * it (eggshell). Returns { straw, shell } groups, added to the altar's mesh at `top`, hidden.
+ */
+export function addAltarCrowns(g, top) {
+  const straw = new THREE.Group();
+  const gold = ps1Lambert({ color: 0xd8b050 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.07, 3), gold);
+    stalk.position.set(Math.cos(a) * 0.012, 0.03, Math.sin(a) * 0.012);
+    stalk.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+    straw.add(stalk);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.005, 5, 4), gold);
+    ear.scale.set(1, 2.4, 1);
+    ear.position.set(Math.cos(a) * 0.024, 0.066, Math.sin(a) * 0.024);
+    ear.rotation.copy(stalk.rotation);
+    straw.add(ear);
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 4, 10), ps1Lambert({ color: 0x8a5a2a }));
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.012;
+  straw.add(band);
+  const shell = new THREE.Group();
+  const twig = ps1Lambert({ color: 0x8a6a3a });
+  const nest = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.009, 5, 12), twig);
+  nest.rotation.x = Math.PI / 2;
+  nest.position.y = 0.008;
+  shell.add(nest);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.024, 10), twig);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.002;
+  shell.add(floor);
+  const egg = makeBirdEgg(7);
+  egg.position.y = 0.018;
+  shell.add(egg);
+  for (const grp of [straw, shell]) {
+    grp.position.copy(top);
+    grp.visible = false;
+    g.add(grp);
+  }
+  return { straw, shell };
 }

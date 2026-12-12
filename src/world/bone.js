@@ -43,6 +43,15 @@ export class BoneAge {
     return !!(s.skinsAsked && !s.skinsAllowed && s.shrine?.altar);
   }
 
+  /**
+   * The farm's going (the field, the reaper, the cow, the skull pile and the windmill): in the age
+   * of bone, or whenever the altar's been given straw (its focus: shrine.js). Guards only come in
+   * the age of bone.
+   */
+  get farming() {
+    return this.active || (!!this.s.shrine?.altar && this.s.shrine.focus === 'straw');
+  }
+
   // ------------------------------------------------------------- the field
 
   /**
@@ -164,7 +173,7 @@ export class BoneAge {
 
   /** Farm work, for a skeleton with nothing better to do (from Shrine.drive). */
   farmDrive(sk, dt) {
-    if (!this.active || sk.kind === 'banner' || sk.guard) return null;
+    if (!this.farming || sk.kind === 'banner' || sk.guard) return null;
     if (!this.plots) this.layField();
     const cfg = tuning.bone;
     const walk = tuning.skeleton.walkSpeed * 1.3;
@@ -1023,7 +1032,7 @@ export class BoneAge {
 
   /** Debug: the skull pile filled, and the windmill raised. */
   debugMill() {
-    if (!this.active) return;
+    if (!this.farming) return;
     if (!this.plots) this.layField();
     if (!this.pile && !this.mill) this.startPile();
     if (this.pile) {
@@ -1034,7 +1043,7 @@ export class BoneAge {
 
   /** Debug: every plot sown and ripe. */
   debugRipen() {
-    if (!this.active) return;
+    if (!this.farming) return;
     if (!this.plots) this.layField();
     for (const p of this.plots) {
       if (p.state !== 'growing') this.sow(p);
@@ -1068,20 +1077,20 @@ export class BoneAge {
       }
     }
     if (this.reaper) this.updateReaper(dt, gameDt);
-    else if (this.active && this.plots) {
+    else if (this.farming && this.plots) {
       this.reaperIn = Math.max(0, this.reaperIn - gameDt);
       if (this.reaperIn <= 0 && this.ripe().length >= cfg.reaperAt) this.summonReaper();
     }
     if (this.cow) this.updateCow(dt, gameDt);
-    else if (this.active && this.cut >= cfg.cowAt) this.summonCow();
+    else if (this.farming && this.cut >= cfg.cowAt) this.summonCow();
     // the farm's begun: a heap of skulls for a windmill, and the windmill
-    if (this.active && this.plots && !this.pile && !this.mill) this.startPile();
+    if (this.farming && this.plots && !this.pile && !this.mill) this.startPile();
     this.updatePile();
     if (this.mill) this.updateMill(dt, gameDt);
   }
 
   meters() {
-    if (!this.active && !this.plots) return {};
+    if (!this.farming && !this.plots) return {};
     const out = {};
     if (this.plots) {
       const n = (st) => this.plots.filter((p) => p.state === st).length;

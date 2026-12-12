@@ -282,6 +282,7 @@ export const tuning = {
     lizard: { hunger: 0.2, animal: 0.4 }, // reptile traits // caught and gulped down by the beest // from the lock broken with the thimble: clockwork at the next evolution // grown from a poop in the dark: makes the next evolution pale and spongy
     blood: { hunger: 0.3, animal: 1, iron: 1 },
     shell: { hunger: 0.2, calcium: 1 }, // scaled by the piece's size
+    egg: { hunger: 0.3, animal: 0.6 }, // laid by the altar (eggshell focus): eaten, more of a reptile
     wheat: { hunger: 0.35, plant: 1 }, // a sheaf, cut by the reaper
     milk: { hunger: 0.3, animal: 0.3, calcium: 0.3 }, // the gaunt cow's thin milk
     bread: { hunger: 0.5, plant: 1 }, // a loaf from the skeletons' windmill
@@ -370,6 +371,15 @@ export const tuning = {
   },
 
   shrine: {
+    focusMemorySec: 300, // game time: what's given the altar wanes (the newest counts most)
+    focusFrom: 1, // given (waned), for it to be the altar's focus
+    mushroomEverySec: 30, // game time: poop focus, while there's muck: a mushroom comes up round it
+    mushroomRing: 0.3, // m out from the altar's foot
+    maxMushrooms: 5, // of its mushrooms lying about, at most
+    flyEverySec: 20, // game time: poop focus, while there's muck: its sludge breeds a fly
+    maxFlies: 6, // about it, at most
+    eggEverySec: 45, // game time: eggshell focus: it lays an egg
+    maxEggs: 4, // lying about, at most
     stackReach: 0.07, // m: a skull dropped this near another (or a stack) goes on top of it
     skullsForAltar: 3, // a stack this tall (or this many lying together) becomes a mausoleum altar
     clusterReach: 0.13, // m: skulls lying still this near one another count as together
@@ -744,6 +754,20 @@ export const tuning = {
     fallSec: 3, // game time something dropped in takes to fall out of sight
     landSec: 4.5, // game time from the drop until it's heard landing, far below
     dropReach: 1.3, // let go within this many of the hole's radii (on the screen) to drop it in
+  },
+
+  egg: {
+    // The altar's eggs (5.6, the altar's focus)
+    hatchSec: 60, // game time lying before it hatches (not in the bag)
+    reptileMost: 5, // eggs eaten, for the most reptile it gets
+  },
+
+  bird: {
+    // The little birds hatched from them
+    max: 8, // in the world at once
+    hopSpeed: 0.12, // m/s, hopping about
+    flySpeed: 0.6, // m/s, flying to another spot
+    shyRadius: 0.25, // m: the beest this near, it flits off
   },
 
   spores: {

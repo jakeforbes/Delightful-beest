@@ -65,7 +65,7 @@ import { Cherubs } from './cherubs.js';
 import { BoxDecay } from './decay.js';
 import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
-import { addReptileTraits, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
+import { addReptileTraits, addReptileScales, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
 import { Sigils } from './sigils.js';
 import { readHop, updateReading, prayHop, updatePraying } from './book.js';
 import { ballHop } from './toy.js';
@@ -102,6 +102,7 @@ import { Fourth } from './fourth.js';
 import { Throne } from './throne.js';
 import { Peach } from './peach.js';
 import { Band } from './band.js';
+import { Birds } from './birds.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -206,6 +207,7 @@ export class Session {
     this.throne = new Throne(this); // the throne, for an adult vain or despotic enough
     this.peach = new Peach(this); // the giant peach: the merchant's apple down a hole
     this.band = new Band(this); // the minstrel's band: the pipes, the harpist and the rest, and the ears (5d)
+    this.birds = new Birds(this); // the altar's eggs, and the little birds hatched from them (5.6)
     this.hares = new Hares(this); // the hell-hare: the unicorn's opposite
     this.gardenAge = new GardenAge(this); // the skin given: the naked folk tend gardens and an orchard
     this.cats = new Cats(this); // the great cats that guard the orchard
@@ -2713,6 +2715,17 @@ export class Session {
         beest.startle = 1;
         sfx.squeak();
       },
+      /**
+       * An egg eaten (the altar's: 5.6, its focus): more of a reptile each time. The first gives it
+       * reptile traits (as a lizard does); each after, more scales and a greener, duller skin.
+       */
+      eatEgg: () => {
+        beest.eggsEaten = (beest.eggsEaten ?? 0) + 1;
+        if (!t.reptile) return beest.becomeReptile();
+        if (beest.eggsEaten > tuning.egg.reptileMost) return;
+        addReptileScales(mesh, Math.floor(Math.random() * 1e6), beest.eggsEaten / tuning.egg.reptileMost);
+        sfx.hiss();
+      },
       /** A lizard eaten: reptile traits. */
       becomeReptile: () => {
         if (t.reptile) return;
@@ -5088,6 +5101,7 @@ export class Session {
     if (!still) this.cats.update(realDt, dt);
     this.minstrel.update(realDt, dt);
     this.band.update(realDt, dt);
+    this.birds.update(realDt, dt);
     this.adult.update(realDt, dt);
     this.fourth.update(realDt, dt);
     this.throne.update(realDt, dt);

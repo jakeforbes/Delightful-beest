@@ -1273,7 +1273,41 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     altar slides into it with a glug and is gone (no flies). After `shrine.poopsForShrine`, it
     becomes a sewage shrine: brown sludge brims out of the door and slops down over the skulls,
     green streaks run down the stone, which goes a sour green, and a brown pool spreads round
-    its foot, bubbling and gurgling now and then. It draws no flies.
+    its foot, bubbling and gurgling now and then. A poop taken in draws no flies.
+  - **What the altar is for (its focus):** the player chooses by what they put on it. A poop, a
+    tuft of straw or a piece of eggshell let go (or lying) within `shrine.absorbReach` of the
+    altar slides into it, and counts toward its focus. Poops the skeletons bring count too, and so
+    do shells they bring (below). What's been given wanes (`shrine.focusMemorySec`, so the newest
+    offerings count most). Whichever of the three stands highest, at `shrine.focusFrom` or more,
+    is its focus. Before anything's been given, a sewage shrine is for poop. The altar wears its
+    focus on top: sludge for poop, a crown of wheat for straw, a nest with a speckled egg in it
+    for eggshell. The skeletons serve whichever it is:
+    - **Poop: sanitation, mushrooms and frogs.** They fetch every poop lying about and tip it in,
+      as before, but they leave a poop that's growing a mushroom. Each poop taken in is muck in
+      the altar:
+      - Every `shrine.mushroomEverySec` a little muck brings up a ripe mushroom on the bare dirt
+        round the altar's foot (`shrine.mushroomRing`; at most `shrine.maxMushrooms` lying
+        about). So the mushrooms keep coming however tidy the skeletons are.
+      - Its sludge breeds flies, one every `shrine.flyEverySec` while there's muck (up to
+        `shrine.maxFlies` about it), and flies bring the frog (5.5, flies).
+    - **Straw: agriculture.** They leave the poops be and farm: the field of wheat beside the
+      altar, the reaper at harvest, the cow once enough is cut, the skull pile and the windmill,
+      all as in the age of bone (5c). This is so even if the skin was never refused. (Guards
+      still come only in the age of bone.)
+    - **Eggshell: eggs, and birds.** They fetch loose pieces of eggshell lying in the light and
+      tip them in. Every `shrine.eggEverySec` the altar lays an egg: a small speckled egg, pale
+      green-blue, that rolls off its ledge onto the ground (at most `shrine.maxEggs` lying about).
+      - **An egg** is a loose thing: carried, kept in the bag, thrown. Left lying, it wobbles,
+        cracks and hatches after `egg.hatchSec` (not in the bag). A little bird hops out, and
+        the shell falls in pieces, more eggshell for the altar.
+      - **Eaten** (food `food.egg`, flesh), an egg makes the beest more of a reptile. The first
+        gives it reptile traits (as a lizard does: scales, a frill, slit pupils). Each one after
+        adds more scales and turns its skin greener and duller, up to `egg.reptileMost` eggs'
+        worth.
+      - **The birds** are Bosch's little birds of the Garden: a goldfinch, a hoopoe, a
+        kingfisher, a robin. They hop about the light pecking at the ground, flutter up and fly
+        to another spot now and then, and flit off from the beest when it comes close, or when
+        tapped. Up to `bird.max` live in the world at once.
   - **It grows with skulls, by the Fibonacci sequence:** a skull lying still within
     `shrine.skullReach` of the altar (times its size) rolls to it and is set in the ground round
     its foot, grinning outward: each one turned on from the last by the golden angle, out along a
@@ -2219,6 +2253,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
+- **Altar** row: **poop**, **straw** or **eggshell** gives the altar that (raising one first if
+  there isn't one), so it takes that focus at once; **egg** lays an egg at the beest's feet;
+  **hatch** hatches every egg about now (5.6, the altar's focus).
 - **Peach** (with **its world**, **garden** or **farm**) rolls the giant peach in at once;
   **burst** bursts it open where it lies; **feed** grows the Tree-Man a quarter at once (5.7d).
 - **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
@@ -2711,6 +2748,13 @@ in `src/tuning.js`.
 | `shrine.gatherRadius` | 0.24 | m |
 | `shrine.absorbReach` | 0.16 | m |
 | `shrine.poopsForShrine` | 2 | |
+| `shrine.focusMemorySec` / `.focusFrom` | 300 / 1 | Game time (what's given wanes) / given |
+| `shrine.mushroomEverySec` / `.mushroomRing` / `.maxMushrooms` | 30 / 0.3 m / 5 | Game time, while there's muck |
+| `shrine.flyEverySec` / `.maxFlies` | 20 / 6 | Game time, while there's muck |
+| `shrine.eggEverySec` / `.maxEggs` | 45 / 4 | Game time |
+| `egg.hatchSec` / `.reptileMost` | 60 / 5 | Game time / eggs eaten |
+| `food.egg` | hunger 0.3, animal 0.6 | |
+| `bird.max` / `.hopSpeed` / `.flySpeed` / `.shyRadius` | 8 / 0.12 m/s / 0.6 m/s / 0.25 m | |
 | `shrine.pickReach` / `.deliverReach` | 0.06 / 0.18 | m |
 | `shrine.workSpeed` | 1.3 | Times `skeleton.walkSpeed` |
 | `shrine.flagReach` | 0.2 | m |
