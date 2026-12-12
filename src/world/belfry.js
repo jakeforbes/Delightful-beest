@@ -27,21 +27,21 @@ const DEEP = 1.8; // how deep the shaft seems (m)
 function makeShaft(r) {
   const g = new THREE.Group();
   const bands = [];
-  const top = new THREE.Color(0x5a3e24);
+  const top = new THREE.Color(0x3e2a18);
   const black = new THREE.Color(0x0a0604);
   for (let i = 0; i < SHAFT; i++) {
     const k = i / (SHAFT - 1);
-    const c = top.clone().lerp(black, Math.pow(k, 0.6));
+    const c = top.clone().lerp(black, Math.pow(k, 0.3)); // (black soon: it's pitch dark down there)
     if (i % 2) c.multiplyScalar(0.78); // (the earth in layers)
-    if (i === SHAFT - 1) c.setHex(0x5a1006);
+    if (i === SHAFT - 1) c.setHex(0x030101);
     const m = new THREE.Mesh(new THREE.CircleGeometry(r * (i === SHAFT - 1 ? 0.9 : 1), 16), ps1Basic({ color: c, depthTest: false, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2;
     m.renderOrder = 10 + i;
     g.add(m);
     bands.push({ mesh: m, depth: 0.02 + k * k * DEEP });
   }
-  // the glow at the bottom, brighter in the middle
-  const core = new THREE.Mesh(new THREE.CircleGeometry(r * 0.45, 12), ps1Basic({ color: 0xa02008, depthTest: false, depthWrite: false, fog: false }));
+  // at the bottom, pitch black, but for a dim ring of red light far down
+  const core = new THREE.Mesh(new THREE.RingGeometry(r * 0.3, r * 0.42, 16), ps1Basic({ color: 0x7a1206, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   core.rotation.x = -Math.PI / 2;
   core.renderOrder = 10 + SHAFT;
   g.add(core);
@@ -152,7 +152,7 @@ export class Peering {
         // the glow breathes; with the bell ringing below, it goes gold
         const gold = this.phase === 'swell' || this.phase === 'quake' ? Math.min(1, this.t / 2) : 0;
         const c = band.mesh.material.color;
-        c.setHex(0xa02008).lerp(new THREE.Color(0xe0a030), gold);
+        c.setHex(0x7a1206).lerp(new THREE.Color(0xe0a030), gold);
         c.multiplyScalar(0.8 + 0.2 * Math.sin(s.time * 3 + this.t * 2));
       }
     }

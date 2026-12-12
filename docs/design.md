@@ -2085,9 +2085,10 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 - **Shovel:** carry it and let go over bare ground (not the box, not a fallen wall), or tap it
   lying on bare ground, and it's driven in upright, blade down: the first spadeful, in a spray of
   earth. Standing there, each tap on it digs again (it heaves up and bites back in), and the pit
-  of turned earth spreads. After `shovel.digsToOpen` it breaks through into the **abyss**: a black
-  mouth in a spill of fresh earth, a red glow and a dark red breath rising from far below, and a
-  hollow exhale. As it breaks through, the shovel's worn handle **snaps**, with a crack and a
+  of turned earth spreads. After `shovel.digsToOpen` it breaks through into the **abyss**: a
+  pitch-black mouth in a spill of fresh earth, red only in accents (a thin dim ring of it far
+  down, a few glints of it on the lip), a dark red breath rising from far below, and a hollow
+  exhale. As it breaks through, the shovel's worn handle **snaps**, with a crack and a
   spray of splinters: its two pieces fall by the hole, lie there `shovel.brokenLingerSec`, and
   sink away into the earth. One shovel, one hole. (Up to `shovel.maxHoles` dug holes, besides a
   trapdoor (5.7d); press and hold pulls a standing shovel up.)
@@ -2198,8 +2199,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 #### Looking down a hole
 
 - **Press and hold on an open hole, or double-tap it** (5.7b, the shovel): the world holds still, and the view goes
-  down over it, looking straight down into it: a shaft of earth, layer below layer, darker and
-  narrower, down to the abyss's red glow (the shaft shifts as the view does, as a real one would).
+  down over it, looking straight down into it: a shaft of earth, layer below layer, soon pitch
+  black and narrower, down to the abyss: black, but for a dim ring of red light far down (the shaft shifts as the view does, as a real one would).
   The bag comes up, open.
 - **Drag a thing out of the bag** and let go over the hole's mouth (within `peer.dropReach` of
   its radius, on the screen): it drops in, tumbling, falling away down the shaft and out of
@@ -2215,7 +2216,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   `abyss.eyesAt` coins have gone down the holes, all told (dropped in looking down one, or left
   over an open one to fall in: 5.5, the purse), it's awake.
 - **Looking down a hole**, awake: deep in the shaft (`abyss.eyeDepth` down, short of the glow), the
-  dark of a head shows against the red glow, and in it **two pale eyes** look up at you (the
+  dark of a head shows against the red ring, and in it **two goat's eyes** look up at you
+  (almond-shaped, amber, a little slanted, each with a black bar of a pupil lying across it; the
   first time, opening slowly over `abyss.openSec`, with a stir far below, as the coin that wakes it
   lands). No face yet. They blink now and then (every `abyss.blinkEverySec`, twice sometimes),
   look up at you mostly, glance aside now and then, and follow whatever falls past them.
@@ -2224,7 +2226,7 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   monk would sing it, the first two lines turn about), hummed low and closed-mouthed, gliding
   note to note (`abyss.humBeatSec` a note); then a silence (`abyss.humGapSec`), and the next line.
 - **From above**, awake, its eyes show now and then in an open hole's black mouth (every
-  `abyss.peekEverySec`, for `abyss.peekSec`), tiny and pale, and sink away again.
+  `abyss.peekEverySec`, for `abyss.peekSec`), tiny and amber, and sink away again.
 - Debug: **+3 coins down** counts three more coins as gone down the holes.
 
 #### The church bell

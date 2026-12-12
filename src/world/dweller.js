@@ -2,7 +2,7 @@
 // docs/design.md.
 //
 // Every hole goes down to the same dark, and something lives in it. Gold wakes it: once
-// `abyss.eyesAt` coins have gone down the holes (s.coinsDown), two pale eyes look up out of the
+// `abyss.eyesAt` coins have gone down the holes (s.coinsDown), two goat's eyes look up out of the
 // dark, deep down any hole you look into, blinking, watching you (and whatever falls past). No face
 // yet. And as it watches, very faintly, far down, it hums: the Dies Irae, line by line, as a monk
 // would. From above, now and then, the eyes show in an open hole's black mouth too.
@@ -24,12 +24,24 @@ const LINES = [
   [[F3, 1], [F3, 1], [G3, 1], [F3, 1], [E3, 1], [D3, 1], [C3, 1], [E3, 1], [F3, 1], [E3, 1], [D3, 2.5]],
 ];
 
-/** A pair of pale eyes (flat, face up, as seen down a hole), with pupils and a glint. */
+/** An almond: an eye's shape, `w` from the middle to each corner, `h` up and down at the middle. */
+function almond(w, h) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-w, 0);
+  sh.bezierCurveTo(-w * 0.6, h * 1.3, w * 0.55, h * 1.3, w, h * 0.12); // (the outer corner a hair raised)
+  sh.bezierCurveTo(w * 0.55, -h * 1.3, -w * 0.6, -h * 1.3, -w, 0);
+  return new THREE.ShapeGeometry(sh, 6);
+}
+
+/**
+ * A pair of goat's eyes (flat, face up, as seen down a hole): almond-shaped, slanting, amber, each
+ * with a black bar of a pupil lying across it, and a glint. `head`: the dark of a head behind.
+ */
 function makeEyes(size, gap, depthTest = false, head = false) {
   const g = new THREE.Group();
-  // behind them, down the shaft, the dark of a head against the glow (no face: not yet)
+  // behind them, down the shaft, the dark of a head against the red (no face: not yet)
   if (head) {
-    const dark = ps1Basic({ color: 0x0c0403, depthTest, depthWrite: false, fog: false, transparent: true });
+    const dark = ps1Basic({ color: 0x020101, depthTest, depthWrite: false, fog: false, transparent: true });
     const h = new THREE.Mesh(new THREE.CircleGeometry(1, 14), dark);
     h.scale.set(gap * 2.6, gap * 2.1, 1);
     h.position.set(0, -gap * 0.25, -0.0002);
@@ -37,27 +49,42 @@ function makeEyes(size, gap, depthTest = false, head = false) {
     g.add(h);
     g.userData.headMat = dark;
   }
-  const white = ps1Basic({ color: 0xc8c090, depthTest, depthWrite: false, fog: false, transparent: true });
-  const black = ps1Basic({ color: 0x050302, depthTest, depthWrite: false, fog: false, transparent: true });
-  const shine = ps1Basic({ color: 0xffffff, depthTest, depthWrite: false, fog: false, transparent: true });
+  const amber = ps1Basic({ color: 0xc89a34, depthTest, depthWrite: false, fog: false, transparent: true });
+  const rim = ps1Basic({ color: 0x5a3a10, depthTest, depthWrite: false, fog: false, transparent: true });
+  const black = ps1Basic({ color: 0x020101, depthTest, depthWrite: false, fog: false, transparent: true });
+  const shine = ps1Basic({ color: 0xfff4d8, depthTest, depthWrite: false, fog: false, transparent: true });
   const eyes = [];
   for (const sd of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.x = sd * gap;
     g.add(eye);
-    const ball = new THREE.Mesh(new THREE.CircleGeometry(size, 10), white);
-    ball.scale.set(1.35, 1, 1);
-    eye.add(ball);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(size * 0.38, 8), black);
+    const lids = new THREE.Group(); // (squeezed shut to blink)
+    lids.scale.x = sd; // (each one's outer corner outward)
+    lids.rotation.z = sd * 0.1; // (slanting a little up and out)
+    eye.add(lids);
+    const edge = new THREE.Mesh(almond(size * 1.7, size * 0.9), rim);
+    lids.add(edge);
+    const ball = new THREE.Mesh(almond(size * 1.52, size * 0.78), amber);
+    ball.position.z = 0.00005;
+    lids.add(ball);
+    // the pupil: a bar across, its ends rounded off
+    const pupil = new THREE.Group();
     pupil.position.z = 0.0001;
-    eye.add(pupil);
-    const glint = new THREE.Mesh(new THREE.CircleGeometry(size * 0.16, 5), shine);
-    glint.position.set(-size * 0.25, size * 0.3, 0.0002);
-    eye.add(glint);
-    eyes.push({ eye, ball, pupil });
+    lids.add(pupil);
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.2, size * 0.34), black);
+    pupil.add(bar);
+    for (const e of [-1, 1]) {
+      const end = new THREE.Mesh(new THREE.CircleGeometry(size * 0.17, 6), black);
+      end.position.x = e * size * 0.6;
+      pupil.add(end);
+    }
+    const glint = new THREE.Mesh(new THREE.CircleGeometry(size * 0.11, 5), shine);
+    glint.position.set(-size * 0.45, size * 0.22, 0.0002);
+    lids.add(glint);
+    eyes.push({ eye: lids, ball, pupil, sd });
   }
   g.rotation.x = -Math.PI / 2; // (lying face up)
-  g.userData = { ...g.userData, eyes, mats: [white, black, shine] };
+  g.userData = { ...g.userData, eyes, mats: [amber, rim, black, shine] };
   return g;
 }
 
@@ -148,8 +175,8 @@ export class Dweller {
     else if (Math.sin(s.time * 0.37) > 0.85) want.set(Math.sin(s.time * 0.9), Math.cos(s.time * 0.6) * 0.5);
     P.look.lerp(want, Math.min(1, realDt * 3));
     for (const e of eyes.userData.eyes) {
-      e.eye.scale.set(1, lid, 1);
-      e.pupil.position.set(P.look.x * r * cfg.eyeSize * 0.45, P.look.y * r * cfg.eyeSize * 0.3, 0.0001);
+      e.eye.scale.set(e.sd, lid, 1);
+      e.pupil.position.set(e.sd * P.look.x * r * cfg.eyeSize * 0.4, P.look.y * r * cfg.eyeSize * 0.15, 0.0001); // (in the lids' frame: mirrored on the left)
     }
     for (const m of eyes.userData.mats) m.opacity = Math.min(1, P.open * 1.5);
     eyes.userData.headMat.opacity = 0.85 * Math.min(1, P.open * 2);
@@ -192,7 +219,7 @@ export class Dweller {
       h.eyes.visible = k > 0.01;
       for (const m of h.eyes.userData.mats) m.opacity = k;
       const blink = Math.sin(s.time * 0.8 + h.at.x * 9) > 0.97 ? 0.1 : 1;
-      for (const e of h.eyes.userData.eyes) e.eye.scale.set(1, blink, 1);
+      for (const e of h.eyes.userData.eyes) e.eye.scale.set(e.sd, blink, 1);
     }
   }
 }

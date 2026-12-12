@@ -2375,9 +2375,17 @@ export function makeHole(radius = 0.13) {
   pit.rotation.x = -Math.PI / 2;
   pit.position.y = 0.004;
   g.add(pit);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.55, 12), new THREE.MeshBasicMaterial({ color: 0x9a1a08, transparent: true, opacity: 0 }));
+  // pitch black, but for red: a thin ring of it far down, and a few glints of it on the lip
+  // (opened, its material's opacity goes up: wares2.js)
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x7a1006, transparent: true, opacity: 0, side: THREE.DoubleSide });
+  const glow = new THREE.Mesh(new THREE.RingGeometry(radius * 0.26, radius * 0.34, 16), glowMat);
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.005;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.random() * 1.2;
+    const lip = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius * 0.97, 5, 1, a, 0.35 + Math.random() * 0.35), glowMat);
+    glow.add(lip);
+  }
   g.add(glow);
   g.userData = { pit, glow };
   return g;
