@@ -7,13 +7,19 @@
 // poops, the altar becomes a sewage shrine, and the skeletons go to work: they fetch every
 // poop lying about and tip it in. The banner torn from a bannerman, planted on it, keeps a
 // crew of three on sanitation duty.
+//
+// What it's for (its focus) the player chooses by what they put on it: poop (sanitation: its muck
+// brings up mushrooms round it and breeds flies, and the flies bring the frog), straw (agriculture:
+// the field, the reaper, the cow and the windmill, bone.js) or eggshell (it lays eggs that hatch
+// little birds, birds.js). Whichever's been given most lately is its focus, worn on its top.
 
 import * as THREE from 'three';
 import { spawnApple } from './wares2.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeLooseSkull, makeLooseBanner, makeMausoleum, addSewage, plantBanner } from './models.js';
+import { makeLooseSkull, makeLooseBanner, makeMausoleum, addSewage, plantBanner, addAltarCrowns } from './models.js';
+import { sproutMushroom } from './mushrooms.js';
 import { G_WORLD, G_LOOSE, G_GROUND, G_THROWN, groups } from './groups.js';
 
 const SKULL_R = 0.032;
@@ -33,6 +39,31 @@ export class Shrine {
     this.flagBanner = null;
     this.recruitIn = 2;
     this.gurgleIn = 3;
+    this.offered = { poop: 0, straw: 0, shell: 0 }; // given it, waning (its focus)
+    this.muck = 0; // poops taken in, not yet spent on mushrooms and flies
+    this.mushIn = 0;
+    this.flyIn = 0;
+    this.eggIn = 0;
+    this.mushrooms = []; // the mushrooms it's brought up
+    this.flyHome = null; // (its sludge, for flies to buzz round)
+    this.crowns = null;
+  }
+
+  /**
+   * What the altar's for: 'poop', 'straw' or 'shell', whichever's been given it most lately (at
+   * shrine.focusFrom or more), or, before anything's been given, poop if it's a sewage shrine.
+   */
+  get focus() {
+    const o = this.offered;
+    let best = null;
+    let most = tuning.shrine.focusFrom;
+    for (const k of ['poop', 'straw', 'shell']) {
+      if (o[k] >= most) {
+        most = o[k];
+        best = k;
+      }
+    }
+    return best ?? (this.sewage ? 'poop' : null);
   }
 
   // ------------------------------------------------------------- skulls
@@ -309,6 +340,8 @@ export class Shrine {
     });
     s.afterDelay(0.55, () => sfx.glug(this.sewage ? 0.8 : 0.6));
     this.poopsIn++;
+    this.muck++;
+    this.offered.poop += 1;
     if (!this.sewage && this.poopsIn >= tuning.shrine.poopsForShrine) s.afterDelay(0.7, () => this.becomeShrine());
   }
 
@@ -320,6 +353,31 @@ export class Shrine {
     sfx.glug(1.3);
     sfx.gurgle(1);
     sfx.chatter();
+  }
+
+  /** A tuft of straw or a piece of eggshell, lying or let go near the altar: an offering. */
+  offer(ent, kind) {
+    const s = this.s;
+    const p = ent.body.translation();
+    const from = new THREE.Vector3(p.x, p.y, p.z);
+    s.removeLoose(ent);
+    const mesh = ent.mesh;
+    s.scene.add(mesh);
+    const to = this.topOfAltar();
+    const s0 = mesh.scale.clone();
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 0.6);
+      mesh.position.lerpVectors(from, to, k);
+      mesh.position.y += Math.sin(Math.PI * k) * 0.08;
+      mesh.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k * k));
+      if (k < 1) return true;
+      mesh.removeFromParent();
+      return false;
+    });
+    this.offered[kind] += kind === 'shell' ? Math.max(0.4, ent.scale ?? 1) : 1;
+    sfx.rustle(0.5);
+    s.afterDelay(0.5, () => (kind === 'shell' ? sfx.tink(0.4) : sfx.rustle(0.3)));
   }
 
   /** A loose poop, lying or let go near the altar. */
@@ -348,7 +406,43 @@ export class Shrine {
     // a skull to bring in (to the altar, or the windmill's pile), or one lying about to fetch
     const skullWork = this.skullDrive(sk, dt);
     if (skullWork) return skullWork;
-    if (this.sewage && sk.kind !== 'banner' && !sk.guard) {
+    // what they've made (bread, eggs, mushrooms) they take to the beest's offering altar (and
+    // build it first): offering.js
+    const offering = this.s.offering?.drive(sk, dt, (goal, speed, stop) => this.walk(sk, goal, speed, dt, stop));
+    if (offering) return offering;
+    const focus = this.focus;
+    // eggshell: they bring in loose pieces lying in the light
+    if (sk.carrying?.kind === 'shell') {
+      const d = this.walk(sk, home, work, dt, this.reach(cfg.deliverReach));
+      if (d > this.reach(cfg.deliverReach)) return { speed: work, mood: 'carry' };
+      const { mesh } = sk.carrying;
+      const from = mesh.getWorldPosition(new THREE.Vector3());
+      mesh.removeFromParent();
+      sk.carrying = null;
+      this.offered.shell += 0.6;
+      this.slideIn(mesh, from);
+      sfx.tink(0.4);
+      return { speed: 0, mood: 'worship' };
+    }
+    if (focus === 'shell' && sk.kind !== 'banner' && !sk.guard) {
+      let job = sk.job;
+      if (!job || job.gone || job.held || job.claimedBy !== sk) {
+        job = sk.job = this.findShell(sk);
+        if (job) job.claimedBy = sk;
+      }
+      if (job) {
+        const p = job.body.translation();
+        const d = this.walk(sk, new THREE.Vector3(p.x, 0, p.z), work, dt, cfg.pickReach);
+        if (d > cfg.pickReach) return { speed: work, mood: 'creep' };
+        this.s.removeLoose(job);
+        job.mesh.scale.setScalar(job.scale ?? 1);
+        this.carry(sk, job.mesh, 'shell');
+        sk.job = null;
+        sfx.tink(0.3);
+        return { speed: 0, mood: 'pause' };
+      }
+    }
+    if (this.sewage && focus === 'poop' && sk.kind !== 'banner' && !sk.guard) {
       if (sk.carrying?.kind === 'poop') {
         const d = this.walk(sk, home, work, dt, this.reach(cfg.deliverReach));
         if (d > this.reach(cfg.deliverReach)) return { speed: work, mood: 'carry' };
@@ -392,13 +486,52 @@ export class Shrine {
     return d;
   }
 
+  /** A piece of eggshell (in the light) slides into the altar. */
+  slideIn(mesh, from) {
+    const s = this.s;
+    s.scene.add(mesh);
+    const to = this.topOfAltar();
+    const s0 = mesh.scale.clone();
+    let k = 0;
+    s.animations.push((dt) => {
+      k = Math.min(1, k + dt / 0.6);
+      mesh.position.lerpVectors(from, to, k);
+      mesh.position.y += Math.sin(Math.PI * k) * 0.08;
+      mesh.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k * k));
+      if (k < 1) return true;
+      mesh.removeFromParent();
+      return false;
+    });
+  }
+
+  /** The nearest loose piece of eggshell in the light nobody else is fetching. */
+  findShell(sk) {
+    const s = this.s;
+    const list = s.horde?.list ?? [];
+    let best = null;
+    let bestD = Infinity;
+    for (const f of s.foods ?? []) {
+      if (f.food?.kind !== 'shell' || f.gone || f.held || !f.body) continue;
+      const c = f.claimedBy;
+      if (c && c !== sk && list.includes(c) && c.job === f) continue;
+      const p = f.body.translation();
+      if (Math.hypot(p.x, p.z) > s.lightRadius) continue;
+      const d = Math.hypot(p.x - sk.pos.x, p.z - sk.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
   /** The nearest poop nobody else is fetching (and not one an apple pip is growing in). */
   findPoop(sk) {
     const list = this.s.horde?.list ?? [];
     let best = null;
     let bestD = Infinity;
     for (const poop of this.s.poops ?? []) {
-      if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
+      if (poop.gone || poop.held || poop.planted || poop.sprout) continue; // (not one the hidden seed is planted in, nor one growing a mushroom)
       const c = poop.claimedBy;
       if (c && c !== sk && list.includes(c) && c.job === poop) continue;
       const p = poop.body.translation();
@@ -442,6 +575,8 @@ export class Shrine {
     else if (c.kind === 'sheaf') this.s.boneAge?.spawnSheaf(sk.pos.clone().setY(0), false);
     else if (c.kind === 'apple') spawnApple(this.s, sk.pos.clone().setY(0.06));
     else if (c.kind === 'gem') this.s.gems?.spawn(sk.pos.clone(), c.colour);
+    else if (c.kind === 'shell') this.s.spawnShards(sk.pos.clone().setY(0.04), 1, null, 0.2);
+    else if (c.kind === 'good') this.s.offering?.dropGood(sk, c);
     else this.s.spawnPoop(sk.pos.clone(), c.quality);
   }
 
@@ -634,6 +769,20 @@ export class Shrine {
         }
       }
     }
+    // straw and eggshell lying (or dropped) by it go in: offerings (its focus)
+    if (altar.rise >= 1) {
+      for (const t of s.tufts ?? []) {
+        if (t.gone || t.held || !t.body || (t.burned ?? 0) > 0.3) continue;
+        const p = t.body.translation();
+        if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < this.reach(cfg.absorbReach)) this.offer(t, 'straw');
+      }
+      for (const f of [...(s.foods ?? [])]) {
+        if (f.food?.kind !== 'shell' || f.gone || f.held || !f.body) continue;
+        const p = f.body.translation();
+        if (Math.hypot(p.x - altar.pos.x, p.z - altar.pos.z) < this.reach(cfg.absorbReach)) this.offer(f, 'shell');
+      }
+      this.updateFocus(dt, gameDt);
+    }
     // poops lying (or dropped) by it slide in
     for (const poop of s.poops ?? []) {
       if (poop.gone || poop.held || poop.planted) continue; // (not one the hidden seed is planted in)
@@ -671,6 +820,80 @@ export class Shrine {
     }
   }
 
+  /**
+   * What's given it wanes; its focus shows on its top, and does its work: poop (muck: mushrooms
+   * round it, flies), straw (the farm: bone.js, via boneAge.farming), eggshell (eggs: birds.js).
+   */
+  updateFocus(dt, gameDt) {
+    const s = this.s;
+    const cfg = tuning.shrine;
+    const altar = this.altar;
+    const fade = Math.exp(-gameDt / cfg.focusMemorySec);
+    for (const k of Object.keys(this.offered)) this.offered[k] *= fade;
+    const focus = this.focus;
+    if (!this.crowns) this.crowns = addAltarCrowns(altar.mesh, new THREE.Vector3(0.045, 0.27, -0.02));
+    this.crowns.straw.visible = focus === 'straw';
+    this.crowns.shell.visible = focus === 'shell';
+    if (this.crowns.straw.visible) this.crowns.straw.rotation.y += dt * 0.2;
+    this.mushrooms = this.mushrooms.filter((m) => !m.gone && !m.stowed && !m.held);
+    if (focus === 'poop' && this.muck > 0) {
+      // its muck brings up mushrooms round its foot
+      this.mushIn -= gameDt;
+      if (this.mushIn <= 0) {
+        this.mushIn = cfg.mushroomEverySec * (0.7 + Math.random() * 0.6);
+        if (this.mushrooms.length < cfg.maxMushrooms) {
+          for (let i = 0; i < 10; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = this.reach(cfg.mushroomRing) * (0.8 + Math.random() * 0.5);
+            const at = new THREE.Vector3(altar.pos.x + Math.cos(a) * r, 0, altar.pos.z + Math.sin(a) * r);
+            const inBox = Math.abs(at.x) < 0.62 && Math.abs(at.z) < 0.42;
+            if (inBox || s.groundHeight(at.x, at.z) > 0.002 || Math.hypot(at.x, at.z) > s.lightRadius + 0.2) continue;
+            const m = sproutMushroom(s, at);
+            this.mushrooms.push(m);
+            if (m.food.kind !== 'toadstool') s.offering?.produced(m, 'mushroom'); // (they know a toadstool)
+            this.muck = Math.max(0, this.muck - 0.5);
+            sfx.squelch(0.25);
+            break;
+          }
+        }
+      }
+      // and its sludge breeds flies (which bring the frog)
+      this.flyIn -= gameDt;
+      if (this.flyIn <= 0) {
+        this.flyIn = cfg.flyEverySec * (0.7 + Math.random() * 0.6);
+        this.flyHome ??= { name: 'sewage shrine', body: altar.body, mesh: altar.mesh, flies: 0, gone: false };
+        if (this.flyHome.flies < cfg.maxFlies) {
+          s.spawnFly(this.flyHome);
+          this.muck = Math.max(0, this.muck - 0.25);
+        }
+      }
+    }
+    if (focus === 'shell' && s.birds) {
+      // it lays an egg, which rolls off its ledge
+      this.eggIn -= gameDt;
+      if (this.eggIn <= 0) {
+        this.eggIn = cfg.eggEverySec * (0.7 + Math.random() * 0.6);
+        if (s.birds.eggs.filter((e) => !e.gone).length < cfg.maxEggs) {
+          const at = this.topOfAltar();
+          const a = Math.random() * Math.PI * 2;
+          s.offering?.produced(s.birds.layEgg(at, new THREE.Vector3(Math.cos(a) * 0.25, 0, Math.abs(Math.sin(a)) * 0.25 + 0.1)), 'egg');
+          sfx.knock(0.2);
+        }
+      }
+    }
+  }
+
+  /** Debug: something given to the altar at once (its focus). */
+  debugOffer(kind) {
+    if (!this.altar) this.debugAltar();
+    this.offered[kind] += 3;
+    if (kind === 'poop') {
+      this.muck += 3;
+      if (!this.sewage) this.becomeShrine();
+    }
+    this.mushIn = this.flyIn = this.eggIn = 0;
+  }
+
   /** Debug: three skulls in a row in front of the box, to stack. */
   debugSkulls() {
     for (const x of [-0.18, 0, 0.18]) this.dropSkull(new THREE.Vector3(x, 0, 0.62));
@@ -700,6 +923,8 @@ export class Shrine {
     if (this.altar) {
       const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
       out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      const o = this.offered;
+      out['altar focus'] = `${this.focus ?? 'none'} (poop ${o.poop.toFixed(1)}, straw ${o.straw.toFixed(1)}, shell ${o.shell.toFixed(1)}; muck ${this.muck.toFixed(1)})`;
       const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;
       if (this.sewage) out['on duty'] = workers;
     }

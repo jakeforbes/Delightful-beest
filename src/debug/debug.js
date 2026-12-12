@@ -117,6 +117,15 @@ export class Debug {
           <button data-band="play">play</button>
         </div>
         <div class="dbg-row">
+          altar:
+          <button data-offer="poop">poop</button>
+          <button data-offer="straw">straw</button>
+          <button data-offer="shell">eggshell</button>
+          <button data-lay-egg>egg</button>
+          <button data-hatch-eggs>hatch</button>
+          <button data-offering>offering altar</button>
+        </div>
+        <div class="dbg-row">
           <button data-plague>plague</button>
           <button data-green>green</button>
           <button data-hare>hare</button>
@@ -220,6 +229,19 @@ export class Debug {
     root.querySelector('[data-evolve2]').addEventListener('click', () => game.session?.debugEvolve2(pathSel.value));
     root.querySelector('[data-cherub]').addEventListener('click', () => game.session?.cherubs.spawn());
     root.querySelector('[data-skulls]').addEventListener('click', () => game.session?.shrine.debugSkulls());
+    // the altar's focus: given poop, straw or eggshell at once (raising one first, if need be);
+    // an egg at the beest's feet; every egg about hatched now
+    for (const btn of root.querySelectorAll('[data-offer]')) btn.addEventListener('click', () => game.stageName === 'hatchling' && game.session?.shrine.debugOffer(btn.dataset.offer));
+    root.querySelector('[data-lay-egg]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s?.beest) return;
+      s.birds.layEgg(s.beest.pos.clone().add(new s.beest.pos.constructor(0.1, 0.1, 0.05)));
+    });
+    root.querySelector('[data-offering]').addEventListener('click', () => game.stageName === 'hatchling' && game.session?.offering.debugBuild());
+    root.querySelector('[data-hatch-eggs]').addEventListener('click', () => {
+      const s = game.session;
+      for (const e of [...(s?.birds.eggs ?? [])]) if (!e.gone) s.birds.hatch(e);
+    });
     root.querySelector('[data-hound]').addEventListener('click', () => game.session?.hounds.debugSummon());
     root.querySelector('[data-unicorn]').addEventListener('click', () => game.session && !game.session.unicorns.u && game.session.unicorns.arrive());
     root.querySelector('[data-fountain]').addEventListener('click', () => game.session && !game.session.fountain.f && game.session.fountain.raise());

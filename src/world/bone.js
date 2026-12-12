@@ -43,6 +43,15 @@ export class BoneAge {
     return !!(s.skinsAsked && !s.skinsAllowed && s.shrine?.altar);
   }
 
+  /**
+   * The farm's going (the field, the reaper, the cow, the skull pile and the windmill): in the age
+   * of bone, or whenever the altar's been given straw (its focus: shrine.js). Guards only come in
+   * the age of bone.
+   */
+  get farming() {
+    return this.active || (!!this.s.shrine?.altar && this.s.shrine.focus === 'straw');
+  }
+
   // ------------------------------------------------------------- the field
 
   /**
@@ -164,7 +173,7 @@ export class BoneAge {
 
   /** Farm work, for a skeleton with nothing better to do (from Shrine.drive). */
   farmDrive(sk, dt) {
-    if (!this.active || sk.kind === 'banner' || sk.guard) return null;
+    if (!this.farming || sk.kind === 'banner' || sk.guard) return null;
     if (!this.plots) this.layField();
     const cfg = tuning.bone;
     const walk = tuning.skeleton.walkSpeed * 1.3;
@@ -425,8 +434,11 @@ export class BoneAge {
     sfx.rustle(0.5);
   }
 
-  /** Out of the door, a loaf of coarse dark bread, in a puff of flour. */
-  spawnLoaf(at = this.millDoor(), centre = this.mill.pos) {
+  /**
+   * Out of the door, a loaf of coarse dark bread, in a puff of flour. `still`: just set down at
+   * `at` (laid on the offering altar: offering.js). Returns it.
+   */
+  spawnLoaf(at = this.millDoor(), centre = this.mill.pos, still = false) {
     const s = this.s;
     const mesh = makeLoaf(Math.floor(Math.random() * 1e6));
     s.scene.add(mesh);
@@ -439,7 +451,7 @@ export class BoneAge {
     s.world.createCollider(RAPIER.ColliderDesc.ball(0.025).setDensity(200).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_GROUND | G_LOOSE)), body);
     const mass = body.mass();
     const outward = at.clone().sub(centre).setY(0).normalize();
-    body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
+    if (!still) body.applyImpulse({ x: outward.x * 0.25 * mass, y: 0.3 * mass, z: outward.z * 0.25 * mass }, true);
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
     mesh.add(target);
     const loaf = {
@@ -458,6 +470,7 @@ export class BoneAge {
     s.synced.push({ body, object: mesh });
     s.nudgeables.add(loaf);
     s.foods.add(loaf);
+    if (still) return loaf;
     if (this.mill && centre === this.mill.pos) this.mill.loaves++;
     for (let i = 0; i < 8; i++) {
       s.smoke.spawn({
@@ -471,6 +484,7 @@ export class BoneAge {
       });
     }
     sfx.thud?.(0.3);
+    return loaf;
   }
 
   updatePile() {
@@ -516,7 +530,7 @@ export class BoneAge {
       if (mill.grind >= cfg.grindSec) {
         mill.grind = 0;
         mill.queue--;
-        this.spawnLoaf();
+        s.offering?.produced(this.spawnLoaf(), 'bread'); // (the skeletons take it to the offering altar)
       }
     }
     const goal = grinding ? cfg.grindSailSpeed : cfg.sailSpeed;
@@ -1023,7 +1037,7 @@ export class BoneAge {
 
   /** Debug: the skull pile filled, and the windmill raised. */
   debugMill() {
-    if (!this.active) return;
+    if (!this.farming) return;
     if (!this.plots) this.layField();
     if (!this.pile && !this.mill) this.startPile();
     if (this.pile) {
@@ -1034,7 +1048,7 @@ export class BoneAge {
 
   /** Debug: every plot sown and ripe. */
   debugRipen() {
-    if (!this.active) return;
+    if (!this.farming) return;
     if (!this.plots) this.layField();
     for (const p of this.plots) {
       if (p.state !== 'growing') this.sow(p);
@@ -1068,20 +1082,20 @@ export class BoneAge {
       }
     }
     if (this.reaper) this.updateReaper(dt, gameDt);
-    else if (this.active && this.plots) {
+    else if (this.farming && this.plots) {
       this.reaperIn = Math.max(0, this.reaperIn - gameDt);
       if (this.reaperIn <= 0 && this.ripe().length >= cfg.reaperAt) this.summonReaper();
     }
     if (this.cow) this.updateCow(dt, gameDt);
-    else if (this.active && this.cut >= cfg.cowAt) this.summonCow();
+    else if (this.farming && this.cut >= cfg.cowAt) this.summonCow();
     // the farm's begun: a heap of skulls for a windmill, and the windmill
-    if (this.active && this.plots && !this.pile && !this.mill) this.startPile();
+    if (this.farming && this.plots && !this.pile && !this.mill) this.startPile();
     this.updatePile();
     if (this.mill) this.updateMill(dt, gameDt);
   }
 
   meters() {
-    if (!this.active && !this.plots) return {};
+    if (!this.farming && !this.plots) return {};
     const out = {};
     if (this.plots) {
       const n = (st) => this.plots.filter((p) => p.state === st).length;
