@@ -1333,6 +1333,22 @@ export const tuning = {
     hiddenTo: 3.2, // and at most (out over the whole world)
   },
 
+  abyss: {
+    // what lives down there (5.7d): gold wakes it
+    eyesAt: 3, // coins down the holes (all told) before its eyes look up out of the dark
+    eyeDepth: 1.45, // m down the shaft (it's 1.8 to the glow)
+    eyeSize: 0.16, // an eye's half-height, times the hole's radius (at the mouth)
+    eyeGap: 0.3, // from the middle to each eye, times the hole's radius
+    openSec: 2.5, // real time, the first time, to open and look up
+    blinkEverySec: [2.5, 6], // game time
+    humFirstSec: 3, // game time looking down before it starts to hum
+    humGapSec: [5, 10], // game time of silence between lines
+    humBeatSec: 0.62, // a note of the chant (real time)
+    humGain: 0.012, // very faint
+    peekEverySec: [12, 25], // game time: from above, its eyes show in a hole's mouth now and then …
+    peekSec: 4, // … for this long
+  },
+
   purse: {
     // the gold, counted in the top right corner (5.5, gold); a coin dragged out of it is loose in the world
     size: 3.6, // times a coin, in the corner (a rig unit is half the screen's height)

@@ -51,7 +51,7 @@ function makeShaft(r) {
 }
 
 /** Where a point `depth` straight down the hole at `at` shows, on the ground: its centre and scale. */
-function seenAt(cam, at, depth) {
+export function seenAt(cam, at, depth) {
   const k = cam.y / (cam.y + depth);
   return { x: cam.x + (at.x - cam.x) * k, z: cam.z + (at.z - cam.z) * k, k };
 }
@@ -77,6 +77,7 @@ export class Peering {
     // down over the hole, looking (very nearly) straight down into it
     s.camGoal = { pos: hole.at.clone().add(new THREE.Vector3(0, 0.8, 0.06)), look: hole.at.clone(), fov: 44, rate: 2.5 };
     s.bag.peer(this);
+    s.dweller?.peerStart(this); // (what lives down there: its eyes, if it's awake: dweller.js)
     sfx.darkStir(0.5);
   }
 
@@ -119,6 +120,7 @@ export class Peering {
     if (this.glow) this.glow.visible = true;
     this.falling?.mesh.removeFromParent();
     s.bag.unpeer();
+    s.dweller?.peerEnd();
     s.visit = null;
     if (!s.yardView) s.setCamera('hatchling', 1.5);
     s.shake = 0;
@@ -154,6 +156,7 @@ export class Peering {
         c.multiplyScalar(0.8 + 0.2 * Math.sin(s.time * 3 + this.t * 2));
       }
     }
+    s.dweller?.peerUpdate(realDt, dt, seenAt);
     // spores welling up the shaft, out of the dark: the mushroom wood has woken
     if (this.spores > 0) {
       this.spores -= dt;
@@ -202,7 +205,10 @@ export class Peering {
           this.phase = 'swell';
         } else {
           sfx.farLanding({ shovel: 'wood', mirror: 'metal', bell: 'metal', sword: 'metal', cog: 'metal', bone: 'wood', skull: 'wood', coin: 'metal' }[kind] ?? 'soft');
-          if (kind === 'coin') s.coinsDown = (s.coinsDown ?? 0) + 1; // (gold down the holes: for what lives down there)
+          if (kind === 'coin') {
+            s.coinsDown = (s.coinsDown ?? 0) + 1; // (gold down the holes: what lives down there wakes: dweller.js)
+            s.dweller?.coinLanded();
+          }
           this.phase = 'look';
           // mushrooms feed something down there; enough, and up it comes (src/world/fungus.js)
           if (['mushroom', 'toadstool', 'healcap'].includes(kind) && s.fungus.feed()) this.spores = 3;

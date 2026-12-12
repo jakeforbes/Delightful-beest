@@ -203,6 +203,7 @@ export class Debug {
           <button data-ring>ring</button>
           <button data-spores>+3 shrooms down</button>
           <button data-trapdoor>trapdoor</button>
+          <button data-coinsdown>+3 coins down</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -623,6 +624,13 @@ export class Debug {
     // as if three more mushrooms had been dropped down a hole: the mushroom wood comes up (or spreads)
     root.querySelector('[data-spores]').addEventListener('click', () => game.session?.fungus?.feed(tuning.fungus.perLevel));
     // the trapdoor's ring, laid at the edge of the light in front of the box (a candle finds it)
+    // three more coins counted as gone down the holes (what lives down there wakes: dweller.js)
+    root.querySelector('[data-coinsdown]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s) return;
+      s.coinsDown = (s.coinsDown ?? 0) + 3;
+      s.dweller?.coinLanded();
+    });
     root.querySelector('[data-trapdoor]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.trapdoors.debugPlace();
     });
