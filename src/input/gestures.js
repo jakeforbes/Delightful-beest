@@ -31,17 +31,55 @@ export class Gestures {
     this.enabled = true;
     this.listeners = new Set(); // called with (name, detail) for the debug log
     this.onAnyDown = null;
+    this.points = new Map(); // every finger down: id → { x, y }
+    this.pinch = null; // two fingers pinching: { ids, last } (onPinchStart / onPinch / onPinchEnd)
 
     el.addEventListener('pointerdown', (ev) => this.down(ev));
     el.addEventListener('pointermove', (ev) => this.move(ev));
     el.addEventListener('pointerup', (ev) => this.up(ev));
     el.addEventListener('pointercancel', (ev) => this.cancel(ev));
     // capture lost mid-gesture (the browser took the touch): treat it as cancelled
-    el.addEventListener('lostpointercapture', (ev) => this.cancel(ev));
+    // (not a pinch's fingers: the first lets go of its capture as the pinch begins)
+    el.addEventListener('lostpointercapture', (ev) => !this.pinch && this.cancel(ev));
     // leaving the page with a finger down: let go of whatever it held
-    document.addEventListener('visibilitychange', () => document.hidden && this.abandon());
-    window.addEventListener('blur', () => this.abandon());
+    document.addEventListener('visibilitychange', () => document.hidden && this.letGoAll());
+    window.addEventListener('blur', () => this.letGoAll());
     el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    // the mouse wheel does on PC what a pinch does on the phone
+    el.addEventListener(
+      'wheel',
+      (ev) => {
+        if (!this.enabled || this.active || !this.onPinchStart?.()) return;
+        ev.preventDefault();
+        this.onPinch?.(Math.exp(-Math.max(-200, Math.min(200, ev.deltaY)) * 0.002));
+        this.onPinchEnd?.();
+      },
+      { passive: false },
+    );
+  }
+
+  /** Every finger forgotten (the page left): whatever was held let go, a pinch ended. */
+  letGoAll() {
+    this.abandon();
+    this.endPinch(undefined);
+    this.points.clear();
+  }
+
+  /** The distance between the two pinching fingers (CSS px). */
+  pinchGap() {
+    const [a, b] = this.pinch.ids.map((id) => this.points.get(id));
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  /** A finger's lifted (or lost): the pinch it was in is over. Is it one of the pinch's? */
+  endPinch(id) {
+    this.points.delete(id);
+    if (!this.pinch) return false;
+    if (id !== undefined && !this.pinch.ids.includes(id)) return true; // (a third finger: nothing)
+    this.pinch = null;
+    this.onPinchEnd?.();
+    this.emit('pinch end');
+    return true;
   }
 
   emit(name, detail = '') {
@@ -80,6 +118,23 @@ export class Gestures {
   down(ev) {
     this.onAnyDown?.(ev);
     if (!this.enabled) return;
+    this.points.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (this.pinch) return; // (a third finger, while two pinch)
+    // a second finger down, not while dragging or rubbing something: a pinch, where the view allows
+    const a0 = this.active;
+    if (this.points.size === 2 && (!a0 || !a0.mode || a0.mode === 'pan') && this.onPinchStart?.()) {
+      ev.preventDefault();
+      if (a0) this.abandon(); // (the first finger's touch is no tap now)
+      try {
+        this.el.setPointerCapture?.(ev.pointerId);
+      } catch {
+        // gone already
+      }
+      this.pinch = { ids: [...this.points.keys()] };
+      this.pinch.last = this.pinchGap();
+      this.emit('pinch');
+      return;
+    }
     if (this.active) this.abandon(); // a new finger takes over from the old one
     ev.preventDefault();
     try {
@@ -133,6 +188,14 @@ export class Gestures {
   }
 
   move(ev) {
+    if (this.points.has(ev.pointerId)) this.points.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (this.pinch) {
+      if (!this.pinch.ids.includes(ev.pointerId)) return;
+      const gap = this.pinchGap();
+      this.onPinch?.(gap / this.pinch.last);
+      this.pinch.last = gap;
+      return;
+    }
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
     const now = performance.now();
@@ -206,6 +269,7 @@ export class Gestures {
   }
 
   up(ev) {
+    if (this.endPinch(ev.pointerId)) return;
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
     clearTimeout(a.holdTimer);
@@ -245,6 +309,7 @@ export class Gestures {
   }
 
   cancel(ev) {
+    if (this.endPinch(ev.pointerId)) return;
     const a = this.active;
     if (!a || ev.pointerId !== a.id) return;
     this.abandon();

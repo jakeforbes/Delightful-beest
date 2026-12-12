@@ -143,6 +143,7 @@ export class PS1Renderer {
     this.width = 0;
     this.height = 0;
     this.aspect = 0.5;
+    this.detail = 1; // the internal resolution's scale (the wide yard view renders finer: setDetail)
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -162,13 +163,26 @@ export class PS1Renderer {
     this.stageEl.style.width = `${Math.round(cssW)}px`;
     this.stageEl.style.height = `${Math.round(cssH)}px`;
 
-    this.height = r.internalHeight;
-    this.width = Math.round(r.internalHeight * aspect);
+    // (in steps, so it isn't remade every frame as the view moves)
+    this.height = Math.round((r.internalHeight * this.detail) / r.detailStep) * r.detailStep;
+    this.width = Math.round(this.height * aspect);
     this.aspect = this.width / this.height;
     this.renderer.setSize(this.width, this.height, false);
     this.target.setSize(this.width, this.height);
     snapUniform.value.set(this.width, this.height);
     this.onResize?.(this.aspect);
+  }
+
+  /**
+   * Render finer (or back at the usual resolution): the wide yard view sets it, so that things
+   * pulled back keep about the pixels they had close up.
+   */
+  setDetail(d) {
+    const r = tuning.render;
+    d = Math.max(1, Math.min(r.maxDetail, d));
+    const h = Math.round((r.internalHeight * d) / r.detailStep) * r.detailStep;
+    this.detail = d;
+    if (h !== this.height) this.resize();
   }
 
   /** Overall brightness, 0–1, for fades. */

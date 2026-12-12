@@ -45,6 +45,13 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   with a high collar, full skirts, rounded shoulders, bent sleeves and turned-back cuffs; old,
   bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
   a table, framed on his head and torso and lit by a warm lantern glow from the front.
+- **Visitors in view:** a visitor who walks up to stand behind the box (the merchant, Bruegel)
+  is centred in the view where he stops, and nothing may stand between: the lid, the Fountain
+  of Life, a throne, a church bell, giant mushrooms, a tree. The view looks at him from straight
+  in front if his head and chest are clear from there (his waist behind the box, as ever), else
+  it swings round him in steps of `visitor.turnStep` (up to `visitor.turnMax` either way), or
+  rises a little, to the nearest place they are; once he's stopped he turns `visitor.face` of
+  the way to face it (Bruegel's easel set out beside him turned with him).
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
@@ -609,7 +616,10 @@ Every food belongs to a group (`src/sim/diet.js`):
   dusk past it, the shadow hands' edge, and the play space's invisible walls) by
   `dark.growPerEvolution` of its first size, spreading out over `dark.growSec`, and the yard view
   pulls back by `dark.zoomPerEvolution`. The third evolution (the adult) opens it all up by
-  `dark.growThird` again (half as wide again as it was), the yard view pulling back to match.
+  `dark.growThird` again (half as wide again as it was), the yard view pulling back to match,
+  though never past `dark.maxZoom` of its first distance (for anything: evolutions, a candle
+  out), so the low-res picture can still be made out; past that, the player moves the view or
+  pinches out (5.5, moving the view).
   Anything hidden in the dark (the mirror) that the spreading light reaches comes to light, as
   under a candle.
 - While the walls stand the beest can't get out. Once a wall is down it can wander off that side.
@@ -711,7 +721,8 @@ Every food belongs to a group (`src/sim/diet.js`):
   pushes the edges of the play space out round its own light (up to `light.maxReach` from the
   box): the invisible walls that keep loose things in view move out, things can be carried
   further, and the yard view pulls back to take it in (the fog pulls back with it), though only
-  as far as `light.frameReach`: past that, it's for the player to move the view (below). Carry
+  as far as `light.frameReach` (and `dark.maxZoom`): past that, it's for the player to move the
+  view or pinch out (below). Carry
   the candle out step by step and the space follows. Taken back in, the edges close in again.
 - **The world, and moving the view.** The world is three times the lit space: out to
   `world.radius` from the box, mostly dark, with things to find out in it (below). Once a wall of
@@ -730,6 +741,15 @@ Every food belongs to a group (`src/sim/diet.js`):
     `world.radius`. With no light out, you can only peer a little way into the dark; as the
     lights spread, the world opens up. If the light it looked into goes, the view drifts back.
   - **A double tap on the bare ground** brings the view back home.
+  - **Pinch** (two fingers; the mouse wheel on a PC) in the yard view: fingers together pull the
+    view back, apart bring it in, anywhere between the **close view** (where it starts: as far
+    back as the light needs, up to `dark.maxZoom`) and the **wide view**: the whole lit space (as
+    far back as the light and a candle out would take it, unlimited), and at least
+    `dark.wideMin` times the close view's distance. The world follows the fingers
+    (`dark.pinchRate`). It stays where it's left (visits and close-ups come and go). Pulled back
+    past the close view, the picture is **rendered finer** to match, up to `render.maxDetail`
+    times the usual resolution (in steps of `render.detailStep` px), so things keep about the
+    pixels they have close up. Not while a visitor is here or up close.
   - **The beest off the screen:** you can leave it, but in danger (seized by skeletons, in the
     dark, the hands rising for it, or nearly starving) it calls out, a shrill cry every
     `world.callEverySec`, heard from its side of the screen. Not up close, nor while the
@@ -994,8 +1014,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     (`.holySong`), wading in the pool (`.holyWadeSec` a second), gaining the heavenly choir
     (`.holyChoir`). At each total in `fountain.stageAt` it grows a stage, with two chimes and a
     shimmer of pale light (and the choir, at the last), swelling to `fountain.stageSize` of
-    its full size (`fountain.scale` times its first model; the yard view pulls back up to
-    `fountain.zoomOut` to take in its top, as tall as it's grown), its shaft `fountain.stageTiers`
+    its full size (`fountain.scale` times its first model; the yard view doesn't pull back for
+    it: pinch out to take in its top), its shaft `fountain.stageTiers`
     tiers high:
     0. a plain stump on its rock, water trickling over its top;
     1. a second tier, and carved rings round them;
@@ -2359,6 +2379,10 @@ in `src/tuning.js`.
 | `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
 | `dark.lightRadius` | 1.0 | Metres from the box's centre, before evolving |
 | `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
+| `dark.maxZoom` / `.wideMin` | 1.3 / 1.5 | Times the yard view's first distance / times the close view's |
+| `dark.pinchRate` | 1 | 1: the world follows the fingers |
+| `render.maxDetail` / `.detailStep` | 2 / 40 | Times the internal resolution, pulled back / px |
+| `visitor.turnMax` / `.turnStep` / `.face` | 1.05 / 0.17 / 0.7 | rad / rad / of the way round |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |
 | `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
@@ -2806,7 +2830,7 @@ in `src/tuning.js`.
 | `unicorn.wanderChance` | 0.6 | |
 | `fountain.gardenArea` | 0.9 | m² |
 | `fountain.riseSec` | 5 | Real time |
-| `fountain.scale` / `.zoomOut` | 3 / 0.2 | Full grown: the spire, rock and globe; the pool fills the box |
+| `fountain.scale` | 3 | Full grown: the spire, rock and globe; the pool fills the box |
 | `fountain.stageAt` | 0, 3, 7, 12, 18, 25 | Holiness |
 | `fountain.stageSize` | 0.4, 0.52, 0.64, 0.76, 0.9, 1 | Of `fountain.scale` |
 | `fountain.stageTiers` | 1, 2, 3, 4, 5, 5 | |

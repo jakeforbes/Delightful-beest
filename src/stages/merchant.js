@@ -19,7 +19,6 @@ export const merchant = {
     const round = opts.round ?? (s.beest?.evolved2 ? 2 : 1);
     if (round === 2) s.merchantCame2 = true;
     else s.merchantCame = true;
-    s.setCamera('merchant', opts.keepSession ? 2.5 : 0);
     game.gestures.enabled = true;
     s.visit = new MerchantVisit(s, game.overlay, {
       round,
@@ -30,6 +29,8 @@ export const merchant = {
         game.goto('hatchling', { keepSession: true });
       },
     });
+    // the view centred on where he'll stop, with nothing in the way
+    s.frameVisitor(s.visit, opts.keepSession ? 2.5 : 0);
     this.onDead = (ev) => game.goto('death', { how: ev.how });
     s.events.addEventListener('beestDead', this.onDead);
   },
