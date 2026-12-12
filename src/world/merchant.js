@@ -455,6 +455,8 @@ export class MerchantVisit {
         if (m.position.z < -7.5) this.dispose();
         break;
     }
+    // stopped, he turns to face the view (it may have swung round him: Session.frameVisitor)
+    if (this.phase !== 'arrive' && this.phase !== 'leave') m.rotation.y += ((this.faceYaw ?? 0) - m.rotation.y) * Math.min(1, realDt * 3);
     this.animate(realDt);
   }
 

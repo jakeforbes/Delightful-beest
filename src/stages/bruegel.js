@@ -19,7 +19,6 @@ export const bruegel = {
       s.shrine.debugAltar();
     }
     s.bruegelAsked = true;
-    s.setCamera('merchant', 2.5);
     game.gestures.enabled = true;
     s.visit = new BruegelVisit(s, game.overlay, {
       renderer: game.ps1.renderer,
@@ -29,6 +28,8 @@ export const bruegel = {
         game.goto('hatchling', { keepSession: true });
       },
     });
+    // the view centred on where he'll stop, with nothing in the way
+    s.frameVisitor(s.visit, 2.5);
     this.onDead = (ev) => game.goto('death', { how: ev.how });
     s.events.addEventListener('beestDead', this.onDead);
   },

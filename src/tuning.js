@@ -16,6 +16,8 @@ export const tuning = {
 
   render: {
     internalHeight: 480, // low internal resolution, scaled up with nearest-neighbour
+    maxDetail: 2, // pinched out to the wide yard view, it renders up to this much finer (things keep about their pixels)
+    detailStep: 40, // px: the internal height changes in steps this big
     minAspect: 0.45, // portrait game: wider screens get black bars
     maxAspect: 0.62,
     colorLevels: 32, // levels per colour channel (PS1 used 15-bit colour)
@@ -68,6 +70,9 @@ export const tuning = {
     lurkRestSec: 30, // game time: once they've sunk away, this long before they'll rise again (unless it's hopping out into the dark)
     growPerEvolution: 0.25, // each evolution spreads the light (and the play space) this much further out
     zoomPerEvolution: 0.2, // and the yard view pulls back this much further
+    maxZoom: 1.3, // the yard view pulls back no further than this (times its first distance), for anything: past it, you move the view (or pinch out)
+    wideMin: 1.5, // pinched all the way out, the wide view is at least this much further back than the close one (else as far as the whole lit space needs)
+    pinchRate: 1, // how fast a pinch moves between the two (1: the world follows the fingers)
     growThird: 0.5, // the third evolution (the adult) opens it up by this much again (times what it was)
     growSec: 4, // real time the light takes to spread
   },
@@ -1076,7 +1081,6 @@ export const tuning = {
     holySong: 1, // the beest singing
     holyWadeSec: 0.1, // each second (game time) the beest wades in its pool
     holyChoir: 3, // the beest gaining the heavenly choir
-    zoomOut: 0.2, // the yard view pulls back this much further, to take in its top
     heals: 0.03, // injury healed a second (game time), standing in its pool
     calms: 0.02, // and toward content
   },
@@ -1248,6 +1252,12 @@ export const tuning = {
     lightIntensity: 1.3,
     lights: 2, // real lights shared among the torches nearest the beest (made once, up front)
     charredSec: 12, // game time the burnt-out stick lies before it crumbles
+  },
+
+  visitor: {
+    turnMax: 1.05, // rad: how far round him the view may swing (either way) to see a visitor clear of what stands between
+    turnStep: 0.17, // rad: the steps it tries, nearest first
+    face: 0.7, // how much of the way round he turns to face the view, once he's stopped
   },
 
   light: {

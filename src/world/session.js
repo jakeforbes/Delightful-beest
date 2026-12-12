@@ -122,6 +122,8 @@ function makeStrangerLit() {
   return s;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 export const CAMERA_POSES = {
   // the stranger behind the box, head and torso in frame, his head high above the text box
   stranger: { pos: [0, 1.45, 1.95], look: [0, 1.2, -0.95], fov: 40 },
@@ -151,6 +153,7 @@ export class Session {
     this.holdables = new Set(); // loose bodies that can be picked up (see holdable)
     this.foods = new Set(); // things the beest can eat (entity.food = { kind, amount })
     this.lightScale = 1; // each evolution spreads the light round the box further out
+    this.zoomOut = 0; // the yard view pinched out: 0 close … 1 wide (5.5, moving the view)
     // what the world has seen, for the adult's personality (5.7, round three)
     this.tally = { broken: 0, cherubsKilled: 0, petted: 0, poked: 0, fingerBlood: 0 };
     this.bleedUntil = -Infinity; // the player's pricked finger bleeds until then (real time)
@@ -278,10 +281,7 @@ export class Session {
   /** How far the yard view pulls back for the beest's evolutions (grows with the light). */
   get evolveZoom() {
     const grown = (this.lightScale - 1) / tuning.dark.growPerEvolution; // 0 … 2, easing with the light
-    // (the Fountain of Life's top, as tall as it's grown)
-    const ff = this.fountain?.f;
-    const tall = ff ? tuning.fountain.zoomOut * Math.min(1, ff.rise) * (ff.mesh.userData.spire.scale.x / tuning.fountain.scale) : 0;
-    return (1 + tuning.dark.zoomPerEvolution * grown) * (1 + tall);
+    return 1 + tuning.dark.zoomPerEvolution * grown;
   }
 
   // ---------------------------------------------------------------- building
@@ -5042,6 +5042,109 @@ export class Session {
     }
   }
 
+  /**
+   * The view for a visitor walking up to stand behind the box (the merchant, Bruegel): the
+   * merchant's pose, centred on where he'll stop, swung round him (and raised, if need be) until
+   * nothing stands between it and him: the lid, the Fountain of Life, a throne, a bell, giant
+   * mushrooms. He turns to face it once he's stopped (`visit.faceYaw`).
+   */
+  frameVisitor(visit, seconds = 2.5) {
+    const cfg = tuning.visitor;
+    const m = visit.mesh;
+    const stand = new THREE.Vector3(m.position.x, 0, visit.stopZ);
+    // his size, from what of him shows (not the invisible face to be poked)
+    m.updateMatrixWorld(true);
+    const bb = new THREE.Box3();
+    m.traverseVisible((o) => o.isMesh && o.material?.visible !== false && !(o.material?.transparent && o.material.opacity < 0.2) && bb.expandByObject(o));
+    const size = bb.isEmpty() ? new THREE.Vector3(0.6, 1.6, 0.4) : bb.getSize(new THREE.Vector3());
+    const h = Math.min(2.2, Math.max(0.8, size.y));
+    const w = Math.min(0.5, Math.max(0.2, size.x * 0.4));
+    // the merchant's pose, as from where he stops (0, 0, -1)
+    const p = CAMERA_POSES.merchant;
+    const look = stand.clone().add(new THREE.Vector3(p.look[0], p.look[1], p.look[2] + 1));
+    const eyeOff = new THREE.Vector3(...p.pos).sub(new THREE.Vector3(...p.look));
+    // what of him must be seen: a grid over him, head to hips, shoulder to shoulder; his head and
+    // chest above all (his waist is behind the box, as he stands)
+    const grid = [];
+    for (const fy of [0.94, 0.82, 0.7, 0.58, 0.46]) for (const fx of [-1, -0.5, 0, 0.5, 1]) grid.push([fx * w, h * fy, fy > 0.65 ? 20 : 0.5]);
+    const blockers = this.sightBlockers(m);
+    const ray = new THREE.Raycaster();
+    const blocked = (eye) => {
+      let n = blockers.some((b) => b.box.containsPoint(eye)) ? 1000 : 0;
+      const side = new THREE.Vector3(eye.z - stand.z, 0, -(eye.x - stand.x)).normalize();
+      for (const [x, y, weight] of grid) {
+        const to = stand.clone().addScaledVector(side, x).setY(y);
+        const d = eye.clone().sub(to);
+        ray.set(to, d.clone().normalize());
+        ray.far = d.length();
+        for (const b of blockers) {
+          if (!ray.ray.intersectsBox(b.box)) continue;
+          if (ray.intersectObjects(b.meshes, false).length) {
+            n += weight;
+            break;
+          }
+        }
+      }
+      return n;
+    };
+    // nearest first: straight on, then swung further each way, then raised
+    const tries = [];
+    for (let a = 0; a <= cfg.turnMax + 1e-6; a += cfg.turnStep) {
+      for (const sign of a ? [1, -1] : [1]) {
+        for (const lift of [0, 0.5]) tries.push({ yaw: a * sign, lift, cost: a / cfg.turnStep + (lift ? 2.5 : 0) });
+      }
+    }
+    tries.sort((x, y) => x.cost - y.cost);
+    // the least hidden, the least swung
+    let best = null;
+    for (const t of tries) {
+      const eye = look.clone().add(eyeOff.clone().applyAxisAngle(UP, t.yaw));
+      eye.y += t.lift;
+      const n = blocked(eye) + t.cost;
+      if (!best || n < best.n) best = { eye, n };
+    }
+    // (looking down on him a little more, from higher)
+    const goalLook = look.clone();
+    goalLook.y -= (best.eye.y - look.y - eyeOff.y) * 0.25;
+    visit.faceYaw = Math.atan2(best.eye.x - stand.x, best.eye.z - stand.z) * cfg.face;
+    this.camBase = { pos: best.eye.clone(), look: goalLook.clone(), fov: p.fov };
+    this.camGoal = { pos: best.eye, look: goalLook, fov: p.fov, rate: seconds > 0 ? 3 / seconds : 1e3 };
+    if (seconds <= 0) {
+      this.camera.position.copy(best.eye);
+      this.camLook.copy(goalLook);
+      this.camera.fov = p.fov;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(this.camLook);
+      this.camGoal = null;
+    }
+  }
+
+  /**
+   * What could stand between the view and a visitor: everything solid in the scene that rises
+   * above knee height (not him, the ground, the view's own close-up rig, sprites or invisible
+   * things), grouped by what it's part of, each with the box round it.
+   */
+  sightBlockers(except) {
+    const out = [];
+    this.scene.updateMatrixWorld(true);
+    for (const top of this.scene.children) {
+      if (top === except || top === this.camera || !top.visible) continue;
+      const meshes = [];
+      top.traverseVisible((o) => {
+        if (!o.isMesh || o.isSprite) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (mats.every((mt) => !mt || mt.visible === false || (mt.transparent && mt.opacity < 0.2) || mt.colorWrite === false)) return;
+        meshes.push(o);
+      });
+      if (!meshes.length) continue;
+      const box = new THREE.Box3();
+      for (const o of meshes) box.expandByObject(o);
+      if (box.max.y < 0.45 || box.max.y - box.min.y < 0.05) continue;
+      out.push({ box, meshes });
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------- per frame
 
   /** dt: game time (follows debug speed). realDt: wall-clock time, for physics and feel. */
@@ -5198,6 +5301,38 @@ export class Session {
     this.pan.set(at.x - base.x, 0, at.z - base.z);
   }
 
+  /** Two fingers down: in the yard view they pinch it in and out (between close and wide). */
+  pinchStart() {
+    if (!this.yardView || this.visit?.ownCamera || this.visit?.blocking || this.closeup?.active) return false;
+    this.pinching = true;
+    return true;
+  }
+
+  /**
+   * The fingers moved apart by `ratio` (or the mouse wheel turned): the view comes in that much
+   * (apart) or goes back (together), between close (0) and wide (1).
+   */
+  pinchBy(ratio) {
+    if (!this.yardView) return;
+    // how far apart close and wide are, in the log of the distance
+    const wide = this.light.framing(CAMERA_POSES.yard, 1);
+    const span = Math.log(wide.k / wide.close);
+    if (span < 1e-3) return;
+    this.zoomOut = Math.max(0, Math.min(1, this.zoomOut - (Math.log(ratio) * tuning.dark.pinchRate) / span));
+  }
+
+  pinchEnd() {
+    this.pinching = false;
+  }
+
+  /** How much finer to render: the yard view pulled back past its close distance (5.5, moving the view). */
+  get detail() {
+    if (!this.yardView || this.visit?.ownCamera) return 1;
+    const p = CAMERA_POSES.yard;
+    const close = (this.viewClose ?? 1) * Math.hypot(p.pos[0] - p.look[0], p.pos[1] - p.look[1], p.pos[2] - p.look[2]);
+    return Math.max(1, this.camera.position.distanceTo(this.camLook) / close);
+  }
+
   /** A drag begins on the bare ground: if the view can move here, it does. */
   panStart() {
     if (!this.canPan || this.visit?.ownCamera || this.visit?.blocking || this.closeup?.active) return false;
@@ -5282,7 +5417,8 @@ export class Session {
     if (this.yardView && !this.visit?.ownCamera) {
       const f = this.light.framing(CAMERA_POSES.yard);
       // (moved by the player: the framing carried along with it)
-      this.camGoal = { pos: f.pos.add(this.pan), look: f.look.add(this.pan), fov: 58, rate: this.panning || this.carryNdc ? 12 : this.recentring ? 3 : 1.2 };
+      this.viewClose = f.close;
+      this.camGoal = { pos: f.pos.add(this.pan), look: f.look.add(this.pan), fov: 58, rate: this.panning || this.pinching || this.carryNdc ? 12 : this.recentring ? 3 : 1.2 };
       if (this.recentring && this.camera.position.distanceTo(this.camGoal.pos) < 0.01) this.recentring = false;
       this.scene.fog.near = 3.2 * f.k;
       this.scene.fog.far = 8 * f.k;

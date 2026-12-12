@@ -296,10 +296,11 @@ export class LitSpace {
   }
 
   /**
-   * A camera that takes in the whole lit space (the yard view, pulled back as far as a
-   * candle has pushed the edges out). Fog pulls back with it.
+   * A camera that takes in the lit space (the yard view, pulled back as far as a candle has
+   * pushed the edges out, up to dark.maxZoom; pinched out, `zoomOut` of the way on to the whole
+   * of it). Fog pulls back with it.
    */
-  framing(base) {
+  framing(base, zoomOut = this.s.zoomOut ?? 0) {
     const cam = this.s.camera;
     // (only so far out: past that, the player moves the view: session.pan)
     const R = tuning.light.frameReach;
@@ -308,12 +309,17 @@ export class LitSpace {
     const need = (b) => Math.max((Math.max(-b.xMin, b.xMax) + 0.05) / tanH, (b.zMax - b.zMin) * 1.45);
     // pulled back a little for each evolution, and further for a candle out past the light
     const base0 = scaled(this.s.lightScale);
-    const k = this.s.evolveZoom * Math.max(1, need(clampB(this.bounds)) / need(base0));
+    // never so far back that the low-res picture can't be made out (past that, you move the view),
+    // unless the player pinches out to the wide view: the whole lit space
+    const all = this.s.evolveZoom * Math.max(1, need(clampB(this.bounds)) / need(base0));
+    const close = Math.min(tuning.dark.maxZoom, all);
+    const wide = Math.max(all, close * tuning.dark.wideMin);
+    const k = close * Math.pow(wide / close, zoomOut);
     const b = clampB(this.bounds);
     const shift = (b.zMin + b.zMax) / 2 - (BASE.zMin + BASE.zMax) / 2;
     const look = new THREE.Vector3(base.look[0], base.look[1], base.look[2] + shift);
     const dir = new THREE.Vector3(...base.pos).sub(new THREE.Vector3(...base.look));
     const pos = look.clone().addScaledVector(dir, k);
-    return { pos, look, k };
+    return { pos, look, k, close };
   }
 }

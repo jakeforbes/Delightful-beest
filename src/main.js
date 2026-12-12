@@ -48,6 +48,9 @@ async function boot() {
   gestures.onPanStart = (ndc) => game.session?.panStart(ndc) ?? false;
   gestures.onPan = (from, to) => game.session?.panBy(from, to);
   gestures.onPanEnd = () => game.session?.panEnd();
+  gestures.onPinchStart = () => game.session?.pinchStart() ?? false;
+  gestures.onPinch = (ratio) => game.session?.pinchBy(ratio);
+  gestures.onPinchEnd = () => game.session?.pinchEnd();
   gestures.onHoldEnd = () => {
     game.session?.endPool();
     game.session?.closeup?.withdrawFinger();
@@ -76,7 +79,11 @@ async function boot() {
       if (game.session) game.session.carryNdc = gestures.active?.mode === 'drag' ? gestures.active.lastNdc : null;
       game.update(realDt);
     });
-    crash.guard('render', () => ps1.render(game.session.scene, game.session.camera));
+    // (pulled back to the wide yard view, it renders finer: things keep about their pixels)
+    crash.guard('render', () => {
+      ps1.setDetail(game.session?.detail ?? 1);
+      ps1.render(game.session.scene, game.session.camera);
+    });
     crash.guard('debug', () => debug.update(realDt));
   }
   requestAnimationFrame(frame);

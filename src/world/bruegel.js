@@ -114,8 +114,11 @@ export class BruegelVisit {
     this.nod = 1;
     // the easel, by him on his right (his brush hand's side), its front to him
     const easel = makeEasel();
-    easel.position.set(-0.38, 0, -0.6);
-    easel.rotation.y = Math.atan2(0.28, -0.4);
+    // (turned with him, as he faces the view)
+    const yaw = this.faceYaw ?? 0;
+    const off = new THREE.Vector3(-0.38 - this.mesh.position.x, 0, -0.6 - this.stopZ).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    easel.position.set(this.mesh.position.x + off.x, 0, this.stopZ + off.z);
+    easel.rotation.y = Math.atan2(0.28, -0.4) + yaw;
     easel.scale.setScalar(0.001);
     this.s.scene.add(easel);
     this.easel = easel;
@@ -368,7 +371,9 @@ export class BruegelVisit {
     head.rotation.z = Math.sin(c * 0.6) * 0.05;
     // turned to his easel while he sets it up and paints, then back to you
     const atEasel = ['easel', 'sit', 'paint'].includes(ph);
-    if (ph !== 'leave') this.mesh.rotation.y = ease(this.mesh.rotation.y, atEasel ? -0.6 : 0, 3);
+    // (facing the view: it may have swung round him, Session.frameVisitor)
+    const face = ph === 'arrive' ? 0 : this.faceYaw ?? 0;
+    if (ph !== 'leave') this.mesh.rotation.y = ease(this.mesh.rotation.y, face + (atEasel ? -0.6 : 0), 3);
     // his left hand: out, palm up, from "Sitte ye for me…", to be taken
     const out = ph === 'choose' || (ph === 'talk' && this.handOut) ? 1 : 0;
     this.reach = ease(this.reach, out, 3);
