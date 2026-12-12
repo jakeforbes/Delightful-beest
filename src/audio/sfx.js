@@ -2113,3 +2113,20 @@ export function bagWheeze(strength = 1) {
   noise(t, 0.5, { freq: 900, q: 1.5, gain: 0.08 * strength, attack: 0.1 });
   tone(t + 0.15, 0.5, { freq: 220, endFreq: 330, type: 'sawtooth', gain: 0.03 * strength });
 }
+
+/** A blunderbuss going off: a flat crack, a boom and a rattle of shot. */
+export function gunshot(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.05, { type: 'highpass', freq: 1800, q: 0.7, gain: 0.7 * strength });
+  noise(t, 0.35, { type: 'lowpass', freq: 700, q: 0.8, gain: 0.9 * strength, attack: 0.003 });
+  tone(t, 0.3, { freq: 110, endFreq: 38, gain: 0.6 * strength });
+  for (let i = 0; i < 4; i++) noise(t + 0.06 + Math.random() * 0.12, 0.02, { type: 'bandpass', freq: 3000 + Math.random() * 2000, q: 3, gain: 0.12 * strength });
+}
+
+/** A little arcade jingle: a quick rising run of square-wave blips, for a nice shot. */
+export function arcade(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  [988, 1319, 1568, 1976].forEach((f, i) => tone(t + i * 0.06, i === 3 ? 0.22 : 0.07, { freq: f, type: 'square', gain: 0.05 * strength }));
+}
