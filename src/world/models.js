@@ -8350,3 +8350,65 @@ export function addWorkHat(g, seed = 1) {
   p.hat = hat;
   return hat;
 }
+
+/**
+ * Bruegel's easel (5.6f): three plain wooden legs, two splayed in front and one behind, a ledge,
+ * and a panel on it, primed pale, its back bare planks. The panel's front (userData.face, a plane
+ * on the panel's +z side) takes the painting as its map; the easel faces +z. About 1.5 m tall.
+ */
+export function makeEasel() {
+  const wood = ps1Lambert({ color: 0x6a4a2c });
+  const g = new THREE.Group();
+  const leg = (from, to, r = 0.018) => g.add(limb(from, to, r, r * 0.9, wood));
+  leg(new THREE.Vector3(-0.22, 0, 0.08), new THREE.Vector3(-0.07, 1.5, 0));
+  leg(new THREE.Vector3(0.22, 0, 0.08), new THREE.Vector3(0.07, 1.5, 0));
+  leg(new THREE.Vector3(0, 0, -0.42), new THREE.Vector3(0, 1.4, -0.02));
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.025, 0.07), wood);
+  ledge.position.set(0, 0.84, 0.06);
+  g.add(ledge);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.02), wood);
+  bar.position.set(0, 1.42, 0.02);
+  g.add(bar);
+  const panel = new THREE.Group();
+  panel.position.set(0, 1.13, 0.07);
+  panel.rotation.x = -0.12;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.55, 0.02), ps1Lambert({ color: 0x8a6a44 }));
+  panel.add(back);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.525), ps1Basic({ color: 0xe6dcc0 }));
+  face.position.z = 0.011;
+  panel.add(face);
+  g.add(panel);
+  g.userData = { panel, face };
+  return g;
+}
+
+/**
+ * The painting held up to be seen (5.6f): the panel in a dark carved frame with a gilt inner
+ * edge. `map` is the painting. Faces +z, 1 wide.
+ */
+export function makeFramedPainting(map) {
+  const g = new THREE.Group();
+  const frame = ps1Lambert({ color: 0x2a1a10 });
+  const gilt = ps1Phong({ color: 0xb08a3a, specular: 0x886633, shininess: 20 });
+  const W = 1;
+  const H = 1.25;
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map, fog: false }));
+  g.add(pic);
+  const bar = (w, h, x, y, mat, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+  };
+  const t = 0.12;
+  bar(W + 2 * t, t, 0, H / 2 + t / 2, frame, 0);
+  bar(W + 2 * t, t, 0, -H / 2 - t / 2, frame, 0);
+  bar(t, H, -W / 2 - t / 2, 0, frame, 0);
+  bar(t, H, W / 2 + t / 2, 0, frame, 0);
+  const g2 = 0.025;
+  bar(W + g2 * 2, g2, 0, H / 2 + g2 / 2, gilt, 0.02);
+  bar(W + g2 * 2, g2, 0, -H / 2 - g2 / 2, gilt, 0.02);
+  bar(g2, H, -W / 2 - g2 / 2, 0, gilt, 0.02);
+  bar(g2, H, W / 2 + g2 / 2, 0, gilt, 0.02);
+  g.userData = { pic };
+  return g;
+}

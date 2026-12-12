@@ -1,23 +1,27 @@
-// Bruegel's visit. See 5.6f (Bruegel: the bag for order) in docs/design.md.
+// Bruegel's visit. See 5.6f (Bruegel: sit for a portrait) in docs/design.md.
 //
-//   arrive → talk → choose ─ the bag dragged into his hand → take → tip → yes → leave
+//   arrive → talk → choose ─ his open hand taken (tapped) → easel → sit → paint → show → leave
 //                          └ a tap anywhere else (or his face), or nothing for long → no → leave
 //
 // When the skeletons' altar has made things for the beest (bread, eggs, mushrooms) and they've
 // lain about a while with nobody minding them, a stranger walks up out of the dark behind the box:
 // Pieter Bruegel the Elder, as he drew himself, beard, cap and brush. He scorns the skeletons for
-// an unruly rabble, and offers to teach them order, for the player's bag. The bag comes up in the
-// corner of the view, glimmering; drag it into his outstretched hand and the bargain's made: he
-// tips what's in it out into the box, tucks it under his arm and goes, and the bag's gone for
-// good (the player keeps nothing by them any more). The skeletons are taught: they build the
-// beest its offering altar and keep it stocked (offering.js), and wear wide hats at their work.
+// an unruly rabble and offers to teach them order, for a small price: that the player sit for
+// his portrait. He holds out his hand, glimmering. Take it (tap it) and the bargain's made: he
+// sets up his easel and the player is shown the front camera's view in an oval frame (if there's
+// a camera, and it's allowed), a count, and a flash; he paints (src/render/portrait.js: a low-fi
+// Bruegel filter over the likeness, or over the beest, with no camera), holds the painting up,
+// and goes, his easel under his arm. The skeletons are taught: they build the beest its offering
+// altar and keep it stocked (offering.js), and wear wide hats at their work. Nothing of the
+// photo is sent anywhere or kept: the camera's stopped as soon as the frame's taken.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { BRUEGEL_OFFER, BRUEGEL_YES, BRUEGEL_NO } from '../stages/text.js';
-import { makeBruegel, makeBag } from './models.js';
+import { makeBruegel, makeEasel, makeFramedPainting } from './models.js';
+import { paintPortrait, beestLikeness } from '../render/portrait.js';
 
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const span = (t, a, b) => smooth((t - a) / (b - a));
@@ -28,16 +32,18 @@ function passiveLine(overlay, text) {
   overlay.showPassive(`<div class="ov-textbox"><div class="line shown">${text}</div></div>`);
 }
 
-const BAG_Z = -0.5; // how far in front of the camera the offered bag hangs (m)
+const RIG_Z = -0.5; // how far in front of the camera the painting is held up (m)
 
 export class BruegelVisit {
   /**
    * @param {import('./session.js').Session} session
    * @param {import('../ui/overlay.js').Overlay} overlay
-   * @param {{ onDone:(accepted:boolean)=>void }} opts  onDone: he's going (accepted: the bag's his)
+   * @param {{ renderer:THREE.WebGLRenderer, onDone:(accepted:boolean)=>void }} opts  renderer: for
+   *   the beest's likeness, with no camera; onDone: he's going (accepted: the portrait sat for)
    */
-  constructor(session, overlay, { onDone }) {
+  constructor(session, overlay, { renderer, onDone }) {
     this.s = session;
+    this.renderer = renderer;
     this.overlay = overlay;
     this.onDone = onDone;
     this.phase = 'arrive';
@@ -48,7 +54,7 @@ export class BruegelVisit {
     this.box = null;
     this.accepted = null;
     this.talk = 0;
-    this.reach = 0; // 0 … 1: his left hand held out for the bag
+    this.reach = 0; // 0 … 1: his left hand held out
     this.scorn = 0;
     const cfg = tuning.bruegel;
     const mesh = makeBruegel();
@@ -61,17 +67,17 @@ export class BruegelVisit {
     this.mesh = mesh;
     this.parts = mesh.userData;
     this.stopZ = -1.0;
-    // his face, to be poked (a no); his open hand (a tap: he nods at the bag)
+    // his face, to be poked (a no); his open hand, to be taken (a tap: yes)
     const face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 4), invisible());
     face.scale.set(1, 1.3, 1);
     this.parts.head.add(face);
     face.userData.entity = { name: 'Bruegel', onTap: () => this.refuse() };
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), invisible());
     this.parts.palm.add(hand);
-    hand.userData.entity = { name: 'his hand', pickPriority: true, onTap: () => (this.nod = 1) };
+    hand.userData.entity = { name: 'his hand', pickPriority: true, onTap: () => this.accept() };
     this.faceTarget = face;
     this.handTarget = hand;
-    // the close-up rig, in front of the camera, for the bag
+    // the close-up rig, in front of the camera, for the painting held up
     const cam = session.camera;
     if (!cam.parent) session.scene.add(cam);
     this.rig = new THREE.Group();
@@ -80,7 +86,7 @@ export class BruegelVisit {
     lamp.position.set(0, 0.05, -0.35);
     this.rig.add(lamp);
     this.lamp = lamp;
-    this.bag = null;
+    this.sparks = [];
     sfx.darkStir(0.4);
   }
 
@@ -94,115 +100,33 @@ export class BruegelVisit {
     this.lastLine = -1;
   }
 
-  /** The view's half-height and half-width at the bag's distance. */
-  half() {
-    const cam = this.s.camera;
-    const h = Math.tan(((cam.fov / 2) * Math.PI) / 180) * -BAG_Z;
-    return { h, w: h * cam.aspect };
-  }
-
-  // ---------------------------------------------------------------- the bag, offered up
-
-  /** The player's bag comes up in the bottom left corner, glimmering: it's what he wants. */
-  showBag() {
-    const { h, w } = this.half();
-    const holder = new THREE.Group();
-    const home = new THREE.Vector3(-w * 0.58, -h * 0.05, BAG_Z);
-    holder.position.copy(home).add(new THREE.Vector3(0, -h, 0));
-    this.rig.add(holder);
-    const pouch = makeBag();
-    pouch.scale.setScalar(0.07);
-    holder.add(pouch);
-    // the glimmer: little four-pointed stars that wink on and off about it
-    const gold = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 1, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
-    const sparks = [];
-    for (let i = 0; i < 7; i++) {
-      const st = new THREE.Group();
-      st.add(new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.0022), gold));
-      const v = new THREE.Mesh(new THREE.PlaneGeometry(0.0022, 0.012), gold);
-      st.add(v);
-      const a = (i / 7) * Math.PI * 2;
-      st.position.set(Math.cos(a) * 0.045, Math.sin(a) * 0.035 - 0.005, 0.03);
-      st.userData.phase = Math.random() * 6;
-      holder.add(st);
-      sparks.push(st);
-    }
-    const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), invisible());
-    holder.add(target);
-    const ent = {
-      name: 'bag',
-      pickPriority: true,
-      holdToPick: false,
-      onTap: () => {
-        this.bag.wiggle = 1;
-        sfx.bagOpen(false);
-      },
-      onDragStart: () => {
-        this.bag.dragging = true;
-        sfx.bagOpen(true);
-      },
-      onDragMove: (e) => this.dragBag(e),
-      onDragEnd: () => this.dropBag(),
-    };
-    holder.traverse((o) => (o.userData.entity = ent));
-    this.bag = { holder, pouch, sparks, home, wiggle: 0, dragging: false };
-    this.pickables = [holder, this.faceTarget, this.handTarget];
-  }
-
-  /** The bag follows the finger. */
-  dragBag(e) {
-    const { h, w } = this.half();
-    this.bag.holder.position.set(e.ndc.x * w, e.ndc.y * h, BAG_Z);
-  }
-
-  /** How far the bag is from his palm, on the screen (in screen heights). */
-  bagToPalm() {
-    const cam = this.s.camera;
-    const a = this.bag.holder.getWorldPosition(new THREE.Vector3()).project(cam);
-    const b = this.parts.palm.getWorldPosition(new THREE.Vector3()).project(cam);
-    return Math.hypot((a.x - b.x) * cam.aspect, a.y - b.y) / 2;
-  }
-
-  /** Let go in (or near) his hand: it's his. Anywhere else, it drops back into the corner. */
-  dropBag() {
-    const bag = this.bag;
-    bag.dragging = false;
-    if (this.phase === 'choose' && this.bagToPalm() < tuning.bruegel.palmReach) return this.accept();
-    const from = bag.holder.position.clone();
-    let t = 0;
-    this.s.animations.push((dt) => {
-      t = Math.min(1, t + dt / 0.3);
-      if (!this.bag || this.bag.dragging) return false;
-      bag.holder.position.lerpVectors(from, bag.home, t);
-      return t < 1;
-    });
-    sfx.bagOpen(false);
-  }
-
   // ---------------------------------------------------------------- yes, or no
 
-  /** The bag in his hand: the bargain's made. */
+  /** His hand taken: the bargain's made. He sets up his easel. */
   accept() {
     if (this.phase !== 'choose') return;
     this.accepted = true;
     this.overlay.clear();
     this.pickables = [];
-    // the bag goes from the screen to his palm, in the world
-    const bag = this.bag;
-    const holder = bag.holder;
-    for (const sp of bag.sparks) sp.removeFromParent();
-    this.parts.palm.attach(holder);
-    this.bagFrom = holder.position.clone();
-    this.bagScaleFrom = holder.scale.x;
-    sfx.bagStow();
+    for (const sp of this.sparks) sp.removeFromParent();
+    this.sparks = [];
     sfx.chime(0.4);
-    this.setPhase('take');
+    this.nod = 1;
+    // the easel, by him on his right (his brush hand's side), its front to him
+    const easel = makeEasel();
+    easel.position.set(-0.38, 0, -0.6);
+    easel.rotation.y = Math.atan2(0.28, -0.4);
+    easel.scale.setScalar(0.001);
+    this.s.scene.add(easel);
+    this.easel = easel;
+    sfx.knock(0.3);
+    this.setPhase('easel');
   }
 
-  /** A tap anywhere but the bag and his hand, while he waits (or a poke in his face): no. */
+  /** A tap anywhere but his hand, while he waits (or a poke in his face): no. */
   onTapAt(ndc, hit) {
     if (this.phase !== 'choose' || this.t < 0.5) return false;
-    if (hit?.entity && hit.entity.name !== 'Bruegel') return false; // (the bag, his hand: theirs to hear)
+    if (hit?.entity && hit.entity.name !== 'Bruegel') return false; // (his hand: its own to hear)
     this.refuse();
     return true;
   }
@@ -212,9 +136,9 @@ export class BruegelVisit {
     this.accepted = false;
     this.overlay.clear();
     this.pickables = [];
+    for (const sp of this.sparks) sp.removeFromParent();
+    this.sparks = [];
     this.scorn = 1;
-    this.bag?.holder.removeFromParent();
-    this.bag = null;
     sfx.huff();
     this.setPhase('no');
   }
@@ -223,8 +147,83 @@ export class BruegelVisit {
     this.setPhase('leave');
     this.blocking = false;
     this.overlay.clear();
+    this.stopCamera();
     this.rig.removeFromParent();
+    if (this.easel) this.mesh.attach(this.easel); // (under his arm, as it were: it goes with him)
     this.onDone?.(!!this.accepted);
+  }
+
+  // ---------------------------------------------------------------- the sitting
+
+  /**
+   * The front camera, if there is one and it's allowed: its view in an oval frame, a count, a
+   * flash, and the frame taken. Otherwise (no camera, refused, or nothing after
+   * bruegel.cameraWaitSec) he paints the beest.
+   */
+  async sit() {
+    this.overlay.show('<div class="ov-sitter"><div class="oval"><video playsinline muted autoplay></video></div><div class="count"></div><div class="flash"></div></div>', () => {});
+    const video = this.overlay.q('.ov-sitter video');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera here (it needs https)');
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 800 } }, audio: false });
+      this.stream = stream;
+      if (this.phase !== 'sit') return this.stopCamera();
+      video.srcObject = stream;
+      await video.play();
+      await new Promise((r) => (video.videoWidth ? r() : video.addEventListener('loadeddata', r, { once: true })));
+      this.video = video;
+      this.counting = 0; // (counted in update, in real time)
+    } catch (err) {
+      this.noCamera = String(err?.message ?? err);
+      if (this.phase === 'sit') this.takeLikeness(null);
+    }
+  }
+
+  /** The likeness taken (from the camera's frame, or, with none, the beest): the flash, and to the easel. */
+  takeLikeness(video) {
+    if (this.likeness) return;
+    let src;
+    if (video) {
+      src = paintPortrait(video, video.videoWidth, video.videoHeight, { mirror: true });
+      const flash = this.overlay.q('.ov-sitter .flash');
+      if (flash) flash.classList.add('on');
+      sfx.tink(0.6);
+    } else {
+      const shot = beestLikeness(this.renderer, this.s.scene, this.s.beest, THREE);
+      src = paintPortrait(shot, shot.width, shot.height);
+    }
+    this.stopCamera();
+    this.likeness = src;
+    const tex = new THREE.CanvasTexture(src);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    this.texture = tex;
+    setTimeout(() => this.overlay.clear(), video ? 350 : 0);
+    this.setPhase('paint');
+  }
+
+  stopCamera() {
+    for (const t of this.stream?.getTracks() ?? []) t.stop();
+    this.stream = null;
+    this.video = null;
+  }
+
+  /** The painting, held up before you in its frame. */
+  showPainting() {
+    const cam = this.s.camera;
+    const h = Math.tan(((cam.fov / 2) * Math.PI) / 180) * -RIG_Z;
+    const w = h * cam.aspect;
+    const framed = makeFramedPainting(this.texture);
+    framed.scale.setScalar(Math.min(w * 1.3, h * 1.15));
+    framed.position.set(0, -h * 2, RIG_Z);
+    this.rig.add(framed);
+    this.framed = framed;
+    this.framedHome = new THREE.Vector3(0, h * 0.12, RIG_Z);
+    this.framedLow = framed.position.clone();
+    this.lamp.intensity = 0.8;
+    this.lamp.position.set(0, h * 0.4, RIG_Z + 0.3);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -239,8 +238,8 @@ export class BruegelVisit {
       this.talk = 1.1;
       // "Fy, for shame!" a shake of the head at them
       if (this.phase === 'talk' && this.box.index === 1) this.scorn = 1;
-      // "…Yif me youre bagge." out comes his hand, palm up
-      if (this.phase === 'talk' && this.box.index === 3) this.handOut = true;
+      // "Sitte ye for me…" out comes his hand
+      if (this.phase === 'talk' && this.box.index === 4) this.handOut = true;
     }
     if (this.box?.done) this.box = null;
     const m = this.mesh;
@@ -253,60 +252,71 @@ export class BruegelVisit {
           this.setPhase('talk');
           this.say(BRUEGEL_OFFER, () => {
             this.setPhase('choose');
-            passiveLine(this.overlay, BRUEGEL_OFFER[3]);
-            this.showBag();
+            passiveLine(this.overlay, BRUEGEL_OFFER[4]);
+            this.offerHand();
           });
         }
         break;
-      case 'choose': {
-        // the bag rises into the corner and glimmers; he waits, hand out
-        const bag = this.bag;
-        if (!bag.dragging) {
-          const k = span(t, 0, 0.6);
-          const { h } = this.half();
-          if (t < 0.7) bag.holder.position.set(bag.home.x, bag.home.y - h * (1 - k), bag.home.z);
-        }
-        bag.wiggle = Math.max(0, bag.wiggle - realDt * 3);
-        bag.pouch.rotation.set(0.2, -0.3 + 0.25 * Math.sin(bag.wiggle * 10) * bag.wiggle, 0.05 * Math.sin(this.clock * 2));
-        const near = bag.dragging ? Math.max(0, 1 - this.bagToPalm() / (cfg.palmReach * 2)) : 0;
-        bag.pouch.scale.setScalar(0.07 * (1 + 0.04 * Math.sin(this.clock * 3) + 0.15 * near));
-        for (const sp of bag.sparks) {
+      case 'choose':
+        // his hand glimmers: take it (tap it) for yes
+        for (const sp of this.sparks) {
           const w = Math.max(0, Math.sin(this.clock * 3.2 + sp.userData.phase));
           sp.scale.setScalar(0.3 + 1.2 * w * w);
           sp.rotation.z = this.clock * 0.8 + sp.userData.phase;
+          sp.lookAt(this.s.camera.getWorldPosition(new THREE.Vector3()));
         }
-        this.lamp.intensity = 0.6 + 0.4 * Math.sin(this.clock * 3.2);
-        this.lamp.position.copy(bag.holder.position).add(new THREE.Vector3(0.02, 0.05, 0.12));
-        // nothing done for long: he takes it for a no
-        if (!bag.dragging && t > cfg.waitSec) this.refuse();
+        if (t > cfg.waitSec) this.refuse();
+        break;
+      case 'easel':
+        // the easel unfolds by him; he turns to it
+        this.easel.scale.setScalar(Math.max(0.001, span(t, 0, 0.6)));
+        if (t > 1) {
+          this.setPhase('sit');
+          this.sit();
+        }
+        break;
+      case 'sit': {
+        const cd = this.overlay.q('.ov-sitter .count');
+        if (this.video && this.counting != null) {
+          this.counting += realDt;
+          const left = Math.ceil(cfg.sitSec - this.counting);
+          if (cd) cd.textContent = left > 0 ? String(left) : '';
+          if (this.counting >= cfg.sitSec) this.takeLikeness(this.video);
+        } else if (!this.video && t > cfg.cameraWaitSec) this.takeLikeness(null); // (still asking: he paints the beest)
         break;
       }
-      case 'take': {
-        // into his hand, at the bag's size in the world
-        const k = span(t, 0, 0.6);
-        const h = this.bag.holder;
-        h.position.lerpVectors(this.bagFrom, new THREE.Vector3(0, 0.08, 0), k);
-        const goal = cfg.bagSize / 0.07 / (cfg.size * 1.25); // (the pouch is 0.07 of the holder; the hand's scaled 1.25, and he's scaled by size)
-        h.scale.setScalar(this.bagScaleFrom + (goal - this.bagScaleFrom) * k);
-        this.lamp.intensity = Math.max(0, this.lamp.intensity - realDt * 2);
-        if (t > 0.9) {
-          this.setPhase('tip');
-          sfx.rustle(0.6);
+      case 'paint':
+        // he dabs at the panel; the painting comes up on it
+        if (t > 0.3 && !this.onEasel) {
+          this.onEasel = true;
+          const face = this.easel.userData.face;
+          face.material = new THREE.MeshBasicMaterial({ map: this.texture, fog: false });
+        }
+        if (Math.random() < realDt * 3) sfx.rustle(0.15);
+        if (t > cfg.paintSec) {
+          this.setPhase('show');
+          this.showPainting();
+          sfx.chime(0.5);
+        }
+        break;
+      case 'show': {
+        // held up before you, then he speaks; then it goes back, and so does he
+        const up = span(t, 0, 0.7);
+        this.framed.position.lerpVectors(this.framedLow, this.framedHome, up);
+        this.framed.rotation.z = Math.sin(this.clock * 1.3) * 0.02;
+        if (t > cfg.shownSec && !this.said) {
+          this.said = true;
+          this.say(BRUEGEL_YES, () => {
+            this.lowering = 0;
+          });
+        }
+        if (this.lowering != null) {
+          this.lowering += realDt;
+          this.framed.position.lerpVectors(this.framedHome, this.framedLow, span(this.lowering, 0, 0.6));
+          if (this.lowering > 0.7) this.leave();
         }
         break;
       }
-      case 'tip':
-        // he turns it over and shakes out what's in it, into the box
-        this.tipping = span(t, 0, 0.5) * (1 - span(t, 1.6, 2.1));
-        if (t > 0.6 && !this.spilled) {
-          this.spilled = true;
-          this.s.bag.surrender();
-        }
-        if (t > 2.2) {
-          this.setPhase('yes');
-          this.say(BRUEGEL_YES, () => this.leave());
-        }
-        break;
       case 'no':
         if (t > 0.3 && !this.said) {
           this.said = true;
@@ -314,13 +324,30 @@ export class BruegelVisit {
         }
         break;
       case 'leave':
-        // he turns his back and goes into the dark (with the bag under his arm, if it's his)
+        // he turns his back and goes into the dark (with his easel, if he set it up)
         m.rotation.y = Math.min(Math.PI, m.rotation.y + realDt * 2.5);
         if (m.rotation.y > 2) m.position.z -= realDt * 1.1;
         if (m.position.z < -7.5) this.dispose();
         break;
     }
     this.animate(realDt);
+  }
+
+  /** His open hand, held out with a glimmer about it: take it, for yes. */
+  offerHand() {
+    const gold = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.sparks = [];
+    for (let i = 0; i < 7; i++) {
+      const st = new THREE.Group();
+      st.add(new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.009), gold));
+      st.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.05), gold));
+      const a = (i / 7) * Math.PI * 2;
+      st.position.set(Math.cos(a) * 0.12, 0.02 + Math.sin(a) * 0.08, 0);
+      st.userData.phase = Math.random() * 6;
+      this.parts.palm.add(st);
+      this.sparks.push(st);
+    }
+    this.pickables = [this.faceTarget, this.handTarget];
   }
 
   /** His body: the walk, the breathing, a talking nod, the head shaken in scorn, the arms. */
@@ -339,9 +366,11 @@ export class BruegelVisit {
     head.rotation.x = -0.05 + (this.talk > 0 ? Math.sin(c * 7) * 0.04 : 0) + 0.2 * Math.sin(Math.PI * this.nod);
     head.rotation.y = 0.25 + Math.sin(c * 14) * 0.15 * this.scorn + (ph === 'no' ? -0.3 : 0);
     head.rotation.z = Math.sin(c * 0.6) * 0.05;
-    // his left hand: out, palm up, from "Yif me youre bagge" (and the bag in it, turned over to
-    // tip it out; then held close)
-    const out = ['choose', 'take'].includes(ph) || (ph === 'talk' && this.handOut) ? 1 : ph === 'tip' ? 0.8 : 0;
+    // turned to his easel while he sets it up and paints, then back to you
+    const atEasel = ['easel', 'sit', 'paint'].includes(ph);
+    if (ph !== 'leave') this.mesh.rotation.y = ease(this.mesh.rotation.y, atEasel ? -0.6 : 0, 3);
+    // his left hand: out, palm up, from "Sitte ye for me…", to be taken
+    const out = ph === 'choose' || (ph === 'talk' && this.handOut) ? 1 : 0;
     this.reach = ease(this.reach, out, 3);
     const take = arms.take;
     const swing = walking ? Math.sin(c * 4.5) * 0.25 : 0;
@@ -349,12 +378,13 @@ export class BruegelVisit {
     take.shoulder.rotation.z = ease(take.shoulder.rotation.z, 0.08 - 0.15 * this.reach);
     take.elbow.rotation.x = ease(take.elbow.rotation.x, -0.25 - 0.45 * this.reach);
     take.hand.rotation.x = ease(take.hand.rotation.x, Math.PI / 2 + 0.6 * this.reach); // (the palm tipped up toward you)
-    take.hand.rotation.z = ease(take.hand.rotation.z, (this.tipping ?? 0) * 2.4 + (this.tipping > 0.5 ? Math.sin(c * 20) * 0.25 : 0), 8);
-    // his right, the brush held up by his shoulder (swinging as he walks)
+    // his right, the brush held up by his shoulder (swinging as he walks); at the easel, reached
+    // out to it, dabbing
     const brush = arms.brush;
-    brush.shoulder.rotation.x = ease(brush.shoulder.rotation.x, -0.45 - swing);
-    brush.shoulder.rotation.z = ease(brush.shoulder.rotation.z, -0.1);
-    brush.elbow.rotation.x = ease(brush.elbow.rotation.x, -1.7 + (this.talk > 0 ? Math.sin(c * 5) * 0.15 : 0));
+    const dab = ph === 'paint' ? Math.max(0, Math.sin(c * 9)) : 0;
+    brush.shoulder.rotation.x = ease(brush.shoulder.rotation.x, ph === 'paint' ? -1.15 - 0.15 * dab : -0.45 - swing, 8);
+    brush.shoulder.rotation.z = ease(brush.shoulder.rotation.z, ph === 'paint' ? -0.35 : -0.1);
+    brush.elbow.rotation.x = ease(brush.elbow.rotation.x, ph === 'paint' ? -0.7 + 0.2 * dab : -1.7 + (this.talk > 0 ? Math.sin(c * 5) * 0.15 : 0), 8);
   }
 
   dispose() {

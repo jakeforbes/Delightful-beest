@@ -2392,13 +2392,12 @@ export class Session {
 
   /** Straight to a hatched beest (debug jump), with the given traits or a healthy one. */
   /**
-   * Bruegel's bargain made (5.6f): the bag's his, and the skeletons are taught order: they build
-   * the beest its offering altar and keep it stocked, the naked folk too (offering.js), and wear
-   * wide hats at their work.
+   * Bruegel's bargain made (5.6f: the player sat for his portrait): the skeletons are taught
+   * order: they build the beest its offering altar and keep it stocked, the naked folk too
+   * (offering.js), and wear wide hats at their work.
    */
   teachOrder() {
     this.taught = true;
-    if (!this.bag.taken) this.bag.surrender();
   }
 
   hatchAtOnce(traits) {

@@ -64,9 +64,10 @@ export const BRUEGEL_OFFER = [
   'Thise bony wightes ben an unruly route.',
   'Fy, for shame!',
   'I knowe a litel sleighte to teche hem ordre.',
-  'Ye may have it for but a smal prys. Yif me youre bagge.',
+  'Ye may have it for but a smal prys.',
+  'Sitte ye for me, that I may peynte youre visage.',
 ];
 
-export const BRUEGEL_YES = ['The bargayn is maad.'];
+export const BRUEGEL_YES = ['Lo, my beste werk!', 'The bargayn is seled.', 'I shal brynge youre bones in good array.'];
 
 export const BRUEGEL_NO = ['Kepe thanne youre unruly bones.'];
