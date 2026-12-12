@@ -376,7 +376,7 @@ export class Bag {
 
   /** Gone for good (dropped down a hole): its body out of the world too. */
   discard(item) {
-    this.s.world.removeRigidBody(item.ent.body);
+    if (item.ent?.body) this.s.world.removeRigidBody(item.ent.body); // (a coin from the purse has none)
   }
 
   // ---------------------------------------------------------------- looking down a hole

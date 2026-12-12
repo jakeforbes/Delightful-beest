@@ -789,8 +789,20 @@ Every food belongs to a group (`src/sim/diet.js`):
     the box's middle, spread round it, clear of the mirror): thin old gold coins, a little bent,
     a cross stamped on them in a ring of dots, lying flat; they glint now and then. Tap one and it
     flips up into the air, spinning and glinting, with a clink and a chime, and is gone into the
-    purse. **Gold** is the player's money: the purse isn't shown, except where there's paying to
-    do (the minstrel, 5d; the fruit merchant, 5e). More ways to come by it are to come.
+    purse. **Gold** is the player's money. More ways to come by it are to come.
+  - **The purse** is counted in the **top right corner**: a gold coin, face on, turning slowly in
+    a little light of its own (`purse.size` times a coin, `purse.fromRight` in from the edge and
+    `purse.fromTop` down, clear of the debug button), and to its left how many (×3), in gold. It
+    shows only while there's gold in it, and springs a little when a coin comes in or goes out.
+    It's put away in the merchant's, the minstrel's, the fruit merchant's and the skins' close-ups
+    (they have purses of their own: 5d, 5e).
+  - **Drag a coin out of it**, one at a time: touch the corner coin and drag, and a coin comes
+    out into the world under the finger, carried, the count one less. It's a little loose thing
+    like any other: set down, it drops and rolls; it can be picked up and carried again (press
+    and hold); left over an open hole, it falls in; **tapped, it flips up and goes back into the
+    purse**. Looking down a hole (5.7d), a coin dragged out of the corner and let go over the
+    hole's mouth drops in (a far clink of metal), out of the purse; let go anywhere else, it goes
+    back. Every coin that goes down a hole, either way, is counted (for what lives down there).
   - **A hand mirror** (`mirror.hiddenAt` from the box, in a random direction; `mirror.size`
     times a small one, its glass about 12 cm across): round glass in a dark bronze rim set with
     little bosses, a handle. It glints now and then in the light. It can be nudged, tapped,
@@ -2777,6 +2789,8 @@ in `src/tuning.js`.
 | `song.burstGapSec` / `.longRingSec` / `.pauseHeardSec` / `.answerEndSec` | 0.3 / 0.4 / 0.7 / 1.8 | Real time: hearing the player |
 | `song.waitSec` / `.nextSec` / `.retrySec` / `.failsBeforeRest` | 10 / 2.5 / 20 / 3 | Real time |
 | `coins.hidden` / `.hiddenFrom` / `.hiddenTo` | 5 / 1.2 / 3.2 m | |
+| `purse.size` / `.fromRight` / `.fromTop` | 3.6 / 0.1 / 0.2 | Times a coin / rig units (half the screen's height) |
+| `purse.tapRadius` | 0.045 m | A loose coin's target |
 | `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
 | `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
 | `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |
