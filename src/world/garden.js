@@ -118,6 +118,9 @@ export class GardenAge {
     const b = s.beest;
     if (!this.spots) this.layOrchard();
     const rate = this.rate ?? 1;
+    // taught order (Bruegel's bargain, 5.6f): they build and stock the beest's offering altar too
+    const offering = s.offering.drive(sk, dt, (goal, speed, stop) => this.walk(sk, goal, speed, dt, stop));
+    if (offering) return offering;
     // carrying an apple: to the beest, and laid at its feet
     if (sk.carrying?.kind === 'apple') {
       if (!b || ['dead', 'taken'].includes(b.state)) return null;
@@ -162,7 +165,9 @@ export class GardenAge {
         sk.gjob = null;
         const mesh = makeApple();
         mesh.scale.setScalar(tuning.apple.size * 0.8);
-        s.shrine.carry(sk, mesh, 'apple');
+        // taught order, with room on the offering altar: it goes there, not at the beest's feet
+        if (this.toAltar()) s.shrine.carry(sk, mesh, 'good', { good: 'apple', food: 'apple' });
+        else s.shrine.carry(sk, mesh, 'apple');
         this.harvested++;
         sfx.rustle(0.6);
         s.fountain?.bless(tuning.fountain.holyFruit * 0.5);
@@ -180,12 +185,18 @@ export class GardenAge {
     return { speed: 0, mood: 'till' };
   }
 
+  /** Taught order (5.6f), and the offering altar built with room on it: apples go there. */
+  toAltar() {
+    const o = this.s.offering;
+    return !!(this.s.taught && o.table && o.room() > 0);
+  }
+
   /** What's to be done: pick a ripe tree's apple, plant a spot, or kneel in a garden. */
   pickJob(sk) {
     const s = this.s;
     const free = (spot) => !spot.by || spot.by === sk || !(s.horde?.list ?? []).includes(spot.by) || spot.by.gjob?.spot !== spot;
     // apples for the beest, if it hasn't some by it already
-    if (this.applesByBeest() < tuning.garden.maxOffered) {
+    if (this.applesByBeest() < tuning.garden.maxOffered || this.toAltar()) {
       const ripe = this.grown().filter((x) => free(x) && x.tree.appleIn < tuning.apple.fruitEverySec * 0.6);
       if (ripe.length) return { kind: 'pick', spot: ripe[Math.floor(Math.random() * ripe.length)], t: 0 };
     }

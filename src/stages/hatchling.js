@@ -54,6 +54,11 @@ export const hatchling = {
       s.sinceTier = (s.sinceTier ?? 0) + dt;
       if (s.sinceTier >= tuning.shrine.skinsAfterSec && calm && !s.visit) return game.goto('skins');
     }
+    // Bruegel (5.6f): the altar's goods lying about, unminded, a while: he comes to teach order
+    if (!s.bruegelAsked && altar && s.offering.waiting() > 0) {
+      s.goodsUnminded = (s.goodsUnminded ?? 0) + dt;
+      if (s.goodsUnminded >= tuning.bruegel.afterSec && calm && !s.visit) return game.goto('bruegel');
+    }
     // the fruit merchant (5.6e): within a while of the purse first holding coins enough; then every
     // so often while it does, a while after the last visitor
     const fc = tuning.fruiterer;

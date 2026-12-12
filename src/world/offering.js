@@ -1,18 +1,23 @@
 // The offering altar (5.6, the offering altar, in docs/design.md). What the altar's skeletons
 // make (the mushrooms its muck brings up, the eggs it lays, the windmill's bread) is for the
-// beest: they build it a little altar of their own in its box, and carry the goods to it, and lay
-// them on it, and bow. One altar takes them all. The beest eats from it as from the ground, and
-// the player can take from it to feed it by hand.
+// beest. Once they've been taught order (Bruegel's bargain: 5.6f, bruegel.js), they build it a
+// little altar of their own in its box, and carry the goods to it, and lay them on it, and bow.
+// One altar takes them all (and the naked folk's apples too, garden.js). The beest eats from it
+// whenever it's hungry, and the player can take from it to feed it by hand. Taught, they wear
+// wide straw hats at their work.
 //
-// They build it as soon as there's anything made to bring (with the farm, that's once the
-// windmill's up and baking: so the windmill's built first).
+// Untaught, they leave what's made lying about, and only pray at the altar.
+//
+// They build it as soon as they're taught and there's anything made to bring (with the farm,
+// that's once the windmill's up and baking: so the windmill's built first).
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeOfferingAltar, BOX } from './models.js';
+import { makeOfferingAltar, addWorkHat, BOX } from './models.js';
 import { sproutMushroom } from './mushrooms.js';
+import { spawnApple } from './wares2.js';
 import { G_WORLD, G_LOOSE, G_THROWN, groups } from './groups.js';
 
 export class Offering {
@@ -32,6 +37,27 @@ export class Offering {
     if (!ent) return;
     ent.produce = kind;
     this.produce.push(ent);
+  }
+
+  /** Goods lying about, made for the beest and not yet brought. */
+  waiting() {
+    return this.produce.filter((e) => !e.gone).length;
+  }
+
+  /** The nearest thing on it a hungry beest will eat (it goes to it when hungry, not only starving). */
+  forBeest(b) {
+    let best = null;
+    let bestD = Infinity;
+    for (const g of this.onIt()) {
+      if (!b.takes(g)) continue;
+      const p = g.body.translation();
+      const d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = g;
+      }
+    }
+    return best;
   }
 
   /** Where it goes: in the box, against the long wall on the altar's side, off to one end. */
@@ -119,6 +145,7 @@ export class Offering {
     const s = this.s;
     if (kind === 'bread') return s.boneAge.spawnLoaf(at, at, true);
     if (kind === 'egg') return s.birds.layEgg(at);
+    if (kind === 'apple') return spawnApple(s, at);
     const m = sproutMushroom(s, at, foodKind ?? 'mushroom');
     m.mesh.position.copy(at);
     m.body.setTranslation({ x: at.x, y: at.y, z: at.z }, true);
@@ -138,7 +165,7 @@ export class Offering {
    * `walk(goal, speed, stop)` steps it toward `goal`, returning how far it is.
    */
   drive(sk, dt, walk) {
-    if (sk.kind === 'banner' || sk.guard) return null;
+    if (!this.s.taught || sk.kind === 'banner' || sk.guard) return null;
     const cfg = tuning.offering;
     const work = tuning.skeleton.walkSpeed * tuning.shrine.workSpeed;
     const T = this.table;
@@ -238,8 +265,10 @@ export class Offering {
       g.offered = false;
     }
     this.goods = this.goods.filter((g) => g.offered);
-    const theirs = s.shrine?.altar && !s.fealty?.hostile;
-    if (!this.table && !this.site && theirs && this.produce.some((e) => !e.gone)) this.startSite();
+    const theirs = s.taught && (s.shrine?.altar || s.gardenAge?.active) && !s.fealty?.hostile;
+    const g = s.gardenAge;
+    const wanted = this.waiting() > 0 || (g?.active && g.spots && g.grown().length > 0); // (goods made, or the orchard bearing)
+    if (!this.table && !this.site && theirs && wanted) this.startSite();
     const site = this.site;
     if (site) {
       // its pieces go up one by one as they work
@@ -264,11 +293,22 @@ export class Offering {
     if (this.table) {
       for (const f of this.table.mesh.userData.flames) f.scale.y = 0.8 + Math.random() * 0.4;
     }
+    // taught, they wear wide hats at their work (not the guards, the bannermen, nor those armed)
+    if (s.taught) {
+      for (const sk of s.horde?.list ?? []) {
+        if (sk.hatted || sk.guard || sk.kind !== 'common' || sk.sword || sk.torch) continue;
+        sk.hatted = true;
+        const hat = addWorkHat(sk.mesh, sk.id * 7 + 3);
+        hat.traverse((o) => (o.userData.entity = sk)); // (a finger on the hat means the skeleton)
+        sk.parts.hat = hat;
+      }
+    }
   }
 
   /** Debug: built at once (raising the skeletons' altar first, if need be), with one of each good by the altar. */
   debugBuild() {
     const s = this.s;
+    if (!s.taught) s.teachOrder();
     if (!s.shrine.altar) s.shrine.debugAltar();
     if (!this.table && !this.site) this.startSite();
     if (this.site) this.site.work = tuning.offering.buildSec;

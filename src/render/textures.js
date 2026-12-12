@@ -232,6 +232,21 @@ export const faceTexture = () =>
     return tex;
   });
 
+/**
+ * Bruegel's face: a crop of Pieter Bruegel the Elder's pen drawing *The Painter and the Buyer*
+ * (c. 1565; public domain; see ASSETS.md), the ink tinted to skin, the beard and the curls to a
+ * greying brown. The face sits a little left of the middle (he looks out three-quarters).
+ */
+export const bruegelFaceTexture = () =>
+  cached('bruegelFace', () => {
+    const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/bruegel-face.png`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    return tex;
+  });
+
 /** The egg with hairline cracks, for a streak that has gone very far. */
 export const crackedEggTexture = () =>
   cached('eggCracked', () => {

@@ -17,6 +17,7 @@ import {
   robeTexture,
   handTexture,
   faceTexture,
+  bruegelFaceTexture,
   flameTexture,
   pageTexture,
   ballTexture,
@@ -8104,4 +8105,248 @@ export function makeOfferingAltar(seed = 1) {
   for (const z of [0.022, -0.02]) for (const x of [-0.048, 0, 0.048]) slots.push(new THREE.Vector3(x, H + 0.012, z));
   g.userData = { pieces, top: H + 0.012, slots, half: { x: W / 2 + 0.008, y: (H + 0.012) / 2, z: D / 2 + 0.007 }, flames };
   return g;
+}
+
+/**
+ * A low-poly head shaped to Bruegel's drawing (The Painter and the Buyer, c. 1565): broad and
+ * fleshy, a big bulbous nose, a heavy, frowning brow, deep-set eyes, and a full beard below that
+ * runs the head down past the jaw. The face texture (bruegelFaceTexture) is projected flat from
+ * the front, as Bosch's is (makeBoschHeadGeometry); the sides and back take the hair colour at
+ * its edge. Centred on the middle of the head; the face looks along +z.
+ */
+export function makeBruegelHeadGeometry() {
+  const geo = new THREE.SphereGeometry(1, 28, 22);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const R = { x: 0.135, y: 0.19, z: 0.135 };
+  const HW = 0.145; // half-width the texture covers
+  const TOP = 0.15; // y at the texture's top edge
+  const SPAN = 0.4; // height it covers (down to the beard's end)
+  // where the drawing's features land (texture u, v → head x, y)
+  const fx = (u) => (u - 0.5) * 2 * HW;
+  const fy = (v) => TOP - v * SPAN;
+  const bump = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i) * R.x;
+    let y = pos.getY(i) * R.y;
+    let z = pos.getZ(i) * R.z;
+    const front = Math.max(0, z / R.z);
+    // the beard: the lower front of the head is drawn down and out into it, full and broad
+    if (y < -0.06) {
+      const k = Math.min(1, (-0.06 - y) / 0.13);
+      y -= 0.07 * k * (0.4 + 0.6 * front);
+      z += 0.025 * k * front;
+      x *= 1 - 0.18 * k * k;
+    }
+    if (front > 0) {
+      let d = 0;
+      d += 0.04 * bump(x, y, fx(0.39), fy(0.45), 0.018, 0.035); // the big nose
+      d += 0.022 * bump(x, y, fx(0.38), fy(0.53), 0.022, 0.016); // its bulbous end
+      d += 0.012 * bump(x, y, fx(0.5), fy(0.17), 0.08, 0.014); // the frowning brow
+      d -= 0.015 * bump(x, y, fx(0.3), fy(0.26), 0.022, 0.016); // deep-set eyes
+      d -= 0.015 * bump(x, y, fx(0.71), fy(0.26), 0.022, 0.016);
+      d += 0.01 * bump(x, y, fx(0.62), fy(0.45), 0.03, 0.03); // the fleshy cheek
+      d += 0.006 * bump(x, y, fx(0.44), fy(0.64), 0.03, 0.01); // lips
+      z += d * front;
+    }
+    pos.setXYZ(i, x, y, z);
+    if (front > 0.15) {
+      const u = 0.5 + x / (2 * HW);
+      const v = (TOP - y) / SPAN;
+      uv.setXY(i, Math.min(1, Math.max(0, u)), 1 - Math.min(1, Math.max(0, v)));
+    } else {
+      uv.setXY(i, 0.02, 0.5);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Pieter Bruegel the Elder, as he drew himself (The Painter and the Buyer): a stranger who comes to
+ * buy the player's bag (5.6f). Made as the Bosch stranger is (makeStranger): a long smock turned on
+ * a lathe, buttoned, with a stand-up collar; the sculpted head with the drawing's face; wild,
+ * wavy, greying hair flaring out from under a close cap with a rolled edge; a full beard. His
+ * right hand holds a brush up; his left he holds out, palm up, for the bag. Origin at his feet,
+ * facing +z. userData: body, head, arms { take, brush } each { shoulder, elbow, hand }, palm (on
+ * the taking hand: where the bag goes), brush.
+ */
+export function makeBruegel() {
+  const m = materials();
+  const smock = ps1Lambert({ color: 0x8e7656 }); // (a plain painter's smock of undyed wool)
+  const cuff = ps1Lambert({ color: 0x6e5a42, side: THREE.DoubleSide });
+  const hairMat = ps1Lambert({ color: 0x7c6a56 });
+  const capMat = ps1Lambert({ color: 0xd6ccb6 });
+  const face = ps1Lambert({ map: bruegelFaceTexture(), flatShading: false });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  // the smock: full and loose, to the knee, over dark hose
+  const profile = [
+    [0.36, 0.55],
+    [0.35, 0.7],
+    [0.3, 0.95],
+    [0.27, 1.1],
+    [0.265, 1.22],
+    [0.25, 1.31],
+    [0.19, 1.39],
+    [0.11, 1.43],
+    [0.075, 1.45],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const coat = new THREE.Mesh(new THREE.LatheGeometry(profile, 16), smock);
+  coat.scale.set(1.05, 1, 0.8);
+  body.add(coat);
+  const hose = ps1Lambert({ color: 0x2c2420 });
+  for (const sx of [-1, 1]) {
+    body.add(limb(new THREE.Vector3(sx * 0.1, 0.58, 0), new THREE.Vector3(sx * 0.11, 0.05, 0.02), 0.07, 0.05, hose));
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.2), ps1Lambert({ color: 0x1c1410 }));
+    shoe.position.set(sx * 0.11, 0.03, 0.05);
+    body.add(shoe);
+  }
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), smock);
+    shoulder.position.set(sx * 0.235, 1.31, 0);
+    shoulder.scale.set(1, 0.8, 0.95);
+    body.add(shoulder);
+  }
+  // buttons down the front, and the seam
+  for (let i = 0; i < 6; i++) {
+    const button = new THREE.Mesh(new THREE.SphereGeometry(0.011, 5, 4), m.button);
+    button.position.set(0.012, 1.38 - i * 0.07, (0.25 - i * 0.002) * 0.8 + 0.012);
+    body.add(button);
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.6, 0.004), m.seam);
+  seam.position.set(0.026, 1.1, 0.27 * 0.8 + 0.006);
+  body.add(seam);
+  // a stand-up collar, open a little at the throat
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.105, 0.08, 9, 1, true, 0.4, Math.PI * 2 - 0.8), smock);
+  collar.material = smock.clone();
+  collar.material.side = THREE.DoubleSide;
+  collar.position.y = 1.46;
+  body.add(collar);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 6), m.hand);
+  neck.position.y = 1.47;
+  body.add(neck);
+  // the head: turned a little to look at you, three-quarters, as he does in the drawing
+  const head = new THREE.Group();
+  head.position.y = 1.63;
+  body.add(head);
+  head.add(new THREE.Mesh(makeBruegelHeadGeometry(), face));
+  // his wild hair: wavy locks flaring out at the sides from under the cap, and behind
+  const r = rng(1565);
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), hairMat);
+      const y = 0.07 - i * 0.03 + (r() - 0.5) * 0.02;
+      const out = 0.12 + 0.035 * Math.sin((i / 6) * Math.PI) + r() * 0.02;
+      lock.position.set(sx * out, y, -0.02 - r() * 0.05);
+      lock.scale.set(0.05 + r() * 0.02, 0.03 + r() * 0.015, 0.045);
+      lock.rotation.z = sx * (0.5 + r() * 0.6);
+      head.add(lock);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), hairMat);
+    lock.position.set((r() - 0.5) * 0.18, 0.02 - r() * 0.1, -0.1 - r() * 0.02);
+    lock.scale.set(0.06, 0.05, 0.04);
+    head.add(lock);
+  }
+  // curls on the brow, under the cap's edge
+  for (let i = 0; i < 5; i++) {
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.003, 3, 6), hairMat);
+    curl.position.set(-0.06 + i * 0.03, 0.145 - (i % 2) * 0.006, 0.105 - Math.abs(i - 2) * 0.012);
+    head.add(curl);
+  }
+  // locks of the beard under the chin, hanging
+  for (let i = 0; i < 5; i++) {
+    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 5), hairMat);
+    lock.position.set(-0.06 + i * 0.03, -0.24 + Math.abs(i - 2) * 0.015, 0.05 - Math.abs(i - 2) * 0.015);
+    lock.rotation.x = Math.PI + 0.25;
+    head.add(lock);
+  }
+  // the close cap, pale felt, with its rolled edge and a seam over the crown
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.scale.set(1, 0.72, 1);
+  cap.position.y = 0.1;
+  head.add(cap);
+  const roll = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.014, 4, 14), capMat);
+  roll.rotation.x = Math.PI / 2;
+  roll.position.y = 0.105;
+  head.add(roll);
+  const capSeam = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.003, 3, 10, Math.PI), m.seam);
+  capSeam.position.y = 0.1;
+  capSeam.scale.set(1.4, 1, 1);
+  head.add(capSeam);
+  head.rotation.y = 0.25;
+  // arms, rigged at shoulder and elbow: his left held out for the bag, his right with the brush
+  const arms = {};
+  for (const [name, sx] of [
+    ['take', 1],
+    ['brush', -1],
+  ]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(sx * 0.25, 1.3, 0);
+    body.add(shoulder);
+    shoulder.add(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.27, 0), 0.07, 0.064, smock));
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.27;
+    shoulder.add(elbow);
+    const ej = new THREE.Mesh(new THREE.SphereGeometry(0.064, 7, 5), smock);
+    elbow.add(ej);
+    elbow.add(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.24, 0), 0.064, 0.072, smock));
+    elbow.add(limb(new THREE.Vector3(0, -0.22, 0), new THREE.Vector3(0, -0.28, 0), 0.08, 0.084, cuff, true));
+    const hand = makeHand(sx);
+    hand.scale.setScalar(1.25);
+    hand.position.y = -0.27;
+    hand.rotation.x = Math.PI / 2;
+    elbow.add(hand);
+    arms[name] = { shoulder, elbow, hand };
+  }
+  // the brush, in his right fist, pointing up
+  const brush = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.3, 5), ps1Lambert({ color: 0x6a4a2a }));
+  brush.add(handle);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.009, 0.04, 5), ps1Phong({ color: 0x8a8070, specular: 0x888888, shininess: 30 }));
+  ferrule.position.y = 0.17;
+  brush.add(ferrule);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.04, 5), ps1Lambert({ color: 0x3a2a1a }));
+  tip.position.y = 0.21;
+  brush.add(tip);
+  brush.position.set(-0.01, 0.025, 0.05); // (gripped in the fist, pointing on past the fingers)
+  brush.rotation.x = Math.PI / 2 - 0.2;
+  arms.brush.hand.add(brush);
+  // where the bag's to go: just above the open palm
+  const palm = new THREE.Object3D();
+  palm.position.set(0, 0.05, 0.05);
+  arms.take.hand.add(palm);
+  g.userData = { body, head, arms, palm, brush };
+  return g;
+}
+
+/**
+ * A wide-brimmed work hat (5.6f: the skeletons, taught order, wear them at their work), like the
+ * peasants' in Bruegel's harvesters: a low round crown and a broad floppy brim of plaited straw,
+ * with a dark band. On a skeleton's (or a naked soul's) skull.
+ */
+export function addWorkHat(g, seed = 1) {
+  const r = rng(seed);
+  const p = g.userData;
+  const straw = ps1Lambert({ color: new THREE.Color(0xc8a862).multiplyScalar(0.85 + r() * 0.3), side: THREE.DoubleSide });
+  const hat = new THREE.Group();
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.004, 12, 1, true), straw);
+  hat.add(brim);
+  const disc = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.088, 12), straw);
+  disc.rotation.x = -Math.PI / 2;
+  hat.add(disc);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.035, 9), straw);
+  crown.position.y = 0.018;
+  hat.add(crown);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0405, 0.0405, 0.008, 9, 1, true), ps1Lambert({ color: 0x2a1c14, side: THREE.DoubleSide }));
+  band.position.y = 0.006;
+  hat.add(band);
+  hat.position.set(-0.003, 0.03, 0);
+  hat.rotation.set((r() - 0.5) * 0.2, 0, 0.12 + (r() - 0.5) * 0.15); // (tipped back a little, askew)
+  p.skull.add(hat);
+  p.hat = hat;
+  return hat;
 }

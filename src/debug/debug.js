@@ -124,6 +124,8 @@ export class Debug {
           <button data-lay-egg>egg</button>
           <button data-hatch-eggs>hatch</button>
           <button data-offering>offering altar</button>
+          <button data-bruegel>bruegel</button>
+          <button data-taught>taught</button>
         </div>
         <div class="dbg-row">
           <button data-plague>plague</button>
@@ -237,6 +239,14 @@ export class Debug {
       if (game.stageName !== 'hatchling' || !s?.beest) return;
       s.birds.layEgg(s.beest.pos.clone().add(new s.beest.pos.constructor(0.1, 0.1, 0.05)));
     });
+    // Bruegel (5.6f): his visit now (raising an altar first, if need be); or the bargain made at once
+    root.querySelector('[data-bruegel]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s?.beest || s.visit) return;
+      if (!s.shrine.altar) s.shrine.debugAltar();
+      game.goto('bruegel');
+    });
+    root.querySelector('[data-taught]').addEventListener('click', () => game.stageName === 'hatchling' && game.session?.teachOrder());
     root.querySelector('[data-offering]').addEventListener('click', () => game.stageName === 'hatchling' && game.session?.offering.debugBuild());
     root.querySelector('[data-hatch-eggs]').addEventListener('click', () => {
       const s = game.session;

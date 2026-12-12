@@ -92,6 +92,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
+| 5f | Bruegel (the altar's goods lying about, unminded, for `bruegel.afterSec`, 5.6) | The player gives him the bag (the skeletons are taught order) or not; back to the hatchling |
 | — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -1187,6 +1188,33 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     waits till it does.
   - He blinks, slow; while you choose, his head tilts this way and that, and turns toward the
     coin you're carrying. Poked in the face, he ruffles up (and goes).
+- **Bruegel: the bag for order (5f):** once the skeletons' altar has made something for the
+  beest (bread, an egg, a mushroom: the offering altar, 5.6) and there's been some of it lying
+  about, unminded, for `bruegel.afterSec` of game time all told, once the beest is calm, a
+  stranger walks up out of the dark behind the box and stops there, as the merchant does: Pieter
+  Bruegel the Elder, as he drew himself in *The Painter and the Buyer*, and made as the Bosch
+  stranger is at the start (the sculpted head wearing the drawing's face, the coat turned on a
+  lathe). A broad, fleshy, frowning face with a big nose and deep-set eyes, a full beard, wild
+  greying hair flaring out from under a close pale cap with a rolled edge; a plain smock of undyed
+  wool with a stand-up collar, buttoned down the front; a brush held up in his right hand. He
+  looks at the skeletons and shakes his head, and says (one line at a time):
+  - "Thise bony wightes ben an unruly route."
+  - "Fy, for shame!"
+  - "I knowe a litel sleighte to teche hem ordre."
+  - "Ye may have it for but a smal prys. Yif me youre bagge."
+
+  At the last line he holds out his left hand, palm up. The player's bag comes up into the bottom
+  left of the view (whether there's anything in it or not), **glimmering**: little gold stars wink
+  on and off about it, and a warm light pulses on it, to show it's what he wants. The last line
+  stays at the bottom.
+  - **Yes:** drag the bag into his open hand (let go within `bruegel.palmReach` of it). It goes
+    into his hand. He turns it over and shakes out what's in it, which falls into the box. He
+    says "The bargayn is maad.", tucks the bag away and goes back into the dark with it. **The bag
+    is gone for good:** it never shows again, and nothing can be kept (things carried are only
+    ever set down). The skeletons are taught order (5.6: the offering altar, their hats).
+  - **No:** tap anywhere but the bag and his hand, or poke his face, or leave his hand empty for
+    `bruegel.waitSec`. He scowls and says "Kepe thanne youre unruly bones.", and goes. He doesn't
+    come again; the skeletons stay as they are.
 - **The hell-hare** (the unicorn's opposite): when `hare.plagueToSummon` m² of the ground has gone
   to plague, `hare.summonDelaySec` later a monstrous hare comes lolloping in out of the dark with
   the call of a hunting horn, after the hare in the Hell panel of Bosch's Garden that goes hunting
@@ -1309,9 +1337,12 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
         to another spot now and then, and flit off from the beest when it comes close, or when
         tapped. Up to `bird.max` live in the world at once.
   - **The offering altar:** what the altar's work makes is for the beest: the mushrooms its muck
-    brings up (not a toadstool: they know one), the eggs it lays, and the windmill's bread. As
-    soon as there's any of it lying about, the skeletons build the beest an altar of its own, one
-    for all of it, in its box: against the long wall on the altar's side, toward the end away
+    brings up (not a toadstool: they know one), the eggs it lays, and the windmill's bread. But
+    the skeletons are an unruly rabble: untaught, they leave it all lying about (eggs hatch where
+    they lie, bread and mushrooms wait for the player), and only pray at the altar. Once they've
+    been **taught order** (Bruegel's bargain, 5f), as soon as there's any of it lying about (or
+    the naked folk's orchard is bearing), they build the beest an altar of its own, one for all
+    of it, in its box: against the long wall on the altar's side, toward the end away
     from it, facing into the box. (With the farm, there's nothing to bring till the windmill's
     up and baking, so the windmill's built first.) They climb into the box, and two of them at a
     time (`offering.builders`) kneel at its ends and work at it; its pieces go up one by one as
@@ -1322,9 +1353,15 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     - Built, they fetch the goods lying about in the light and carry them to it, climbing in, and
       lay each on its top and bow to it (`offering.bowSec`). It holds `offering.maxGoods`; while
       it's full, they leave the rest lying.
-    - What's on it is the beest's: it eats from it as from the ground (when it's very hungry), and
-      the player can take a thing off it to feed it by hand, or put it in the bag. An egg left on
-      it still hatches, and the bird hops off.
+    - What's on it is the beest's: it goes to it and eats from it whenever it's hungry (not only
+      when it's very hungry, as with food on the ground), and the player can take a thing off it
+      to feed it by hand. An egg left on it still hatches, and the bird hops off.
+    - The naked folk (the garden age) build it and stock it too, and lay the apples they pick on
+      it, while there's room, rather than at the beest's feet.
+    - **Their hats:** taught, the skeletons (and the naked folk) wear wide-brimmed hats of plaited
+      straw with a dark band, tipped back and askew, like the harvesters in Bruegel's fields, as a
+      sign that they're at work now. Not the guards, the bannermen, nor those with a sword or a
+      torch (warriors may come to have their own gear).
     - Knocked about while carrying one, a skeleton drops it where it stands, to be fetched again.
   - **It grows with skulls, by the Fibonacci sequence:** a skull lying still within
     `shrine.skullReach` of the altar (times its size) rolls to it and is set in the ground round
@@ -2048,6 +2085,8 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
 
 #### The bag
 
+(Given to Bruegel (5f), the bag is gone for good, and none of this holds any more.)
+
 - Some things can be kept: **the shovel, the hand bell, the mirror, the broken lock, the sponge and any food
   that can be carried** (not a drop of blood, nor a mushroom still rooted). Press
   and hold one to pick it up and use it as ever; then either let go over the ground to set it
@@ -2276,8 +2315,11 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Altar** row: **poop**, **straw** or **eggshell** gives the altar that (raising one first if
   there isn't one), so it takes that focus at once; **egg** lays an egg at the beest's feet;
   **hatch** hatches every egg about now (5.6, the altar's focus); **offering altar** builds the
-  beest's offering altar at once (raising the altar first if need be) and lays a loaf, an egg
-  and a mushroom by the altar for the skeletons to bring to it.
+  beest's offering altar at once (raising the altar first if need be, and teaching the skeletons
+  order: the bag's given up) and lays a loaf, an egg and a mushroom by the altar for the skeletons
+  to bring to it; **bruegel** brings Bruegel now (raising the altar first if need be); **taught**
+  makes his bargain at once (the bag's given up, its contents tipped into the box, and the
+  skeletons are taught order). `?start=bruegel` jumps straight to his visit.
 - **Peach** (with **its world**, **garden** or **farm**) rolls the giant peach in at once;
   **burst** bursts it open where it lies; **feed** grows the Tree-Man a quarter at once (5.7d).
 - **Throne** (with **its life**, **vain**, **foul**, **holy** or **holy tyrant**) raises a throne
@@ -2774,6 +2816,8 @@ in `src/tuning.js`.
 | `shrine.mushroomEverySec` / `.mushroomRing` / `.maxMushrooms` | 30 / 0.3 m / 5 | Game time, while there's muck |
 | `shrine.flyEverySec` / `.maxFlies` | 20 / 6 | Game time, while there's muck |
 | `shrine.eggEverySec` / `.maxEggs` | 45 / 4 | Game time |
+| `bruegel.afterSec` / `.size` | 40 / 1 | Game time the altar's goods lie unminded / his scale |
+| `bruegel.palmReach` / `.waitSec` / `.bagSize` | 0.12 / 30 / 0.3 | Screen heights / real time / m |
 | `offering.size` / `.buildSec` / `.builders` | 1.5 / 30 / 2 | Scale / game time of work / skeletons at once |
 | `offering.maxGoods` / `.layReach` / `.bowSec` | 6 / 0.04 / 1.5 | Things on it / m / s |
 | `laidEgg.hatchSec` / `.reptileMost` | 60 / 5 | Game time / eggs eaten |
