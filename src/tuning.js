@@ -756,6 +756,15 @@ export const tuning = {
     dropReach: 1.3, // let go within this many of the hole's radii (on the screen) to drop it in
   },
 
+  bruegel: {
+    // Bruegel's visit: the bag for the skeletons' order (5.6f)
+    afterSec: 40, // game time the altar's goods have lain about, unminded, before he comes
+    size: 1, // his scale
+    palmReach: 0.12, // screen heights from his palm the bag must be let go within
+    waitSec: 30, // real time he waits with his hand out before he takes it for a no
+    bagSize: 0.3, // m: the bag's width in his hand
+  },
+
   offering: {
     // The offering altar the skeletons build the beest (5.6, the offering altar)
     size: 1.5, // its scale (the model's 0.17 m wide)

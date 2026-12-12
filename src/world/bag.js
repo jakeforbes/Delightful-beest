@@ -119,6 +119,7 @@ export class Bag {
     this.bounce = 0;
     this.finger = null; // where the finger is, carrying something the bag would take
     this.peering = null; // looking down a hole: things dragged out go down it
+    this.taken = false; // given to Bruegel for the skeletons' order (5.6f): gone for good
     const cam = session.camera;
     if (!cam.parent) session.scene.add(cam);
     // the rig: one unit is half the screen's height, x runs ±aspect (set each frame)
@@ -143,11 +144,46 @@ export class Bag {
   }
 
   get full() {
-    return this.items.length >= tuning.bag.capacity;
+    return this.taken || this.items.length >= tuning.bag.capacity;
+  }
+
+  /**
+   * Given to Bruegel (5.6f): what's in it is tipped out into the box, and the bag's gone for good:
+   * nothing goes in it again, and it's never seen in the corner.
+   */
+  surrender() {
+    const s = this.s;
+    this.open = false;
+    for (const [i, it] of [...this.items].entries()) {
+      this.remove(it);
+      const ent = it.ent;
+      const { mem } = it;
+      const at = new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.55 + i * 0.04, -0.22 + (Math.random() - 0.5) * 0.1);
+      ent.body.setEnabled(true);
+      ent.body.setTranslation({ x: at.x, y: at.y, z: at.z }, true);
+      ent.body.setLinvel({ x: (Math.random() - 0.5) * 0.3, y: 0, z: 0.2 }, true);
+      ent.mesh.position.copy(at);
+      s.scene.add(ent.mesh);
+      ent.gone = false;
+      ent.stowed = false;
+      if (mem.synced) s.synced.push(mem.synced);
+      if (mem.pickable) s.pickables.push(ent.mesh);
+      if (mem.holdable) s.holdables.add(ent);
+      if (mem.nudgeable) s.nudgeables.add(ent);
+      if (mem.food) s.foods.add(ent);
+      if (mem.ware) (s.wares ??= []).push(ent);
+      s.afterDelay?.(0.3 + i * 0.1, () => sfx.thud?.(0.2));
+    }
+    this.items = [];
+    this.ghost?.holder.removeFromParent();
+    this.ghost = null;
+    this.taken = true;
+    this.rig.visible = false;
   }
 
   /** Something the bag would take is being carried. */
   carrying() {
+    if (this.taken) return false;
     if (this.s.lock?.held && this.s.lock.bagKind) return true;
     for (const ent of this.s.holdables) if (ent.held && bagKindOf(ent)) return true;
     return false;
@@ -155,7 +191,7 @@ export class Bag {
 
   /** What can be touched of it now. */
   pickables() {
-    if (this.shown < 0.6) return [];
+    if (this.taken || this.shown < 0.6) return [];
     return this.open ? [this.pouch, ...this.items.map((it) => it.holder)] : [this.pouch];
   }
 
@@ -178,7 +214,7 @@ export class Bag {
 
   /** Is the finger (ndc) over the bag (within `reach` screen heights of it)? */
   over(ndc, reach = tuning.bag.reach) {
-    if (!ndc || this.shown < 0.5) return false;
+    if (!ndc || this.taken || this.shown < 0.5) return false;
     const cam = this.s.camera;
     const p = this.pouch.getWorldPosition(new THREE.Vector3()).project(cam);
     return Math.hypot((ndc.x - p.x) * cam.aspect, ndc.y - p.y) / 2 < reach;
@@ -192,6 +228,7 @@ export class Bag {
    * finger's near the bag, a copy of it follows the finger on the screen instead.
    */
   carry(ent, ndc) {
+    if (this.taken) return;
     this.finger = ndc;
     if (!ndc || !bagKindOf(ent) || ent.gone) return;
     const cfg = tuning.bag;
@@ -230,6 +267,7 @@ export class Bag {
 
   /** Let go over the bag: into it, out of the world. Returns false if it won't go in. */
   stow(ent) {
+    if (this.taken) return false;
     const s = this.s;
     const kind = bagKindOf(ent);
     if (!kind || ent.gone || this.full) {
@@ -383,6 +421,7 @@ export class Bag {
 
   /** Looking down a hole: the bag opens, and what's dragged out of it is dropped in. */
   peer(peering) {
+    if (this.taken) return;
     this.peering = peering;
     if (this.items.length) this.setOpen(true);
   }
@@ -397,6 +436,10 @@ export class Bag {
 
   /** realDt: it moves in real time. */
   update(dt) {
+    if (this.taken) {
+      this.rig.visible = false;
+      return;
+    }
     const s = this.s;
     const cam = s.camera;
     // (in the merchant's, the minstrel's or the skins' close-ups it's put away)
@@ -532,6 +575,7 @@ export class Bag {
   }
 
   meters() {
+    if (this.taken) return { bag: 'given to Bruegel' };
     if (!this.items.length && !this.peering) return {};
     return { bag: this.items.map((it) => it.kind).join(', ') || 'empty' };
   }

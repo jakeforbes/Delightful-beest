@@ -2391,6 +2391,16 @@ export class Session {
   }
 
   /** Straight to a hatched beest (debug jump), with the given traits or a healthy one. */
+  /**
+   * Bruegel's bargain made (5.6f): the bag's his, and the skeletons are taught order: they build
+   * the beest its offering altar and keep it stocked, the naked folk too (offering.js), and wear
+   * wide hats at their work.
+   */
+  teachOrder() {
+    this.taught = true;
+    if (!this.bag.taken) this.bag.surrender();
+  }
+
   hatchAtOnce(traits) {
     const egg = this.egg;
     egg.sim.phase = 'hatched';
@@ -4049,7 +4059,7 @@ export class Session {
             const cross = Math.max(0, beest.temper);
             beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross) * (beest.melancholy > 0 ? 1.8 : 1); // (melancholy: listless)
             const roll = Math.random();
-            const snack = beest.veryHungry() && !beest.tended && beest.nearestFood();
+            const snack = (beest.veryHungry() && !beest.tended && beest.nearestFood()) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest)); // (and, hungry, what's on its offering altar: 5.6f)
             if (snack) {
               // go after it: land with its beak over the food
               const p = snack.body.translation();

@@ -58,3 +58,15 @@ export const MINSTREL_NO = ['Yvel mote thou dye!'];
 
 // The fruit merchant's lines (5.6e). Keep them exactly as written in docs/design.md.
 export const FRUITERER_GREETING = ['Fruyt! Fruyt! Fresshe fruyt to selle!', 'Swete wisdom and delit for men and beestes.', 'Ye wol bye, yis?'];
+
+// Bruegel's offer (5.6f). Keep them exactly as written in docs/design.md.
+export const BRUEGEL_OFFER = [
+  'Thise bony wightes ben an unruly route.',
+  'Fy, for shame!',
+  'I knowe a litel sleighte to teche hem ordre.',
+  'Ye may have it for but a smal prys. Yif me youre bagge.',
+];
+
+export const BRUEGEL_YES = ['The bargayn is maad.'];
+
+export const BRUEGEL_NO = ['Kepe thanne youre unruly bones.'];
