@@ -393,8 +393,7 @@ export const tuning = {
     growPerSize: 0.22, // each size, it's this much bigger (of its first size)
     skullDropReach: 0.14, // m from the altar (or the windmill's pile) a skeleton tosses a skull it's brought
     skullBearChance: 0.2, // share of skeletons walking in, once there's an altar, that bring a skull dug up in the dark
-    skinsAtTier: 5, // at this tier (the first is 1, at 3 skulls; the fifth at 21) a skeleton is caught slipping into a skin
-    skinsAfterSec: 2, // game time after the altar reaches it, once the beest is calm
+    skinsAfterPraySec: 180, // game time the skeletons have spent kneeling at the altar in prayer, all told (two praying a minute is two minutes of it), before one's caught slipping into a skin (once the beest is calm)
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
     absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
     poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
@@ -414,8 +413,10 @@ export const tuning = {
     viewHeight: 0.4, // up close (double-tap): m above it the view looks down from (nearly straight down, so nothing beside it comes between)…
     viewBack: 0.07, // …and m back toward you
     viewFov: 46,
-    readReach: 0.4, // m: left open this near, the beest goes to it and reads (not hungry, not seen to up close)
-    readChance: 0.5, // each time it thinks what to do next, with an open book near
+    readReach: 0.7, // m: left open this near, the beest goes to it and reads (any beest, short of starving; not seen to up close)
+    readChance: 0.7, // each time it thinks what to do next, with an open book near
+    pageReach: 0.6, // m: a torn page lying this near, any beest goes and eats it (full or picky) …
+    pageChance: 0.5, // … this often, each time it thinks what to do next
     readSec: [8, 16], // game time it reads at a go
     witPerSec: 0.004, // wisdom (wit) a second of reading
     turnEverySec: [3, 6], // game time between it turning a page as it reads

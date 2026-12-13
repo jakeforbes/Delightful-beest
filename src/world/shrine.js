@@ -472,6 +472,8 @@ export class Shrine {
     const d = this.walk(sk, slot, walk * 1.4, dt, 0.03);
     if (d > 0.03) return { speed: walk * 1.4, mood: 'creep' };
     sk.heading = Math.atan2(-(home.z - sk.pos.z), home.x - sk.pos.x);
+    // (time spent in prayer here, all told: enough, and the skin comes: stages/hatchling.js)
+    if (sk.kind !== 'banner' && !sk.skinned) this.prayed = (this.prayed ?? 0) + dt;
     return { speed: 0, mood: sk.kind === 'banner' ? 'rally' : 'worship' };
   }
 
@@ -922,7 +924,7 @@ export class Shrine {
     if (this.stacks.length) out['skull stacks'] = this.stacks.map((st) => st.skulls.length).join(', ');
     if (this.altar) {
       const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
-      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}; prayed ${(this.prayed ?? 0).toFixed(0)}/${tuning.shrine.skinsAfterPraySec}s${this.s.skinsAsked ? ' (skin asked)' : ''}`;
       const o = this.offered;
       out['altar focus'] = `${this.focus ?? 'none'} (poop ${o.poop.toFixed(1)}, straw ${o.straw.toFixed(1)}, shell ${o.shell.toFixed(1)}; muck ${this.muck.toFixed(1)})`;
       const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;

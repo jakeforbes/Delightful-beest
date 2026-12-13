@@ -67,7 +67,7 @@ import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addReptileScales, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
 import { Sigils } from './sigils.js';
-import { readHop, updateReading, prayHop, updatePraying } from './book.js';
+import { readHop, pageHop, updateReading, prayHop, updatePraying } from './book.js';
 import { ballHop } from './toy.js';
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
@@ -2544,6 +2544,7 @@ export class Session {
        */
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
+        if (kind === 'page' && beest.poison <= 0) return 'eat'; // a page: any beest eats one, full or picky (5.7b)
         if (kind === 'toadstool' && (t.shrewd ?? 0) >= tuning.book.wiseToToadstools) return 'picky'; // (shrewd, it can tell one)
         if (beest.poison > 0) return 'sick';
         if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)
@@ -4082,6 +4083,8 @@ export class Session {
               // (off to the mirror, to look at itself)
             } else if (this.gems.hoardHop(beest)) {
               // (its gems: gathering them into its hoard, or sitting on it)
+            } else if (pageHop(this, beest)) {
+              // (a torn page lying near: off to eat it)
             } else if (readHop(this, beest)) {
               // (an open book near: off to read it)
             } else if (prayHop(this, beest)) {
