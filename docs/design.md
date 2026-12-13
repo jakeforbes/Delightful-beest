@@ -36,6 +36,18 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   nearest-neighbour filtering. Add vertex snapping, affine texture warping, dithering, distance fog
   and a limited colour palette. The beest's eyes, pupils and lids snap to a grid `render.faceSnap`
   times finer, so its small face stays steady and readable while the rest wobbles.
+- **Busy worlds stay smooth** (a phone's GPU pays for every draw call and every shader built):
+  - **The number of lights never changes:** spare lights, dark and far away, make up the count
+    to `render.pointLights` point lights and `render.spotLights` spot lights (or to the most
+    ever seen at once, if more), so a torch, a glow or a brazier coming and going never makes
+    every lit material's shader rebuild (which hitches, and blinks things out while it does).
+  - **Smoke and flames are drawn in one batch each** (points, sorted far to near), not one
+    sprite a puff.
+  - **Little meshes are drawn together** (`render.batchParts`): a while after something appears
+    in the world (a creature, a tree, an altar; not the beest, which changes as it grows), the
+    meshes under each of its joints that share a material are merged into one. The originals
+    stay where they are, unseen, and are watched every frame: moved, hidden, given another
+    material or taken away, the merge is undone and they're drawn as themselves again.
 - **Objects:** the box, lid, lock and egg are low-poly meshes with painted textures. The creature
   and the skeletons are painted sprites that always face the camera **(proposal)**.
 - **The stranger:** a sculpted low-poly head (long nose, heavy brow, deep-set eyes, hollow cheeks,
@@ -2467,6 +2479,8 @@ in `src/tuning.js`.
 | `dark.maxZoom` / `.wideMin` | 1.3 / 1.5 | Times the yard view's first distance / times the close view's |
 | `dark.pinchRate` | 1 | 1: the world follows the fingers |
 | `render.maxDetail` / `.detailStep` | 2 / 40 | Times the internal resolution, pulled back / px |
+| `render.pointLights` / `.spotLights` | 18 / 2 | Lights always counted (spares make up the rest) |
+| `render.batchParts` | true | Merge little meshes that share a material |
 | `visitor.turnMax` / `.turnStep` / `.face` | 1.05 / 0.17 / 0.7 | rad / rad / of the way round |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |
 | `dark.growSec` | 4 | Real time |

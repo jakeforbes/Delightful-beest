@@ -194,7 +194,44 @@ export class PS1Renderer {
     return this.postMaterial.uniforms.uFade.value;
   }
 
+  /**
+   * Keep the number of lights the same, frame to frame: a torch, a glow, a brazier coming and
+   * going changes it, and every lit material's shader is then rebuilt (a hitch, and things
+   * blinking out while it's done). Spare lights, dark and far away, make up the difference; the
+   * number only ever goes up (to the most seen at once).
+   */
+  padLights(scene) {
+    if (this.spareScene !== scene) {
+      this.spareScene = scene;
+      this.spares = { point: [], spot: [] };
+      this.most = { point: tuning.render.pointLights, spot: tuning.render.spotLights };
+    }
+    let point = 0;
+    let spot = 0;
+    scene.traverseVisible((o) => {
+      if (o.userData.spare) return;
+      if (o.isPointLight) point++;
+      else if (o.isSpotLight) spot++;
+    });
+    for (const [kind, n, make] of [
+      ['point', point, () => new THREE.PointLight(0x000000, 0, 0.001)],
+      ['spot', spot, () => new THREE.SpotLight(0x000000, 0, 0.001)],
+    ]) {
+      this.most[kind] = Math.max(this.most[kind], n);
+      const list = this.spares[kind];
+      while (list.length < this.most[kind]) {
+        const l = make();
+        l.userData.spare = true;
+        l.position.set(0, -500, 0);
+        scene.add(l);
+        list.push(l);
+      }
+      for (let i = 0; i < list.length; i++) list[i].visible = i < this.most[kind] - n;
+    }
+  }
+
   render(scene, camera) {
+    this.padLights(scene);
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);
