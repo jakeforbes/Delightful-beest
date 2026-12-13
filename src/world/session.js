@@ -67,7 +67,7 @@ import { Roaches } from './roaches.js';
 import { setupWares2, updateWares2, dropped, nearHole, lizards } from './wares2.js';
 import { addReptileTraits, addReptileScales, addBugTraits, addFishTraits, makeKettle, addMammalTraits } from './models.js';
 import { Sigils } from './sigils.js';
-import { readHop, updateReading, prayHop, updatePraying } from './book.js';
+import { readHop, pageHop, updateReading, prayHop, updatePraying } from './book.js';
 import { ballHop } from './toy.js';
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
@@ -107,6 +107,7 @@ import { Offering } from './offering.js';
 import { Purse } from './purse.js';
 import { Dweller } from './dweller.js';
 import { FishFolk } from './fishfolk.js';
+import { Batcher } from '../render/batch.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -230,6 +231,8 @@ export class Session {
     this.purseUI = new Purse(this); // the gold, counted in the top right corner (5.5, gold)
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
+    this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
+    this.batchIn = 0;
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
     this.bookView = new BookView(this); // the book up close (double-tap it): opening it, tearing out pages
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
@@ -1471,6 +1474,7 @@ export class Session {
     ent.holdToPick = true;
     ent.onDragStart = (e) => {
       if (ent.gone) return;
+      if (ent.stolenBy) this.shrine?.dropLoot(ent.stolenBy); // (snatched back out of a thief's hands)
       ent.held = { target: new THREE.Vector3(), height: ent.body.translation().y + lift, lift };
       // carried, it passes over (and through) the box's walls and flaps instead of snagging on them
       ent.heldGroups = [];
@@ -2544,6 +2548,7 @@ export class Session {
        */
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
+        if (kind === 'page' && beest.poison <= 0) return 'eat'; // a page: any beest eats one, full or picky (5.7b)
         if (kind === 'toadstool' && (t.shrewd ?? 0) >= tuning.book.wiseToToadstools) return 'picky'; // (shrewd, it can tell one)
         if (beest.poison > 0) return 'sick';
         if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)
@@ -2766,7 +2771,7 @@ export class Session {
         let best = null;
         let bestD = food.seekRange;
         for (const f of this.foods) {
-          if (f.gone || f.held || f.onMetal) continue;
+          if (f.gone || f.held || f.onMetal || f.stolenBy) continue; // (not out of a thief's hands)
           const v = beest.verdict(f.food.kind);
           if (v !== 'eat' && v !== 'relish') continue;
           const p = f.body.translation();
@@ -4082,6 +4087,8 @@ export class Session {
               // (off to the mirror, to look at itself)
             } else if (this.gems.hoardHop(beest)) {
               // (its gems: gathering them into its hoard, or sitting on it)
+            } else if (pageHop(this, beest)) {
+              // (a torn page lying near: off to eat it)
             } else if (readHop(this, beest)) {
               // (an open book near: off to read it)
             } else if (prayHop(this, beest)) {
@@ -5247,6 +5254,14 @@ export class Session {
     this.purseUI.update(realDt);
     this.dweller.update(realDt, dt);
     this.fishFolk.update(realDt, dt);
+    // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
+    if (tuning.render.batchParts) {
+      this.batchIn -= realDt;
+      if (this.batchIn <= 0) {
+        this.batchIn = 0.5;
+        this.batcher.sweep(this.scene, this.time, [this.beest?.mesh].filter(Boolean));
+      }
+    }
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);
