@@ -46,7 +46,9 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
   a table, framed on his head and torso and lit by a warm lantern glow from the front.
 - **Visitors in view:** a visitor who walks up to stand behind the box (the merchant, Bruegel)
-  is centred in the view where he stops, and nothing may stand between: the lid, the Fountain
+  is centred in the view where he stops, as the stranger is at the start, wherever the player
+  had moved the yard view to (that's let go: the view comes back home after), and nothing may
+  stand between: the lid, the Fountain
   of Life, a throne, a church bell, giant mushrooms, a tree. The view looks at him from straight
   in front if his head and chest are clear from there (his waist behind the box, as ever), else
   it swings round him in steps of `visitor.turnStep` (up to `visitor.turnMax` either way), or

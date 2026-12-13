@@ -5056,6 +5056,11 @@ export class Session {
    */
   frameVisitor(visit, seconds = 2.5) {
     const cfg = tuning.visitor;
+    // (centred on him, as the stranger is at the start: wherever the player had moved the yard
+    // view to, that's let go, or it would carry the visitor's view off with it)
+    this.pan.set(0, 0, 0);
+    this.panning = false;
+    this.recentring = false;
     const m = visit.mesh;
     const stand = new THREE.Vector3(m.position.x, 0, visit.stopZ);
     // his size, from what of him shows (not the invisible face to be poked)
