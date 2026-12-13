@@ -659,7 +659,7 @@ export const tuning = {
 
   shovel: {
     digsToOpen: 4, // taps on the shovel, lying on bare ground, to dig through into the abyss
-    holeRadius: 0.13, // m
+    holeRadius: 0.195, // m
     maxHoles: 2,
     brokenLingerSec: 8, // game time the broken shovel's pieces lie by the hole before they sink away
   },
@@ -669,7 +669,7 @@ export const tuning = {
     from: 0.2, // m out past the edge of the light, at least
     to: 0.45, // and at most
     pullReach: 0.07, // screen heights the ring must be pulled to tear it free of the earth
-    size: 0.3, // m across the door
+    size: 0.45, // m across the door (over a hole of shovel.holeRadius)
     openAngle: 1.0, // radians: lift the door past this and let go, and it falls open
     glow: 0.4, // m round an open trapdoor its red glow lights (so it stays in the play space)
   },
@@ -1224,9 +1224,17 @@ export const tuning = {
   frog: {
     summonAt: 5, // with this many flies about, a small frog hops in out of the dark to eat them
     smallSize: 0.9, // it comes small
-    size: 1.6, // grown, after growAfterFlies flies
+    size: 1.6, // grown, after grownAtFlies flies
     nunSize: 1.85, // and in its habit, after evolveAfterCherubs cherubs
-    growAfterFlies: 10, // flies eaten before it grows (only grown can it reach for cherubs)
+    growEveryFlies: 3, // it grows a little every this many flies eaten, from smallSize toward size …
+    grownAtFlies: 15, // … till it's eaten this many: full grown, it stands up with a blunderbuss (only grown can it reach for cherubs)
+    gun: {
+      reach: 1.3, // m from the frog: a fly this near and low enough, it shoots (grown size; scales with it)
+      height: 1.1, // m: flies higher than this are out of its shot (scales too)
+      everySec: 2.2, // game time between shots
+      aimSec: 0.45, // game time drawing a bead before it fires
+      coins: 1, // gold coins into the purse for every fly it shoots ("Nice shot!")
+    },
     evolveAfterCherubs: 3, // cherubs eaten before it takes the veil
     tongueReach: 0.45, // m from its mouth (grown; it scales with its size)
     reachHeight: 0.6, // m: flies and cherubs higher than this are out of its reach (grown; scales too)

@@ -191,6 +191,8 @@ export class Debug {
           <button data-fruiterer>fruit merchant</button>
           <button data-fruit>fruit</button>
           <button data-strawpoop>straw on poop</button>
+          <button data-flies>flies</button>
+          <button data-frog3>frog +3 flies</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -527,6 +529,25 @@ export class Debug {
         tuft.body.setTranslation({ x: at.x + 0.02, y: 0.12, z: at.z }, true);
         tuft.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }
+    });
+    // a poop out in front of the box with six flies round it already (bringing the frog)
+    root.querySelector('[data-flies]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.beest) return;
+      const at = new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, Math.min(0.9, s.lightRadius * 0.7));
+      s.spawnPoop(at, 0.8);
+      const poop = [...(s.poops ?? [])].pop();
+      if (poop) for (let i = 0; i < 6; i++) s.spawnFly(poop);
+    });
+    // the frog: three more flies eaten (it grows a step; at frog.grownAtFlies it stands up armed)
+    root.querySelector('[data-frog3]').addEventListener('click', () => {
+      const F = game.session?.frogs;
+      if (!F) return;
+      if (F.stage !== 'small') return;
+      F.eaten.fly += tuning.frog.growEveryFlies;
+      if (!F.frog) return;
+      if (F.eaten.fly >= tuning.frog.grownAtFlies) F.grow(F.frog);
+      else F.swell(F.frog);
     });
     // crash reports: the newest one kept in the browser, to share or send (src/debug/crash.js); a test crash
     root.querySelector('[data-crashes]').addEventListener('click', () => {
