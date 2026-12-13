@@ -1471,6 +1471,7 @@ export class Session {
     ent.holdToPick = true;
     ent.onDragStart = (e) => {
       if (ent.gone) return;
+      if (ent.stolenBy) this.shrine?.dropLoot(ent.stolenBy); // (snatched back out of a thief's hands)
       ent.held = { target: new THREE.Vector3(), height: ent.body.translation().y + lift, lift };
       // carried, it passes over (and through) the box's walls and flaps instead of snagging on them
       ent.heldGroups = [];
@@ -2767,7 +2768,7 @@ export class Session {
         let best = null;
         let bestD = food.seekRange;
         for (const f of this.foods) {
-          if (f.gone || f.held || f.onMetal) continue;
+          if (f.gone || f.held || f.onMetal || f.stolenBy) continue; // (not out of a thief's hands)
           const v = beest.verdict(f.food.kind);
           if (v !== 'eat' && v !== 'relish') continue;
           const p = f.body.translation();

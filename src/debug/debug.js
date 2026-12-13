@@ -205,6 +205,7 @@ export class Debug {
           <button data-ring>ring</button>
           <button data-spores>+3 shrooms down</button>
           <button data-trapdoor>trapdoor</button>
+          <button data-altarpts>+100 altar points</button>
           <button data-fishout>fish out</button>
           <button data-coinsdown>+3 coins down</button>
         </div>
@@ -658,6 +659,11 @@ export class Debug {
       const w = game.session?.waters;
       const f = w?.fish.find((x) => !x.body.fetid);
       if (f) f.age = tuning.water.fishLeaveSec;
+    });
+    // a hundred more altar points (each praying skeleton earns one a second): jobs at 200, the skin at 400, Bruegel at 600
+    root.querySelector('[data-altarpts]').addEventListener('click', () => {
+      const sh = game.session?.shrine;
+      if (sh) sh.points = (sh.points ?? 0) + 100;
     });
     root.querySelector('[data-trapdoor]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.trapdoors.debugPlace();

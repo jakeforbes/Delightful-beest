@@ -72,6 +72,7 @@ export class SkeletonHorde {
     const b = this.s.beest;
     const beestOk = b && !['dead', 'taken', 'evolving'].includes(b.state);
     this.clock += gameDt;
+    this.gameRate = dt > 0 ? gameDt / dt : 1; // (game time to real: the debug speed; for what's timed in game time)
     // the first comes soon after the hatchling's second meal (or firstAfterSec, if that's sooner)
     if (!this.spawned && !this.mealCue && b && b.belly.meals >= cfg.firstAfterMeals) {
       this.mealCue = true;
@@ -287,6 +288,7 @@ export class SkeletonHorde {
   letGo(sk, e) {
     if (sk.state !== 'held') return;
     sk.held = null;
+    sk.letGoAt = this.s.time; // (set down by the altar, it prays: shrine.js)
     if (e.flick) {
       // thrown: fly off along the flick and fall apart where it lands
       const cam = this.s.camera;
@@ -330,6 +332,7 @@ export class SkeletonHorde {
     }
     // knocked about (stunned, picked up, thrown, charmed) while carrying a poop: dropped
     if (sk.carrying && sk.state !== 'walk') this.s.shrine?.dropCarried(sk);
+    if (sk.loot && sk.state !== 'walk') this.s.shrine?.dropLoot(sk); // (what it stole, dropped)
 
     if (sk.state === 'rising') {
       const k = Math.min(1, sk.t / 1.6);
@@ -738,6 +741,7 @@ export class SkeletonHorde {
     this.s.quietFor = 0; // (a skeleton's died: the minstrel waits on a quiet spell, 5d)
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
+    this.s.shrine?.dropLoot(sk);
     // its torch falls, still burning; its sword falls too
     this.s.torches?.drop(sk);
     const blade = sk.sword ?? (sk.guard ? sk.parts.sword : null);
@@ -859,6 +863,7 @@ export class SkeletonHorde {
   remove(sk) {
     this.release(sk);
     this.s.shrine?.dropCarried(sk);
+    this.s.shrine?.dropLoot(sk);
     sk.mesh.removeFromParent();
     this.s.pickables = this.s.pickables.filter((x) => x !== sk.mesh);
     this.list = this.list.filter((x) => x !== sk);
