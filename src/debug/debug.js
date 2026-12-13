@@ -192,7 +192,7 @@ export class Debug {
           <button data-fruit>fruit</button>
           <button data-strawpoop>straw on poop</button>
           <button data-flies>flies</button>
-          <button data-frog3>frog +3 flies</button>
+          <button data-frog3>frog +20 flies</button>
         </div>
         <div class="dbg-row">
           <label>fealty <input data-fealty type="range" min="-1" max="1" step="0.05" value="-1" style="width:9em" /></label>
@@ -539,12 +539,12 @@ export class Debug {
       const poop = [...(s.poops ?? [])].pop();
       if (poop) for (let i = 0; i < 6; i++) s.spawnFly(poop);
     });
-    // the frog: three more flies eaten (it grows a step; at frog.grownAtFlies it stands up armed)
+    // the frog: twenty more flies eaten (it grows; at frog.grownAtFlies it stands up armed)
     root.querySelector('[data-frog3]').addEventListener('click', () => {
       const F = game.session?.frogs;
       if (!F) return;
       if (F.stage !== 'small') return;
-      F.eaten.fly += tuning.frog.growEveryFlies;
+      F.eaten.fly = Math.min(tuning.frog.grownAtFlies, F.eaten.fly + 20);
       if (!F.frog) return;
       if (F.eaten.fly >= tuning.frog.grownAtFlies) F.grow(F.frog);
       else F.swell(F.frog);

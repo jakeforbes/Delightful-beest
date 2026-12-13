@@ -4,7 +4,7 @@
 // dark and sets to work: it sits, eyes them, and snatches them out of the air with a long
 // sticky tongue, hopping after them when they're out of reach. Fed on flies it grows a little
 // every few; full grown, it stands up on its hind legs with a little blunderbuss and shoots them
-// instead ("NICE SHOT!", and a gold coin for the purse). Grown, it goes for cherubs too (a low
+// instead (a gold coin for the purse each; now and then a nice shot: "NICE SHOT!", and more). Grown, it goes for cherubs too (a low
 // one in reach, with its tongue still), though it doesn't always get them; and when
 // it's eaten enough cherubs it takes the veil, like the pig in a nun's habit in Bosch's Hell.
 // Poked enough it hops off; and when there have been no flies for a good while, it leaves (and
@@ -25,6 +25,8 @@ export class Frogs {
     this.frog = null;
     this.eaten = { fly: 0, cherub: 0 };
     this.shot = 0; // flies it's shot, grown (a coin for each)
+    this.nice = 0; // of them, nice shots
+    this.niceIn = tuning.frog.gun.niceGapSec[0]; // game time till a shot may be a nice one
     this.stage = 'small'; // small | grown | nun (it keeps it between visits)
     this.BOXW = BOX.w / 2 - BOX.wall; // the pool's half-width and half-depth (the box's inside)
     this.BOXD = BOX.d / 2 - BOX.wall;
@@ -261,18 +263,22 @@ export class Frogs {
     const dead = s.killFly(fly);
     dead?.body?.setLinvel({ x: dir.x * 0.6, y: 0.4, z: dir.z * 0.6 }, true);
     this.shot++;
-    // NICE SHOT! and the pay
-    s.purse = (s.purse ?? 0) + g.coins;
-    s.coinsShot = (s.coinsShot ?? 0) + g.coins;
-    s.afterDelay(0.05, () => {
-      sfx.arcade();
-      sfx.clink();
-    });
+    // the pay: a coin, quietly; now and then (not too often) a nice shot: NICE SHOT! and more
+    const nice = this.niceIn <= 0 && Math.random() < g.niceChance;
+    const coins = nice ? g.niceCoins : g.coins;
+    s.purse = (s.purse ?? 0) + coins;
+    s.coinsShot = (s.coinsShot ?? 0) + coins;
+    s.purseUI?.bump();
+    s.afterDelay(0.05, () => sfx.clink());
+    if (!nice) return;
+    this.nice++;
+    this.niceIn = g.niceGapSec[0] + Math.random() * (g.niceGapSec[1] - g.niceGapSec[0]);
+    s.afterDelay(0.05, () => sfx.arcade());
     const v = at.project(s.camera);
     const el = document.getElementById('stage');
     const w = el?.clientWidth ?? window.innerWidth;
     const h = el?.clientHeight ?? window.innerHeight;
-    if (Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 && v.z < 1) popCaption(((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h, 'NICE SHOT!', `+${g.coins} GOLD`);
+    if (Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 && v.z < 1) popCaption(((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h, 'NICE SHOT!', `+${coins} GOLD`);
   }
 
   /** Drawing a bead on a fly, then firing (game time). */
@@ -379,6 +385,7 @@ export class Frogs {
       f.hopIn -= gameDt;
       const flies = this.liveFlies();
       f.shootIn = (f.shootIn ?? 0) - gameDt;
+      this.niceIn -= gameDt;
       const shot = this.armed && f.gun && (f.stand ?? 0) > 0.9 && f.shootIn <= 0 ? this.findShot(f) : null;
       const prey = !shot && f.catchIn <= 0 ? this.findPrey(f) : null;
       if (shot) {
@@ -652,6 +659,6 @@ export class Frogs {
     if (!f && !this.eaten.fly && !this.eaten.cherub) return {};
     const cfg = tuning.frog;
     const next = this.stage === 'small' ? `stands up armed at ${cfg.grownAtFlies} flies` : this.stage === 'grown' ? `takes the veil at ${cfg.evolveAfterCherubs} cherubs` : 'in its habit';
-    return { frog: `${this.stage} (${next}), ${f ? f.state + (this.inPool(f.pos) ? ' in the fountain' : '') : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs; shot ${this.shot} flies` };
+    return { frog: `${this.stage} (${next}), ${f ? f.state + (this.inPool(f.pos) ? ' in the fountain' : '') : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs; shot ${this.shot} flies (${this.nice} nice; next may be in ${Math.max(0, this.niceIn).toFixed(0)}s)` };
   }
 }
