@@ -2690,11 +2690,11 @@ in `src/tuning.js`.
 | `fruiterer.size` / `.at` / `.walkInSec` | 0.7 / (0, −0.44, −0.92) / 1.6 real s | The close-up |
 | `kettle.heatReach` / `.cookSec` / `.mouthReach` | 0.16 m / 8 / 0.1 m | |
 | `kettle.growPerStew` / `.maxGrowth` / `.hatAtGrowth` | 0.08 / 0.4 / 0.16 | |
-| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.13 m / 2 | |
+| `shovel.digsToOpen` / `.holeRadius` / `.maxHoles` | 4 / 0.195 m / 2 | |
 | `shovel.brokenLingerSec` | 8 | Game time the broken pieces lie before they sink away |
 | `trapdoor.from` / `.to` | 0.2 / 0.45 | m past the edge of the light |
 | `trapdoor.pullReach` | 0.07 | Screen heights |
-| `trapdoor.size` / `.openAngle` / `.glow` | 0.3 m / 1.0 rad / 0.4 m | |
+| `trapdoor.size` / `.openAngle` / `.glow` | 0.45 m / 1.0 rad / 0.4 m | Across: covers a hole of `shovel.holeRadius` |
 | `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
 | `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
 | `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.22 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
