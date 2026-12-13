@@ -165,6 +165,7 @@ export const hatchling = {
       ...s.hounds.meters(),
       ...s.frogs.meters(),
       ...s.unicorns.meters(),
+      ...s.fishFolk.meters(),
       ...s.fountain.meters(),
       ...s.bag.meters(),
       ...s.belfry.meters(),

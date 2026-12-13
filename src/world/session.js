@@ -106,6 +106,7 @@ import { Birds } from './birds.js';
 import { Offering } from './offering.js';
 import { Purse } from './purse.js';
 import { Dweller } from './dweller.js';
+import { FishFolk } from './fishfolk.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -228,6 +229,7 @@ export class Session {
     this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
     this.purseUI = new Purse(this); // the gold, counted in the top right corner (5.5, gold)
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
+    this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
     this.bookView = new BookView(this); // the book up close (double-tap it): opening it, tearing out pages
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
@@ -5239,6 +5241,7 @@ export class Session {
     this.bag.update(realDt);
     this.purseUI.update(realDt);
     this.dweller.update(realDt, dt);
+    this.fishFolk.update(realDt, dt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);

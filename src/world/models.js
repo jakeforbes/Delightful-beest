@@ -5321,6 +5321,82 @@ export function makeFish(seed = 1) {
 }
 
 /**
+ * A fish grown legs (after the fish walking on land in Bosch's Garden): a fish stood up on its
+ * tail, leaning forward, on a pair of pale plump human legs, as a mermaid turned about, fish
+ * above and a man's below. Its own units: the fish as makeFish's; it stands on y = 0 and
+ * walks toward +x. userData: { legs: [{ hip, knee }], tail, fish }.
+ */
+export function makeLegfish(seed = 1) {
+  const g = new THREE.Group();
+  const fish = makeFish(seed);
+  fish.rotation.z = Math.PI / 2 - 0.35; // (on its tail, its face up and forward)
+  fish.position.set(0.004, 0.064 + 0.03, 0);
+  g.add(fish);
+  const flesh = ps1Lambert({ color: 0xf0d0be });
+  const legs = [];
+  for (const sd of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(0, 0.066, sd * 0.0075);
+    g.add(hip);
+    const knee = new THREE.Group();
+    knee.position.set(0.004, -0.031, 0);
+    hip.add(knee);
+    hip.add(limb(new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(0.004, -0.031, 0), 0.0085, 0.0055, flesh)); // (a plump thigh)
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 5, 4), flesh);
+    knee.add(cap);
+    knee.add(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.003, -0.031, 0), 0.0054, 0.0032, flesh));
+    const calf = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 4), flesh); // (the swell of the calf)
+    calf.position.set(-0.002, -0.012, 0);
+    calf.scale.set(1, 1.7, 1);
+    knee.add(calf);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.004, 0.008), flesh);
+    foot.position.set(0.002, -0.032, 0);
+    knee.add(foot);
+    legs.push({ hip, knee });
+  }
+  g.userData = { legs, tail: fish.userData.tail, fish };
+  return g;
+}
+
+/**
+ * A fish grown wings (a garden's fish): makeFish with a pair of pale feathered wings at its
+ * shoulders, each on its own pivot to beat. userData: { wings: [pivot, pivot], tail, fish }.
+ */
+export function makeWingfish(seed = 1) {
+  const g = new THREE.Group();
+  const fish = makeFish(seed);
+  g.add(fish);
+  const feather = ps1Lambert({ color: 0xe8e0cc, side: THREE.DoubleSide });
+  const tip = ps1Lambert({ color: 0xb8c8d8, side: THREE.DoubleSide });
+  const wings = [];
+  for (const sd of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.006, 0.008, sd * 0.009);
+    g.add(pivot);
+    // a wing out to the side: broad at the root, tapering to a rounded tip, the trailing edge
+    // scalloped into feathers; a darker bar along its leading edge
+    const sh = new THREE.Shape();
+    sh.moveTo(0.01, 0);
+    sh.quadraticCurveTo(0.012, 0.03, 0.002, 0.05);
+    for (let i = 0; i < 5; i++) {
+      const z0 = 0.05 - i * 0.01;
+      sh.quadraticCurveTo(-0.012 - (i < 2 ? 0.004 : 0), z0 - 0.003, -0.008 + i * 0.001, z0 - 0.01);
+    }
+    sh.lineTo(-0.012, 0);
+    sh.lineTo(0.01, 0);
+    const wing = new THREE.Mesh(new THREE.ShapeGeometry(sh, 4), feather);
+    wing.rotation.x = sd * (Math.PI / 2); // (flat, out to its side)
+    pivot.add(wing);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.002, 0.048), tip);
+    bar.position.set(0.008, 0.0005, sd * 0.024);
+    pivot.add(bar);
+    wings.push(pivot);
+  }
+  g.userData = { wings, tail: fish.userData.tail, fish };
+  return g;
+}
+
+/**
  * Fish traits for a beest raised on fish (5.7): scales over its body in a dull silver-green, a
  * ragged fin down its back, its wings turned to pectoral fins, a forked tail fin, gill slits at
  * its throat, round lidless staring eyes. amount 0..1.
