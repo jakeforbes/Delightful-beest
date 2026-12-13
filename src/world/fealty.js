@@ -34,7 +34,9 @@ export class Fealty {
     return clamp((b.traits.vanity ?? 0) + this.cruelty);
   }
 
+  /** Hostile: they come for the beest. Never once there's an altar (it brings them some order). */
   get hostile() {
+    if (this.s.shrine?.altar) return false;
     return this.value < tuning.fealty.hostileBelow;
   }
 

@@ -297,7 +297,7 @@ export function pageHop(s, b) {
   let page = null;
   let best = cfg.pageReach;
   for (const f of s.foods) {
-    if (f.food?.kind !== 'page' || f.gone || f.held || f.stowed || !f.body) continue;
+    if (f.food?.kind !== 'page' || f.gone || f.held || f.stowed || f.stolenBy || !f.body) continue;
     const p = f.body.translation();
     const d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
     if (d < best && Math.hypot(p.x, p.z) < s.lightRadius) {

@@ -48,14 +48,14 @@ export const hatchling = {
     const b = s.beest;
     if (!b || b.state === 'evolving' || s.visit) return; // (looking down a hole, say)
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
-    // the skeletons have prayed long enough at the altar: one is caught slipping into a skin (5.6)
+    // the altar's points (each skeleton praying there adds one a second): at pointsForSkin (or
+    // skinFallbackSec after the altar rose) one is caught slipping into a skin (5c); the skin
+    // refused, at pointsForBruegel (and the altar at bruegelTier) Bruegel comes to teach order (5f)
     const altar = s.shrine?.altar;
-    if (altar && !s.skinsAsked && (s.shrine.prayed ?? 0) >= tuning.shrine.skinsAfterPraySec && calm && !s.visit) return game.goto('skins');
-    // Bruegel (5.6f): the altar's goods lying about, unminded, a while: he comes to teach order
-    if (!s.bruegelAsked && altar && s.offering.waiting() > 0) {
-      s.goodsUnminded = (s.goodsUnminded ?? 0) + dt;
-      if (s.goodsUnminded >= tuning.bruegel.afterSec && calm && !s.visit) return game.goto('bruegel');
-    }
+    const sh = tuning.shrine;
+    const points = s.shrine?.points ?? 0;
+    if (altar && !s.skinsAsked && (points >= sh.pointsForSkin || (s.shrine.altarSec ?? 0) >= sh.skinFallbackSec) && calm && !s.visit) return game.goto('skins');
+    if (altar && !s.bruegelAsked && s.skinsAsked && !s.skinsAllowed && altar.size + 1 >= sh.bruegelTier && points >= sh.pointsForBruegel && calm && !s.visit) return game.goto('bruegel');
     // the fruit merchant (5.6e): within a while of the purse first holding coins enough; then every
     // so often while it does, a while after the last visitor
     const fc = tuning.fruiterer;
