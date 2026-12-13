@@ -2,8 +2,10 @@
 //
 // When the flies gather (`frog.summonAt` of them about), a small warty frog hops in out of the
 // dark and sets to work: it sits, eyes them, and snatches them out of the air with a long
-// sticky tongue, hopping after them when they're out of reach. Fed on flies it grows; grown,
-// it goes for cherubs too (a low one in reach), though it doesn't always get them; and when
+// sticky tongue, hopping after them when they're out of reach. Fed on flies it grows a little
+// every few; full grown, it stands up on its hind legs with a little blunderbuss and shoots them
+// instead (a gold coin for the purse each; now and then a nice shot: "NICE SHOT!", and more). Grown, it goes for cherubs too (a low
+// one in reach, with its tongue still), though it doesn't always get them; and when
 // it's eaten enough cherubs it takes the veil, like the pig in a nun's habit in Bosch's Hell.
 // Poked enough it hops off; and when there have been no flies for a good while, it leaves (and
 // comes back as it was, when they gather again). Once the Fountain of Life has risen, it hops
@@ -13,7 +15,8 @@
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeFrog, addNunHabit, BOX } from './models.js';
+import { makeFrog, addNunHabit, makeBlunderbuss, BOX } from './models.js';
+import { popCaption } from '../ui/popup.js';
 
 export class Frogs {
   /** @param {import('./session.js').Session} session */
@@ -21,15 +24,39 @@ export class Frogs {
     this.s = session;
     this.frog = null;
     this.eaten = { fly: 0, cherub: 0 };
+    this.shot = 0; // flies it's shot, grown (a coin for each)
+    this.nice = 0; // of them, nice shots
+    this.niceIn = tuning.frog.gun.niceGapSec[0]; // game time till a shot may be a nice one
     this.stage = 'small'; // small | grown | nun (it keeps it between visits)
     this.BOXW = BOX.w / 2 - BOX.wall; // the pool's half-width and half-depth (the box's inside)
     this.BOXD = BOX.d / 2 - BOX.wall;
   }
 
-  /** Its size for what it's become. */
+  /** Its size for what it's become (small, it grows a step every `frog.growEveryFlies` flies). */
   sizeFor(stage = this.stage) {
     const cfg = tuning.frog;
-    return { small: cfg.smallSize, grown: cfg.size, nun: cfg.nunSize }[stage];
+    if (stage === 'small') {
+      const steps = Math.floor(cfg.grownAtFlies / cfg.growEveryFlies);
+      const step = Math.min(steps, Math.floor(this.eaten.fly / cfg.growEveryFlies));
+      return cfg.smallSize + ((cfg.size - cfg.smallSize) * step) / steps;
+    }
+    return { grown: cfg.size, nun: cfg.nunSize }[stage];
+  }
+
+  /** Grown: it stands on its hind legs and carries a blunderbuss. */
+  get armed() {
+    return this.stage !== 'small';
+  }
+
+  /** Give it its blunderbuss (held at its chest, along its front). */
+  arm(f) {
+    if (f.gun) return;
+    const gun = makeBlunderbuss();
+    gun.position.set(0.03, 0.13, 0.014);
+    gun.visible = false; // (till it's up on its legs)
+    f.mesh.add(gun);
+    gun.traverse((o) => (o.userData.entity = f));
+    f.gun = gun;
   }
 
   /** How far its reach goes, at its size (the tuning's figures are for a grown frog). */
@@ -118,6 +145,10 @@ export class Frogs {
     frog.parts = { ...mesh.userData };
     s.pickables.push(mesh);
     this.frog = frog;
+    if (this.armed) {
+      this.arm(frog);
+      frog.stand = 1;
+    }
     sfx.croak();
     // in it comes, hop by hop
     this.hopTo(frog, pos.clone().multiplyScalar((s.lightRadius - 0.25) / R));
@@ -170,7 +201,8 @@ export class Frogs {
     let best = null;
     let bestD = this.reach(cfg.tongueReach);
     const high = this.reach(cfg.reachHeight);
-    for (const fly of this.liveFlies()) {
+    for (const fly of this.armed ? [] : this.liveFlies()) {
+      // (armed, flies are for the blunderbuss)
       const d = fly.pos.distanceTo(mouth);
       if (d < bestD && fly.pos.y < high) {
         bestD = d;
@@ -183,6 +215,92 @@ export class Frogs {
       if (d < this.reach(cfg.tongueReach) && c.pos.y < high) return { kind: 'cherub', it: c, at: () => c.pos.clone().add(new THREE.Vector3(0, 0.03, 0)) };
     }
     return null;
+  }
+
+  /** A fly for the blunderbuss: the nearest in its reach and low enough. */
+  findShot(f) {
+    const g = tuning.frog.gun;
+    let best = null;
+    let bestD = this.reach(g.reach);
+    for (const fly of this.liveFlies()) {
+      const d = Math.hypot(fly.pos.x - f.pos.x, fly.pos.z - f.pos.z);
+      if (d < bestD && fly.pos.y < this.reach(g.height)) {
+        bestD = d;
+        best = fly;
+      }
+    }
+    return best;
+  }
+
+  /** Bang: the fly drops dead, out of the air, and the player's paid for the shot. */
+  fire(f, fly) {
+    const s = this.s;
+    const g = tuning.frog.gun;
+    sfx.gunshot();
+    f.kick = 1;
+    f.mesh.updateMatrixWorld(true);
+    const muzzle = f.gun.userData.muzzle.getWorldPosition(new THREE.Vector3());
+    const dir = fly.pos.clone().sub(muzzle).normalize();
+    // a flash and a cloud of smoke out of the bell
+    s.smoke.spawn({ pos: muzzle.clone(), vel: dir.clone().multiplyScalar(0.1), life: 0.12, size: 0.03, grow: 1, colors: [new THREE.Color(0xfff0a0), new THREE.Color(0xff7a20)], opacity: 1 });
+    for (let i = 0; i < 9; i++) {
+      s.smoke.spawn({
+        pos: muzzle.clone(),
+        vel: dir.clone().multiplyScalar(0.25 + Math.random() * 0.35).add(new THREE.Vector3((Math.random() - 0.5) * 0.12, 0.05 + Math.random() * 0.08, (Math.random() - 0.5) * 0.12)),
+        life: 1 + Math.random() * 0.8,
+        size: 0.02 + Math.random() * 0.015,
+        grow: 2,
+        colors: [new THREE.Color(0xd8d0c0), new THREE.Color(0x6a6460)],
+        opacity: 0.65,
+      });
+    }
+    if (fly.state === 'dead' || !(s.flies ?? []).includes(fly)) return; // (gone before it fired)
+    // the fly: a puff of bits, and it drops dead, flung a little, to be eaten
+    for (let i = 0; i < 5; i++) {
+      s.smoke.spawn({ pos: fly.pos.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() * 0.3, (Math.random() - 0.5) * 0.4), life: 0.4, size: 0.006, grow: 0, colors: [new THREE.Color(0x202018), new THREE.Color(0x60584a)], opacity: 0.9, gravity: 1 });
+    }
+    const at = fly.pos.clone();
+    const dead = s.killFly(fly);
+    dead?.body?.setLinvel({ x: dir.x * 0.6, y: 0.4, z: dir.z * 0.6 }, true);
+    this.shot++;
+    // the pay: a coin, quietly; now and then (not too often) a nice shot: NICE SHOT! and more
+    const nice = this.niceIn <= 0 && Math.random() < g.niceChance;
+    const coins = nice ? g.niceCoins : g.coins;
+    s.purse = (s.purse ?? 0) + coins;
+    s.coinsShot = (s.coinsShot ?? 0) + coins;
+    s.purseUI?.bump();
+    s.afterDelay(0.05, () => sfx.clink());
+    if (!nice) return;
+    this.nice++;
+    this.niceIn = g.niceGapSec[0] + Math.random() * (g.niceGapSec[1] - g.niceGapSec[0]);
+    s.afterDelay(0.05, () => sfx.arcade());
+    const v = at.project(s.camera);
+    const el = document.getElementById('stage');
+    const w = el?.clientWidth ?? window.innerWidth;
+    const h = el?.clientHeight ?? window.innerHeight;
+    if (Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 && v.z < 1) popCaption(((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h, 'NICE SHOT!', `+${coins} GOLD`);
+  }
+
+  /** Drawing a bead on a fly, then firing (game time). */
+  updateAim(f, dt, gameDt) {
+    const g = tuning.frog.gun;
+    const A = f.aim;
+    A.t += gameDt;
+    const fly = A.fly;
+    if (fly.state !== 'dead') {
+      f.heading = Math.atan2(-(fly.pos.z - f.pos.z), fly.pos.x - f.pos.x);
+      f.mesh.updateMatrixWorld(true);
+      const from = f.gun.getWorldPosition(new THREE.Vector3());
+      f.aimPitch = Math.max(-0.4, Math.min(1.1, Math.atan2(fly.pos.y - from.y, Math.hypot(fly.pos.x - from.x, fly.pos.z - from.z))));
+    }
+    if (A.t >= g.aimSec && !A.fired) {
+      A.fired = true;
+      if (fly.state !== 'dead') this.fire(f, fly);
+    }
+    if (A.t >= g.aimSec + 0.5) {
+      f.aim = null;
+      f.state = 'sit';
+    }
   }
 
   /** Out shoots the tongue. */
@@ -259,13 +377,24 @@ export class Frogs {
       }
     } else if (f.state === 'tongue') {
       this.updateTongue(f, dt);
+    } else if (f.state === 'aim') {
+      this.updateAim(f, dt, gameDt);
     } else if (f.state === 'sit') {
       f.pos.y = groundAt(f.pos.x, f.pos.z);
       f.catchIn -= gameDt;
       f.hopIn -= gameDt;
       const flies = this.liveFlies();
-      const prey = f.catchIn <= 0 ? this.findPrey(f) : null;
-      if (prey) {
+      f.shootIn = (f.shootIn ?? 0) - gameDt;
+      this.niceIn -= gameDt;
+      const shot = this.armed && f.gun && (f.stand ?? 0) > 0.9 && f.shootIn <= 0 ? this.findShot(f) : null;
+      const prey = !shot && f.catchIn <= 0 ? this.findPrey(f) : null;
+      if (shot) {
+        // up comes the blunderbuss
+        f.shootIn = tuning.frog.gun.everySec;
+        f.state = 'aim';
+        f.aim = { fly: shot, t: 0 };
+        sfx.lockClick?.();
+      } else if (prey) {
         f.catchIn = cfg.catchEverySec;
         this.snatch(f, prey);
       } else if (this.fountain() && !swimming) {
@@ -289,7 +418,8 @@ export class Frogs {
         f.hopIn = cfg.hopEverySec * (0.7 + Math.random() * 0.6);
         let near = flies[0];
         for (const fly of flies) if (fly.pos.distanceToSquared(f.pos) < near.pos.distanceToSquared(f.pos)) near = fly;
-        if (Math.hypot(near.pos.x - f.pos.x, near.pos.z - f.pos.z) > this.reach(cfg.tongueReach) * 0.6) this.hopTo(f, near.pos.clone().setY(0));
+        const reach = this.armed ? this.reach(cfg.gun.reach) * 0.8 : this.reach(cfg.tongueReach) * 0.6; // (armed, it needn't go so near)
+        if (Math.hypot(near.pos.x - f.pos.x, near.pos.z - f.pos.z) > reach) this.hopTo(f, near.pos.clone().setY(0));
       } else if (f.hopIn <= 0 && this.stage !== 'small') {
         // a low cherub, out of reach: it goes after that too
         const c = (s.cherubs?.preys ?? []).find((q) => q.pos.y < cfg.reachHeight);
@@ -335,7 +465,10 @@ export class Frogs {
           m.position.set(0, 0, 0);
           m.scale.setScalar(tuning.flies.size / f.mesh.scale.x); // (the tip undoes the tongue's stretch)
           this.eaten.fly++;
-          if (this.stage === 'small' && this.eaten.fly >= tuning.frog.growAfterFlies) this.grow(f);
+          if (this.stage === 'small') {
+            if (this.eaten.fly >= tuning.frog.grownAtFlies) s.afterDelay(0.4, () => this.grow(f));
+            else if (this.eaten.fly % tuning.frog.growEveryFlies === 0) this.swell(f); // (a little bigger)
+          }
         } else if (L.got && s.cherubs.preys.includes(L.prey.it)) {
           L.prey.it.byWild = true; // (the frog's kill summons no hounds)
           s.cherubs.burst(L.prey.it);
@@ -400,12 +533,26 @@ export class Frogs {
     }
   }
 
-  /** Fed on enough flies: it swells up to its full size. */
+  /** Every few flies: a croak, and it swells a little bigger (pose eases it to its new size). */
+  swell(f) {
+    sfx.croak();
+    f.croak = 1;
+  }
+
+  /**
+   * Fed on enough flies: it swells up to its full size and gets up on its hind legs, and out
+   * comes a little blunderbuss.
+   */
   grow(f) {
+    if (this.stage !== 'small' || this.frog !== f) return;
+    const s = this.s;
     this.stage = 'grown';
     sfx.croak();
-    this.s.afterDelay(0.3, () => sfx.croak());
+    s.afterDelay(0.3, () => sfx.croak());
     f.croak = 1;
+    this.arm(f);
+    s.afterDelay(1.1, () => sfx.lockClick?.());
+    f.shootIn = 1.5;
   }
 
   /**
@@ -453,6 +600,7 @@ export class Frogs {
       h.shin.rotation.z = -1.1 * legs;
     }
     p.body.rotation.z = 0.25 * legs - (f.state === 'sit' ? 0.12 : 0);
+    this.poseStanding(f, dt, legs);
     // the throat swells and falls as it breathes, and balloons as it croaks
     const t = this.s.time;
     const swell = 1 + 0.12 * Math.sin(t * 5) + 1.2 * Math.sin(Math.PI * Math.min(1, f.croak));
@@ -462,11 +610,55 @@ export class Frogs {
     for (const e of p.eyes) e.rotation.y = Math.sin(t * 0.7 + e.position.z * 50) * 0.2;
   }
 
+  /**
+   * Grown, it stands: up on its hind legs, its body upright, its face still to the front, its
+   * little front legs holding the blunderbuss at its chest (aimed, it tilts up after a fly; fired,
+   * it kicks). Blended in over a moment as it gets up.
+   */
+  poseStanding(f, dt, legs) {
+    const p = f.parts;
+    const goal = this.armed && f.gun ? 1 : 0;
+    f.stand = (f.stand ?? 0) + (goal - (f.stand ?? 0)) * Math.min(1, dt * 2.5);
+    const k = f.stand;
+    if (k < 0.002 && !f.gun) return;
+    const mix = (a, b) => a + (b - a) * k;
+    f.kick = Math.max(0, (f.kick ?? 0) - dt * 4);
+    const t = this.s.time;
+    const hop = legs; // (a hop on its hind legs: they straighten)
+    p.body.position.y = mix(0.04, 0.122 + 0.01 * Math.sin(t * 2));
+    p.body.rotation.z = mix(p.body.rotation.z, 1.28 - 0.22 * f.kick);
+    p.head.rotation.z = mix(0, -1.22 + 0.15 * f.kick);
+    for (const [i, h] of p.hind.entries()) {
+      const sd = i ? 1 : -1;
+      h.thigh.position.set(mix(-0.04, -0.012), mix(0.03, 0.085), sd * mix(0.04, 0.03));
+      h.thigh.rotation.z = mix(h.thigh.rotation.z, -1.25 - 0.25 * hop);
+      h.shin.rotation.z = mix(h.shin.rotation.z, Math.PI - 0.55 + 0.4 * hop);
+      h.foot.rotation.z = mix(0, -(-1.25 - 0.25 * hop + Math.PI - 0.55 + 0.4 * hop) + Math.PI);
+      h.foot.position.set(mix(-0.04, -0.056), mix(-0.012, 0), sd * 0.006);
+    }
+    for (const [i, leg] of p.front.entries()) {
+      const sd = i ? 1 : -1;
+      leg.position.set(mix(0.04, 0.03), mix(0.03, 0.15), sd * mix(0.032, 0.026));
+      leg.rotation.z = mix(-0.25, 1.15 + (f.aimPitch ?? 0) * 0.6);
+    }
+    if (f.gun) {
+      f.gun.visible = k > 0.6;
+      const aiming = f.state === 'aim';
+      f.aimPitch = aiming ? f.aimPitch ?? 0 : (f.aimPitch ?? 0) * Math.max(0, 1 - dt * 3);
+      const rest = 1.15; // (at rest, shouldered: muzzle up by its head)
+      const pitchGoal = aiming ? f.aimPitch : rest;
+      f.gunPitch = (f.gunPitch ?? rest) + (pitchGoal - (f.gunPitch ?? rest)) * Math.min(1, dt * 8);
+      f.gun.rotation.z = f.gunPitch + 0.45 * f.kick;
+      const shouldered = Math.max(0, Math.min(1, (f.gunPitch - 0.3) / 0.85)); // (up by its shoulder, off to the side)
+      f.gun.position.set(0.03 - 0.015 * f.kick - 0.025 * shouldered, 0.13 - 0.03 * shouldered, 0.014 + 0.02 * shouldered);
+    }
+  }
+
   meters() {
     const f = this.frog;
     if (!f && !this.eaten.fly && !this.eaten.cherub) return {};
     const cfg = tuning.frog;
-    const next = this.stage === 'small' ? `grows at ${cfg.growAfterFlies} flies` : this.stage === 'grown' ? `takes the veil at ${cfg.evolveAfterCherubs} cherubs` : 'in its habit';
-    return { frog: `${this.stage} (${next}), ${f ? f.state + (this.inPool(f.pos) ? ' in the fountain' : '') : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs` };
+    const next = this.stage === 'small' ? `stands up armed at ${cfg.grownAtFlies} flies` : this.stage === 'grown' ? `takes the veil at ${cfg.evolveAfterCherubs} cherubs` : 'in its habit';
+    return { frog: `${this.stage} (${next}), ${f ? f.state + (this.inPool(f.pos) ? ' in the fountain' : '') : 'gone'}; ate ${this.eaten.fly} flies, ${this.eaten.cherub} cherubs; shot ${this.shot} flies (${this.nice} nice; next may be in ${Math.max(0, this.niceIn).toFixed(0)}s)` };
   }
 }

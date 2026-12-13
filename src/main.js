@@ -4,6 +4,7 @@
 import { crash } from './debug/crash.js';
 import '@fontsource/unifrakturmaguntia';
 import '@fontsource/im-fell-english';
+import '@fontsource/press-start-2p';
 import './style.css';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PS1Renderer } from './render/ps1.js';

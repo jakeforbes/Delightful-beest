@@ -1412,6 +1412,54 @@ export function makeFrog(seed = 5) {
 }
 
 /**
+ * A little blunderbuss for the grown frog to hold, in its own units (frog-sized), along +x: a
+ * dark wooden stock, an iron lock, a brass barrel flaring to a bell mouth. `userData.muzzle` is
+ * the bell's mouth, where the shot comes out.
+ */
+export function makeBlunderbuss() {
+  const g = new THREE.Group();
+  const wood = ps1Lambert({ color: 0x5a3418 });
+  const brass = ps1Phong({ color: 0xb08a38, specular: 0xfff0b0, shininess: 50 });
+  const iron = ps1Lambert({ color: 0x2c2a28 });
+  // the stock: a wedge, deeper at the butt
+  const butt = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.008), wood);
+  butt.position.set(-0.02, -0.006, 0);
+  butt.rotation.z = 0.25;
+  g.add(butt);
+  const fore = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.008), wood);
+  fore.position.set(0.016, 0, 0);
+  g.add(fore);
+  // the lock and its hammer
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.007, 0.002), iron);
+  lock.position.set(0.0, 0.002, 0.005);
+  g.add(lock);
+  const hammer = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.008, 0.002), iron);
+  hammer.position.set(-0.004, 0.008, 0.005);
+  hammer.rotation.z = -0.4;
+  g.add(hammer);
+  // the barrel, and its bell mouth
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.07, 6), brass);
+  barrel.rotation.z = -Math.PI / 2;
+  barrel.position.set(0.045, 0.006, 0);
+  g.add(barrel);
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.0045, 0.022, 8, 1, true), brass);
+  bell.material = brass.clone();
+  bell.material.side = THREE.DoubleSide;
+  bell.rotation.z = -Math.PI / 2;
+  bell.position.set(0.09, 0.006, 0);
+  g.add(bell);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.0046, 0.0012, 3, 6), brass);
+  band.rotation.y = Math.PI / 2;
+  band.position.set(0.03, 0.006, 0);
+  g.add(band);
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0.102, 0.006, 0);
+  g.add(muzzle);
+  g.userData = { muzzle };
+  return g;
+}
+
+/**
  * Dress a frog in a nun's habit, after the pig in a nun's veil in the bottom right corner of the
  * Hell panel of Bosch's Garden of Earthly Delights: a black veil over the back of its head,
  * falling down its back, a stiff white wimple framing its wide face and gathered under its chin,
