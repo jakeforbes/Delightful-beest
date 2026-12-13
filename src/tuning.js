@@ -882,9 +882,15 @@ export const tuning = {
     lungeRange: 0.38, // m: this near the beest, it springs
     lungeSpeed: 1.3, // m/s
     biteReach: 0.11, // m
-    biteEverySec: 2.5, // game time between springs at the beest
-    biteInjury: 0.1, // on top of the yank's: the bite tears
-    huntRange: 1.8, // m: prey this near, it gives chase
+    biteEverySec: 4, // game time between springs at the beest
+    biteInjury: 0.05, // on top of the yank's: the bite tears
+    maxInjury: 0.9, // its bites maul the beest no further than this: they don't kill it
+    bitesToSate: 3, // bites, and it's had enough: it slinks off into the dark (fleeSec)
+    huntRange: 1.8, // m: prey this near, it gives chase (cherubs, its easy prey, always)
+    otherPreyEverySec: 45, // game time: a skeleton or a lizard only now and then, no sooner than this after the last
+    duelRange: 0.34, // m: this near the unicorn, the fight's on
+    duelBlowSec: [1.0, 1.6], // game time between blows in a fight with the unicorn (one side's or the other's)
+    duelDamage: [1.5, 3], // hp a blow takes, either way (the unicorn has unicorn.hp, as a hound has hp): about ten seconds, an even match
     killEverySec: 3, // game time it spends worrying a kill before it hunts again
     weakBelow: 0.35, // vigour under this, the beest is weak: the hound turns on it
     hurtAbove: 0.5, // injury over this, the beest is hurt: the hound turns on it
@@ -924,6 +930,9 @@ export const tuning = {
     patchSpacing: 0.12, // m: none springs up this near another (or a cherub's garden)
     patchLight: 0.18, // m: each lights this much round it (the hands keep out)
     wanderChance: 0.6, // chance its next walk is out over fresh ground, not to a garden
+    hp: 10, // a hound's blows in a fight take hound.duelDamage
+    deadSec: 15, // game time it lies dead before it melts away into light
+    healPerSec: 0.25, // hp a second (game time) its wounds heal, out of a fight
   },
 
   stain: {
