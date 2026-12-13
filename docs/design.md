@@ -1063,7 +1063,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     can't stand in the fountain itself. Once a run.
   - Its horn sheds a soft light (`unicorn.lightRadius`): like a candle's, the hands keep out of
     it, it widens the play space and brings hidden things to light.
-  - Skeletons and hounds of Hell keep clear of it (`unicorn.shyRadius`); any skeleton clinging
+  - Skeletons keep clear of it (`unicorn.shyRadius`), and so do hounds of Hell, but for one
+    going for it (a hound and the unicorn are an even match: 5.6, hounds of Hell); any skeleton clinging
     to the beest that comes too near lets go.
   - The beest grows content near it (`unicorn.calmRadius`; `unicorn.calms` a second).
   - Poked, it tosses its head and whinnies; `unicorn.tapsToShoo` pokes within
@@ -1310,16 +1311,30 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     tall pointed ears, a whip of a tail, a spiked iron collar. The first is grey, the next green,
     and so on by turns. Content, its eyes are a dull yellow, its ears up, its tail wagging; when
     it turns, its eyes burn red, its ears go flat, its hackles bristle and its tail stiffens.
-  - **Two moods:** while the beest is fed and well, it hunts everything else: the nearest
-    skeleton, low cherub or lizard within `hound.huntRange`, run down at `hound.runSpeed` and
-    killed with a chomp and a growl (a skeleton breaks apart, dropping its skull and any torch;
-    a cherub bursts; a lizard is left dead), then worried for `hound.killEverySec`. With nothing
-    to hunt it prowls the light, sniffing. **When the beest is hungry, weak (vigour under
-    `hound.weakBelow`) or hurt (injury over `hound.hurtAbove`), it turns on it:** it creeps up,
-    head low and growling, circles just out of reach, and every `hound.biteEverySec` springs
-    from `hound.lungeRange` and bites: a scratch, a squawk, and the skeleton's yank injury plus
-    `hound.biteInjury` more. The hound's bites can kill: at an injury of 1 the beest is mauled to
-    death.
+  - **Two moods:** while the beest is fed and well, it hunts. **Cherubs are its easy prey:** the
+    nearest low cherub within `hound.huntRange`, run down at `hound.runSpeed`, bursts with a
+    chomp and a growl, and is worried for `hound.killEverySec`. Failing a cherub, it goes for
+    **the unicorn** (below). Only now and then, no sooner than `hound.otherPreyEverySec` after
+    the last, does it run down a skeleton (it breaks apart, dropping its skull and any torch) or
+    a lizard (left dead). With nothing to hunt it prowls the light, sniffing. **When the beest is
+    hungry, weak (vigour under `hound.weakBelow`) or hurt (injury over `hound.hurtAbove`), it
+    turns on it:** it creeps up, head low and growling, circles just out of reach, and every
+    `hound.biteEverySec` springs from `hound.lungeRange` and bites: a scratch, a squawk, and the
+    skeleton's yank injury plus `hound.biteInjury` more. Its bites maul but **don't kill**: they
+    take the beest's injury no further than `hound.maxInjury`. After `hound.bitesToSate` bites
+    it's had enough, and slinks off growling into the dark for `hound.fleeSec`.
+  - **The unicorn: an even match.** Run up to within `hound.duelRange` of it, the hound and the
+    unicorn fight, about ten seconds, and either may die. The hound circles it, darting in to
+    bite (red spatters, the unicorn whinnies and tosses its head); the unicorn turns to face it,
+    horn down, and rears, coming down on it with its hooves and horn (a pale shimmer, the hound
+    yelps and is knocked back). Every `hound.duelBlowSec` one or the other lands a blow, even
+    odds, taking `hound.duelDamage` from the other's hp (the hound's `hound.hp`, the unicorn's
+    `unicorn.hp`). The hound fights it whatever the beest's state, but only one hound at a time.
+    Taps on the hound still hurt it and drive it off (the fight's over, the unicorn walks on);
+    the church bell's peace parts them. A unicorn that wins heals (`unicorn.healPerSec`). A hound
+    that wins worries its kill a while; the unicorn falls on its side, its light goes out, and
+    after `unicorn.deadSec` it melts away into light. Another unicorn comes when as many gardens
+    again (`unicorn.gardensToSummon`) have grown.
   - **Fighting it:** each tap makes it yelp and flinch and takes one of its `hound.hp` (two with
     the thimble). `hound.tapsToDriveOff` taps within `hound.tapWindowSec` (half with the
     thimble) send it off yelping, tail tucked, into the dark for `hound.fleeSec`. A beest of the
@@ -2724,7 +2739,10 @@ in `src/tuning.js`.
 | `hound.size` / `.hp` | 1.3 / 10 | |
 | `hound.prowlSpeed` / `.runSpeed` / `.stalkSpeed` / `.lungeSpeed` | 0.13 / 0.6 / 0.1 / 1.3 | m/s |
 | `hound.lungeRange` / `.biteReach` / `.huntRange` | 0.38 / 0.11 / 1.8 | m |
-| `hound.biteEverySec` / `.biteInjury` | 2.5 / 0.1 | |
+| `hound.biteEverySec` / `.biteInjury` | 4 / 0.05 | |
+| `hound.maxInjury` / `.bitesToSate` | 0.9 / 3 | Its bites don't kill / bites before it slinks off |
+| `hound.otherPreyEverySec` | 45 | Game time between skeletons or lizards hunted |
+| `hound.duelRange` / `.duelBlowSec` / `.duelDamage` | 0.34 m / 1–1.6 / 1.5–3 | The unicorn fight: about 10 s, even odds |
 | `hound.killEverySec` | 3 | |
 | `hound.weakBelow` / `.hurtAbove` | 0.35 / 0.5 | Vigour / injury that turn it on the beest |
 | `hound.tapsToDriveOff` / `.tapWindowSec` | 3 / 3 | Window in real time |
@@ -2904,6 +2922,7 @@ in `src/tuning.js`.
 | `cherub.flowerAfterGardens` / `.flowerSwarm` | 1 / 3 | |
 | `cherub.flowerRing` / `.flowerHeight` | 0.07 / 0.1 | m |
 | `cherub.flowerBlessSec` / `.flowerEverySec` | 6 / 25 | Game time |
+| `unicorn.hp` / `.healPerSec` / `.deadSec` | 10 / 0.25 / 15 | Against a hound's blows / out of a fight / lying dead |
 | `unicorn.gardensToSummon` / `.summonDelaySec` | 3 / 4 | |
 | `unicorn.size` / `.walkSpeed` / `.grazeSec` | 1.25 / 0.11 / 7 | m/s, game time |
 | `unicorn.lightRadius` / `.glow` | 0.45 / 0.9 | |

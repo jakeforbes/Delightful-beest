@@ -3,10 +3,12 @@
 // Every third cherub killed (by the player's taps, or the beest) splits the ground open at the
 // edge of the light and a hound climbs up out of Hell: one of the lean grey or green hunting
 // dogs of the Hell panel of Bosch's Garden of Earthly Delights. It's a beast of two moods. While
-// the beest is fed and well, it hunts everything else: skeletons, cherubs, lizards. When the
-// beest is hungry, weak or hurt, it turns on the beest: it stalks it, springs, and bites. Taps
-// drive it off yelping, and wear it down; the beest's blows do too. Killed, it sinks back
-// into the ground in a gout of red smoke.
+// the beest is fed and well, it hunts: cherubs, its easy prey; a skeleton or a lizard only now
+// and then; and the unicorn, an even match: they fight, ten seconds or so, and either may die.
+// When the beest is hungry, weak or hurt, it turns on the beest: it stalks it, springs, and
+// bites, though its bites don't kill, and after a few it slinks off. Taps drive it off yelping,
+// and wear it down; the beest's blows do too. Killed, it sinks back into the ground in a gout of
+// red smoke.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -80,6 +82,8 @@ export class Hounds {
       taps: [],
       flinch: 0,
       biteIn: cfg.biteEverySec,
+      bites: 0, // since it last went off sated
+      otherIn: cfg.otherPreyEverySec * 0.5, // game time till it'll go for a skeleton or a lizard
       growlIn: 1,
       calmFor: 0,
       step: 0,
@@ -109,7 +113,7 @@ export class Hounds {
   // ------------------------------------------------------------- touches and blows
 
   tap(h) {
-    if (!['prowl', 'hunt', 'stalk', 'lunge', 'kill', 'flee'].includes(h.state)) return;
+    if (!['prowl', 'hunt', 'stalk', 'lunge', 'kill', 'flee', 'duel'].includes(h.state)) return;
     const cfg = tuning.hound;
     const s = this.s;
     sfx.dogYelp();
@@ -124,6 +128,7 @@ export class Hounds {
   }
 
   driveOff(h) {
+    if (h.state === 'duel') this.endDuel(h);
     h.taps = [];
     h.state = 'flee';
     h.fleeFor = tuning.hound.fleeSec;
@@ -161,6 +166,7 @@ export class Hounds {
 
   die(h) {
     const s = this.s;
+    if (h.state === 'duel') this.endDuel(h);
     h.state = 'dying';
     h.t = 0;
     s.pickables = s.pickables.filter((x) => x !== h.mesh);
@@ -176,28 +182,47 @@ export class Hounds {
 
   // ------------------------------------------------------------- what it does
 
-  /** Something to hunt, while the beest is well: skeletons, cherubs, lizards. */
+  /**
+   * Something to hunt, while the beest is well: a low cherub first (easy prey); else the unicorn
+   * (a fight); else, now and then (`hound.otherPreyEverySec`), a skeleton or a lizard.
+   */
   findPrey(h) {
     const s = this.s;
     if (s.peace > 0) return null; // (the church bell's peace)
-    const cands = [];
-    for (const sk of s.horde?.list ?? []) if (!['held', 'thrown', 'charmed'].includes(sk.state)) cands.push({ kind: 'skeleton', it: sk, pos: sk.pos });
-    for (const c of s.cherubs?.preys ?? []) if (c.pos.y < 0.6) cands.push({ kind: 'cherub', it: c, pos: c.pos });
-    for (const l of lizards(s)) cands.push({ kind: 'lizard', it: l, pos: l.pos });
-    let best = null;
-    let bestD = tuning.hound.huntRange;
-    for (const c of cands) {
-      const d = Math.hypot(c.pos.x - h.pos.x, c.pos.z - h.pos.z);
-      if (d < bestD) {
-        bestD = d;
-        best = c;
+    const near = (list) => {
+      let best = null;
+      let bestD = tuning.hound.huntRange;
+      for (const c of list) {
+        const d = Math.hypot(c.pos.x - h.pos.x, c.pos.z - h.pos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
       }
+      return best;
+    };
+    const cherub = near((s.cherubs?.preys ?? []).filter((c) => c.pos.y < 0.6).map((c) => ({ kind: 'cherub', it: c, pos: c.pos })));
+    if (cherub) return cherub;
+    const u = s.unicorns?.u;
+    if (u && this.unicornFree(u) && !this.list.some((o) => o !== h && o.prey?.kind === 'unicorn')) {
+      const one = near([{ kind: 'unicorn', it: u, pos: u.pos }]);
+      if (one) return one;
     }
-    return best;
+    if (h.otherIn > 0) return null;
+    const others = [];
+    for (const sk of s.horde?.list ?? []) if (!['held', 'thrown', 'charmed'].includes(sk.state)) others.push({ kind: 'skeleton', it: sk, pos: sk.pos });
+    for (const l of lizards(s)) others.push({ kind: 'lizard', it: l, pos: l.pos });
+    return near(others);
+  }
+
+  /** Is the unicorn there to be fought (in the light, not leaving, not dead, not already at it)? */
+  unicornFree(u) {
+    return ['walk', 'graze'].includes(u.state);
   }
 
   stillThere(prey) {
     const s = this.s;
+    if (prey.kind === 'unicorn') return s.unicorns?.u === prey.it && (this.unicornFree(prey.it) || prey.it.state === 'fight');
     if (prey.kind === 'skeleton') return (s.horde?.list ?? []).includes(prey.it) && !['held', 'thrown', 'charmed'].includes(prey.it.state);
     if (prey.kind === 'cherub') return s.cherubs.preys.includes(prey.it);
     return lizards(s).includes(prey.it);
@@ -212,22 +237,121 @@ export class Hounds {
       prey.it.byWild = true; // (a hound's kill summons no more hounds)
       s.cherubs.burst(prey.it);
     } else prey.it.onTap?.(); // a lizard: left dead where it was caught
+    if (prey.kind !== 'cherub') h.otherIn = tuning.hound.otherPreyEverySec; // (no other such for a while)
     h.state = 'kill';
     h.killFor = tuning.hound.killEverySec;
     h.prey = null;
   }
 
-  /** Its teeth in the beest. */
+  /** Its teeth in the beest: it mauls, but doesn't kill; after a few bites it's had enough. */
   bite(h) {
     const b = this.s.beest;
+    const cfg = tuning.hound;
     if (!b || ['dead', 'taken', 'evolving'].includes(b.state)) return;
     sfx.chomp(1.2);
+    const before = b.injury;
     b.yanked(); // a scratch, a jerk, a squawk, and some injury
-    b.injury = Math.min(1, b.injury + tuning.hound.biteInjury);
-    if (b.injury >= 1) {
-      sfx.growl(1, 1.2);
-      b.die('mauled by a hound of Hell');
+    b.injury = Math.min(Math.max(before, cfg.maxInjury), b.injury + cfg.biteInjury);
+    h.bites++;
+    if (h.bites >= cfg.bitesToSate) {
+      // sated: off it slinks, growling
+      h.bites = 0;
+      h.taps = [];
+      h.state = 'flee';
+      h.fleeFor = cfg.fleeSec;
+      h.prey = null;
+      this.s.afterDelay(0.3, () => sfx.growl(0.6, 0.8));
     }
+  }
+
+  // ------------------------------------------------------------- the unicorn: a fight
+
+  /** Up to the unicorn: the fight's on. */
+  startDuel(h, u) {
+    const s = this.s;
+    h.state = 'duel';
+    h.duel = { u, blowIn: 0.6, lunge: 0, side: h.id % 2 ? 1 : -1 };
+    u.state = 'fight';
+    u.foe = h;
+    u.hp ??= tuning.unicorn.hp;
+    sfx.growl(1, 0.5);
+    s.afterDelay(0.2, () => sfx.whinny(1));
+  }
+
+  /** The fight's over (one's dead, or the hound's driven off, or the bell has rung). */
+  endDuel(h) {
+    const u = h.duel?.u;
+    h.duel = null;
+    h.prey = null;
+    if (u && u.state === 'fight') {
+      u.state = 'walk';
+      u.foe = null;
+      u.goal = null;
+    }
+    if (h.state === 'duel') h.state = 'prowl';
+  }
+
+  /** A blow in the fight, one way or the other (game time). */
+  updateDuel(h, dt, gameDt) {
+    const s = this.s;
+    const cfg = tuning.hound;
+    const D = h.duel;
+    const u = D?.u;
+    if (!u || s.unicorns?.u !== u || u.state !== 'fight' || s.peace > 0) {
+      this.endDuel(h);
+      return 'angry';
+    }
+    // circling it, just out of reach of its horn and hooves, darting in to bite
+    const to = u.pos.clone().sub(h.pos).setY(0);
+    const d = to.length();
+    D.lunge = Math.max(0, D.lunge - dt * 2.2);
+    const want = cfg.duelRange * (1 - 0.5 * Math.sin(Math.PI * D.lunge));
+    h.heading = Math.atan2(-to.z, to.x);
+    if (d > 1e-4) {
+      const dir = to.clone().normalize();
+      h.pos.addScaledVector(dir, Math.max(-0.5 * dt, Math.min(0.9 * dt, d - want)));
+      h.pos.addScaledVector(new THREE.Vector3(-dir.z, 0, dir.x), D.side * 0.08 * dt);
+    }
+    // it turns to face the hound
+    u.heading = Math.atan2(-(h.pos.z - u.pos.z), h.pos.x - u.pos.x);
+    D.blowIn -= gameDt;
+    if (D.blowIn <= 0) {
+      D.blowIn = cfg.duelBlowSec[0] + Math.random() * (cfg.duelBlowSec[1] - cfg.duelBlowSec[0]);
+      const dmg = cfg.duelDamage[0] + Math.random() * (cfg.duelDamage[1] - cfg.duelDamage[0]);
+      const mid = h.pos.clone().lerp(u.pos, 0.5).setY(0.2);
+      if (Math.random() < 0.5) {
+        // the hound gets its teeth in
+        D.lunge = 1;
+        h.snarl = 0.8;
+        sfx.chomp(1);
+        s.afterDelay(0.1, () => sfx.whinny(0.9));
+        u.toss = 1;
+        u.hp -= dmg;
+        for (let i = 0; i < 4; i++) s.smoke.spawn({ pos: mid.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2, (Math.random() - 0.5) * 0.3), life: 0.5, size: 0.012, grow: 0.5, colors: [new THREE.Color(0xa01010), new THREE.Color(0x400808)], opacity: 0.9, gravity: 1 });
+        if (u.hp <= 0) {
+          sfx.growl(1, 1);
+          s.unicorns.die();
+          h.duel = null;
+          h.state = 'kill';
+          h.killFor = cfg.killEverySec * 2;
+          h.prey = null;
+        }
+      } else {
+        // it rears, and comes down on the hound with its hooves, its horn
+        u.rear = 1;
+        h.flinch = 1;
+        sfx.dogYelp();
+        sfx.thud?.(0.6);
+        h.hp -= dmg;
+        h.pos.addScaledVector(to.clone().normalize(), -0.06);
+        for (let i = 0; i < 5; i++) s.flames.spawn({ pos: mid.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15, (Math.random() - 0.5) * 0.3), life: 0.6, size: 0.01, grow: -0.5, colors: [new THREE.Color(0xfffff0), new THREE.Color(0xd8c8ff)] });
+        if (h.hp <= 0) {
+          this.die(h);
+          return 'flee';
+        }
+      }
+    }
+    return D.lunge > 0.3 ? 'lunge' : 'angry';
   }
 
   /** Step toward goal at speed; returns the distance before the step. */
@@ -293,6 +417,7 @@ export class Hounds {
     const b = s.beest;
     h.t += dt;
     h.calmFor = Math.max(0, h.calmFor - gameDt);
+    h.otherIn = Math.max(0, (h.otherIn ?? 0) - gameDt);
     h.flinch = Math.max(0, h.flinch - dt * 3);
     h.snarl = Math.max(0, (h.snarl ?? 0) - dt);
     let speed = 0;
@@ -348,6 +473,11 @@ export class Hounds {
       h.killFor -= gameDt;
       mood = 'kill';
       if (h.killFor <= 0) h.state = 'prowl';
+    } else if (h.state === 'duel') {
+      // at the unicorn (whatever the beest's state: it has its blood up)
+      mood = this.updateDuel(h, dt, gameDt);
+      speed = cfg.stalkSpeed;
+      if (h.state === 'dying') return this.pose(h, dt, 0, 'flee');
     } else if (this.turned(h)) {
       // out for the beest: creep up on it, then spring
       mood = 'angry';
@@ -404,8 +534,12 @@ export class Hounds {
         h.state = 'hunt';
         mood = 'run';
         speed = cfg.runSpeed;
-        const d = this.move(h, h.prey.pos, speed, dt, cfg.biteReach * 0.8);
-        if (d < cfg.biteReach + 0.03) this.killPrey(h, h.prey);
+        if (h.prey.kind === 'unicorn') {
+          if (this.move(h, h.prey.pos, speed, dt, cfg.duelRange) <= cfg.duelRange + 0.02) this.startDuel(h, h.prey.it);
+        } else {
+          const d = this.move(h, h.prey.pos, speed, dt, cfg.biteReach * 0.8);
+          if (d < cfg.biteReach + 0.03) this.killPrey(h, h.prey);
+        }
       } else {
         h.state = 'prowl';
         mood = 'calm';
