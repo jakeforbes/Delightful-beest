@@ -141,6 +141,31 @@ export class Waters {
     this.ripple(site.pos, 1);
   }
 
+  /**
+   * Keep a skeleton out of the water (they won't go in), and the naked folk out of foul water:
+   * standing in it, it's put back out at the edge. A bather (garden.js) is let be.
+   */
+  keepOut(sk) {
+    if (sk.bathing) return;
+    const r = tuning.water.radius + 0.025;
+    for (const st of this.sites) {
+      if (!st.water) continue;
+      if (sk.skinned && !st.body?.fetid) continue; // (the naked folk don't mind clear water)
+      const away = sk.pos.clone().sub(st.pos).setY(0);
+      if (away.length() >= r) continue;
+      if (away.lengthSq() < 1e-8) away.set(1, 0, 0);
+      away.setLength(r);
+      sk.pos.x = st.pos.x + away.x;
+      sk.pos.z = st.pos.z + away.z;
+    }
+  }
+
+  /** Clear water to bathe in, nobody in it: its sites. */
+  baths(except = null) {
+    const taken = new Set((this.s.horde?.list ?? []).filter((k) => k !== except && k.gjob?.kind === 'bathe').map((k) => k.gjob.site));
+    return this.sites.filter((st) => st.water && !st.body?.fetid && !taken.has(st));
+  }
+
   /** Is this point in water? Returns its site, or null. */
   siteAt(p, margin = 0) {
     for (const st of this.sites) if (st.water && Math.hypot(st.pos.x - p.x, st.pos.z - p.z) < tuning.water.radius - margin) return st;
@@ -313,6 +338,17 @@ export class Waters {
 
   updateFish(dt, gameDt) {
     const cfg = tuning.water;
+    // a fish that's lived long enough in clear water leaves it (fishfolk.js)
+    for (const f of [...this.fish]) {
+      if (f.body.fetid) continue;
+      f.age = (f.age ?? 0) + gameDt;
+      if (f.age >= cfg.fishLeaveSec && this.s.fishFolk) {
+        this.fish = this.fish.filter((x) => x !== f);
+        this.s.pickables = this.s.pickables.filter((x) => x !== f.mesh);
+        f.mesh.removeFromParent();
+        this.s.fishFolk.leave(f, this);
+      }
+    }
     for (const f of this.fish) {
       f.t += dt;
       const speed = f.state === 'dart' ? cfg.fishSpeed * 4 : cfg.fishSpeed;

@@ -514,6 +514,19 @@ export const tuning = {
     fishSpeed: 0.04, // m/s (real time)
     flopSec: 25, // game time a fish out of water flops before it dies
     clearsAfterSec: 240, // game time fetid water left with no more filth in it takes to clear
+    fishLeaveSec: 180, // game time a fish lives in clear water before it leaves it (on legs, or in a garden on wings: fishfolk.js)
+  },
+
+  fishFolk: {
+    // fish grown out of the water (5.5, water)
+    wingsGreen: 0.5, // m²: green on the ground at least this much more than plague, and the world's a garden: fish grow wings
+    walkerGrow: 2.0, // times a pond fish, stood up on its legs
+    walkSpeed: 0.07, // m/s (real time)
+    walkSec: 75, // game time it wanders the light before it walks off into the dark (± a fifth)
+    flierGrow: 1.8, // times a pond fish, on the wing
+    flySpeed: 0.3, // m/s (real time)
+    flyHeight: [0.35, 0.8], // m
+    flySec: 40, // game time it beats about the light before it flies off (± a fifth)
   },
 
   roach: {
@@ -949,6 +962,9 @@ export const tuning = {
   },
 
   garden: {
+    bathChance: 0.35, // chance, picking its next job, a naked soul goes to bathe in clear water (if there's a free one)
+    bathSec: [20, 35], // game time it lies back in the water
+    bathEverySec: 60, // game time after a bath before it'll bathe again
     // The garden age: the skin given, the naked folk tend the land (5.6)
     treeSpacing: 0.28, // m between the orchard's tree spots (a grid of nine)
     firstTrees: 3, // spots open to be planted at first

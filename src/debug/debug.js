@@ -205,6 +205,7 @@ export class Debug {
           <button data-ring>ring</button>
           <button data-spores>+3 shrooms down</button>
           <button data-trapdoor>trapdoor</button>
+          <button data-fishout>fish out</button>
           <button data-coinsdown>+3 coins down</button>
         </div>
         <h4>state</h4>
@@ -651,6 +652,12 @@ export class Debug {
       if (!s) return;
       s.coinsDown = (s.coinsDown ?? 0) + 3;
       s.dweller?.coinLanded();
+    });
+    // the oldest fish in clear water leaves it now (on legs, or in a garden on wings: fishfolk.js)
+    root.querySelector('[data-fishout]').addEventListener('click', () => {
+      const w = game.session?.waters;
+      const f = w?.fish.find((x) => !x.body.fetid);
+      if (f) f.age = tuning.water.fishLeaveSec;
     });
     root.querySelector('[data-trapdoor]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.trapdoors.debugPlace();

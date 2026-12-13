@@ -139,8 +139,11 @@ export class GardenAge {
     if (job && job.kind === 'pick' && (!job.spot.tree || job.spot.tree.sapling)) job = null;
     if (job && job.kind === 'plant' && job.spot.tree) job = null;
     if (job && job.kind === 'tend' && !(s.cherubs?.gardens ?? []).includes(job.g) && !(s.unicorns?.patches ?? []).includes(job.g)) job = null;
+    if (job && job.kind === 'bathe' && (!job.site.water || job.site.body?.fetid)) job = this.outOfBath(sk); // (gone foul: out they get)
+    sk.bathing = job?.kind === 'bathe' && !!job.in;
     if (!job) job = sk.gjob = this.pickJob(sk);
     if (!job) return null;
+    if (job.kind === 'bathe') return this.bathe(sk, job, dt, walk);
     if (job.kind === 'plant' || job.kind === 'pick') job.spot.by = sk;
     const to = job.kind === 'tend' ? job.g.pos : job.spot.pos;
     const d = this.walk(sk, to.clone().setY(0), walk, dt, job.kind === 'pick' ? 0.07 : 0.04);
@@ -185,6 +188,48 @@ export class GardenAge {
     return { speed: 0, mood: 'till' };
   }
 
+  /**
+   * Bathing: to clear water, and into it, lying back up to the chest, arms out along the bank,
+   * swaying a little, a while; then out again (5.6, the garden age).
+   */
+  bathe(sk, job, dt, walk) {
+    const s = this.s;
+    const cfg = tuning.garden;
+    const to = job.site.pos.clone().setY(0);
+    if (!job.in) {
+      const d = this.walk(sk, to, walk, dt, 0.015);
+      if (d > 0.03) return { speed: walk, mood: 'creep' };
+      job.in = true;
+      job.t = 0;
+      sk.bathing = true;
+      s.waters?.ripple(to, 1);
+      sfx.plop?.(0.5);
+      s.afterDelay(0.3, () => sfx.trickle?.(0.4));
+    }
+    job.t += dt * (this.rate ?? 1);
+    sk.pos.x += (to.x - sk.pos.x) * Math.min(1, dt * 4);
+    sk.pos.z += (to.z - sk.pos.z) * Math.min(1, dt * 4);
+    sk.heading += Math.sin(sk.phase * 0.4) * 0.15 * dt; // (turning lazily)
+    if (Math.random() < dt * 0.4) s.waters?.ripple(to, 0.4);
+    if (job.t >= job.len) {
+      this.outOfBath(sk);
+      return { speed: 0, mood: 'pause' };
+    }
+    return { speed: 0, mood: 'bathe' };
+  }
+
+  /** Out of the bath (done, or the water's gone foul): back to work, no bath again for a while. */
+  outOfBath(sk) {
+    if (sk.gjob?.in) {
+      this.s.waters?.ripple(sk.gjob.site.pos, 0.8);
+      sfx.splurt?.(0.3);
+    }
+    sk.gjob = null;
+    sk.bathing = false;
+    sk.bathAt = this.s.time;
+    return null;
+  }
+
   /** Taught order (5.6f), and the offering altar built with room on it: apples go there. */
   toAltar() {
     const o = this.s.offering;
@@ -199,6 +244,15 @@ export class GardenAge {
     if (this.applesByBeest() < tuning.garden.maxOffered || this.toAltar()) {
       const ripe = this.grown().filter((x) => free(x) && x.tree.appleIn < tuning.apple.fruitEverySec * 0.6);
       if (ripe.length) return { kind: 'pick', spot: ripe[Math.floor(Math.random() * ripe.length)], t: 0 };
+    }
+    // a bath, now and then, in clear water (never foul)
+    const cfgG = tuning.garden;
+    if (s.time - (sk.bathAt ?? -1e9) > cfgG.bathEverySec && Math.random() < cfgG.bathChance) {
+      const baths = s.waters?.baths(sk) ?? [];
+      if (baths.length) {
+        const site = baths.reduce((a, b) => (a.pos.distanceTo(sk.pos) < b.pos.distanceTo(sk.pos) ? a : b));
+        return { kind: 'bathe', site, t: 0, len: cfgG.bathSec[0] + Math.random() * (cfgG.bathSec[1] - cfgG.bathSec[0]) };
+      }
     }
     // (any spot that's bare ground in the light, as long as fewer trees stand than are wanted)
     const planted = this.spots.filter((x) => x.tree).length;
