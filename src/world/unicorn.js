@@ -4,8 +4,10 @@
 // the dark, after the pale beast drinking at the pool in the Paradise panel of Bosch's Garden of
 // Earthly Delights. It goes from garden to garden, grazing, and out over fresh ground, and
 // garden springs up in its hoofprints as it goes. Its horn sheds a soft light, as a candle does
-// (the hands keep out of it); skeletons and hounds of Hell keep clear of it; the beest grows
-// content near it. Pestered with pokes, it leaves (what it's grown stays).
+// (the hands keep out of it); skeletons keep clear of it; the beest grows content near it.
+// Pestered with pokes, it leaves (what it's grown stays). A hound of Hell goes for it, and
+// they fight (hounds.js), an even match: killed, it falls on its side, its light goes out, and
+// after a while it melts away into light. Another may come, when more gardens have grown.
 
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
@@ -70,7 +72,10 @@ export class Unicorns {
       glow,
       pos,
       heading: Math.atan2(pos.z, -pos.x),
-      state: 'arrive', // arrive | walk | graze | leave
+      state: 'arrive', // arrive | walk | graze | fight | dead | leave
+      hp: tuning.unicorn.hp,
+      rear: 0, // rearing up, in a fight
+      fall: 0, // killed: on its side
       goal: null,
       grazeFor: 0,
       step: 0,
@@ -109,7 +114,7 @@ export class Unicorns {
   lights() {
     const u = this.u;
     const out = this.patches.map((q) => ({ x: q.pos.x, z: q.pos.z, r: tuning.unicorn.patchLight }));
-    if (u && u.state !== 'arrive') out.push({ x: u.pos.x, z: u.pos.z, r: tuning.unicorn.lightRadius });
+    if (u && u.state !== 'arrive' && u.state !== 'dead') out.push({ x: u.pos.x, z: u.pos.z, r: tuning.unicorn.lightRadius });
     return out;
   }
 
@@ -143,7 +148,8 @@ export class Unicorns {
     const cfg = tuning.unicorn;
     const gardens = s.cherubs?.gardens ?? [];
     if (!this.came) {
-      if (gardens.length >= cfg.gardensToSummon) {
+      // (after one's been killed, another comes when as many gardens again have grown)
+      if (gardens.length >= (this.gardensBase ?? 0) + cfg.gardensToSummon) {
         this.summonIn = (this.summonIn ?? cfg.summonDelaySec) - gameDt;
         if (this.summonIn <= 0) this.arrive();
       }
@@ -160,9 +166,17 @@ export class Unicorns {
     if (!u) return;
     u.t += dt;
     u.toss = Math.max(0, u.toss - dt * 1.5);
+    u.rear = Math.max(0, (u.rear ?? 0) - dt * 1.6);
     let speed = 0;
     let mood = 'walk';
-    if (u.state === 'arrive' || u.state === 'walk') {
+    if (u.state === 'dead') return this.updateDead(u, dt, gameDt);
+    if (u.state === 'fight') {
+      // fighting a hound (hounds.js turns it to face it, and lands the blows)
+      mood = 'fight';
+    } else u.hp = Math.min(cfg.hp, (u.hp ?? cfg.hp) + cfg.healPerSec * gameDt); // (its wounds heal)
+    if (u.state === 'fight') {
+      // (above)
+    } else if (u.state === 'arrive' || u.state === 'walk') {
       // to a garden (another than the one it's just grazed), or out over fresh ground
       if (!u.goal) {
         u.goalGarden = null;
@@ -212,6 +226,7 @@ export class Unicorns {
     const shy = cfg.shyRadius;
     for (const k of [...(s.horde?.list ?? []), ...(s.hounds?.list ?? [])]) {
       if (['held', 'thrown', 'dying', 'summon'].includes(k.state)) continue;
+      if (k.isHound && (k.state === 'duel' || k.prey?.kind === 'unicorn')) continue; // (one that's going for it doesn't)
       const away = k.pos.clone().sub(u.pos).setY(0);
       const d = away.length();
       if (d < shy && d > 1e-4) {
@@ -238,13 +253,70 @@ export class Unicorns {
     this.pose(u, dt, speed, mood);
   }
 
+  /** Killed by a hound: it falls on its side, its light goes out. */
+  die() {
+    const u = this.u;
+    if (!u || u.state === 'dead') return;
+    const s = this.s;
+    u.state = 'dead';
+    u.deadFor = tuning.unicorn.deadSec;
+    u.foe = null;
+    s.pickables = s.pickables.filter((x) => x !== u.mesh);
+    sfx.whinny(1.1);
+    s.afterDelay(0.5, () => sfx.thud?.(0.8));
+    // another may come, when as many gardens again have grown
+    this.came = false;
+    this.summonIn = null;
+    this.gardensBase = (s.cherubs?.gardens ?? []).length;
+  }
+
+  /** Dead: lying on its side, its light going out; then it melts away into light. */
+  updateDead(u, dt, gameDt) {
+    const s = this.s;
+    u.fall = Math.min(1, u.fall + dt * 1.6);
+    u.glow.intensity *= Math.max(0, 1 - dt * 1.5);
+    u.deadFor -= gameDt;
+    const m = u.mesh;
+    m.position.copy(u.pos);
+    m.position.y = u.pos.y + 0.02 * u.fall;
+    m.rotation.x = (Math.PI / 2) * 0.92 * u.fall * u.fall; // (over onto its side)
+    for (const leg of u.parts.legs) {
+      leg.hip.rotation.z *= 0.9;
+      leg.knee.rotation.z *= 0.9;
+    }
+    if (u.deadFor < 2) {
+      // melting away into light
+      const k = Math.max(0, u.deadFor / 2);
+      m.scale.setScalar(tuning.unicorn.size * (0.3 + 0.7 * k));
+      if (Math.random() < dt * 40) {
+        s.flames.spawn({
+          pos: u.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.05 + Math.random() * 0.15, (Math.random() - 0.5) * 0.2)),
+          vel: new THREE.Vector3(0, 0.25, 0),
+          life: 1.2,
+          size: 0.012,
+          grow: -0.5,
+          colors: [new THREE.Color(0xfffff0), new THREE.Color(0xd8c8ff)],
+        });
+      }
+      if (u.deadFor <= 0) {
+        m.removeFromParent();
+        if (this.u === u) this.u = null;
+        sfx.chime(0.5);
+      }
+    }
+  }
+
   pose(u, dt, speed, mood) {
     const p = u.parts;
     const m = u.mesh;
     m.position.copy(u.pos);
     let turn = u.heading - m.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    m.rotation.y += turn * Math.min(1, dt * 4);
+    m.rotation.y += turn * Math.min(1, dt * (mood === 'fight' ? 8 : 4));
+    // rearing, in a fight: up on its hind legs, front hooves high
+    const rear = Math.sin(Math.PI * Math.min(1, u.rear ?? 0));
+    m.rotation.z = 0.55 * rear;
+    m.position.y += 0.05 * rear;
     u.step += dt * speed * 38;
     const moving = speed > 0.01;
     for (const [i, leg] of p.legs.entries()) {
@@ -252,8 +324,8 @@ export class Unicorns {
       const swing = moving ? 0.35 * Math.sin(ph) : 0;
       const lift = moving ? 0.5 * Math.max(0, Math.cos(ph)) : 0;
       if (leg.front) {
-        leg.hip.rotation.z = swing;
-        leg.knee.rotation.z = -lift;
+        leg.hip.rotation.z = swing + 0.9 * rear;
+        leg.knee.rotation.z = -lift - 0.9 * rear;
       } else {
         leg.hip.rotation.z = swing - 0.1;
         leg.knee.rotation.z = 0.15 + lift * 0.8;
@@ -261,7 +333,7 @@ export class Unicorns {
     }
     m.position.y += moving ? 0.004 * Math.abs(Math.sin(u.step)) : 0;
     // grazing: head down to the green, jaw working; walking: head up, nodding; tossed when poked
-    const headGoal = mood === 'graze' ? -1.4 : 0.05 + (moving ? Math.sin(u.step * 2) * 0.05 : 0);
+    const headGoal = mood === 'graze' ? -1.4 : mood === 'fight' ? -0.35 + 0.4 * rear : 0.05 + (moving ? Math.sin(u.step * 2) * 0.05 : 0); // (fighting: horn down at the hound)
     p.neck.rotation.z += (headGoal + 0.5 * u.toss - p.neck.rotation.z) * Math.min(1, dt * 3);
     p.head.rotation.y = Math.sin(u.t * 9) * 0.3 * u.toss;
     p.jaw.rotation.z = mood === 'graze' ? -0.15 * Math.abs(Math.sin(u.t * 6)) : 0;
