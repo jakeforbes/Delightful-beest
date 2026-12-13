@@ -366,3 +366,37 @@ body {
     opacity: 0;
   }
 }
+
+/* Arcade captions over the world (src/ui/popup.js) */
+.pop-caption {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+  font-family: 'Press Start 2P', monospace;
+  animation: pop-caption 1.6s steps(24) forwards;
+}
+
+.pop-main {
+  font-size: 15px;
+  color: #ffe14a;
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000, -2px 2px #000, 2px -2px #000, -2px -2px #000, 3px 4px #b0300a;
+  letter-spacing: 1px;
+}
+
+.pop-sub {
+  margin-top: 8px;
+  font-size: 10px;
+  color: #fff4c0;
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000;
+}
+
+@keyframes pop-caption {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); opacity: 1; }
+  12% { transform: translate(-50%, -50%) scale(1.35) rotate(3deg); }
+  22% { transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+  70% { transform: translate(-50%, -80%) scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(0.95) rotate(-2deg); opacity: 0; }
+}

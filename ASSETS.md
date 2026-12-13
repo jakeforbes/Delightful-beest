@@ -14,6 +14,7 @@ Every art and audio file in the game, and where it came from. Only public-domain
 | The minstrel's tune (`tubaRiff` in `src/audio/sfx.js`) | The main theme of Edvard Grieg, *In the Hall of the Mountain King* (1875), arranged as notes in code and synthesised | Public domain (composer died 1907) |
 | UnifrakturMaguntia font (title) | Google Fonts via `@fontsource/unifrakturmaguntia` | SIL Open Font License |
 | IM Fell English font (text box) | Google Fonts via `@fontsource/im-fell-english` | SIL Open Font License |
+| Press Start 2P font (the frog's "Nice shot!") | Google Fonts via `@fontsource/press-start-2p` | SIL Open Font License |
 
 ## Planned
 
