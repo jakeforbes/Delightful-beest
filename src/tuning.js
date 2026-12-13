@@ -16,6 +16,9 @@ export const tuning = {
 
   render: {
     internalHeight: 480, // low internal resolution, scaled up with nearest-neighbour
+    pointLights: 18, // point lights always counted in the scene (spares make up the rest), so shaders aren't rebuilt as lights come and go
+    spotLights: 2, // and spot lights
+    batchParts: true, // creatures' (and things') little meshes that share a material drawn as one (src/render/batch.js)
     maxDetail: 2, // pinched out to the wide yard view, it renders up to this much finer (things keep about their pixels)
     detailStep: 40, // px: the internal height changes in steps this big
     minAspect: 0.45, // portrait game: wider screens get black bars
