@@ -104,6 +104,7 @@ import { Peach } from './peach.js';
 import { Band } from './band.js';
 import { Birds } from './birds.js';
 import { Offering } from './offering.js';
+import { Purse } from './purse.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -224,6 +225,7 @@ export class Session {
     this.unicorns = new Unicorns(this); // comes to the cherubs' gardens
     this.fountain = new Fountain(this); // the box floor, once Paradise has spread enough
     this.bag = new Bag(this); // the player's bag, in the corner (5.7d)
+    this.purseUI = new Purse(this); // the gold, counted in the top right corner (5.5, gold)
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
     this.bookView = new BookView(this); // the book up close (double-tap it): opening it, tearing out pages
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
@@ -5003,7 +5005,7 @@ export class Session {
     ray.camera = this.camera; // (sprites, a coin's glint, say, are hit-tested against it: without it they catch taps anywhere)
     // while the merchant is here, only his things can be touched
     const list = this.visit?.blocking ? this.visit.pickables : this.pickables;
-    const hits = ray.intersectObjects([...(this.bag?.pickables() ?? []), ...list], true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false && !(h.object.isSprite && !h.object.visible)); // (a hidden glint is no target)
+    const hits = ray.intersectObjects([...(this.bag?.pickables() ?? []), ...(this.purseUI?.pickables() ?? []), ...list], true).filter((h) => h.object.userData.entity && h.object.userData.entity.pickable !== false && !(h.object.isSprite && !h.object.visible)); // (a hidden glint is no target)
     // Something with pickPriority (a skeleton clinging to the beest) wins over whatever is
     // just in front of it.
     if (hits.length) {
@@ -5155,6 +5157,7 @@ export class Session {
     if (this.visit?.blocking) {
       this.visit.update(realDt, dt);
       this.bag.update(realDt);
+      this.purseUI.update(realDt);
       this.updateCamera(realDt);
       return;
     }
@@ -5232,6 +5235,7 @@ export class Session {
     updateSponges(this, dt);
     this.trapdoors.update(realDt, dt);
     this.bag.update(realDt);
+    this.purseUI.update(realDt);
     this.updatePools(realDt);
     this.visit?.update(realDt, dt);
     if (!this.lock.gone) this.lock.update(realDt);
@@ -5455,6 +5459,7 @@ export class Session {
     sfx.fireStop(0.3);
     this.visit?.dispose();
     this.hud?.remove();
+    this.purseUI?.dispose();
     this.world.free();
     this.scene.traverse((o) => o.geometry?.dispose());
   }

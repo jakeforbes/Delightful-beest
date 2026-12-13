@@ -367,6 +367,18 @@ body {
   }
 }
 
+/* The purse's count, beside its coin in the top right corner (src/world/purse.js) */
+.purse-count {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  transform: translateY(-50%);
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: 30px;
+  font-variant-numeric: lining-nums;
+  color: #f0c860;
+  text-shadow: 0 0 3px #000, 1px 2px 0 #000;
+  opacity: 0;
 /* Arcade captions over the world (src/ui/popup.js) */
 .pop-caption {
   position: absolute;

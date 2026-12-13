@@ -1341,6 +1341,14 @@ export const tuning = {
     hiddenTo: 3.2, // and at most (out over the whole world)
   },
 
+  purse: {
+    // the gold, counted in the top right corner (5.5, gold); a coin dragged out of it is loose in the world
+    size: 3.6, // times a coin, in the corner (a rig unit is half the screen's height)
+    fromRight: 0.1, // rig units in from the right edge
+    fromTop: 0.2, // rig units down from the top (clear of the debug button)
+    tapRadius: 0.045, // m: a loose coin's target, for a fingertip
+  },
+
   mushroom: {
     growSec: 40, // game time a poop must lie untouched in the dark before a mushroom comes up
     strawReach: 0.1, // m: a tuft of straw lying (or dropped) this near a poop out on the dirt is worked into it

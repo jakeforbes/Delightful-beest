@@ -167,6 +167,7 @@ export class LitSpace {
     coin.taken = true;
     s.purse = (s.purse ?? 0) + 1;
     s.coinsFound = (s.coinsFound ?? 0) + 1;
+    s.purseUI?.bump();
     s.pickables = s.pickables.filter((x) => x !== coin.mesh);
     this.coins = this.coins.filter((x) => x !== coin);
     sfx.clink();
