@@ -208,7 +208,7 @@ function openBookNear(s, b) {
  */
 export function readHop(s, b) {
   const cfg = tuning.book;
-  if (b.tended || b.belly.hungry || b.reading) return !!b.reading;
+  if (b.tended || b.veryHungry() || b.reading) return !!b.reading; // (any beest reads, short of starving)
   const book = openBookNear(s, b);
   if (!book || Math.random() > cfg.readChance) return false;
   const p = book.body.translation();
@@ -231,7 +231,7 @@ export function updateReading(s, b, gameDt) {
   const book = r.book;
   const p = book.body.translation();
   r.left -= gameDt;
-  if (r.left <= 0 || !book.open || book.gone || book.held || book.stowed || b.belly.hungry || b.tended || b.hop || b.state !== 'idle' || Math.hypot(p.x - b.pos.x, p.z - b.pos.z) > 0.2) {
+  if (r.left <= 0 || !book.open || book.gone || book.held || book.stowed || b.veryHungry() || b.tended || b.hop || b.state !== 'idle' || Math.hypot(p.x - b.pos.x, p.z - b.pos.z) > 0.2) {
     book.readBy = null;
     b.reading = null;
     return;
@@ -266,8 +266,8 @@ export function giveBook(s, book) {
   const p = book.body.translation();
   if (Math.hypot(p.x - b.pos.x, p.z - b.pos.z) > cfg.giveReach) return false;
   if (book.pages <= 0) return false;
-  if (b.belly.hungry) {
-    b.decline('full');
+  if (b.veryHungry()) {
+    b.decline('full'); // (starving: it wants food, not reading)
     return false;
   }
   // it falls open at its feet, before it
@@ -284,6 +284,36 @@ export function giveBook(s, book) {
   b.peck = 0.6;
   sfx.chirp(1);
   sfx.pageTurn();
+  return true;
+}
+
+/**
+ * When it thinks what to do next: a torn page lying near (any beest eats pages, full or picky),
+ * now and then it goes and eats it. Returns true if so.
+ */
+export function pageHop(s, b) {
+  const cfg = tuning.book;
+  if (b.tended || b.poison > 0 || Math.random() > cfg.pageChance) return false;
+  let page = null;
+  let best = cfg.pageReach;
+  for (const f of s.foods) {
+    if (f.food?.kind !== 'page' || f.gone || f.held || f.stowed || !f.body) continue;
+    const p = f.body.translation();
+    const d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
+    if (d < best && Math.hypot(p.x, p.z) < s.lightRadius) {
+      best = d;
+      page = f;
+    }
+  }
+  if (!page) return false;
+  const p = page.body.translation();
+  const dir = new THREE.Vector3(p.x - b.pos.x, 0, p.z - b.pos.z);
+  if (best > 0.12) b.startHop(b.pos.clone().add(dir.setLength(Math.min(best - 0.08, 0.18))));
+  else {
+    b.heading = Math.atan2(-dir.z, dir.x);
+    b.eat(page);
+  }
+  b.hopIn = 0.4;
   return true;
 }
 
