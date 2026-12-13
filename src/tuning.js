@@ -1227,13 +1227,16 @@ export const tuning = {
     size: 1.6, // grown, after grownAtFlies flies
     nunSize: 1.85, // and in its habit, after evolveAfterCherubs cherubs
     growEveryFlies: 3, // it grows a little every this many flies eaten, from smallSize toward size …
-    grownAtFlies: 15, // … till it's eaten this many: full grown, it stands up with a blunderbuss (only grown can it reach for cherubs)
+    grownAtFlies: 100, // … till it's eaten this many: full grown, it stands up with a blunderbuss (only grown can it reach for cherubs)
     gun: {
       reach: 1.3, // m from the frog: a fly this near and low enough, it shoots (grown size; scales with it)
       height: 1.1, // m: flies higher than this are out of its shot (scales too)
       everySec: 2.2, // game time between shots
       aimSec: 0.45, // game time drawing a bead before it fires
-      coins: 1, // gold coins into the purse for every fly it shoots ("Nice shot!")
+      coins: 1, // gold coins into the purse for every fly it shoots (quietly)
+      niceCoins: 3, // a nice shot instead ("NICE SHOT!"): a bonus, now and then, like a critical hit
+      niceChance: 0.25, // the chance a shot's a nice one, once it may be …
+      niceGapSec: [20, 30], // … game time after the last nice shot (so no more than two or three a minute)
     },
     evolveAfterCherubs: 3, // cherubs eaten before it takes the veil
     tongueReach: 0.45, // m from its mouth (grown; it scales with its size)
