@@ -27,21 +27,21 @@ const DEEP = 1.8; // how deep the shaft seems (m)
 function makeShaft(r) {
   const g = new THREE.Group();
   const bands = [];
-  const top = new THREE.Color(0x5a3e24);
+  const top = new THREE.Color(0x3e2a18);
   const black = new THREE.Color(0x0a0604);
   for (let i = 0; i < SHAFT; i++) {
     const k = i / (SHAFT - 1);
-    const c = top.clone().lerp(black, Math.pow(k, 0.6));
+    const c = top.clone().lerp(black, Math.pow(k, 0.3)); // (black soon: it's pitch dark down there)
     if (i % 2) c.multiplyScalar(0.78); // (the earth in layers)
-    if (i === SHAFT - 1) c.setHex(0x5a1006);
+    if (i === SHAFT - 1) c.setHex(0x030101);
     const m = new THREE.Mesh(new THREE.CircleGeometry(r * (i === SHAFT - 1 ? 0.9 : 1), 16), ps1Basic({ color: c, depthTest: false, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2;
     m.renderOrder = 10 + i;
     g.add(m);
     bands.push({ mesh: m, depth: 0.02 + k * k * DEEP });
   }
-  // the glow at the bottom, brighter in the middle
-  const core = new THREE.Mesh(new THREE.CircleGeometry(r * 0.45, 12), ps1Basic({ color: 0xa02008, depthTest: false, depthWrite: false, fog: false }));
+  // at the bottom, pitch black, but for a dim ring of red light far down
+  const core = new THREE.Mesh(new THREE.RingGeometry(r * 0.3, r * 0.42, 16), ps1Basic({ color: 0x7a1206, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   core.rotation.x = -Math.PI / 2;
   core.renderOrder = 10 + SHAFT;
   g.add(core);
@@ -51,7 +51,7 @@ function makeShaft(r) {
 }
 
 /** Where a point `depth` straight down the hole at `at` shows, on the ground: its centre and scale. */
-function seenAt(cam, at, depth) {
+export function seenAt(cam, at, depth) {
   const k = cam.y / (cam.y + depth);
   return { x: cam.x + (at.x - cam.x) * k, z: cam.z + (at.z - cam.z) * k, k };
 }
@@ -77,6 +77,7 @@ export class Peering {
     // down over the hole, looking (very nearly) straight down into it
     s.camGoal = { pos: hole.at.clone().add(new THREE.Vector3(0, 0.8, 0.06)), look: hole.at.clone(), fov: 44, rate: 2.5 };
     s.bag.peer(this);
+    s.dweller?.peerStart(this); // (what lives down there: its eyes, if it's awake: dweller.js)
     sfx.darkStir(0.5);
   }
 
@@ -119,6 +120,7 @@ export class Peering {
     if (this.glow) this.glow.visible = true;
     this.falling?.mesh.removeFromParent();
     s.bag.unpeer();
+    s.dweller?.peerEnd();
     s.visit = null;
     if (!s.yardView) s.setCamera('hatchling', 1.5);
     s.shake = 0;
@@ -150,10 +152,11 @@ export class Peering {
         // the glow breathes; with the bell ringing below, it goes gold
         const gold = this.phase === 'swell' || this.phase === 'quake' ? Math.min(1, this.t / 2) : 0;
         const c = band.mesh.material.color;
-        c.setHex(0xa02008).lerp(new THREE.Color(0xe0a030), gold);
+        c.setHex(0x7a1206).lerp(new THREE.Color(0xe0a030), gold);
         c.multiplyScalar(0.8 + 0.2 * Math.sin(s.time * 3 + this.t * 2));
       }
     }
+    s.dweller?.peerUpdate(realDt, dt, seenAt);
     // spores welling up the shaft, out of the dark: the mushroom wood has woken
     if (this.spores > 0) {
       this.spores -= dt;
@@ -202,7 +205,10 @@ export class Peering {
           this.phase = 'swell';
         } else {
           sfx.farLanding({ shovel: 'wood', mirror: 'metal', bell: 'metal', sword: 'metal', cog: 'metal', bone: 'wood', skull: 'wood', coin: 'metal' }[kind] ?? 'soft');
-          if (kind === 'coin') s.coinsDown = (s.coinsDown ?? 0) + 1; // (gold down the holes: for what lives down there)
+          if (kind === 'coin') {
+            s.coinsDown = (s.coinsDown ?? 0) + 1; // (gold down the holes: what lives down there wakes: dweller.js)
+            s.dweller?.coinLanded();
+          }
           this.phase = 'look';
           // mushrooms feed something down there; enough, and up it comes (src/world/fungus.js)
           if (['mushroom', 'toadstool', 'healcap'].includes(kind) && s.fungus.feed()) this.spores = 3;

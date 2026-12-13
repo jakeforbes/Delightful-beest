@@ -2114,6 +2114,66 @@ export function bagWheeze(strength = 1) {
   tone(t + 0.15, 0.5, { freq: 220, endFreq: 330, type: 'sawtooth', gain: 0.03 * strength });
 }
 
+/**
+ * One line of a chant hummed far down a shaft, very faint: a low closed-mouth voice (a soft buzz
+ * through a nasal "mm"), gliding note to note, echoing up. `notes`: [Hz, beats]; `beat`: seconds.
+ * Returns a function that stops it early.
+ */
+export function humLine(notes, { beat = 0.6, gain = 0.02 } = {}) {
+  if (!ready()) return () => {};
+  const t = ctx.currentTime + 0.05;
+  const len = notes.reduce((a, [, b]) => a + b, 0) * beat;
+  const out = echoShaft({ delay: 0.42, feedback: 0.5, cutoff: 600, wet: 0.7, life: len + 8 });
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  const o2 = ctx.createOscillator(); // (a second, a hair off, for breath)
+  o2.type = 'triangle';
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 4.6;
+  const vibAmt = ctx.createGain();
+  vibAmt.gain.value = 1.6;
+  vib.connect(vibAmt);
+  vibAmt.connect(o.frequency);
+  vibAmt.connect(o2.frequency);
+  // the closed mouth: little above the nose's ring
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 520;
+  lp.Q.value = 0.7;
+  const nasal = ctx.createBiquadFilter();
+  nasal.type = 'peaking';
+  nasal.frequency.value = 260;
+  nasal.Q.value = 3;
+  nasal.gain.value = 9;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + 0.6);
+  o.connect(lp);
+  o2.connect(lp);
+  lp.connect(nasal).connect(g).connect(out);
+  let at = t;
+  for (const [f, b] of notes) {
+    o.frequency.setTargetAtTime(f, at, 0.05);
+    o2.frequency.setTargetAtTime(f * 1.003, at, 0.05);
+    // (each syllable leant into a little, as a chant does)
+    g.gain.setTargetAtTime(gain * 1.15, at, 0.06);
+    g.gain.setTargetAtTime(gain, at + 0.15, 0.1);
+    at += b * beat;
+  }
+  g.gain.setTargetAtTime(0, at - 0.3, 0.35);
+  const end = at + 1.5;
+  for (const n of [o, o2, vib]) {
+    n.start(t);
+    n.stop(end);
+  }
+  return () => {
+    const now = ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setTargetAtTime(0, now, 0.15);
+    for (const n of [o, o2, vib]) n.stop(now + 0.8);
+  };
+}
+
 /** A blunderbuss going off: a flat crack, a boom and a rattle of shot. */
 export function gunshot(strength = 1) {
   if (!ready()) return;
