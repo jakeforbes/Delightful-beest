@@ -396,8 +396,27 @@ export const tuning = {
     growPerSize: 0.22, // each size, it's this much bigger (of its first size)
     skullDropReach: 0.14, // m from the altar (or the windmill's pile) a skeleton tosses a skull it's brought
     skullBearChance: 0.2, // share of skeletons walking in, once there's an altar, that bring a skull dug up in the dark
-    skinsAtTier: 5, // at this tier (the first is 1, at 3 skulls; the fifth at 21) a skeleton is caught slipping into a skin
-    skinsAfterSec: 2, // game time after the altar reaches it, once the beest is calm
+    // altar points: every skeleton kneeling in prayer at the altar adds one a second (game time), all told
+    pointsForJobs: 200, // the altar's work begins: they take up its jobs (its focus), idle ones still unruly
+    pointsForSkin: 400, // a skeleton is caught slipping into a skin (5c), once the beest is calm
+    skinFallbackSec: 600, // … or this long (game time) after the altar rose, whatever the points
+    pointsForBruegel: 600, // the skin refused, Bruegel comes (5f) …
+    bruegelTier: 2, // … once the altar's at this tier, too
+    praySec: [20, 35], // game time a skeleton set down by the altar kneels there praying, before it wanders off
+    placeReach: 0.35, // m beyond the ring they kneel in: a skeleton set down (or thrown) this near the altar prays
+    unruly: {
+      // before they're taught order (Bruegel), with nothing else to do they make mischief
+      wanderSec: [2, 5], // a pause where it's wandered to
+      bickerChance: 0.35, // picking what next, with another idle one near: they bicker …
+      bickerRange: 1.2, // m
+      bickerSec: [4, 7], // game time they wave their arms and chatter at each other …
+      fightChance: 0.35, // … and then come to blows
+      fightSec: [3, 5], // game time they fight
+      blowEverySec: 0.7,
+      killChance: 0.35, // a fight ends with one broken (its skull for the altar)
+      stealChance: 0.2, // picking what next: it steals a loose thing lying about, off into the dark …
+      stealEverySec: 45, // … no sooner than this (game time) after the last theft
+    },
     gatherRadius: 0.24, // m: skeletons kneel round the altar this far out
     absorbReach: 0.16, // m: a poop lying (or dropped) this near the altar slides into it
     poopsForShrine: 2, // poops taken in before the altar becomes a sewage shrine
@@ -417,8 +436,10 @@ export const tuning = {
     viewHeight: 0.4, // up close (double-tap): m above it the view looks down from (nearly straight down, so nothing beside it comes between)…
     viewBack: 0.07, // …and m back toward you
     viewFov: 46,
-    readReach: 0.4, // m: left open this near, the beest goes to it and reads (not hungry, not seen to up close)
-    readChance: 0.5, // each time it thinks what to do next, with an open book near
+    readReach: 0.7, // m: left open this near, the beest goes to it and reads (any beest, short of starving; not seen to up close)
+    readChance: 0.7, // each time it thinks what to do next, with an open book near
+    pageReach: 0.6, // m: a torn page lying this near, any beest goes and eats it (full or picky) …
+    pageChance: 0.5, // … this often, each time it thinks what to do next
     readSec: [8, 16], // game time it reads at a go
     witPerSec: 0.004, // wisdom (wit) a second of reading
     turnEverySec: [3, 6], // game time between it turning a page as it reads
@@ -779,7 +800,6 @@ export const tuning = {
 
   bruegel: {
     // Bruegel's visit: sit for his portrait, for the skeletons' order (5.6f)
-    afterSec: 40, // game time the altar's goods have lain about, unminded, before he comes
     size: 1, // his scale
     waitSec: 30, // real time he waits with his hand out before he takes it for a no
     cameraWaitSec: 20, // real time to wait on the camera (the permission asked) before he paints the beest instead

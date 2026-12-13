@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { spawnApple } from './wares2.js';
+import { BOX } from './models.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
@@ -397,12 +398,40 @@ export class Shrine {
    */
   drive(sk, dt) {
     if (!this.altar) return null;
-    // turned against the beest (fealty.js): the altar's forgotten, and they come for it
-    if (this.s.fealty?.hostile) return null;
+    // (with an altar they leave the beest alone: fealty is never hostile)
     const cfg = tuning.shrine;
     const walk = tuning.skeleton.walkSpeed;
     const work = walk * cfg.workSpeed;
     const home = this.altar.pos;
+    // set down (or thrown) by the altar: it kneels and prays a while
+    if (sk.letGoAt != null) {
+      const near = Math.hypot(sk.pos.x - home.x, sk.pos.z - home.z) < this.reach(cfg.gatherRadius) + cfg.placeReach;
+      if (this.s.time - sk.letGoAt < 6 && near && sk.kind !== 'banner') {
+        sk.prayFor = cfg.praySec[0] + Math.random() * (cfg.praySec[1] - cfg.praySec[0]);
+        this.endMischief(sk);
+        sfx.chatter();
+      }
+      sk.letGoAt = null;
+    }
+    if (sk.prayFor > 0) {
+      const kneel = this.kneel(sk, dt);
+      if (kneel.mood !== 'worship') return kneel;
+      const g = dt * (this.s.horde?.gameRate ?? 1); // (game time)
+      sk.prayFor -= g;
+      this.points = (this.points ?? 0) + g;
+      if (sk.prayFor <= 0) {
+        // done: up, and off it wanders
+        sk.prayFor = 0;
+        const a = Math.random() * Math.PI * 2;
+        sk.mischief = { kind: 'wander', to: new THREE.Vector3(home.x + Math.cos(a) * 1.0, 0, home.z + Math.sin(a) * 0.8), pause: 1 };
+      }
+      return kneel;
+    }
+    // making off with what it's stolen, or at mischief already
+    if (sk.loot || ['bicker', 'fight', 'steal'].includes(sk.mischief?.kind)) return this.unruly(sk, dt);
+    // before the altar's earned its points, no work: only mischief (and prayer, set down by it)
+    const working = this.s.taught || this.s.skinsAsked || (this.points ?? 0) >= cfg.pointsForJobs; // (the skin's choice made, either way: they're at work)
+    if (!working && !sk.skinned && sk.kind !== 'banner' && !sk.guard) return this.unruly(sk, dt);
     // a skull to bring in (to the altar, or the windmill's pile), or one lying about to fetch
     const skullWork = this.skullDrive(sk, dt);
     if (skullWork) return skullWork;
@@ -465,7 +494,19 @@ export class Shrine {
     // in the age of bone, idle hands farm
     const farm = this.s.boneAge?.farmDrive(sk, dt);
     if (farm) return farm;
-    // nothing to fetch: kneel round the altar, bowing to it
+    // nothing to do: untaught, they make mischief; taught (or the naked folk, or the bannerman),
+    // they kneel round the altar, bowing to it (praying: it counts)
+    if (!this.s.taught && !sk.skinned && sk.kind !== 'banner' && !sk.guard) return this.unruly(sk, dt);
+    const kneel = this.kneel(sk, dt);
+    if (kneel.mood === 'worship') this.points = (this.points ?? 0) + dt * (this.s.horde?.gameRate ?? 1);
+    return kneel;
+  }
+
+  /** To its place in the ring round the altar, and kneel there facing it (the bannerman stands). */
+  kneel(sk, dt) {
+    const cfg = tuning.shrine;
+    const walk = tuning.skeleton.walkSpeed;
+    const home = this.altar.pos;
     const a = sk.id * 2.39996;
     const gr = this.reach(cfg.gatherRadius) + (this.altar.skulls > 3 ? 0.03 * Math.sqrt(this.altar.skulls - 3) * this.altar.scale : 0);
     const slot = new THREE.Vector3(home.x + Math.cos(a) * gr, 0, home.z + Math.sin(a) * gr * 0.8);
@@ -473,6 +514,188 @@ export class Shrine {
     if (d > 0.03) return { speed: walk * 1.4, mood: 'creep' };
     sk.heading = Math.atan2(-(home.z - sk.pos.z), home.x - sk.pos.x);
     return { speed: 0, mood: sk.kind === 'banner' ? 'rally' : 'worship' };
+  }
+
+  // ------------------------------------------------------------- mischief (untaught, idle)
+
+  /** Its mischief's over (and the other's, if they were at it together). */
+  endMischief(sk) {
+    const m = sk.mischief;
+    sk.mischief = null;
+    if (m?.with && m.with.mischief?.with === sk) m.with.mischief = null;
+  }
+
+  /** Untaught and idle, with an altar to keep them off the beest: they wander, bicker, fight and steal. */
+  unruly(sk, dt) {
+    const s = this.s;
+    const cfg = tuning.shrine.unruly;
+    const walk = tuning.skeleton.walkSpeed;
+    if (sk.loot) return this.makeOff(sk, dt);
+    let m = sk.mischief;
+    if (!m) m = sk.mischief = this.pickMischief(sk);
+    const other = m.with;
+    if (other && (!s.horde.list.includes(other) || other.state !== 'walk' || other.mischief?.with !== sk)) {
+      sk.mischief = null;
+      return { speed: 0, mood: 'pause' };
+    }
+    if (m.kind === 'wander') {
+      const d = this.walk(sk, m.to, walk, dt, 0.04);
+      if (d > 0.04) return { speed: walk, mood: 'creep' };
+      m.pause -= dt;
+      if (m.pause <= 0) sk.mischief = null;
+      return { speed: 0, mood: 'pause' };
+    }
+    if (m.kind === 'bicker' || m.kind === 'fight') {
+      const to = other.pos.clone().sub(sk.pos).setY(0);
+      const d = to.length();
+      sk.heading = Math.atan2(-to.z, to.x);
+      const near = m.kind === 'fight' ? 0.15 : 0.22;
+      if (d > near + 0.03) {
+        sk.pos.addScaledVector(to.normalize(), Math.min(d - near, walk * 1.3 * dt));
+        return { speed: walk * 1.3, mood: 'creep' };
+      }
+      m.t += dt;
+      const lead = sk.id < other.id; // (one of the two decides how it ends)
+      if (m.kind === 'bicker') {
+        if (Math.random() < dt * 1.5) sfx.chatter();
+        if (lead && m.t >= m.len) {
+          if (Math.random() < cfg.fightChance) {
+            const len = cfg.fightSec[0] + Math.random() * (cfg.fightSec[1] - cfg.fightSec[0]);
+            sk.mischief = { kind: 'fight', with: other, t: 0, len, blowIn: 0.3 };
+            other.mischief = { kind: 'fight', with: sk, t: 0, len, blowIn: 0.6 };
+            sfx.clatter(0.6);
+          } else this.endMischief(sk);
+        }
+        return { speed: 0, mood: 'rally' };
+      }
+      // fighting: blows by turns, a clatter, the other jolted
+      m.blowIn -= dt;
+      if (m.blowIn <= 0) {
+        m.blowIn = cfg.blowEverySec * (0.7 + Math.random() * 0.6);
+        sk.swing = 1;
+        other.jolt = 1;
+        other.yank = 1;
+        sfx.knock(0.5);
+        if (Math.random() < 0.4) s.dustPuff?.(other.pos.clone().setY(0.15), false, 1);
+      }
+      sk.swing = Math.max(0, (sk.swing ?? 0) - dt * 3);
+      if (lead && m.t >= m.len) {
+        const loser = Math.random() < cfg.killChance ? (Math.random() < 0.5 ? sk : other) : null;
+        this.endMischief(sk);
+        if (loser) s.horde.breakApart(loser); // (its skull, for the altar)
+      }
+      return { speed: 0, mood: 'strike' };
+    }
+    if (m.kind === 'steal') {
+      const it = m.item;
+      if (!this.stealable(it)) {
+        sk.mischief = null;
+        return { speed: 0, mood: 'pause' };
+      }
+      const p = it.body.translation();
+      const d = this.walk(sk, new THREE.Vector3(p.x, 0, p.z), walk * 1.2, dt, tuning.shrine.pickReach);
+      if (d > tuning.shrine.pickReach) return { speed: walk * 1.2, mood: 'creep' };
+      this.takeLoot(sk, it);
+      return { speed: 0, mood: 'pause' };
+    }
+    sk.mischief = null;
+    return { speed: 0, mood: 'pause' };
+  }
+
+  /** What next: a theft (now and then), a quarrel with another idle one near, or a wander. */
+  pickMischief(sk) {
+    const s = this.s;
+    const cfg = tuning.shrine.unruly;
+    if ((this.stealIn ?? 0) <= 0 && Math.random() < cfg.stealChance) {
+      let best = null;
+      let bestD = Infinity;
+      for (const e of s.holdables) {
+        if (!this.stealable(e)) continue;
+        const p = e.body.translation();
+        const d = Math.hypot(p.x - sk.pos.x, p.z - sk.pos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      if (best) {
+        this.stealIn = cfg.stealEverySec;
+        best.eyedBy = sk;
+        return { kind: 'steal', item: best };
+      }
+    }
+    if (Math.random() < cfg.bickerChance) {
+      const other = s.horde.list.find(
+        (o) => o !== sk && o.state === 'walk' && !o.skinned && !o.guard && o.kind !== 'banner' && !o.loot && !(o.prayFor > 0) && (!o.mischief || o.mischief.kind === 'wander') && o.pos.distanceTo(sk.pos) < cfg.bickerRange,
+      );
+      if (other) {
+        const len = cfg.bickerSec[0] + Math.random() * (cfg.bickerSec[1] - cfg.bickerSec[0]);
+        other.mischief = { kind: 'bicker', with: sk, t: 0, len };
+        return { kind: 'bicker', with: other, t: 0, len };
+      }
+    }
+    const a = Math.random() * Math.PI * 2;
+    const r = 0.3 + Math.random() * Math.max(0.3, s.lightRadius - 0.5);
+    return { kind: 'wander', to: new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8), pause: cfg.wanderSec[0] + Math.random() * (cfg.wanderSec[1] - cfg.wanderSec[0]) };
+  }
+
+  /** A loose thing lying about in the light (not in the box, not a skull, not held, not already taken). */
+  stealable(e) {
+    if (!e || e.gone || e.held || e.stowed || e.stolenBy || e.eaten || !e.body || e.kind === 'skull' || e === this.s.beest) return false;
+    const p = e.body.translation();
+    if (Math.abs(p.x) < BOX.w / 2 && Math.abs(p.z) < BOX.d / 2) return false; // (the beest's box: not there)
+    return Math.hypot(p.x, p.z) < this.s.lightRadius;
+  }
+
+  /** It snatches it up, and holds it out before it (the thing kept as it is, its body carried). */
+  takeLoot(sk, e) {
+    e.stolenBy = sk; // (not 'held': that's the player's finger)
+    e.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    sk.loot = e;
+    sk.mischief = null;
+    sfx.rustle(0.4);
+    this.s.afterDelay(0.2, () => sfx.chatter());
+  }
+
+  /** Off into the dark with it, looking back over its shoulder; out of the light, it's gone, and so is the thing. */
+  makeOff(sk, dt) {
+    const s = this.s;
+    const e = sk.loot;
+    // snatched back (the player's taken it), eaten, or gone: empty-handed, it carries on
+    if (e.gone || e.held || e.stolenBy !== sk) {
+      sk.loot = null;
+      if (e.stolenBy === sk) e.stolenBy = null;
+      return { speed: 0, mood: 'pause' };
+    }
+    const out = sk.pos.clone().setY(0);
+    if (out.lengthSq() < 1e-4) out.set(1, 0, 0);
+    out.setLength(s.lightRadius + 0.8);
+    const walk = tuning.skeleton.walkSpeed * 1.4;
+    this.walk(sk, out, walk, dt, 0.01);
+    const f = new THREE.Vector3(Math.cos(sk.heading), 0, -Math.sin(sk.heading));
+    const hand = sk.pos.clone().addScaledVector(f, 0.09);
+    e.body.setNextKinematicTranslation({ x: hand.x, y: s.groundHeight(hand.x, hand.z) + 0.16, z: hand.z });
+    if (Math.hypot(sk.pos.x, sk.pos.z) > s.lightRadius + 0.5) {
+      // gone, and what it took with it
+      sk.loot = null;
+      e.stolenBy = null;
+      s.removeLoose(e);
+      s.horde.remove(sk);
+      this.stolen = (this.stolen ?? 0) + 1;
+    }
+    return { speed: walk, mood: 'carry' };
+  }
+
+  /** Made to drop it (grabbed, knocked about, broken): it falls where the thief stood. */
+  dropLoot(sk) {
+    const e = sk.loot;
+    if (!e) return;
+    sk.loot = null;
+    e.stolenBy = null;
+    if (e.gone || !e.body) return;
+    e.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    e.body.setLinvel({ x: 0, y: 0.5, z: 0 }, true);
+    e.body.wakeUp();
   }
 
   /** Step toward goal (on the ground), stopping `stop` short. Returns the distance before the step. */
@@ -741,6 +964,8 @@ export class Shrine {
     if (!this.altar) this.gatherSkulls();
     const altar = this.altar;
     if (!altar) return;
+    this.altarSec = (this.altarSec ?? 0) + gameDt; // (for the skin, at the latest: stages/hatchling.js)
+    this.stealIn = Math.max(0, (this.stealIn ?? 0) - gameDt);
     // grinding up out of the ground, shuddering
     if (altar.rise < 1) {
       altar.rise = Math.min(1, altar.rise + dt / 1.5);
@@ -922,7 +1147,10 @@ export class Shrine {
     if (this.stacks.length) out['skull stacks'] = this.stacks.map((st) => st.skulls.length).join(', ');
     if (this.altar) {
       const next = tuning.shrine.growAt.find((x) => x > this.altar.skulls);
-      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}`;
+      const c = tuning.shrine;
+      const p = this.points ?? 0;
+      const next2 = !this.s.taught && p < c.pointsForJobs ? `jobs at ${c.pointsForJobs}` : !this.s.skinsAsked ? `skin at ${c.pointsForSkin} or ${Math.max(0, c.skinFallbackSec - (this.altarSec ?? 0)).toFixed(0)}s` : !this.s.bruegelAsked && !this.s.skinsAllowed ? `Bruegel at ${c.pointsForBruegel}, tier ${c.bruegelTier}` : 'done';
+      out.shrine = `${this.sewage ? 'sewage shrine' : 'mausoleum altar'}, tier ${this.altar.size + 1}, ${this.altar.skulls} skulls (grows at ${next ?? '—'}), ${this.poopsIn} poop${this.poopsIn === 1 ? '' : 's'} in${this.flagged ? ', bannered' : ''}; points ${p.toFixed(0)} (${next2}); ${this.stolen ?? 0} things stolen`;
       const o = this.offered;
       out['altar focus'] = `${this.focus ?? 'none'} (poop ${o.poop.toFixed(1)}, straw ${o.straw.toFixed(1)}, shell ${o.shell.toFixed(1)}; muck ${this.muck.toFixed(1)})`;
       const workers = (this.s.horde?.list ?? []).filter((sk) => sk.carrying || sk.job).length;

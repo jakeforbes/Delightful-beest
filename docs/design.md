@@ -108,10 +108,10 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
 | 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
-| 5c | The skin (once, when the altar reaches tier `shrine.skinsAtTier`, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
+| 5c | The skin (once, at `shrine.pointsForSkin` altar points, or `shrine.skinFallbackSec` after the altar rose, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
-| 5f | Bruegel (the altar's goods lying about, unminded, for `bruegel.afterSec`, 5.6) | The player sits for his portrait (the skeletons are taught order) or not; back to the hatchling |
+| 5f | Bruegel (the skin refused, the altar at tier `shrine.bruegelTier` and `shrine.pointsForBruegel` points, 5.6) | The player sits for his portrait (the skeletons are taught order) or not; back to the hatchling |
 | — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
 
 On a restart the cutscene can be skipped with a tap.
@@ -1251,9 +1251,9 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     waits till it does.
   - He blinks, slow; while you choose, his head tilts this way and that, and turns toward the
     coin you're carrying. Poked in the face, he ruffles up (and goes).
-- **Bruegel: sit for a portrait (5f):** once the skeletons' altar has made something for the
-  beest (bread, an egg, a mushroom: the offering altar, 5.6) and there's been some of it lying
-  about, unminded, for `bruegel.afterSec` of game time all told, once the beest is calm, a
+- **Bruegel: sit for a portrait (5f):** once the skin has been refused (5c), the altar is at
+  tier `shrine.bruegelTier` or more and has `shrine.pointsForBruegel` points (5.6, the altar's
+  order), once the beest is calm, a
   stranger walks up out of the dark behind the box and stops there, as the merchant does: Pieter
   Bruegel the Elder, as he drew himself in *The Painter and the Buyer*, and made as the Bosch
   stranger is at the start (the sculpted head wearing the drawing's face, the coat turned on a
@@ -1392,6 +1392,32 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     it, not to the beest: any clinging to the beest let go, and they creep to it and kneel round
     it (`shrine.gatherRadius`), bowing with their arms raised; a bannerman stands by it holding
     his banner high.
+  - **The altar's order:** the altar brings the skeletons some order. With an altar raised they
+    **leave the beest alone** (whatever its fealty: they never turn on it again), but they're an
+    unruly rabble, and with nothing better to do they make mischief:
+    - **They wander** the light, pausing (`shrine.unruly.wanderSec`).
+    - **They bicker:** two idle ones near each other (`shrine.unruly.bickerRange`;
+      `shrine.unruly.bickerChance` of picking what next) face off, waving their arms and
+      chattering, for `shrine.unruly.bickerSec`, and `shrine.unruly.fightChance` of the time
+      **come to blows**: they flail at each other, clattering, jolted by turns, for
+      `shrine.unruly.fightSec`, and `shrine.unruly.killChance` of the time one comes apart (its
+      skull for the altar).
+    - **They steal:** now and then (`shrine.unruly.stealChance` of picking what next, no sooner
+      than `shrine.unruly.stealEverySec` after the last theft) one goes for a loose thing lying
+      about in the light (not in the box, not a skull), snatches it up and makes off into the dark
+      with it, holding it out before it. Out of the light, it's gone, and so is the thing. Tap it,
+      grab it or knock it about and it drops it; or snatch the thing back out of its hands.
+    - **They pray, if they're put there:** pick one up and set it down (or throw it) within
+      `shrine.placeReach` of the ring round the altar, and it kneels in its place there and prays
+      for `shrine.praySec`, then gets up and wanders off.
+    - **Altar points** (invisible; the debug overlay shows them on the shrine line): every
+      skeleton kneeling in prayer at the altar adds one a second (game time). At
+      `shrine.pointsForJobs` they take up the altar's work (its focus, below; till then they do
+      none of it), the idle ones still making mischief. At `shrine.pointsForSkin` (or
+      `shrine.skinFallbackSec` after the altar rose, whatever the points) the skin (5c). The skin
+      refused, at `shrine.pointsForBruegel` with the altar at tier `shrine.bruegelTier`, Bruegel
+      (5f). Taught order (by Bruegel), they make no more mischief: idle, they kneel round the altar
+      and pray of their own accord (and it counts).
   - **The sewage shrine:** a poop dropped, thrown or lying within `shrine.absorbReach` of the
     altar slides into it with a glug and is gone (no flies). After `shrine.poopsForShrine`, it
     becomes a sewage shrine: brown sludge brims out of the door and slops down over the skulls,
@@ -1434,7 +1460,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   - **The offering altar:** what the altar's work makes is for the beest: the mushrooms its muck
     brings up (not a toadstool: they know one), the eggs it lays, and the windmill's bread. But
     the skeletons are an unruly rabble: untaught, they leave it all lying about (eggs hatch where
-    they lie, bread and mushrooms wait for the player), and only pray at the altar. Once they've
+    they lie, bread and mushrooms wait for the player), and make mischief (above). Once they've
     been **taught order** (Bruegel's bargain, 5f), as soon as there's any of it lying about (or
     the naked folk's orchard is bearing), they build the beest an altar of its own, one for all
     of it, in its box: against the long wall on the altar's side, toward the end away
@@ -1465,8 +1491,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     13, 21, 34, 55, 89) it grinds and grows a size: `shrine.growPerSize` bigger each time (and
     its reach, and the ring the skeletons kneel in, with it). Its **tier** is its size plus one:
     tier 1 at 3 skulls, 2 at 5, 3 at 8, 4 at 13, 5 at 21.
-  - **The skin (5c):** `shrine.skinsAfterSec` after the altar reaches tier
-    `shrine.skinsAtTier` (21 skulls), once the beest is calm, the scene cuts away, as for the
+  - **The skin (5c):** once the altar has `shrine.pointsForSkin` points (below), or at the
+    latest `shrine.skinFallbackSec` after it rose, as soon as the beest is calm, the scene cuts away, as for the
     merchant, to a close-up against black, lit low and warm and reddish from below with a cold
     edge of light behind: a skeleton caught slipping into a human skin, wriggling its hips as it
     works the skin up over them, head bent to it. The skin is cloth (a soft simulated hide:
@@ -1619,10 +1645,11 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     there's an altar, forgotten over `fealty.crueltyFadeSec`) against its **fear** (its
     crossness times `fealty.fearOfTemper`, plus `fealty.fearOfForm` for a fighting form: beastly,
     or a second form that burns, pecks, tongues or grabs). Demanding more than `fealty.margin`
-    beyond its fear, **they turn on it**: −(demand − fear) × `fealty.rebelGain`, hostile again,
-    the altar forgotten, the naked folk laying hands on it too. Otherwise they serve it as much as
-    it's vain: its vanity × `fealty.serveGain`. They turn (either way) over `fealty.turnSec`. So a
-    vain beest is served only if it's feared; a vain, soft one is overthrown.
+    beyond its fear, the meter falls: −(demand − fear) × `fealty.rebelGain`, but **with an
+    altar they never turn on it** (the altar's order, above): the meter's lower end only means
+    they don't serve. Otherwise they serve it as much as it's vain: its vanity ×
+    `fealty.serveGain`. They turn (either way) over `fealty.turnSec`. So a vain beest is served
+    only if it's feared.
 - **Gems:** while they serve it and the altar is at tier `gems.altarTier` or more (8 skulls),
   now and then (every `gems.mineEverySec`, `gems.miners` at a time, and not while
   `gems.maxLying` lie about) a skeleton (or one of the naked folk) goes off to the edge of the
@@ -2026,24 +2053,27 @@ Then he holds his shears out toward the player, snicking them open and shut, and
     off, hinged at the spine, further the further the finger goes, with a papery rustle, and at
     `book.tearPx` it tears out (one a stroke; lift the finger before the next). There are
     `book.pages` in all; the page block thins as they go. Out in the world it flutters down
-    beside it: a leaf of blackletter with a red initial. A page is food (`food.page`, paper: plant).
+    beside it: a leaf of blackletter with a red initial. A page is food (`food.page`, paper: plant),
+    and **any beest eats one**, full or picky (only poisoned, it won't): held out to it, or lying
+    within `book.pageReach` (it goes and eats it, `book.pageChance` each time it thinks what to do).
   - **Torn bare** (no pages left): only the boards and a stub of paper. It's no use: nothing to
     tear, and the beest won't read it. But it **burns**, and it goes on a **muck heap**: left with
     a poop out on the bare dirt, it's worked in as a tuft of straw is (5.5, mushrooms: its
     mushroom comes up the faster).
   - **Burnt:** any book in flame for `book.burnSec` (a blaze in the straw, or held in the
     candle's flame) chars black, smoking, and burns away in a puff of ash, pages and all.
-  - **Reading:** left open within `book.readReach` of the beest (in the light), when it isn't
-    hungry it goes to it (`book.readChance` each time it thinks what to do) and reads, for
+  - **Reading:** left open within `book.readReach` of the beest (in the light), **any beest**,
+    short of starving (hungry is fine), goes to it (`book.readChance` each time it thinks what to
+    do) and reads, for
     `book.readSec` (not one torn bare): standing at its side, head down over it, bobbing along the lines, a page
     turning over now and then (`book.turnEverySec`). Each second it reads it grows wiser
     (`book.witPerSec` of wit: steadier, cleverer, 5.4), shrewder (`book.shrewdPerSec`) and more
-    pious (`book.pietyPerSec`). Shut it, take it, or let it get hungry, and it stops.
+    pious (`book.pietyPerSec`). Shut it, take it, or let it starve, and it stops.
   - **Given to it:** carry the book (out of the bag, or picked up) and let it go within
     `book.giveReach` of the beest, and it's a gift. The book falls open at its feet. The beest
     looks up at you with a pleased chirp, bends over it and reads, longer than when it finds a
     book (`book.givenReadSec`), and everything it gets from it comes `book.givenMult` times as
-    fast. When it's done it looks up at you again. Hungry, it won't (a shake of the head), and
+    fast. When it's done it looks up at you again. Starving, it won't (a shake of the head), and
     torn bare there's nothing to read.
   - **Wise, shrewd and holy:** what reading gives it stays.
     - **Wise:** its wit (5.4): steadier, cleverer.
@@ -2441,7 +2471,7 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - **Evolve on**, in the debug panel: give the hatchling a diet (straw, blood, calcium, sickly,
   flower, flies or fish), five meals, and let it evolve at once.
 - **Evolve again** (with a path, or "its life") gives a beest its second evolution at once
-  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had reached tier 5; **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **fish out** sends the oldest fish out of clear water now (on legs, or in a garden on wings); **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **+3 coins down** counts three more coins as gone down the holes (what lives down there wakes); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **brazier here** brings a brazier (unlit, found) beside the beest; **burning torch** drops a burning torch by it; **moth demon** calls the moth-winged demon now; **fan flower** brings up a full-grown peacock fan flower beside the beest; **fruit merchant** brings the fruit merchant now (with `fruiterer.coinsFrom` coins in the purse, if there aren't); **fruit** drops an apple, a strawberry and cherries by the beest; **straw on poop** puts a poop out on the dirt in the dark in front of the box and drops a tuft of straw from the box on it; **flies** puts a poop out in front of the box with six flies round it already (bringing the frog); **frog +20 flies** counts twenty more flies eaten by the frog (it grows, or stands up armed); **book** and **ball** drop the merchant's book or ball into the box at once; **book up close** brings the view down over the book (dropping it in first if there isn't one out); **beetle** brings a shiny beetle up out of the straw now; **rat** burns the ball (dropping one first if need be) open beside the beest: its pet rat; **sigil:** makes the beest speak a sigil now (as if a page's had come due), each press the next kind (transform, explode, light, poop, tone); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
+  (first evolving it on straw if it hasn't yet); **bannerman** brings one out of the dark; **cherub** brings a cherub down; **skulls** drops three skulls in front of the box, to stack; **torch** sends in a torchbearer; **hound** summons a hound of Hell at once; **unicorn** brings the unicorn at once; **fountain** raises the Fountain of Life at once; **bless** gives it the holiness for its next stage; **lure** brings the bell-ringing hand as soon as the beest is out of the box and idle; **skin now** plays the skin scene (5c) at once, as if the altar had its points; **+100 altar points** adds a hundred altar points (jobs at 200, the skin at 400, Bruegel at 600); **bone side** refuses the skin (as if the scene had been played and refused), raising an altar in front of the box if there isn't one, and brings three skeletons in; **ripen** sows the whole field and ripens it; **reaper** brings the reaper at once; **cow** brings the cow at once; **windmill** raises the windmill at once (laying the field first if need be); **adult** gives it its third evolution at once (with its first two first, if need be), as whatever its world makes it or as the personality chosen beside it; **mirror here** brings the mirror into the light, beside the beest; **vain** gives the beest half its vanity at once; **minstrel** plays the minstrel's scene at once; **minstrel stays** skips it, as if he'd been paid; **+coin** puts a gold coin in the purse; **play** has him strike up his tune now; **garden side** gives the skin (as if the scene had been played and allowed) and brings three of the naked folk in; **orchard** plants the orchard's open spots and grows them at once; **cat** brings a great cat; **plague** and **green** blot a patch of plague or green on the ground beside the box; **hare** brings the hell-hare at once; **pond** digs a pond at once on the bare earth near the box; **fish** brings a fish up in clear water; **fish out** sends the oldest fish out of clear water now (on legs, or in a garden on wings); **foul** turns the water fetid; **fill bag** puts a bell, a shovel, three mushrooms and the mirror straight in the bag; **open hole** digs a hole through at once on bare ground in front of the box; **look in** looks down the first open hole; **church bell** raises a church bell in front of the box at once; **ring** rings it; **+3 shrooms down** counts three more mushrooms as dropped down the holes (the mushroom wood comes up, or spreads); **+3 coins down** counts three more coins as gone down the holes (what lives down there wakes); **trapdoor** lays the trapdoor's ring at the edge of the light in front of the box, already found; **up close** brings the view up close to the beest (as a double-tap does); **pantry** puts a tuft of straw, a mushroom, a toadstool, a healcap and a sword in the bag; **swordsman** brings a skeleton with a sword in out of the dark; **poison** poisons the beest as a toadstool would; **playthings** puts the mirror (wherever it is) and two skulls in the bag, to use up close; **sponge** puts a sponge in the bag (as three mushrooms heaped together make one); **brazier here** brings a brazier (unlit, found) beside the beest; **burning torch** drops a burning torch by it; **moth demon** calls the moth-winged demon now; **fan flower** brings up a full-grown peacock fan flower beside the beest; **fruit merchant** brings the fruit merchant now (with `fruiterer.coinsFrom` coins in the purse, if there aren't); **fruit** drops an apple, a strawberry and cherries by the beest; **straw on poop** puts a poop out on the dirt in the dark in front of the box and drops a tuft of straw from the box on it; **flies** puts a poop out in front of the box with six flies round it already (bringing the frog); **frog +20 flies** counts twenty more flies eaten by the frog (it grows, or stands up armed); **book** and **ball** drop the merchant's book or ball into the box at once; **book up close** brings the view down over the book (dropping it in first if there isn't one out); **beetle** brings a shiny beetle up out of the straw now; **rat** burns the ball (dropping one first if need be) open beside the beest: its pet rat; **sigil:** makes the beest speak a sigil now (as if a page's had come due), each press the next kind (transform, explode, light, poop, tone); **dig gems** raises an altar big enough for gems (tier `gems.altarTier`), holds fealty at serving, and brings a skeleton in to dig at once; **gems here** puts three gems before the beest; the **fealty** slider holds the dead's fealty where it's set, and **fealty: free** lets it go; **muddy** muddies the beest all over (as a roll in runny poop does, without the fall), to wash; **plays:** steps through the ways it can play with a skeleton (its own way, then each of the seven in turn), so that the next one called up is played with that way.
 - **Merchant now** brings the merchant to the current hatchling at once; **give** drops a bell,
   thimble, candle, apple, kettle or shovel into the box. After the second evolution, **merchant
   now** brings his second visit.
@@ -2929,7 +2959,12 @@ in `src/tuning.js`.
 | `shrine.skullReach` | 0.32 | m, times the altar's size |
 | `shrine.growAt` | 3, 5, 8, 13, 21, 34, 55, 89 | Skulls (Fibonacci) |
 | `shrine.growPerSize` | 0.22 | |
-| `shrine.skinsAtTier` / `.skinsAfterSec` | 5 / 2 | Tier 5 is 21 skulls; game time |
+| `shrine.pointsForJobs` / `.pointsForSkin` / `.pointsForBruegel` | 200 / 400 / 600 | Altar points: one a second for each skeleton praying there (game time) |
+| `shrine.skinFallbackSec` / `.bruegelTier` | 600 / 2 | Game time after the altar rose / its tier, for Bruegel |
+| `shrine.praySec` / `.placeReach` | 20–35 / 0.35 m | A skeleton set down by the altar prays this long / this near the ring |
+| `shrine.unruly.bickerChance` / `.bickerRange` / `.bickerSec` | 0.35 / 1.2 m / 4–7 | |
+| `shrine.unruly.fightChance` / `.fightSec` / `.blowEverySec` / `.killChance` | 0.35 / 3–5 / 0.7 / 0.35 | |
+| `shrine.unruly.stealChance` / `.stealEverySec` / `.wanderSec` | 0.2 / 45 / 2–5 | |
 | `cherub.singerEvery` / `.singerMaxAlive` | 0.4 / 3 | |
 | `cherub.songDraws` | 12 | Game time |
 | `cherub.singerSpotNear` | 0.45 | m |
@@ -2975,7 +3010,7 @@ in `src/tuning.js`.
 | `shrine.mushroomEverySec` / `.mushroomRing` / `.maxMushrooms` | 30 / 0.3 m / 5 | Game time, while there's muck |
 | `shrine.flyEverySec` / `.maxFlies` | 20 / 6 | Game time, while there's muck |
 | `shrine.eggEverySec` / `.maxEggs` | 45 / 4 | Game time |
-| `bruegel.afterSec` / `.size` | 40 / 1 | Game time the altar's goods lie unminded / his scale |
+| `bruegel.size` | 1 | His scale |
 | `bruegel.waitSec` / `.cameraWaitSec` / `.sitSec` | 30 / 20 / 3 | Real time |
 | `bruegel.paintSec` / `.shownSec` | 4 / 2.5 | Real time |
 | `bruegel.paintW` / `.paintH` | 72 / 90 | The painting's own pixels |
