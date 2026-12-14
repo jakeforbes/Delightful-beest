@@ -278,6 +278,7 @@ export const tuning = {
     sword: { hunger: 0.15, iron: 1 }, // a skeleton's sword, gulped down blade and all
     gem: { hunger: 0.1, calcium: 0.2 }, // dug up by the skeletons: crystals sprout on it (5.6, gems)
     page: { hunger: 0.05, plant: 0.3 }, // torn out of the merchant's book: sigils (5.7b, the book)
+    wafer: { hunger: 0.35, plant: 0.5 }, // a holy wafer (5.7b, the wares): good food, and holy
     rat: { hunger: 0.5, animal: 1 }, // the pet, dead: mammal traits (5.7b, the ball)
     roach: { hunger: 0.15, animal: 0.3 }, // bug traits at the next evolution
     beetle: { hunger: 0.15 }, // the shiny beetle: its colour changes, and nothing more (no bug traits, no diet share)
@@ -349,10 +350,17 @@ export const tuning = {
   },
 
   merchant: {
-    afterEvolveSec: 20, // game time after the first evolution that the merchant comes
+    afterHatchSec: 8, // game time after the beest hatches that the merchant first comes
     snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
     secondAfterSec: 60, // game time after the second evolution that he comes again
     secondFinger: 3, // the finger he takes the second time
+  },
+
+  wafer: {
+    // holy wafers: one of the merchant's first wares (5.7b)
+    size: 1.4, // times the model (a wafer about 6 cm across)
+    pietyEach: 0.15, // each wafer eaten: this much more pious (5.7b, the book: inclined to holiness)
+    forHalo: 4, // all four eaten: a halo
   },
 
   bell: {

@@ -109,7 +109,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 3 | The egg (incubation) | It hatches, breaks or burns |
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
-| 5b | The merchant (once, `merchant.afterEvolveSec` after the first evolution) | A ware is taken, or he is poked and leaves; back to the hatchling |
+| 5b | The merchant (once, `merchant.afterHatchSec` after it hatches) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, at `shrine.pointsForSkin` altar points, or `shrine.skinFallbackSec` after the altar rose, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
@@ -1940,8 +1940,8 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
 
 ### 5.7b The merchant
 
-`merchant.afterEvolveSec` (game time) after the beest first evolves, once it is calm (not
-eating, held, or in the dark), a merchant shuffles out of the dark
+`merchant.afterHatchSec` (game time) after the beest hatches, once it is calm (not eating,
+held, or in the dark), a merchant shuffles out of the dark
 behind the box: a red devil wound in dirty bandages. His sharp teeth, red lips, burning eyes and
 horns show through the wrappings, and here and there a glimpse of red skin; the rest is
 covered. While he's here only he, his shears and his wares take touches, and **the game pauses**:
@@ -1971,8 +1971,9 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   > The bargayn is maad.
   > Chees what yow liketh of my ware.
 
-  Three wares are laid out on a scrap of cloth, drawn at random from five: a **bell**, a
-  **thimble**, a **candle**, a **book** and a **ball** (so not every run sees each). Tap one to
+  Three wares are laid out on a scrap of cloth, drawn at random from six: a **bell**, a
+  **thimble**, a **candle**, a **book**, a **ball** and **holy wafers** (so not every run sees
+  each). Tap one to
   take it; the others go back under his wrappings. He says:
 
   > God yeve yow good day.
@@ -2114,6 +2115,19 @@ Then he holds his shears out toward the player, snicking them open and shut, and
       within `sigil.toneReach` stand transfixed, swaying, letting go of it; its pet stops still.
     What isn't a lasting change goes on for `sigil.lastsSec`, its glyph hanging there as long;
     the others' glyphs fade after a moment.
+- **Holy wafers:** a parcel of four holy wafers, thin pale hosts each pressed with a cross,
+  stacked and tied about with a red ribbon in a cross, a bow on top (`wafer.size` times its
+  model). A loose thing: tap it to knock it about, press and hold to carry it. **Put in the bag,
+  a tap on it there unties the ribbon** (a rustle; the ribbon's gone). Untied, each drag out of
+  the bag takes out **one wafer**, under the finger (the rest stay in the bag, one fewer each
+  time; the last one out, the parcel's gone). Still tied, it comes out whole.
+  - **A wafer** is food (`food.wafer`: good food), and **any beest takes it gladly** (relishes
+    it), full or picky (only poisoned, it won't). Eaten, gold motes rise off it with a chime, and
+    it's more inclined to holiness: `wafer.pietyEach` more piety (5.7b, the book: inclined to
+    holiness). It blesses the fountain as fruit does.
+  - **All four fed to the beest** (`wafer.forHalo`): it's crowned with a **halo**, a pale gold
+    ring over its head (as the heavenly choir gives, 5.7b, the bell's song). A wafer lost (down a
+    hole, stolen, eaten by something else) and there's no halo from them.
 - **Ball:** a leather ball, red and cream in bands, stitched, fist-sized (`ball.size` times its
   model's 3 cm radius). A loose thing: it bounces and rolls;
   a tap pops it up; press and hold to carry it; it goes in the bag.
@@ -2742,6 +2756,8 @@ in `src/tuning.js`.
 | `pet.pokesToKill` / `.quickSec` / `.savageKillPerSec` | 6 / 4 / 0.01 | / real time / a second |
 | `pet.griefSec` / `.mammalPerRat` | 120 / 0.5 | Game time / |
 | `food.page` / `food.rat` | hunger 0.05, plant 0.3 / hunger 0.5, animal 1 | |
+| `food.wafer` | hunger 0.35, plant 0.5 | A holy wafer |
+| `wafer.size` / `.pietyEach` / `.forHalo` | 1.4 / 0.15 / 4 | Times the model / piety a wafer / wafers for the halo |
 | `fealty.hostileBelow` / `.serveFrom` | −0.33 / 0.33 | |
 | `fealty.fearOfTemper` / `.fearOfForm` | 1.5 / 0.5 | |
 | `fealty.crueltyPerBroken` / `.crueltyFadeSec` | 0.08 / 90 | Per skeleton broken / game time |
@@ -3048,7 +3064,7 @@ in `src/tuning.js`.
 | `shrine.skullDropReach` / `.skullBearChance` | 0.14 / 0.2 | m / |
 | `food.wheat` / `.milk` / `.bread` | hunger 0.35, plant 1 / hunger 0.3, animal 0.3, calcium 0.3 / hunger 0.5, plant 1 | |
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
-| `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
+| `merchant.afterHatchSec` | 8 | Game time after it hatches |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
 | `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
 | `bell.callSec` | 5 | Game time the beest heads for the ring |
