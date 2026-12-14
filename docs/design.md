@@ -2839,9 +2839,9 @@ in `src/tuning.js`.
 | `trapdoor.from` / `.to` | 0.2 / 0.45 | m past the edge of the light |
 | `trapdoor.pullReach` | 0.07 | Screen heights |
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.45 m / 1.0 rad / 0.4 m | Across: covers a hole of `shovel.holeRadius` |
-| `bag.capacity` / `.size` / `.reach` | 8 / 0.34 / 0.16 | Things / rig units (half the screen's height) / screen heights |
-| `bag.fromBottom` | 0.2 | Screen heights from the bottom edge to the bag's middle |
-| `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.3 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
+| `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
+| `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
+| `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.22 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
