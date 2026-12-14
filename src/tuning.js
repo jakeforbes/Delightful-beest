@@ -1328,6 +1328,9 @@ export const tuning = {
     turnMax: 1.05, // rad: how far round him the view may swing (either way) to see a visitor clear of what stands between
     turnStep: 0.17, // rad: the steps it tries, nearest first
     face: 0.7, // how much of the way round he turns to face the view, once he's stopped
+    fadeTo: 0.15, // what stands between the view and him fades to this (of its opacity) …
+    fadeSec: 0.6, // … over this (real time), and back as long once he's gone
+    fadeCheckSec: 0.2, // real time between looks at what stands in the way
   },
 
   light: {

@@ -108,6 +108,7 @@ import { Purse } from './purse.js';
 import { Dweller } from './dweller.js';
 import { FishFolk } from './fishfolk.js';
 import { Batcher } from '../render/batch.js';
+import { SeeThrough } from './seethrough.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -235,6 +236,7 @@ export class Session {
     this.batchIn = 0;
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
     this.bookView = new BookView(this); // the book up close (double-tap it): opening it, tearing out pages
+    this.seeThrough = new SeeThrough(this); // what stands between the view and a visitor, faded (5.0)
     this.belfry = new Belfry(this); // church bells risen out of holes, and the peace they ring in
     this.fungus = new Fungus(this); // the mushroom wood, fed by mushrooms dropped down holes
     this.trapdoors = new Trapdoors(this); // a trapdoor in the margins, for a world with no hole by the second evolution
@@ -5176,6 +5178,7 @@ export class Session {
       this.bag.update(realDt);
       this.purseUI.update(realDt);
       this.updateCamera(realDt);
+      this.seeThrough.update(realDt);
       return;
     }
     this.time += realDt;
@@ -5248,6 +5251,7 @@ export class Session {
     if (!still) this.unicorns.update(realDt, dt);
     this.fountain.update(realDt, dt);
     this.belfry.update(realDt, dt);
+    this.seeThrough.update(realDt);
     this.fungus.update(realDt, dt);
     updateSponges(this, dt);
     this.trapdoors.update(realDt, dt);

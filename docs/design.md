@@ -65,7 +65,11 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   in front if his head and chest are clear from there (his waist behind the box, as ever), else
   it swings round him in steps of `visitor.turnStep` (up to `visitor.turnMax` either way), or
   rises a little, to the nearest place they are; once he's stopped he turns `visitor.face` of
-  the way to face it (Bruegel's easel set out beside him turned with him).
+  the way to face it (Bruegel's easel set out beside him turned with him). Whatever still stands
+  between the view and him, head to hips, as he comes and while he stays (the box's front and
+  lid, the Fountain of Life, a throne, a bell, a tree; never the beest), fades almost away (to
+  `visitor.fadeTo`, over `visitor.fadeSec`), and comes back once he's gone or it no longer
+  stands in the way.
 - **Cutscenes:** presented in the style of King's Field: a figure in the fog, seen first-person,
   with the words in a framed text box. Text is in Middle English, kept exactly as written. The
   title uses a blackletter font and the text box an old printed serif.
@@ -2533,6 +2537,7 @@ in `src/tuning.js`.
 | `render.pointLights` / `.spotLights` | 18 / 2 | Lights always counted (spares make up the rest) |
 | `render.batchParts` | true | Merge little meshes that share a material |
 | `visitor.turnMax` / `.turnStep` / `.face` | 1.05 / 0.17 / 0.7 | rad / rad / of the way round |
+| `visitor.fadeTo` / `.fadeSec` / `.fadeCheckSec` | 0.15 / 0.6 / 0.2 | Of its opacity / real time / real time |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |
 | `dark.growSec` | 4 | Real time |
 | `dark.graceSec` | 3.2 | Real time |
