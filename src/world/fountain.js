@@ -32,6 +32,7 @@ export class Fountain {
   /** Something holy has happened: it grows toward its next stage. */
   bless(amount) {
     if (!this.f || this.f.rise < 1) return;
+    if (this.s.orb?.tower) return; // (the black tower's risen: it grows no more, orb.js)
     this.holy += amount;
     const at = tuning.fountain.stageAt;
     let st = 0;
@@ -131,7 +132,7 @@ export class Fountain {
     const cfg = tuning.fountain;
     if (!this.f) {
       const U = s.unicorns;
-      if (U?.u && U.u.state !== 'leave' && U.gardenArea() >= cfg.gardenArea) this.raise();
+      if (U?.u && U.u.state !== 'leave' && U.gardenArea() >= cfg.gardenArea && !s.orb?.tower) this.raise(); // (not with the black tower risen)
       return;
     }
     const f = this.f;

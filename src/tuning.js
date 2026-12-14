@@ -1419,6 +1419,24 @@ export const tuning = {
     peekSec: 4, // … for this long
   },
 
+  orb: {
+    // the black orb (5.7d): the whole parcel of wafers down a hole
+    radius: 0.2, // m
+    riseSec: 8, // real time up out of the hole and over the world
+    hoverHeight: 1.0, // m it hangs at
+    hoverSec: 25, // game time it hangs there before it first decides what to do …
+    checkEverySec: 6, // … and then how often it looks again (water? the naked folk?)
+    eyeEverySec: [6, 14], // game time between its eye opening
+    eyeSec: [2.5, 5], // game time its eye stays open
+    towerHeight: 0.75, // m: the black tower, grown, its orb on top
+    towerWidth: 1.15, // times the tower model's width
+    towerSec: 8, // real time it takes to grow
+    rollEverySec: [10, 20], // game time between its rolls after a living thing (spiked)
+    rollSec: 8, // game time it rolls before it gives up on one
+    rollSpeed: 0.35, // m/s (real time)
+    maxImpaled: 8, // likenesses left on its thorns, at most
+  },
+
   purse: {
     // the gold, counted in the top right corner (5.5, gold); a coin dragged out of it is loose in the world
     size: 3.6, // times a coin, in the corner (a rig unit is half the screen's height)

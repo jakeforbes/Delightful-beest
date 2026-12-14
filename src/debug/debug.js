@@ -151,7 +151,7 @@ export class Debug {
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
-            ${['bell', 'thimble', 'candle', 'book', 'ball', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['bell', 'thimble', 'candle', 'book', 'ball', 'wafers', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-give>give</button>
           <button data-spark>spark</button>
@@ -208,6 +208,7 @@ export class Debug {
           <button data-altarpts>+100 altar points</button>
           <button data-fishout>fish out</button>
           <button data-coinsdown>+3 coins down</button>
+          <button data-orb>black orb</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -653,6 +654,14 @@ export class Debug {
       if (!s) return;
       s.coinsDown = (s.coinsDown ?? 0) + 3;
       s.dweller?.coinLanded();
+    });
+    // the black orb, up out of the open hole (or before the box), as if the whole parcel of wafers went down (orb.js)
+    root.querySelector('[data-orb]').addEventListener('click', () => {
+      const s = game.session;
+      if (game.stageName !== 'hatchling' || !s?.orb) return;
+      const h = s.wares2?.holes.find((x) => x.open);
+      s.orb.came = false;
+      s.orb.summon(h ? h.at : new THREE.Vector3(0.6, 0, 0.7));
     });
     // the oldest fish in clear water leaves it now (on legs, or in a garden on wings: fishfolk.js)
     root.querySelector('[data-fishout]').addEventListener('click', () => {

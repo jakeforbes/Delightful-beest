@@ -108,6 +108,7 @@ import { Purse } from './purse.js';
 import { Dweller } from './dweller.js';
 import { FishFolk } from './fishfolk.js';
 import { Batcher } from '../render/batch.js';
+import { Orb } from './orb.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -231,6 +232,7 @@ export class Session {
     this.purseUI = new Purse(this); // the gold, counted in the top right corner (5.5, gold)
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
+    this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
     this.batchIn = 0;
     this.closeup = new CloseUp(this); // the beest up close (double-tap it): petting and feeding
@@ -5255,6 +5257,7 @@ export class Session {
     this.purseUI.update(realDt);
     this.dweller.update(realDt, dt);
     this.fishFolk.update(realDt, dt);
+    this.orb.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

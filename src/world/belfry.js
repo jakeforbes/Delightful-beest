@@ -200,6 +200,7 @@ export class Peering {
         f.mesh.removeFromParent();
         const kind = f.item.kind;
         this.falling = null;
+        if (kind === 'wafers' && f.item.ent?.left === 4) s.orb?.summon(this.hole.at); // (the whole parcel: the black orb, orb.js)
         if (kind === 'bell') {
           sfx.bellBelow(tuning.churchBell.quakeAfterSec + tuning.churchBell.quakeSec);
           this.phase = 'swell';
