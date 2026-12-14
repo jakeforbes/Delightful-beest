@@ -2549,6 +2549,7 @@ export class Session {
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
         if (kind === 'page' && beest.poison <= 0) return 'eat'; // a page: any beest eats one, full or picky (5.7b)
+        if (kind === 'wafer' && beest.poison <= 0) return 'relish'; // a holy wafer: any beest, gladly (5.7b, the wares)
         if (kind === 'toadstool' && (t.shrewd ?? 0) >= tuning.book.wiseToToadstools) return 'picky'; // (shrewd, it can tell one)
         if (beest.poison > 0) return 'sick';
         if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)

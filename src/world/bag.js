@@ -320,6 +320,26 @@ export class Bag {
 
   /** Dragged out of the open bag: into the world, in the finger (or, over a hole, after the finger). */
   dragOut(item, e) {
+    // an untied parcel of wafers: one wafer comes out, the rest stay in the bag
+    if (!this.peering && item.ent.dealOne && item.ent.opened) {
+      const s = this.s;
+      const at = s.groundPoint(e.ndc, 0) ?? new THREE.Vector3();
+      const b = s.light.bounds;
+      at.x = Math.max(b.xMin + 0.1, Math.min(b.xMax - 0.1, at.x));
+      at.z = Math.max(b.zMin + 0.1, Math.min(b.zMax - 0.1, at.z));
+      at.y = s.groundHeight(at.x, at.z) + 0.15;
+      const one = item.ent.dealOne(at);
+      if (one) {
+        item.out = one;
+        if (item.ent.left <= 0) {
+          this.remove(item);
+          this.discard(item);
+        } else this.redraw(item);
+        sfx.bagOpen(true);
+        one.onDragStart?.(e);
+        return;
+      }
+    }
     if (this.peering) {
       item.dragging = true;
       sfx.tink(0.3);
@@ -339,7 +359,11 @@ export class Bag {
   }
 
   dragEnd(item, e) {
-    if (item.out) return item.out.onDragEnd?.(e);
+    if (item.out) {
+      const out = item.out;
+      item.out = null; // (a parcel of wafers stays in the bag for the next)
+      return out.onDragEnd?.(e);
+    }
     if (!item.dragging) return;
     item.dragging = false;
     if (this.peering?.drop(item, e.ndc)) return this.remove(item);

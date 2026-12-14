@@ -8544,3 +8544,75 @@ export function makeFramedPainting(map) {
   g.userData = { pic };
   return g;
 }
+
+/**
+ * A holy wafer: a thin round host, pale as bread, a cross pressed into it. About 4.4 cm across.
+ */
+export function makeWafer() {
+  const g = new THREE.Group();
+  const bread = ps1Lambert({ color: 0xf2e6c8 });
+  const pressed = ps1Lambert({ color: 0xd8c8a0 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.003, 14), bread);
+  g.add(disc);
+  for (const r of [0, Math.PI / 2]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.0008, 0.005), pressed);
+    bar.position.y = 0.0016;
+    bar.rotation.y = r;
+    g.add(bar);
+  }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0009, 3, 16), pressed);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.0015;
+  g.add(rim);
+  return g;
+}
+
+/**
+ * A parcel of four holy wafers, stacked, tied about with a red ribbon in a cross and a bow on
+ * top. userData: { wafers: [top … bottom] (to take one at a time), ribbon (to untie) }.
+ */
+export function makeWaferParcel() {
+  const g = new THREE.Group();
+  const wafers = [];
+  for (let i = 0; i < 4; i++) {
+    const w = makeWafer();
+    w.position.y = 0.0015 + i * 0.0034;
+    w.rotation.y = i * 0.7;
+    g.add(w);
+    wafers.unshift(w); // (the top one first)
+  }
+  const ribbon = new THREE.Group();
+  const red = ps1Lambert({ color: 0xa8141c });
+  const top = 0.0015 + 3 * 0.0034 + 0.0018;
+  for (const r of [0, Math.PI / 2]) {
+    // over the top, down the sides, under
+    const over = new THREE.Mesh(new THREE.BoxGeometry(0.047, 0.0012, 0.006), red);
+    over.position.y = top;
+    over.rotation.y = r;
+    ribbon.add(over);
+    for (const sd of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.0012, top + 0.001, 0.006), red);
+      side.position.set(Math.cos(r) * sd * 0.0235, top / 2, -Math.sin(r) * sd * 0.0235);
+      side.rotation.y = r;
+      ribbon.add(side);
+    }
+  }
+  // the bow: two loops and two tails
+  for (const sd of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0014, 3, 8), red);
+    loop.position.set(sd * 0.0055, top + 0.004, 0);
+    loop.rotation.y = Math.PI / 2;
+    loop.scale.set(1, 1, 0.6);
+    ribbon.add(loop);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.001, 0.004), red);
+    tail.position.set(sd * 0.006, top + 0.0012, 0.006);
+    tail.rotation.y = sd * 0.5;
+    ribbon.add(tail);
+  }
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 5, 4), red);
+  knot.position.y = top + 0.0028;
+  ribbon.add(knot);
+  g.add(ribbon);
+  g.userData = { wafers, ribbon };
+  return g;
+}
