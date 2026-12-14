@@ -32,7 +32,8 @@ export class EggSim {
     this.streak = 0; // taps in the current streak
     this.cooldown = 0; // seconds left before the streak ends
     this.time = 0; // game time since the egg was revealed
-    this.stoodSec = 0; // game time it has stood on end (human legs)
+    this.bigDownSec = 0; // game time it has stood on end, the big end down (human feet)
+    this.pointDownSec = 0; // game time balanced on its pointed end (human forearms)
     this.dead = null; // 'broken' | 'burned'
     this.phase = 'egg'; // 'egg' | 'hatching' | 'hatched'
     this.listeners = {};
@@ -204,7 +205,8 @@ export class EggSim {
       'cook sec': this.cookSec.toFixed(1),
       'hot rubs': this.overWarmRubs,
       'egg time': this.time.toFixed(1),
-      ...(this.stoodSec ? { 'stood on end': `${this.stoodSec.toFixed(1)}s${this.stoodSec >= tuning.egg.standForLegsSec ? ' (human legs)' : ''}` } : {}),
+      ...(this.bigDownSec ? { 'big end down': `${this.bigDownSec.toFixed(1)}s (${Math.round((100 * this.bigDownSec) / Math.max(1e-6, this.time))}%${this.bigDownSec >= tuning.egg.feetShare * this.time ? ', human feet' : ''})` } : {}),
+      ...(this.pointDownSec ? { 'point down': `${this.pointDownSec.toFixed(1)}s (${Math.round((100 * this.pointDownSec) / Math.max(1e-6, this.time))}%${this.pointDownSec >= tuning.egg.armsShare * this.time ? ', human arms' : ''})` } : {}),
       'hatch at': this.hatchAt.toFixed(0),
       phase: this.phase,
     };

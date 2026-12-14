@@ -106,7 +106,12 @@ export const tuning = {
     firstShakeRockSec: 0.16, // real time between rocks
     standTilt: 0.42, // rad: within this of upright (either end up), the egg's standing on end
     standStill: 0.25, // m/s, rad/s: and nearly still
-    standForLegsSec: 10, // game time stood on end, all told: it hatches with human legs
+    feetShare: 0.4, // of all its time as an egg, stood on its big end: it hatches on human legs and feet
+    armsShare: 0.4, // of all its time as an egg, balanced on its point: stubby human forearms for wings
+    holdBigTilt: 0.5, // rad: tipped onto its big end within this of upright (and not rolling), the straw holds it up …
+    holdPointTilt: 0.22, // rad: … onto its point, only within this (a balancing act)
+    holdRate: 250, // 1/s²: how firmly the straw rights it (real time)
+    holdSpin: 2.5, // rad/s: spinning faster than this, the straw can't catch it
   },
 
   shell: {
@@ -1420,6 +1425,24 @@ export const tuning = {
     humGain: 0.012, // very faint
     peekEverySec: [12, 25], // game time: from above, its eyes show in a hole's mouth now and then …
     peekSec: 4, // … for this long
+  },
+
+  orb: {
+    // the black orb (5.7d): the whole parcel of wafers down a hole
+    radius: 0.2, // m
+    riseSec: 8, // real time up out of the hole and over the world
+    hoverHeight: 1.0, // m it hangs at
+    hoverSec: 25, // game time it hangs there before it first decides what to do …
+    checkEverySec: 6, // … and then how often it looks again (water? the naked folk?)
+    eyeEverySec: [6, 14], // game time between its eye opening
+    eyeSec: [2.5, 5], // game time its eye stays open
+    towerHeight: 0.75, // m: the black tower, grown, its orb on top
+    towerWidth: 1.15, // times the tower model's width
+    towerSec: 8, // real time it takes to grow
+    rollEverySec: [10, 20], // game time between its rolls after a living thing (spiked)
+    rollSec: 8, // game time it rolls before it gives up on one
+    rollSpeed: 0.35, // m/s (real time)
+    maxImpaled: 8, // likenesses left on its thorns, at most
   },
 
   purse: {

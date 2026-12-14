@@ -984,6 +984,53 @@ function giveHumanLegs(p) {
   }
 }
 
+/**
+ * Stubby human forearms in place of its wings (5.4: the egg balanced on its point): short, pale,
+ * pudgy arms from its shoulders, bent at the elbow, with little five-fingered hands. Each wing
+ * is left as an unseen pivot (it still flutters: the arm with it) and marked (userData.human).
+ */
+function giveHumanArms(p) {
+  const flesh = ps1Lambert({ color: 0xf0d0be });
+  const none = new THREE.MeshBasicMaterial({ visible: false });
+  for (const wing of p.wings) {
+    const s = wing.position.z < 0 ? -1 : 1;
+    wing.material = none;
+    // (set straight and to size against the wing's own turn and squash, to hang as an arm)
+    const unsquash = new THREE.Group();
+    unsquash.scale.set(1 / Math.max(0.05, wing.scale.x), 1 / Math.max(0.05, wing.scale.y), 1 / Math.max(0.05, wing.scale.z));
+    wing.add(unsquash);
+    const arm = new THREE.Group();
+    arm.quaternion.copy(wing.quaternion).invert();
+    arm.userData.humanArm = true;
+    unsquash.add(arm);
+    const shoulder = new THREE.Vector3(0.004, 0.002, -s * 0.004);
+    const elbow = new THREE.Vector3(0.005, -0.014, s * 0.008);
+    const wrist = new THREE.Vector3(0.019, -0.019, s * 0.007);
+    arm.add(limb(shoulder, elbow, 0.0085, 0.0068, flesh)); // (a short, plump upper arm)
+    arm.add(limb(elbow, wrist, 0.0066, 0.0048, flesh)); // (a pudgy forearm)
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 5, 4), flesh);
+    joint.position.copy(elbow);
+    arm.add(joint);
+    const hand = new THREE.Group();
+    hand.position.copy(wrist);
+    hand.rotation.set(s * 0.3, 0, -0.5);
+    arm.add(hand);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 5, 4), flesh);
+    palm.scale.set(1.2, 0.55, 1);
+    hand.add(palm);
+    for (let f = 0; f < 4; f++) {
+      const finger = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.0022, 0.0019), flesh);
+      finger.position.set(0.0068, -0.0006, (-1.5 + f) * 0.0024);
+      hand.add(finger);
+    }
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0022, 0.002), flesh);
+    thumb.position.set(0.003, 0, -s * 0.0062);
+    thumb.rotation.y = s * 0.7;
+    hand.add(thumb);
+    wing.userData.human = true;
+  }
+}
+
 export function shapeBeest(mesh, t, seed = 1) {
   const p = mesh.userData;
   const r = rng(seed);
@@ -1008,6 +1055,7 @@ export function shapeBeest(mesh, t, seed = 1) {
   wingA.scale.set(1 - 0.9 * m, 1, 1 - 0.6 * m); // shrivelled stub
   wingB.scale.set(1 + 0.3 * m, 1, 1);
   if (t.humanLegs) giveHumanLegs(p);
+  if (t.humanArms) giveHumanArms(p);
   const [legA] = side < 0 ? p.legs : [...p.legs].reverse();
   legA.scale.y = 1 - 0.35 * m; // one short leg: it limps
   p.tail.rotation.y = side * 0.8 * m;
@@ -8614,5 +8662,75 @@ export function makeWaferParcel() {
   ribbon.add(knot);
   g.add(ribbon);
   g.userData = { wafers, ribbon };
+  return g;
+}
+
+/**
+ * The black orb (after the dark globes of the middle panel of Bosch's Garden of Earthly
+ * Delights, some spiked, one crowning a tower): a great sphere, black with a blue-black sheen, a
+ * band round its middle and a seam or two across it. Radius 1 (scale it). userData: { spikes,
+ * thorns } (long thorns all over, hidden: grown out when it's spiked; `thorns` lists them).
+ */
+export function makeBlackOrb() {
+  const g = new THREE.Group();
+  const black = ps1Phong({ color: 0x0a0a10, specular: 0x262c40, shininess: 30 });
+  const dark = ps1Lambert({ color: 0x14141c });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), black));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 4, 24), dark);
+  band.rotation.x = Math.PI / 2;
+  g.add(band);
+  for (const r of [0.6, -0.9]) {
+    const seam = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.025, 3, 20, Math.PI * 0.7), dark);
+    seam.rotation.set(r, r * 1.7, 0.4);
+    g.add(seam);
+  }
+  const spikes = new THREE.Group();
+  const thorn = ps1Phong({ color: 0x101018, specular: 0x404a6a, shininess: 30 });
+  // thorns all over, pointing out (a golden-angle spiral, for an even spread)
+  const n = 26;
+  const thorns = [];
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n;
+    const r = Math.sqrt(1 - y * y);
+    const a = i * 2.39996;
+    const dir = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.75, 5), thorn);
+    cone.position.copy(dir).multiplyScalar(1.3);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    cone.userData.dir = dir;
+    spikes.add(cone);
+    thorns.push(cone);
+  }
+  spikes.visible = false;
+  g.add(spikes);
+  g.userData = { spikes, thorns };
+  return g;
+}
+
+/**
+ * The black tower the orb grows when it settles in water: a dark stem out of the water, swelling
+ * and narrowing in stages, ringed, flaring into a cup at the top where the orb sits. Height 1
+ * (scale y to grow it), its foot at the origin. userData: { top } (where the orb sits, at y 1).
+ */
+export function makeBlackTower() {
+  const g = new THREE.Group();
+  const stone = ps1Phong({ color: 0x0c0c14, specular: 0x161a26, shininess: 16 });
+  const ring = ps1Lambert({ color: 0x1a1a26 });
+  // (radius, at height): a profile swelling and narrowing as it goes up
+  const pts = [
+    [0.28, 0], [0.24, 0.06], [0.12, 0.16], [0.1, 0.3], [0.16, 0.38], [0.1, 0.46], [0.07, 0.62],
+    [0.11, 0.7], [0.06, 0.8], [0.05, 0.88], [0.12, 0.96], [0.16, 1.0],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 10), stone));
+  for (const y of [0.16, 0.46, 0.8]) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(y === 0.16 ? 0.125 : y === 0.46 ? 0.105 : 0.062, 0.012, 3, 12), ring);
+    r.rotation.x = Math.PI / 2;
+    r.position.y = y;
+    g.add(r);
+  }
+  const top = new THREE.Object3D();
+  top.position.y = 1.0;
+  g.add(top);
+  g.userData = { top };
   return g;
 }

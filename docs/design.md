@@ -310,11 +310,20 @@ for the rest of the session, through evolution as well.
   - left: through the Garden's rose flesh-pink, to **crimson** (madder).
   Both at once: the hue lightened or darkened to suit (a robin's egg, a navy, an oxblood; a dark
   red or blue is darker than its plain colour, never lighter).
-- **Human legs from standing:** if the egg is left **standing on end** (either end up, within
-  `egg.standTilt` of upright, and still: under `egg.standStill`) for `egg.standForLegsSec` all
-  told, the beest hatches on **human legs** instead of a bird's: pale, plump-thighed, with
-  knees, calves and flat feet with toes, whatever colour the rest of it is. They stay through
-  its changes (only longer when it stands upright).
+- **Standing on end:** the egg stands on end when it's within `egg.standTilt` of upright and
+  still (under `egg.standStill`). Tipped nearly onto an end, and not being rolled or spinning hard
+  (under `egg.holdSpin`), the straw holds it up and rights it (`egg.holdRate`): onto its big end
+  readily (within `egg.holdBigTilt`), onto its point only just (within `egg.holdPointTilt`: a
+  balancing act). A stroke rolls it off again.
+- **Human feet from its big end:** stood on its **big end** for `egg.feetShare` or more of all
+  its time as an egg (all told, by the time it hatches), the beest hatches on **human legs**
+  instead of a bird's: pale, plump-thighed, with knees, calves and flat feet with toes, whatever
+  colour the rest of it is. They stay through its changes (only longer when it stands upright).
+- **Human forearms from its point:** balanced on its **pointed end** for `egg.armsShare` or more
+  of its time as an egg, it hatches with **stubby human forearms** where its wings would be:
+  short, pale, pudgy arms bent at the elbow, with little five-fingered hands, fluttering as its
+  wings would. Both can come together. They stay as long as the wing-stubs would: a later form
+  that grows real wings, forelegs or arms in their place replaces them.
 - **Beak from rolling about:** the more the egg is rolled, every way added up (Rolled far), the
   longer the beak: from `traits.beakScale` [0] never rolled to [1] at `traits.beakPerScreen` screen
   heights.
@@ -1060,7 +1069,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     falling from a tree (`.holyFruit`), an apple tree sprouting (`.holyTree`), a poop turned to
     flowers (`.holyFlower`), the beest singing
     (`.holySong`), wading in the pool (`.holyWadeSec` a second), gaining the heavenly choir
-    (`.holyChoir`). At each total in `fountain.stageAt` it grows a stage, with two chimes and a
+    (`.holyChoir`). (Not once the black tower stands, 5.7d: then it grows no more.) At each total in `fountain.stageAt` it grows a stage, with two chimes and a
     shimmer of pale light (and the choir, at the last), swelling to `fountain.stageSize` of
     its full size (`fountain.scale` times its first model; the yard view doesn't pull back for
     it: pinch out to take in its top), its shaft `fountain.stageTiers`
@@ -2349,6 +2358,32 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   `abyss.peekEverySec`, for `abyss.peekSec`), tiny and amber, and sink away again.
 - Debug: **+3 coins down** counts three more coins as gone down the holes.
 
+#### The black orb (a secret)
+
+- **The whole parcel of holy wafers down a hole** (all four still in it, tied or untied: left
+  over an open hole to fall in, or dropped in looking down one) summons it, once a game. A parcel
+  with any wafer dealt out of it does nothing but fall.
+- **Out of the hole comes a great black orb** (after the dark globes in the middle panel of
+  Bosch's Garden of Earthly Delights; `orb.radius`), slowly, over `orb.riseSec`, a dark breath
+  rising round it (if it was dropped in looking down, it comes once you look up again). It hangs
+  over the world, `orb.hoverHeight` up, bobbing and turning slowly.
+- **Now and then an eye opens in it** (every `orb.eyeEverySec`, for `orb.eyeSec`): a goat's eye,
+  as down the hole, on the side of it turned to you, and blinks. Tapping it opens the eye on you.
+- **It decides** after `orb.hoverSec`, and looks again every `orb.checkEverySec`:
+  - **Water:** if there's a pond dug (clear or foul) or the Fountain of Life has risen, it comes
+    down into it (the pond nearest the middle, else the fountain's pool) and a **black tower**
+    grows up out of the water under it over `orb.towerSec`, `orb.towerHeight` tall, the orb on
+    top, its eye still opening now and then. From then on the **Fountain of Life grows no more**
+    (holiness adds nothing) and, if it hasn't risen, never rises.
+  - **Failing water, the naked folk** (skinned skeletons, 5.7): if any are about, it comes down
+    onto the ground beside the box and **grows thorns all over**. Every `orb.rollEverySec` it rolls
+    (`orb.rollSpeed`) after the nearest living thing outside the box, for up to `orb.rollSec`, and
+    **impales** it: the naked folk, cherubs, lizards, hell-hounds, cats, the hare, the frog, the
+    fish-folk on legs, the unicorn. Never the beest, nor anything in the box, nor bare skeletons
+    (not living). A likeness of each is left stuck on a thorn (`orb.maxImpaled` at most).
+  - **Neither:** it hangs there, watching, till there is.
+- Debug: **black orb** brings it up out of the open hole (or before the box).
+
 #### The church bell
 
 - **Drop the hand bell down a hole:** when it lands, far below, it rings, and the ringing comes
@@ -2796,7 +2831,10 @@ in `src/tuning.js`.
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
 | `egg.firstShakeSec` / `.firstShakeRocks` / `.firstShakeRockSec` | 20 / 3 / 0.16 | The first little shake, before any care (game time / / real time) |
-| `egg.standTilt` / `.standStill` / `.standForLegsSec` | 0.42 rad / 0.25 / 10 | Standing on end: human legs (game time) |
+| `egg.standTilt` / `.standStill` | 0.42 rad / 0.25 | Standing on end (m/s, rad/s) |
+| `egg.feetShare` / `.armsShare` | 0.4 / 0.4 | Of all its time as an egg: on its big end (human feet) / on its point (human forearms) |
+| `egg.holdBigTilt` / `.holdPointTilt` | 0.5 / 0.22 rad | The straw holds it up, tipped this near its big end / its point |
+| `egg.holdRate` / `.holdSpin` | 250 /s² / 2.5 rad/s | How firmly it rights it / spinning faster, it can't |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
 | `fail.burnSpreadSec` | 2.5 | Real time |
 | `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
@@ -2950,6 +2988,13 @@ in `src/tuning.js`.
 | `abyss.blinkEverySec` / `.humFirstSec` / `.humGapSec` | 2.5–6 / 3 / 5–10 | Game time |
 | `abyss.humGain` | 0.012 | Very faint |
 | `abyss.peekEverySec` / `.peekSec` | 12–25 / 4 | Game time |
+| `orb.radius` / `.hoverHeight` | 0.2 m / 1.0 m | The black orb |
+| `orb.riseSec` / `.towerSec` | 8 / 8 | Real time |
+| `orb.hoverSec` / `.checkEverySec` | 25 / 6 | Game time: before it first decides / how often it looks again |
+| `orb.eyeEverySec` / `.eyeSec` | 6–14 / 2.5–5 | Game time |
+| `orb.towerHeight` / `.towerWidth` | 0.75 m / 1.15 | The black tower (times the model's width) |
+| `orb.rollEverySec` / `.rollSec` | 10–20 / 8 | Game time: between rolls / how long it rolls after one |
+| `orb.rollSpeed` / `.maxImpaled` | 0.35 m/s / 8 | Real time / likenesses on its thorns |
 | `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
 | `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
 | `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |
