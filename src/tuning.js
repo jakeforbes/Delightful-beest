@@ -355,7 +355,7 @@ export const tuning = {
   },
 
   merchant: {
-    afterHatchSec: 8, // game time after the beest hatches that the merchant first comes
+    afterHatchSec: 120, // game time after the beest hatches that the merchant first comes (2 minutes)
     snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
     secondAfterSec: 60, // game time after the second evolution that he comes again
     secondFinger: 3, // the finger he takes the second time

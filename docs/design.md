@@ -3128,7 +3128,7 @@ in `src/tuning.js`.
 | `shrine.skullDropReach` / `.skullBearChance` | 0.14 / 0.2 | m / |
 | `food.wheat` / `.milk` / `.bread` | hunger 0.35, plant 1 / hunger 0.3, animal 0.3, calcium 0.3 / hunger 0.5, plant 1 | |
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
-| `merchant.afterHatchSec` | 8 | Game time after it hatches |
+| `merchant.afterHatchSec` | 120 | Game time after it hatches (2 minutes) |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
 | `bell.size` / `thimble.size` / `book.size` | 2.55 / 3.9 / 1.95 | Times their models: big, as they're for using up close (rung, tapped, read), not to scale |
 | `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
