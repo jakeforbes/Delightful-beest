@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeBag, makeBell, makeShovel, makeMirror, makeMushroom } from './models.js';
+import { makeBag, makeBell, makeShovel, makeMirror, makeMushroom, makeWafer } from './models.js';
 import { sproutMushroom } from './mushrooms.js';
 import { makeSpongeAt } from './sponge.js';
 
@@ -37,6 +37,30 @@ export function bagKindOf(ent) {
   if (ent.bagKind) return ent.bagKind;
   if (!ent.food || ent.food.kind === 'blood' || !ent.body || ent.rooted) return null;
   return ent.food.kind;
+}
+
+/**
+ * An untied parcel's wafers, for the bag: the ones left, face on and overlapping in a row like
+ * spread coins, so each can be counted (the one to come out first in front).
+ */
+function waferRow(n) {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const w = makeWafer();
+    // (toned down, a little different each, as the bag's light washes pale things out white)
+    w.traverse((o) => {
+      if (o.material) (o.material = o.material.clone()).color.multiplyScalar(i % 2 ? 0.62 : 0.7);
+    });
+    // (a dark edge behind each, so one can be told from the next in the bag's glow)
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0245, 0.001, 14), new THREE.MeshBasicMaterial({ color: 0x2a1c10 }));
+    edge.position.y = -0.0022;
+    w.add(edge);
+    w.children.unshift(w.children.pop()); // (drawn first: the bag draws on top, in order, not by depth)
+    w.rotation.set(Math.PI / 2 - 0.15, 0, (i - (n - 1) / 2) * 0.12);
+    w.position.set((i - (n - 1) / 2) * 0.032, Math.abs(i - (n - 1) / 2) * -0.003, i * 0.004);
+    g.add(w);
+  }
+  return g;
 }
 
 /** A copy of a thing as it looks, for the bag: its own materials, nothing invisible, no sprites. */
@@ -65,13 +89,14 @@ function copyOf(ent) {
  * (for the bag's dark), unless `glow` is false (the copy carried under the finger).
  */
 function displayModel(kind, ent, glow = true) {
-  const make = { bell: makeBell, shovel: makeShovel, mirror: () => makeMirror(8) }[kind];
+  const make = { bell: makeBell, shovel: makeShovel, mirror: () => makeMirror(8), wafers: ent?.opened ? () => waferRow(ent.left) : null }[kind];
   const m = make ? make() : ent ? copyOf(ent) : makeMushroom();
   m.userData.glint?.removeFromParent(); // (the mirror's glint: a sprite, which would throw out its size)
   const inner = new THREE.Group();
   inner.add(m);
   if (kind === 'shovel') m.rotation.z = 0.75; // (corner to corner)
   if (kind === 'mirror') m.rotation.x = Math.PI / 2 - 0.3; // (its glass toward you)
+  if (kind === 'wafers' && !ent?.opened) m.rotation.x = 0.9; // (tied: tipped toward you, its bow on top to be seen)
   const box = new THREE.Box3().setFromObject(inner);
   const size = box.getSize(new THREE.Vector3());
   const c = box.getCenter(new THREE.Vector3());
@@ -95,7 +120,7 @@ function displayModel(kind, ent, glow = true) {
         o.material.emissiveMap = o.material.map;
         o.material.needsUpdate = true;
       } else if (o.material.vertexColors) o.material.emissive.setScalar(0.1);
-      else o.material.emissive.copy(o.material.color).multiplyScalar(0.45);
+      else o.material.emissive.copy(o.material.color).multiplyScalar(kind === 'wafers' ? 0.05 : 0.45); // (pale wafers glow less: not washed out white, their edges and crosses to be seen)
     }
   });
   // the mirror's glass catches the light (nothing to reflect in there)
@@ -366,7 +391,9 @@ export class Bag {
     }
     if (!item.dragging) return;
     item.dragging = false;
-    if (this.peering?.drop(item, e.ndc)) return this.remove(item);
+    const dropped = this.peering?.drop(item, e.ndc);
+    if (dropped === 'kept') return; // (one wafer taken off the parcel up close: the rest stay in the bag)
+    if (dropped) return this.remove(item);
     sfx.tink(0.2); // (back into the bag)
   }
 

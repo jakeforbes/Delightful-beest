@@ -1,6 +1,7 @@
 // Holy wafers: one of the merchant's wares (5.7b, the wares). A parcel of four wafers, tied with
-// a red ribbon. In the bag, a tap unties it; then each drag out of the bag takes out one wafer,
-// to feed to the beest. A wafer is good food, and holy: each one makes the beest more pious
+// a red ribbon. A tap unties it (in the bag or out in the world), and the four wafers slide apart
+// into a stepped stack; then each drag takes off the top wafer (out of the bag, or off the stack
+// where it lies, or straight to the beak up close), to feed to the beest. A wafer is good food, and holy: each one makes the beest more pious
 // (5.7b, the book: inclined to holiness), and fed all four, it's crowned with a halo.
 
 import * as THREE from 'three';
@@ -41,20 +42,24 @@ export function spawnWafers(s, at) {
     opened: false,
     left: 4,
     onTap: () => {
+      if (parcel.untie()) return; // (tied: a tap unties it)
       sfx.knock(0.2);
       body.applyImpulse({ x: 0, y: 0.4 * body.mass(), z: 0 }, true);
     },
     onRollMove: (e) => s.nudge(parcel, e, 0.9, 1.2),
     onPick: () => sfx.rustle(0.3),
-    /** In the bag, tapped: the ribbon's untied (true: it's drawn anew). */
-    onBagTap: () => {
+    /** The ribbon untied, the wafers slid apart into a stepped stack, all four to be seen. */
+    untie: () => {
       if (parcel.opened) return false;
       parcel.opened = true;
       mesh.userData.ribbon.visible = false;
+      mesh.userData.spread();
       sfx.rustle(0.5);
       s.afterDelay(0.15, () => sfx.tink(0.25));
       return true;
     },
+    /** In the bag, tapped: the ribbon's untied (true: it's drawn anew). */
+    onBagTap: () => parcel.untie(),
     /**
      * Opened, dragged out of the bag: one wafer, out in the world at `at` (the rest stay in the
      * bag). Returns the wafer, or null.
@@ -68,6 +73,28 @@ export function spawnWafers(s, at) {
     update: () => {},
   };
   s.holdable(parcel, 0.12);
+  // untied, lying in the world: a drag takes the top wafer off the stack, in the finger (the
+  // last taken, the empty parcel's gone); tied, it's carried whole
+  const carry = { start: parcel.onDragStart, move: parcel.onDragMove, end: parcel.onDragEnd };
+  parcel.onDragStart = (e) => {
+    if (parcel.opened && parcel.left > 0 && !parcel.gone) {
+      const top = mesh.userData.wafers[4 - parcel.left].getWorldPosition(new THREE.Vector3());
+      parcel.peeled = parcel.dealOne(top.add(new THREE.Vector3(0, 0.01, 0)));
+      sfx.rustle(0.3);
+      return parcel.peeled?.onDragStart?.(e);
+    }
+    return carry.start(e);
+  };
+  parcel.onDragMove = (e) => (parcel.peeled ? parcel.peeled.onDragMove?.(e) : carry.move(e));
+  // (untied, a drag takes a wafer off at once, without the press-and-hold that picks a thing up)
+  parcel.holdToPick = () => !(parcel.opened && parcel.left > 0);
+  parcel.onDragEnd = (e) => {
+    const one = parcel.peeled;
+    if (!one) return carry.end(e);
+    parcel.peeled = null;
+    one.onDragEnd?.(e);
+    if (parcel.left <= 0 && !parcel.gone) s.removeLoose(parcel);
+  };
   s.nudgeables.add(parcel);
   target(s, mesh, parcel, 0.035 * cfg.size);
   return parcel;

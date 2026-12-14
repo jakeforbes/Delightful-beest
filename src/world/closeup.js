@@ -170,8 +170,9 @@ export class CloseUp {
   }
 
   /**
-   * A thing from the bag let go of: fed to it if it's at its beak and it'll eat it (then true);
-   * otherwise it goes back in the bag (and, if it was at its beak, it shows why not).
+   * A thing from the bag let go of: fed to it if it's at its beak and it'll eat it (then true;
+   * 'kept' for a wafer off a parcel that stays in the bag); otherwise it goes back in the bag
+   * (and, if it was at its beak, it shows why not).
    */
   drop(item, ndc) {
     const s = this.s;
@@ -185,7 +186,7 @@ export class CloseUp {
     if (item.kind === 'ball') return this.tossBall(item);
     const cam = s.camera;
     const m = b.mouth().project(cam);
-    const kind = item.ent.food?.kind;
+    const kind = item.ent.food?.kind ?? (item.ent.dealOne && item.ent.opened && item.ent.left > 0 ? 'wafer' : undefined); // (an untied parcel: the top wafer)
     if (Math.hypot((ndc.x - m.x) * cam.aspect, ndc.y - m.y) / 2 > tuning.closeup.mouthReach) {
       // a skull let go of anywhere else: a skeleton to play with
       return kind === 'skull' ? this.summon(item) : false;
@@ -207,8 +208,20 @@ export class CloseUp {
       return false;
     }
     b.relishing = v === 'relish';
-    const ent = s.bag.takeOut(item, ndc);
     const mouth = b.mouth();
+    // an untied parcel of wafers: the top wafer taken off it, into the beak; the rest stay in the bag
+    if (item.ent.dealOne) {
+      const one = item.ent.dealOne(mouth);
+      if (!one) return false;
+      b.eat(one);
+      if (item.ent.left > 0) {
+        s.bag.redraw(item);
+        return 'kept';
+      }
+      s.bag.discard(item);
+      return true;
+    }
+    const ent = s.bag.takeOut(item, ndc);
     ent.body.setTranslation({ x: mouth.x, y: mouth.y, z: mouth.z }, true);
     ent.mesh.position.copy(mouth);
     b.eat(ent);
