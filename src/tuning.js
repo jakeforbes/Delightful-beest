@@ -106,7 +106,12 @@ export const tuning = {
     firstShakeRockSec: 0.16, // real time between rocks
     standTilt: 0.42, // rad: within this of upright (either end up), the egg's standing on end
     standStill: 0.25, // m/s, rad/s: and nearly still
-    standForLegsSec: 10, // game time stood on end, all told: it hatches with human legs
+    feetShare: 0.4, // of all its time as an egg, stood on its big end: it hatches on human legs and feet
+    armsShare: 0.4, // of all its time as an egg, balanced on its point: stubby human forearms for wings
+    holdBigTilt: 0.5, // rad: tipped onto its big end within this of upright (and not rolling), the straw holds it up …
+    holdPointTilt: 0.22, // rad: … onto its point, only within this (a balancing act)
+    holdRate: 250, // 1/s²: how firmly the straw rights it (real time)
+    holdSpin: 2.5, // rad/s: spinning faster than this, the straw can't catch it
   },
 
   shell: {

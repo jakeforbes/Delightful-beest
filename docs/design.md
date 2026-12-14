@@ -306,11 +306,20 @@ for the rest of the session, through evolution as well.
   - left: through the Garden's rose flesh-pink, to **crimson** (madder).
   Both at once: the hue lightened or darkened to suit (a robin's egg, a navy, an oxblood; a dark
   red or blue is darker than its plain colour, never lighter).
-- **Human legs from standing:** if the egg is left **standing on end** (either end up, within
-  `egg.standTilt` of upright, and still: under `egg.standStill`) for `egg.standForLegsSec` all
-  told, the beest hatches on **human legs** instead of a bird's: pale, plump-thighed, with
-  knees, calves and flat feet with toes, whatever colour the rest of it is. They stay through
-  its changes (only longer when it stands upright).
+- **Standing on end:** the egg stands on end when it's within `egg.standTilt` of upright and
+  still (under `egg.standStill`). Tipped nearly onto an end, and not being rolled or spinning hard
+  (under `egg.holdSpin`), the straw holds it up and rights it (`egg.holdRate`): onto its big end
+  readily (within `egg.holdBigTilt`), onto its point only just (within `egg.holdPointTilt`: a
+  balancing act). A stroke rolls it off again.
+- **Human feet from its big end:** stood on its **big end** for `egg.feetShare` or more of all
+  its time as an egg (all told, by the time it hatches), the beest hatches on **human legs**
+  instead of a bird's: pale, plump-thighed, with knees, calves and flat feet with toes, whatever
+  colour the rest of it is. They stay through its changes (only longer when it stands upright).
+- **Human forearms from its point:** balanced on its **pointed end** for `egg.armsShare` or more
+  of its time as an egg, it hatches with **stubby human forearms** where its wings would be:
+  short, pale, pudgy arms bent at the elbow, with little five-fingered hands, fluttering as its
+  wings would. Both can come together. They stay as long as the wing-stubs would: a later form
+  that grows real wings, forelegs or arms in their place replaces them.
 - **Beak from rolling about:** the more the egg is rolled, every way added up (Rolled far), the
   longer the beak: from `traits.beakScale` [0] never rolled to [1] at `traits.beakPerScreen` screen
   heights.
@@ -2817,7 +2826,10 @@ in `src/tuning.js`.
 | `egg.stirEverySec` | 4–7 | Care 1 |
 | `egg.shakeEverySec` | 1.5–3 | Care 2 |
 | `egg.firstShakeSec` / `.firstShakeRocks` / `.firstShakeRockSec` | 20 / 3 / 0.16 | The first little shake, before any care (game time / / real time) |
-| `egg.standTilt` / `.standStill` / `.standForLegsSec` | 0.42 rad / 0.25 / 10 | Standing on end: human legs (game time) |
+| `egg.standTilt` / `.standStill` | 0.42 rad / 0.25 | Standing on end (m/s, rad/s) |
+| `egg.feetShare` / `.armsShare` | 0.4 / 0.4 | Of all its time as an egg: on its big end (human feet) / on its point (human forearms) |
+| `egg.holdBigTilt` / `.holdPointTilt` | 0.5 / 0.22 rad | The straw holds it up, tipped this near its big end / its point |
+| `egg.holdRate` / `.holdSpin` | 250 /s² / 2.5 rad/s | How firmly it rights it / spinning faster, it can't |
 | `fail.breakToDeathSec` | 8 | Real time; long enough to poke what was inside |
 | `fail.burnSpreadSec` | 2.5 | Real time |
 | `fail.burnCrackSec` | 4.5 | Real time; the charred egg splits open |
