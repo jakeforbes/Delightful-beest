@@ -439,7 +439,7 @@ export class Debug {
     root.querySelector('[data-playthings]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.bag.debugPlay();
     });
-    // a sponge in the bag (as three mushrooms heaped together make one); and the beest muddied, to wash
+    // a sponge in the bag (as two mushrooms heaped together make one); and the beest muddied, to wash
     root.querySelector('[data-sponge]').addEventListener('click', () => {
       if (game.stageName === 'hatchling') game.session.bag.debugSponge();
     });

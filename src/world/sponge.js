@@ -1,6 +1,6 @@
 // The sponge: a secret. See 5.5 (up close: washing it) in docs/design.md.
 //
-// Three plucked mushrooms (any kind) left lying together in a heap squash together into a
+// Two plucked mushrooms (any kind; `sponge.mushrooms`) left lying together in a heap squash into a
 // sponge. It's a loose thing, and goes in the bag. Up close (src/world/closeup.js), drag it out of
 // the bag and rub it over the beest: it washes it, the dirt and the blood coming off it, suds
 // rising. A vain beest loves it; any other squirms and peeps, but holds still for it.
@@ -15,12 +15,13 @@ import { G_WORLD, G_LOOSE, G_GROUND, groups } from './groups.js';
 
 const SHROOMS = ['mushroom', 'toadstool', 'healcap'];
 
-/** Every frame: three loose mushrooms lying together for long enough become a sponge. */
+/** Every frame: `sponge.mushrooms` loose mushrooms lying together long enough become a sponge. */
 export function updateSponges(s, gameDt) {
   for (const sp of s.sponges ?? []) if (!sp.gone) s.impactSound(sp, (v) => sfx.squelch(0.1 + 0.2 * v));
   const cfg = tuning.sponge;
   const lying = [...s.foods].filter((f) => SHROOMS.includes(f.food?.kind) && !f.rooted && !f.gone && !f.held && !f.stowed);
-  if (lying.length < 3) {
+  const n = cfg.mushrooms;
+  if (lying.length < n) {
     s.spongeHeap = null;
     return;
   }
@@ -29,27 +30,26 @@ export function updateSponges(s, gameDt) {
     const v = f.body.linvel();
     return Math.hypot(v.x, v.y, v.z) < cfg.stillBelow;
   };
-  // the first three lying together: each near the middle of the three
-  let heap = null;
+  // the first n lying together: each near the middle of them all
   const near = (a, b) => at.get(a).distanceTo(at.get(b)) < cfg.heapReach * 2;
-  for (let i = 0; i < lying.length && !heap; i++) {
-    for (let j = i + 1; j < lying.length && !heap; j++) {
-      if (!near(lying[i], lying[j])) continue;
-      for (let k = j + 1; k < lying.length; k++) {
-        const three = [lying[i], lying[j], lying[k]];
-        const mid = three.reduce((m, f) => m.add(at.get(f)), new THREE.Vector3()).multiplyScalar(1 / 3);
-        if (three.every((f) => at.get(f).distanceTo(mid) < cfg.heapReach)) {
-          heap = three;
-          break;
-        }
-      }
+  const find = (from, picked) => {
+    if (picked.length === n) {
+      const mid = picked.reduce((m, f) => m.add(at.get(f)), new THREE.Vector3()).multiplyScalar(1 / n);
+      return picked.every((f) => at.get(f).distanceTo(mid) < cfg.heapReach) ? picked : null;
     }
-  }
+    for (let i = from; i < lying.length; i++) {
+      if (!picked.every((f) => near(f, lying[i]))) continue;
+      const got = find(i + 1, [...picked, lying[i]]);
+      if (got) return got;
+    }
+    return null;
+  };
+  const heap = find(0, []);
   if (!heap || !heap.every(still)) {
     if (!heap) s.spongeHeap = null;
     return;
   }
-  // the same three, lying still together: their time together adds up
+  // the same ones, lying still together: their time together adds up
   const same = s.spongeHeap && heap.every((f) => s.spongeHeap.of.includes(f));
   s.spongeHeap = same ? s.spongeHeap : { of: heap, t: 0 };
   s.spongeHeap.t += gameDt;
@@ -58,7 +58,7 @@ export function updateSponges(s, gameDt) {
   s.spongeHeap = null;
   const mid = new THREE.Vector3();
   for (const f of heap) mid.add(at.get(f));
-  mid.multiplyScalar(1 / 3);
+  mid.multiplyScalar(1 / n);
   for (const f of heap) s.removeLoose(f);
   s.dustPuff(mid, false, 10);
   sfx.squelch(0.9);

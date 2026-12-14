@@ -1479,9 +1479,10 @@ export const tuning = {
   },
 
   sponge: {
-    // a secret: three plucked mushrooms lying together in a heap squash into a sponge
+    // a secret: plucked mushrooms lying together in a heap squash into a sponge
+    mushrooms: 2, // how many it takes
     size: 3, // its size (times the first sponge: about 0.21 across), big: it's for using up close, not to scale
-    heapReach: 0.09, // m: each this near the middle of the three
+    heapReach: 0.09, // m: each this near the middle of them
     stillBelow: 0.05, // m/s: and lying still
     squashSec: 1.5, // game time they must lie so before they squash together
     // up close, rubbed over the beest from the bag, it washes it
