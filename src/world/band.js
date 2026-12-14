@@ -154,11 +154,27 @@ export class Band {
     return this.bring('pipes', { from, hop: { from, to: land, t: 0 } });
   }
 
-  /** The world's holy enough for the harpist. */
+  /** The holy things the world has come to (5d, the harpist): their names. */
+  holyMilestones() {
+    const s = this.s;
+    const b = s.beest;
+    if (!b) return [];
+    const cfg = tuning.harpist;
+    const met = {
+      halo: !!b.halo, // (the holy wafers, all four)
+      devout: (b.traits.piety ?? 0) >= cfg.pietyFrom,
+      graceful: (b.evolved4?.grace ?? 0) >= cfg.graceFrom,
+      choir: b.evolved2?.path === 'music' || !!b.traits.choir,
+      'gilded throne': !!s.throne?.t?.look?.gilded,
+      fountain: (s.fountain?.f?.rise ?? 0) >= 1 && !s.orb?.tower,
+      altar: !!s.shrine?.altar && !s.shrine.sewage && s.shrine.altar.size + 1 >= cfg.altarTier,
+    };
+    return Object.keys(met).filter((k) => met[k]);
+  }
+
+  /** The world's holy enough for the harpist: enough holy things come to. */
   holy() {
-    const b = this.s.beest;
-    if (!b) return false;
-    return (b.evolved4?.grace ?? 0) >= tuning.harpist.graceFrom || (b.traits.piety ?? 0) >= tuning.harpist.pietyFrom || b.evolved2?.path === 'music' || !!this.s.throne?.t?.look?.gilded;
+    return this.holyMilestones().length >= tuning.harpist.milestones;
   }
 
   // ------------------------------------------------------------------ playing
@@ -549,13 +565,21 @@ export class Band {
 
   meters() {
     const all = this.present();
-    if (!all.length && !this.ears) return {};
+    if (!all.length && !this.ears) return this.holyMeter();
     const out = { band: `${all.map((p) => p.kind).join(', ') || 'none'}${this.playing > 0 ? `, playing ${this.song} (led by ${this.leader})` : ''}; ${this.songs} tunes` };
     const lead = this.players.filter((p) => TUNES[p.kind] && p.state === 'rest').map((p) => `${p.kind} in ${Math.max(0, p.restIn).toFixed(0)}s`);
     if (lead.length) out['next tunes'] = lead.join(', ');
+    Object.assign(out, this.holyMeter());
     if (this.ears) out.ears = `${this.ears.state}${this.playing > 0 ? ', listening' : ''}`;
     else if (this.earsWait > 0) out.ears = `coming in ${Math.max(0, tuning.ears.afterSec - this.earsWait).toFixed(0)}s`;
     return out;
+  }
+
+  /** How near the harpist is (the debug overlay shows this from hatching on). */
+  holyMeter() {
+    if (this.came.has('harpist')) return {};
+    const m = this.holyMilestones();
+    return { holy: `${m.length}/${tuning.harpist.milestones} for the harpist${m.length ? `: ${m.join(', ')}` : ''}` };
   }
 
   // ------------------------------------------------------------------ debug

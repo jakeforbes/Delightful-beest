@@ -1184,10 +1184,18 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     golden-haired with a faint gold halo, great wings of blue, green and gold, a gold harp in
     its arms. It never touches the ground: it hangs a little above it, bobbing. It comes down
     out of the dark above, slowly, in a shaft of light with a soft chord (`harpist.descendSec`),
-    once the world is holy enough (checked every `harpist.checkEverySec`):
-    - the beest's grace (round four) is `harpist.graceFrom` or more, or
-    - it went the choir's way in round two, or
-    - its throne is gilded.
+    once the world is holy enough: `harpist.milestones` or more of these holy things have come
+    about, in any order (checked every `harpist.checkEverySec`):
+    - **the halo:** the beest's eaten all four holy wafers (5.7b);
+    - **devout:** its piety is `harpist.pietyFrom` or more (more than the wafers give: it has
+      read besides);
+    - **graceful:** its grace (round four) is `harpist.graceFrom` or more;
+    - **the choir:** it went the choir's way in round two, or has the heavenly choir (5.7b, the
+      bell's song);
+    - **a gilded throne;**
+    - **the Fountain of Life** has risen (and no black tower stands, 5.7d);
+    - **a mausoleum altar** of tier `harpist.altarTier` or more (not the sewage shrine).
+    The debug overlay shows which have come about.
     It plays the opening of Handel's **"Hallelujah" chorus** from *Messiah* (1741), in D major,
     plucked on the harp, with a rolled chord at the start of each bar.
   - **Who joins in:** once two or more players are about, the band has played
@@ -2113,7 +2121,8 @@ they needn't be to scale as other things are.
         nurturer in round three (`evolve.nurturerOfPiety`).
       - On a throne, it's kinder: more benevolent (`throne.blessOfPiety`) and less hungry for
         its subjects (`throne.appetiteLessPiety`).
-      - At `harpist.pietyFrom` it's holy enough to bring the harpist down (5d, the band).
+      - At `harpist.pietyFrom` it's devout: one of the holy things that bring the harpist down
+        (5d, the band).
       - From `book.prayFrom`, when it's calm, fed and has nothing else to do, now and then
         (`book.prayChance` for each of piety) it **prays** for `book.praySec`: head bowed, eyes
         shut, still, a soft chord and gold motes rising off it.
@@ -2696,6 +2705,7 @@ in `src/tuning.js`.
 | `band.joinAfterSongs` / `.joinEverySec` / `.spacing` / `.walkSpeed` | 3 / 30 / 0.26 m / 0.1 m/s | / game time / / |
 | `pipes.offHatAfterSec` / `.afterMinstrelPlays` / `.firstPlaySec` / `.restSec` / `.tempo` | 30 / 4 / 6 / 18 / 9 | Game time / / game time / game time / sixteenths a second |
 | `pipes.size` / `harpist.size` | 1 / 0.72 | Times their models (about 0.3 m and 0.6 m tall) |
+| `harpist.milestones` / `.altarTier` | 3 / 2 | Holy things come about that bring it / a mausoleum altar's tier that counts |
 | `harpist.graceFrom` / `.checkEverySec` / `.descendSec` / `.firstPlaySec` / `.restSec` / `.tempo` | 0.5 / 5 / 6 / 8 / 22 / 7 | / game time / real time / game time / game time / sixteenths a second |
 | `ears.musicians` / `.afterSec` / `.leaveAfterSec` | 2 / 20 / 30 | Players / game time / game time |
 | `ears.size` / `.rollSpeed` / `.circleRadius` / `.crushReach` / `.knock` | 1 / 0.16 m/s / 0.8 m / 0.12 m / 0.5 m/s | Times its model (about 0.4 m tall) / / out from the band / from the blade's tip / |
@@ -2799,7 +2809,7 @@ in `src/tuning.js`.
 | `book.giveReach` / `.givenReadSec` / `.givenMult` | 0.22 m / 20–30 / 2.5 | / game time / |
 | `book.wiseToToadstools` / `.slipChance` / `.slipEverySec` | 0.3 / 0.6 / 3 | Shrewdness / for each of shrewdness / game time |
 | `book.prayFrom` / `.prayChance` / `.praySec` | 0.25 / 0.12 / 3–6 | Piety / each time it thinks what to do, for each of piety / game time |
-| `grace.ofPiety` / `evolve.nurturerOfPiety` / `throne.blessOfPiety` / `throne.appetiteLessPiety` / `harpist.pietyFrom` | 0.5 / 0.4 / 0.4 / 0.3 / 0.6 | |
+| `grace.ofPiety` / `evolve.nurturerOfPiety` / `throne.blessOfPiety` / `throne.appetiteLessPiety` / `harpist.pietyFrom` | 0.5 / 0.4 / 0.4 / 0.3 / 0.9 | |
 | `sigil.withinSec` / `.lastsSec` | 120 / 10 | Game time |
 | `sigil.reach` / `.blastReach` / `.toneReach` | 0.6 / 0.2 / 0.7 | m |
 | `sigil.blastPush` / `.poops` | 1.4 m/s / 3–5 | |

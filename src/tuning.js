@@ -1082,8 +1082,11 @@ export const tuning = {
 
   harpist: {
     // The harpist: down out of heaven, when the world's holy enough
-    graceFrom: 0.5, // the beest's grace (round four) that brings it
-    pietyFrom: 0.6, // or its piety (reading)
+    // it comes once `milestones` of these holy things have come about (any of them):
+    milestones: 3,
+    graceFrom: 0.5, // the beest's grace (round four): graceful
+    pietyFrom: 0.9, // its piety (the wafers' 0.6, and reading more besides): devout
+    altarTier: 2, // a mausoleum altar of this tier or more (not the sewage shrine)
     checkEverySec: 5, // game time
     descendSec: 6, // real time it takes to come down
     firstPlaySec: 8, // game time after it's come down before it first leads
