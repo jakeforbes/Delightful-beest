@@ -2757,7 +2757,7 @@ in `src/tuning.js`.
 | `pet.griefSec` / `.mammalPerRat` | 120 / 0.5 | Game time / |
 | `food.page` / `food.rat` | hunger 0.05, plant 0.3 / hunger 0.5, animal 1 | |
 | `food.wafer` | hunger 0.35, plant 0.5 | A holy wafer |
-| `wafer.size` / `.pietyEach` / `.forHalo` | 1.4 / 0.15 / 4 | Times the model / piety a wafer / wafers for the halo |
+| `wafer.size` / `.pietyEach` / `.forHalo` | 2.8 / 0.15 / 4 | Times the model (big: it's for handling up close, not to scale) / piety a wafer / wafers for the halo |
 | `fealty.hostileBelow` / `.serveFrom` | −0.33 / 0.33 | |
 | `fealty.fearOfTemper` / `.fearOfForm` | 1.5 / 0.5 | |
 | `fealty.crueltyPerBroken` / `.crueltyFadeSec` | 0.08 / 90 | Per skeleton broken / game time |

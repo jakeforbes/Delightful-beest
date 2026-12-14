@@ -358,7 +358,7 @@ export const tuning = {
 
   wafer: {
     // holy wafers: one of the merchant's first wares (5.7b)
-    size: 1.4, // times the model (a wafer about 6 cm across)
+    size: 2.8, // times the model (a wafer about 12 cm across, the parcel the same): big, it's for handling up close, not to scale
     pietyEach: 0.15, // each wafer eaten: this much more pious (5.7b, the book: inclined to holiness)
     forHalo: 4, // all four eaten: a halo
   },
