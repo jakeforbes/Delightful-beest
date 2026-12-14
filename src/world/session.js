@@ -1187,14 +1187,30 @@ export class Session {
         if (egg.active) {
           sim.update(gameDt);
           egg.stir(gameDt);
-          // stood on end (either end up), still: that time adds up (human legs)
+          // stood on end, still: the big end down (human feet) or balanced on its point (human
+          // forearms), each time added up (the egg's long axis is its local x, the big end +x: makeEgg)
           if (sim.phase === 'egg' && !sim.dead) {
-            const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now);
+            const big = new THREE.Vector3(1, 0, 0).applyQuaternion(now);
             const lv = body.linvel();
             const av = body.angvel();
             const still = Math.hypot(lv.x, lv.y, lv.z) < cfg.standStill && Math.hypot(av.x, av.y, av.z) < cfg.standStill;
-            egg.standing = Math.abs(up.y) > Math.cos(cfg.standTilt) && still;
-            if (egg.standing) sim.stoodSec += gameDt;
+            const upright = Math.cos(cfg.standTilt);
+            egg.standing = !still ? null : big.y < -upright ? 'big' : big.y > upright ? 'point' : null;
+            if (egg.standing === 'big') sim.bigDownSec += gameDt;
+            else if (egg.standing === 'point') sim.pointDownSec += gameDt;
+            // the straw holds it up, tipped nearly onto an end (its big end readily, its point
+            // only just): righted, unless a stroke is rolling it or it's spinning hard
+            const spin = Math.hypot(av.x, av.y, av.z);
+            if (!egg.push && spin < cfg.holdSpin) {
+              const down = big.y < 0 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 1, 0);
+              const off = big.angleTo(down);
+              if (off > 1e-3 && off < (big.y < 0 ? cfg.holdBigTilt : cfg.holdPointTilt)) {
+                const axis = big.clone().cross(down).normalize();
+                const k = cfg.holdRate * dt;
+                const damp = Math.max(0, 1 - 6 * dt);
+                body.setAngvel({ x: av.x * damp + axis.x * off * k, y: av.y * damp + axis.y * off * k, z: av.z * damp + axis.z * off * k }, true);
+              }
+            }
           }
         }
         egg.feedback(dt);
