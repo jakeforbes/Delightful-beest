@@ -121,7 +121,7 @@ export const hatchling = {
       ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
       ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),
       ...(s.fingerBlood ? { fingertip: 'a bead of blood' } : {}),
-      merchant: s.merchantDeal ?? (b?.evolved ? `in ${Math.max(0, tuning.merchant.afterEvolveSec - (s.sinceEvolved ?? 0)).toFixed(0)}s` : 'after evolving'),
+      merchant: s.merchantDeal ?? (b ? `in ${Math.max(0, tuning.merchant.afterHatchSec - (s.sinceHatched ?? 0)).toFixed(0)}s` : 'after hatching'),
       ...(s.fingersLost ? { 'fingers lost': s.fingersLost } : {}),
       ...(s.thimble ? { thimble: 'on' } : {}),
       ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
