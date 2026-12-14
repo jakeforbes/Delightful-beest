@@ -310,9 +310,11 @@ for the rest of the session, through evolution as well.
   - left: through the Garden's rose flesh-pink, to **crimson** (madder).
   Both at once: the hue lightened or darkened to suit (a robin's egg, a navy, an oxblood; a dark
   red or blue is darker than its plain colour, never lighter).
+- **Its two ends:** the egg is plainly egg-shaped, a round **big end** and a drawn-out **pointed
+  end**, so they can be told apart.
 - **Standing on end:** the egg stands on end when it's within `egg.standTilt` of upright and
   still (under `egg.standStill`). Tipped nearly onto an end, and not being rolled or spinning hard
-  (under `egg.holdSpin`), the straw holds it up and rights it (`egg.holdRate`): onto its big end
+  (under `egg.holdSpin`; a stroke's roll lets go of it as soon as the finger stops), the straw holds it up and rights it (`egg.holdRate`): onto its big end
   readily (within `egg.holdBigTilt`), onto its point only just (within `egg.holdPointTilt`: a
   balancing act). A stroke rolls it off again.
 - **Human feet from its big end:** stood on its **big end** for `egg.feetShare` or more of all
@@ -2135,12 +2137,19 @@ they needn't be to scale as other things are.
     the others' glyphs fade after a moment.
 - **Holy wafers:** a parcel of four holy wafers, thin pale hosts each pressed with a cross,
   stacked and tied about with a red ribbon in a cross, a bow on top (`wafer.size` times its
-  model). A loose thing: tap it to knock it about, press and hold to carry it. **Put in the bag,
-  a tap on it there unties the ribbon** (a rustle; the ribbon's gone). Untied, each drag out of
-  the bag takes out **one wafer**, under the finger (the rest stay in the bag, one fewer each
-  time; the last one out, the parcel's gone). Still tied, it comes out whole.
+  model). A loose thing: press and hold to carry it. **A tap unties the ribbon** (out in the
+  world or in the bag; a rustle, the ribbon's gone), and the four wafers slide apart into a
+  **stepped stack**, each to be seen (in the bag, the ones left show face on in a row, like
+  spread coins). Untied, the parcel deals out **one wafer at a time**, the top one first:
+  - **lying in the world,** a drag (no press-and-hold) takes the top wafer off the stack, under
+    the finger;
+  - **in the bag,** each drag out takes one wafer out, under the finger;
+  - **up close** (5.0, the close-up), a drag from the bag to its beak feeds it one;
+  the rest stay put, one fewer each time; the last one taken, the parcel's gone. Still tied, a
+  tap knocks it about and it comes out of the bag whole.
   - **A wafer** is food (`food.wafer`: good food), and **any beest takes it gladly** (relishes
-    it), full or picky (only poisoned, it won't). Eaten, gold motes rise off it with a chime, and
+    it), full or picky (only poisoned, it won't): **held out to its beak it's taken at once**, as
+    a treat is, hungry or not, and fed to it up close. Eaten, gold motes rise off it with a chime, and
     it's more inclined to holiness: `wafer.pietyEach` more piety (5.7b, the book: inclined to
     holiness). It blesses the fountain as fruit does.
   - **All four fed to the beest** (`wafer.forHalo`): it's crowned with a **halo**, a pale gold

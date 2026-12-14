@@ -143,7 +143,7 @@ export function makeEgg() {
     const t = i / n;
     const y = -L + 2 * L * t;
     const u = y / L;
-    const r = R * Math.sqrt(Math.max(0, 1 - u * u)) * (1 - 0.13 * u);
+    const r = R * Math.sqrt(Math.max(0, 1 - u * u)) * (1 - 0.24 * u) * (u > 0 ? 1 - 0.18 * u * u : 1); // (the big end round, the point drawn out: 5.4)
     pts.push(new THREE.Vector2(Math.max(0.0001, r), y));
   }
   const geo = new THREE.LatheGeometry(pts, 10);
@@ -8617,7 +8617,8 @@ export function makeWafer() {
 
 /**
  * A parcel of four holy wafers, stacked, tied about with a red ribbon in a cross and a bow on
- * top. userData: { wafers: [top … bottom] (to take one at a time), ribbon (to untie) }.
+ * top. userData: { wafers: [top … bottom] (to take one at a time), ribbon (to untie), spread()
+ * (untied: the wafers slid apart into a stepped stack) }.
  */
 export function makeWaferParcel() {
   const g = new THREE.Group();
@@ -8661,7 +8662,16 @@ export function makeWaferParcel() {
   knot.position.y = top + 0.0028;
   ribbon.add(knot);
   g.add(ribbon);
-  g.userData = { wafers, ribbon };
+  // untied: slid apart into a stepped stack, each wafer's edge and face to be seen (the top one
+  // furthest along), lifted a little apart
+  const spread = () => {
+    for (const [j, w] of wafers.entries()) {
+      const i = 3 - j; // (0 the bottom)
+      w.position.set(-0.012 + i * 0.008, 0.0015 + i * 0.0045, -0.006 + i * 0.004);
+      w.rotation.set(0.06 * (i % 2 ? 1 : -1), i * 0.7, 0.05);
+    }
+  };
+  g.userData = { wafers, ribbon, spread };
   return g;
 }
 

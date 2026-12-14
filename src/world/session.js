@@ -1205,7 +1205,8 @@ export class Session {
             // the straw holds it up, tipped nearly onto an end (its big end readily, its point
             // only just): righted, unless a stroke is rolling it or it's spinning hard
             const spin = Math.hypot(av.x, av.y, av.z);
-            if (!egg.push && spin < cfg.holdSpin) {
+            const stroked = egg.push && this.time - egg.push.at < 0.3; // (a stroke rolling it now: let it roll)
+            if (!stroked && spin < cfg.holdSpin) {
               const down = big.y < 0 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 1, 0);
               const off = big.angleTo(down);
               if (off > 1e-3 && off < (big.y < 0 ? cfg.holdBigTilt : cfg.holdPointTilt)) {
@@ -2542,9 +2543,9 @@ export class Session {
           if (m.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) > food.reach) continue;
           const v = beest.verdict(f.food.kind);
           if (beest.veryHungry() && (v === 'eat' || v === 'relish')) return beest.eat(f);
-          if (f.held && v === 'relish' && groupOf(f.food.kind) === 'treat') {
+          if (f.held && v === 'relish' && (groupOf(f.food.kind) === 'treat' || f.food.kind === 'wafer')) {
             beest.relishing = true;
-            return beest.eat(f); // a treat held out to it: taken at once, hungry or not
+            return beest.eat(f); // a treat (or a holy wafer) held out to it: taken at once, hungry or not
           }
           if (f.held && this.time - beest.lastRefuse > 1.5 && v !== 'eat' && v !== 'relish') {
             beest.lastRefuse = this.time;
