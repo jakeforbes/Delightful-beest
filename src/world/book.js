@@ -23,12 +23,13 @@ const rand = ([a, b]) => a + Math.random() * (b - a);
 /** The book, dropped into the box. Returns it (a ware). */
 export function spawnBook(s, at) {
   const mesh = makeBook();
-  mesh.scale.setScalar(1.3);
+  const k = tuning.book.size;
+  mesh.scale.setScalar(k);
   mesh.position.copy(at);
   s.scene.add(mesh);
   const body = s.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(1.5).setAngularDamping(3));
   s.world.createCollider(
-    RAPIER.ColliderDesc.cuboid(0.085, 0.018, 0.06).setTranslation(0, 0.018, 0).setDensity(400).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)),
+    RAPIER.ColliderDesc.cuboid(0.0654 * k, 0.0138 * k, 0.0462 * k).setTranslation(0, 0.0138 * k, 0).setDensity(400).setFriction(1).setCollisionGroups(groups(G_LOOSE, G_WORLD | G_LOOSE | G_GROUND)),
     body,
   );
   s.synced.push({ body, object: mesh });

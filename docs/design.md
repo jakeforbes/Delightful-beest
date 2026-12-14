@@ -1987,6 +1987,11 @@ Then he holds his shears out toward the player, snicking them open and shut, and
 
 #### The wares
 
+The things that are for using up close, tapping and handling (the bell, the thimble, the book, and
+the sponge), are drawn bigger than life (`bell.size`, `thimble.size`, `book.size`, `sponge.size`):
+they needn't be to scale as other things are.
+
+
 - **Bell:** a loose thing. A tap knocks it about and rings it; press and hold to pick it up,
   and jiggle the finger (faster than `bell.jiggleRing` screen heights a second) to ring it. It
   also rings when it lands hard. Wherever it rings, the beest heads there for `bell.callSec`
@@ -2770,7 +2775,7 @@ in `src/tuning.js`.
 | `gems.seekRange` / `.seekChance` / `.pickReach` / `.hoardReach` | 0.7 m / 0.6 / 0.09 m / 0.08 m | |
 | `gems.broodChance` / `.broodSec` / `.broodSoothes` | 0.35 / 8 / 0.02 | Game time / temper a second |
 | `food.gem` | hunger 0.1, calcium 0.2 | |
-| `sponge.size` | 2 | Times the first sponge (about 0.14 m across) |
+| `sponge.size` | 3 | Times the first sponge (about 0.21 m across): big, it's for using up close, not to scale |
 | `sponge.heapReach` / `.stillBelow` / `.squashSec` | 0.09 m / 0.05 m/s / 1.5 | Game time |
 | `sponge.cleansPerPx` / `.pxPerSmear` / `.sudsPerPx` | 0.0015 / 40 / 0.08 | Per CSS px of rubbing |
 | `sponge.soothesVainPerPx` / `.soundEverySec` | 0.0006 / 0.35 | Temper a px / real time |
@@ -3066,6 +3071,7 @@ in `src/tuning.js`.
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
 | `merchant.afterHatchSec` | 8 | Game time after it hatches |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
+| `bell.size` / `thimble.size` / `book.size` | 2.55 / 3.9 / 1.95 | Times their models: big, as they're for using up close (rung, tapped, read), not to scale |
 | `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
 | `bell.callSec` | 5 | Game time the beest heads for the ring |
 | `thimble.tapsToSplinter` | 3 | Per board |

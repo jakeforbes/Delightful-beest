@@ -364,6 +364,7 @@ export const tuning = {
   },
 
   bell: {
+    size: 2.55, // times the model: big, as it's for ringing up close, not to scale
     jiggleRing: 0.5, // finger speed (screen heights per second) that rings a held bell
     callSec: 5, // game time the beest keeps heading for where the bell rang
   },
@@ -437,6 +438,7 @@ export const tuning = {
   },
 
   book: {
+    size: 1.95, // times the model: big, as it's for reading up close, not to scale
     // The merchant's book (5.7b)
     pages: 5, // pages in it to tear out; torn bare, it's no use (but it burns, and it goes on a muck heap)
     tearPx: 70, // CSS px a page must be pulled over (a stroke across the open book) before it tears out
@@ -901,6 +903,7 @@ export const tuning = {
   },
 
   thimble: {
+    size: 3.9, // times the model: big, as it's for tapping up close, not to scale
     tapsToSplinter: 3, // taps on a board of the box that break it into splinters
     tapsToBreakLock: 6, // taps on the fallen lock that burst it open, with a cog inside
   },
@@ -1451,7 +1454,7 @@ export const tuning = {
 
   sponge: {
     // a secret: three plucked mushrooms lying together in a heap squash into a sponge
-    size: 2, // its size (times the first sponge: about 0.14 across), so it's plain on the ground
+    size: 3, // its size (times the first sponge: about 0.21 across), big: it's for using up close, not to scale
     heapReach: 0.09, // m: each this near the middle of the three
     stillBelow: 0.05, // m/s: and lying still
     squashSec: 1.5, // game time they must lie so before they squash together
