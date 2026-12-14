@@ -1986,6 +1986,11 @@ Then he holds his shears out toward the player, snicking them open and shut, and
 
 #### The wares
 
+The things that are for using up close, tapping and handling (the bell, the thimble, the book, and
+the sponge), are drawn bigger than life (`bell.size`, `thimble.size`, `book.size`, `sponge.size`):
+they needn't be to scale as other things are.
+
+
 - **Bell:** a loose thing. A tap knocks it about and rings it; press and hold to pick it up,
   and jiggle the finger (faster than `bell.jiggleRing` screen heights a second) to ring it. It
   also rings when it lands hard. Wherever it rings, the beest heads there for `bell.callSec`
@@ -2754,7 +2759,7 @@ in `src/tuning.js`.
 | `gems.seekRange` / `.seekChance` / `.pickReach` / `.hoardReach` | 0.7 m / 0.6 / 0.09 m / 0.08 m | |
 | `gems.broodChance` / `.broodSec` / `.broodSoothes` | 0.35 / 8 / 0.02 | Game time / temper a second |
 | `food.gem` | hunger 0.1, calcium 0.2 | |
-| `sponge.size` | 2 | Times the first sponge (about 0.14 m across) |
+| `sponge.size` | 3 | Times the first sponge (about 0.21 m across): big, it's for using up close, not to scale |
 | `sponge.heapReach` / `.stillBelow` / `.squashSec` | 0.09 m / 0.05 m/s / 1.5 | Game time |
 | `sponge.cleansPerPx` / `.pxPerSmear` / `.sudsPerPx` | 0.0015 / 40 / 0.08 | Per CSS px of rubbing |
 | `sponge.soothesVainPerPx` / `.soundEverySec` | 0.0006 / 0.35 | Temper a px / real time |
@@ -2834,9 +2839,9 @@ in `src/tuning.js`.
 | `trapdoor.from` / `.to` | 0.2 / 0.45 | m past the edge of the light |
 | `trapdoor.pullReach` | 0.07 | Screen heights |
 | `trapdoor.size` / `.openAngle` / `.glow` | 0.45 m / 1.0 rad / 0.4 m | Across: covers a hole of `shovel.holeRadius` |
-| `bag.capacity` / `.reach` | 8 / 0.08 | Things / screen heights |
-| `bag.fromBottom` | 0.17 | Screen heights from the bottom edge to the bag's middle |
-| `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.22 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
+| `bag.capacity` / `.size` / `.reach` | 8 / 0.34 / 0.16 | Things / rig units (half the screen's height) / screen heights |
+| `bag.fromBottom` | 0.2 | Screen heights from the bottom edge to the bag's middle |
+| `bag.ghostClamp` / `.ghostReach` / `.ghostSize` / `.sinkSec` | 0.04 m / 0.3 screen heights / 1.35 / 0.22 (real time) | A thing carried to the bag: its copy under the finger |
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
@@ -3050,6 +3055,7 @@ in `src/tuning.js`.
 | `food.moth` | hunger 0.1, animal 0.3 | A dead moth |
 | `merchant.afterEvolveSec` | 20 | Game time after the first evolution |
 | `merchant.snipFinger` | 2 | 1 middle, 2 ring, 3 little; never 0, the pointer |
+| `bell.size` / `thimble.size` / `book.size` | 2.55 / 3.9 / 1.95 | Times their models: big, as they're for using up close (rung, tapped, read), not to scale |
 | `bell.jiggleRing` | 0.5 | Screen heights per second of finger speed |
 | `bell.callSec` | 5 | Game time the beest heads for the ring |
 | `thimble.tapsToSplinter` | 3 | Per board |

@@ -356,6 +356,7 @@ export const tuning = {
   },
 
   bell: {
+    size: 2.55, // times the model: big, as it's for ringing up close, not to scale
     jiggleRing: 0.5, // finger speed (screen heights per second) that rings a held bell
     callSec: 5, // game time the beest keeps heading for where the bell rang
   },
@@ -429,6 +430,7 @@ export const tuning = {
   },
 
   book: {
+    size: 1.95, // times the model: big, as it's for reading up close, not to scale
     // The merchant's book (5.7b)
     pages: 5, // pages in it to tear out; torn bare, it's no use (but it burns, and it goes on a muck heap)
     tearPx: 70, // CSS px a page must be pulled over (a stroke across the open book) before it tears out
@@ -783,12 +785,13 @@ export const tuning = {
 
   bag: {
     capacity: 8, // things it holds
-    reach: 0.08, // screen heights from the bag a carried thing must be let go within to go in
+    size: 0.34, // the bag in the corner, in rig units (half the screen's height)
+    reach: 0.16, // screen heights from the bag a carried thing must be let go within to go in
     ghostClamp: 0.04, // m a carried thing is held back at the light's edge (the finger gone on past) before a copy follows the finger instead
-    ghostReach: 0.22, // screen heights from the bag the finger comes within, carrying, for the copy (to be seen going in)
+    ghostReach: 0.3, // screen heights from the bag the finger comes within, carrying, for the copy (to be seen going in)
     ghostSize: 1.35, // the copy's size, times a thing's size in the open bag
     sinkSec: 0.22, // real time the copy takes to drop into the bag's mouth
-    fromBottom: 0.17, // screen heights from the bottom edge to the bag's middle (clear of the host's badge in the corner)
+    fromBottom: 0.2, // screen heights from the bottom edge to the bag's middle (clear of the host's badge in the corner)
   },
 
   peer: {
@@ -893,6 +896,7 @@ export const tuning = {
   },
 
   thimble: {
+    size: 3.9, // times the model: big, as it's for tapping up close, not to scale
     tapsToSplinter: 3, // taps on a board of the box that break it into splinters
     tapsToBreakLock: 6, // taps on the fallen lock that burst it open, with a cog inside
   },
@@ -1443,7 +1447,7 @@ export const tuning = {
 
   sponge: {
     // a secret: three plucked mushrooms lying together in a heap squash into a sponge
-    size: 2, // its size (times the first sponge: about 0.14 across), so it's plain on the ground
+    size: 3, // its size (times the first sponge: about 0.21 across), big: it's for using up close, not to scale
     heapReach: 0.09, // m: each this near the middle of the three
     stillBelow: 0.05, // m/s: and lying still
     squashSec: 1.5, // game time they must lie so before they squash together

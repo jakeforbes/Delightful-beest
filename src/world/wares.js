@@ -52,8 +52,9 @@ export function spawnWare(s, kind) {
 
 function spawnBell(s, at) {
   const mesh = makeBell();
-  mesh.scale.setScalar(1.7);
-  const body = looseBody(s, mesh, at, RAPIER.ColliderDesc.cylinder(0.068, 0.072).setDensity(300));
+  const k = tuning.bell.size;
+  mesh.scale.setScalar(k);
+  const body = looseBody(s, mesh, at, RAPIER.ColliderDesc.cylinder(0.04 * k, 0.0424 * k).setDensity(300));
   const clapper = mesh.userData.clapper;
   const bell = {
     name: 'bell',
@@ -104,8 +105,9 @@ function spawnBell(s, at) {
 
 function spawnThimble(s, at) {
   const mesh = makeThimble();
-  mesh.scale.setScalar(2.6);
-  const body = looseBody(s, mesh, at, RAPIER.ColliderDesc.ball(0.05).setDensity(300));
+  const k = tuning.thimble.size;
+  mesh.scale.setScalar(k);
+  const body = looseBody(s, mesh, at, RAPIER.ColliderDesc.ball(0.0192 * k).setDensity(300));
   const thimble = {
     name: 'thimble',
     kind: 'thimble',

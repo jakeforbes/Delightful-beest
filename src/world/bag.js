@@ -125,7 +125,7 @@ export class Bag {
     this.rig = new THREE.Group();
     cam.add(this.rig);
     this.pouch = makeBag();
-    this.pouch.scale.setScalar(0.17);
+    this.pouch.scale.setScalar(tuning.bag.size);
     this.rig.add(this.pouch);
     this.pouch.traverse((o) => (o.renderOrder = ON_TOP));
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.75, 6, 4), new THREE.MeshBasicMaterial({ visible: false }));
@@ -412,7 +412,8 @@ export class Bag {
     this.rig.position.set(0, 0, Z);
     this.rig.scale.setScalar(halfH);
     const aspect = cam.aspect;
-    const px = aspect - 0.17;
+    const S = tuning.bag.size;
+    const px = aspect - 0.62 * S - 0.04; // (snug in the corner, however big)
     const py = -1 + 2 * tuning.bag.fromBottom - (1 - this.shown) * 0.7; // (a rig unit is half the screen)
     // carrying something it'd take, the finger near: it gapes and swells
     const near = this.finger && this.carrying() && this.over(this.finger) ? 1 : 0;
@@ -420,7 +421,7 @@ export class Bag {
     this.bounce = Math.max(0, this.bounce - dt * 3);
     const puff = 1 + 0.18 * this.near + 0.12 * Math.sin(this.bounce * Math.PI) + 0.03 * Math.min(4, this.items.length);
     this.pouch.position.set(px, py, 0);
-    this.pouch.scale.setScalar(0.17 * puff);
+    this.pouch.scale.setScalar(S * puff);
     this.pouch.rotation.set(0.15, -0.4 + 0.15 * Math.sin(this.bounce * 8), 0);
     const opening = this.open || this.near > 0.1 || !!this.peering;
     // the frill of its mouth spreads open (or stays gathered)
@@ -428,7 +429,7 @@ export class Bag {
     const mouth = this.pouch.userData.mouth;
     mouth.scale.set(0.8 + 0.5 * this.gape, 1, 0.8 + 0.5 * this.gape);
     for (const p of this.pouch.userData.petals) p.rotation.z = -(p.userData.lean + 0.25 + 0.55 * this.gape);
-    this.lamp.position.set(px - 0.4, py + 0.5, 0.6);
+    this.lamp.position.set(px - 0.4 * (S / 0.17), py + 0.5 * (S / 0.17), 0.6);
     this.lamp.intensity = 1.1 * this.shown;
     // a thing carried here: its copy under the finger (a little smaller the nearer the mouth)
     const g = this.ghost;
@@ -441,7 +442,7 @@ export class Bag {
     const sk = this.sinking;
     if (sk) {
       sk.t = Math.min(1, sk.t + dt / tuning.bag.sinkSec);
-      const mouthAt = this.pouch.position.clone().add(new THREE.Vector3(0, 0.06, 0.02));
+      const mouthAt = this.pouch.position.clone().add(new THREE.Vector3(0, 0.06 * (S / 0.17), 0.02));
       sk.holder.position.lerpVectors(sk.from, mouthAt, sk.t * sk.t);
       sk.holder.scale.setScalar(Math.max(0.001, sk.scale * (1 - sk.t)));
       if (sk.t >= 1) {
@@ -453,7 +454,7 @@ export class Bag {
     // (in a strip along the bottom, to the left of the bag, out of the way of the view: a row
     // of four, and a second above it if need be)
     const shownItems = this.open ? this.items : [];
-    const right = px - 0.17;
+    const right = px - 0.7 * S;
     const step = Math.min(0.2, (right - (-aspect + 0.04)) / PER_ROW);
     const slotAt = (i) => new THREE.Vector3(right - step / 2 - (i % PER_ROW) * step, py - 0.03 + Math.floor(i / PER_ROW) * step, 0);
     this.flap.visible = shownItems.length > 0;
