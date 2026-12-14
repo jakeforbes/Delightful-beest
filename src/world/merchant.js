@@ -12,7 +12,7 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
-import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall } from './models.js';
+import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel } from './models.js';
 
 // His first visit's wares: three of these, drawn at random.
 const WARES = [
@@ -21,6 +21,7 @@ const WARES = [
   { kind: 'candle', make: makeCandle, scale: 0.8, y: -0.042 },
   { kind: 'book', make: makeBook, scale: 0.42, y: -0.01, tilt: true },
   { kind: 'ball', make: makeBall, scale: 0.75, y: 0.0 },
+  { kind: 'wafers', make: makeWaferParcel, scale: 2.2, y: -0.012 },
 ];
 
 /** Three of the first visit's wares, at random (in their order). */

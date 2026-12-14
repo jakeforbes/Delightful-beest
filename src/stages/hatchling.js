@@ -65,12 +65,13 @@ export const hatchling = {
       const settled = !s.fruitVisits || (s.clock ?? 0) - (s.visitorLeftAt ?? -Infinity) >= fc.afterVisitorSec;
       if (s.fruitIn <= 0 && (s.purse ?? 0) >= fc.coinsFrom && settled && calm) return game.goto('fruiterer');
     }
-    if (!b.evolved) return;
+    // the merchant, first, right after it hatches (5.7b)
     if (!s.merchantCame) {
-      s.sinceEvolved = (s.sinceEvolved ?? 0) + dt;
-      if (s.sinceEvolved >= tuning.merchant.afterEvolveSec && calm) game.goto('merchant', { keepSession: true, round: 1 });
+      s.sinceHatched = (s.sinceHatched ?? 0) + dt;
+      if (s.sinceHatched >= tuning.merchant.afterHatchSec && calm && !s.visit) game.goto('merchant', { keepSession: true, round: 1 });
       return;
     }
+    if (!b.evolved) return;
     // and again, about a minute after the second evolution
     if (b.evolved2 && !s.merchantCame2) {
       s.sinceEvolved2 = (s.sinceEvolved2 ?? 0) + dt;
@@ -120,7 +121,7 @@ export const hatchling = {
       ...(b?.dirt ? { dirt: b.dirt.toFixed(2) } : {}),
       ...(s.bleeding ? { bleeding: `${(s.bleedUntil - s.time).toFixed(0)}s` } : {}),
       ...(s.fingerBlood ? { fingertip: 'a bead of blood' } : {}),
-      merchant: s.merchantDeal ?? (b?.evolved ? `in ${Math.max(0, tuning.merchant.afterEvolveSec - (s.sinceEvolved ?? 0)).toFixed(0)}s` : 'after evolving'),
+      merchant: s.merchantDeal ?? (b ? `in ${Math.max(0, tuning.merchant.afterHatchSec - (s.sinceHatched ?? 0)).toFixed(0)}s` : 'after hatching'),
       ...(s.fingersLost ? { 'fingers lost': s.fingersLost } : {}),
       ...(s.thimble ? { thimble: 'on' } : {}),
       ...((s.wares ?? []).some((w) => w.moth) ? { moth: 'at the candle' } : {}),
