@@ -1056,7 +1056,7 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     falling from a tree (`.holyFruit`), an apple tree sprouting (`.holyTree`), a poop turned to
     flowers (`.holyFlower`), the beest singing
     (`.holySong`), wading in the pool (`.holyWadeSec` a second), gaining the heavenly choir
-    (`.holyChoir`). At each total in `fountain.stageAt` it grows a stage, with two chimes and a
+    (`.holyChoir`). (Not once the black tower stands, 5.7d: then it grows no more.) At each total in `fountain.stageAt` it grows a stage, with two chimes and a
     shimmer of pale light (and the choir, at the last), swelling to `fountain.stageSize` of
     its full size (`fountain.scale` times its first model; the yard view doesn't pull back for
     it: pinch out to take in its top), its shaft `fountain.stageTiers`
@@ -2345,6 +2345,32 @@ before. Poked in the face, he curses and goes, as before. His wares this time:
   `abyss.peekEverySec`, for `abyss.peekSec`), tiny and amber, and sink away again.
 - Debug: **+3 coins down** counts three more coins as gone down the holes.
 
+#### The black orb (a secret)
+
+- **The whole parcel of holy wafers down a hole** (all four still in it, tied or untied: left
+  over an open hole to fall in, or dropped in looking down one) summons it, once a game. A parcel
+  with any wafer dealt out of it does nothing but fall.
+- **Out of the hole comes a great black orb** (after the dark globes in the middle panel of
+  Bosch's Garden of Earthly Delights; `orb.radius`), slowly, over `orb.riseSec`, a dark breath
+  rising round it (if it was dropped in looking down, it comes once you look up again). It hangs
+  over the world, `orb.hoverHeight` up, bobbing and turning slowly.
+- **Now and then an eye opens in it** (every `orb.eyeEverySec`, for `orb.eyeSec`): a goat's eye,
+  as down the hole, on the side of it turned to you, and blinks. Tapping it opens the eye on you.
+- **It decides** after `orb.hoverSec`, and looks again every `orb.checkEverySec`:
+  - **Water:** if there's a pond dug (clear or foul) or the Fountain of Life has risen, it comes
+    down into it (the pond nearest the middle, else the fountain's pool) and a **black tower**
+    grows up out of the water under it over `orb.towerSec`, `orb.towerHeight` tall, the orb on
+    top, its eye still opening now and then. From then on the **Fountain of Life grows no more**
+    (holiness adds nothing) and, if it hasn't risen, never rises.
+  - **Failing water, the naked folk** (skinned skeletons, 5.7): if any are about, it comes down
+    onto the ground beside the box and **grows thorns all over**. Every `orb.rollEverySec` it rolls
+    (`orb.rollSpeed`) after the nearest living thing outside the box, for up to `orb.rollSec`, and
+    **impales** it: the naked folk, cherubs, lizards, hell-hounds, cats, the hare, the frog, the
+    fish-folk on legs, the unicorn. Never the beest, nor anything in the box, nor bare skeletons
+    (not living). A likeness of each is left stuck on a thorn (`orb.maxImpaled` at most).
+  - **Neither:** it hangs there, watching, till there is.
+- Debug: **black orb** brings it up out of the open hole (or before the box).
+
 #### The church bell
 
 - **Drop the hand bell down a hole:** when it lands, far below, it rings, and the ringing comes
@@ -2945,6 +2971,13 @@ in `src/tuning.js`.
 | `abyss.blinkEverySec` / `.humFirstSec` / `.humGapSec` | 2.5–6 / 3 / 5–10 | Game time |
 | `abyss.humGain` | 0.012 | Very faint |
 | `abyss.peekEverySec` / `.peekSec` | 12–25 / 4 | Game time |
+| `orb.radius` / `.hoverHeight` | 0.2 m / 1.0 m | The black orb |
+| `orb.riseSec` / `.towerSec` | 8 / 8 | Real time |
+| `orb.hoverSec` / `.checkEverySec` | 25 / 6 | Game time: before it first decides / how often it looks again |
+| `orb.eyeEverySec` / `.eyeSec` | 6–14 / 2.5–5 | Game time |
+| `orb.towerHeight` / `.towerWidth` | 0.75 m / 1.15 | The black tower (times the model's width) |
+| `orb.rollEverySec` / `.rollSec` | 10–20 / 8 | Game time: between rolls / how long it rolls after one |
+| `orb.rollSpeed` / `.maxImpaled` | 0.35 m/s / 8 | Real time / likenesses on its thorns |
 | `mirror.size` / `.reflectionPixels` / `.stareReach` | 2 / 96 / 0.36 m | |
 | `mirror.vanityPerSec` / `.poseSec` | 0.008 / 2–5 | Game time |
 | `mirror.preenCleans` / `.sulkDirt` / `.sulkCrosses` | 0.04 / 0.25 / 0.03 | |

@@ -747,6 +747,7 @@ function updateHoles(s, dt) {
     fallIn(s, ent.mesh, h);
     if (ent.fromMerchant) s.peach?.appleDown(); // (the merchant's apple: the giant peach, peach.js)
     if (ent.kind === 'coin') s.coinsDown = (s.coinsDown ?? 0) + 1; // (gold down the holes: for what lives down there)
+    if (ent.kind === 'wafers' && ent.left === 4) s.orb?.summon(h.at); // (the whole parcel: the black orb, orb.js)
     const mesh = ent.mesh;
     s.removeLoose(ent);
     s.scene.add(mesh); // removeLoose took it out of the scene; put it back to watch it fall

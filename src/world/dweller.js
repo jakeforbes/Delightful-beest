@@ -37,7 +37,7 @@ function almond(w, h) {
  * A pair of goat's eyes (flat, face up, as seen down a hole): almond-shaped, slanting, amber, each
  * with a black bar of a pupil lying across it, and a glint. `head`: the dark of a head behind.
  */
-function makeEyes(size, gap, depthTest = false, head = false) {
+export function makeEyes(size, gap, depthTest = false, head = false, pair = true) {
   const g = new THREE.Group();
   // behind them, down the shaft, the dark of a head against the red (no face: not yet)
   if (head) {
@@ -54,7 +54,7 @@ function makeEyes(size, gap, depthTest = false, head = false) {
   const black = ps1Basic({ color: 0x020101, depthTest, depthWrite: false, fog: false, transparent: true });
   const shine = ps1Basic({ color: 0xfff4d8, depthTest, depthWrite: false, fog: false, transparent: true });
   const eyes = [];
-  for (const sd of [-1, 1]) {
+  for (const sd of pair ? [-1, 1] : [1]) {
     const eye = new THREE.Group();
     eye.position.x = sd * gap;
     g.add(eye);
