@@ -560,7 +560,7 @@ export class Bag {
     if (sword) this.stow(sword);
   }
 
-  /** For the debug panel: a sponge (as three mushrooms make one), straight into the bag. */
+  /** For the debug panel: a sponge (as two mushrooms make one), straight into the bag. */
   debugSponge() {
     this.stow(makeSpongeAt(this.s, new THREE.Vector3(0.3, 0.2, 0.6)));
   }

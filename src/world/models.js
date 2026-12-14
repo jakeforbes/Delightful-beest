@@ -5129,7 +5129,7 @@ export function makeMushroom(seed = 1, kind = 'mushroom') {
 }
 
 /**
- * A sponge, squashed together out of three mushrooms: a lumpy, pale ochre pad, pocked all over with
+ * A sponge, squashed together out of two mushrooms: a lumpy, pale ochre pad, pocked all over with
  * dark pores. Origin at its middle; about 0.07 across.
  */
 export function makeSponge(seed = 1) {
