@@ -69,6 +69,7 @@ import { addReptileTraits, addReptileScales, addBugTraits, addFishTraits, makeKe
 import { Sigils } from './sigils.js';
 import { readHop, pageHop, updateReading, prayHop, updatePraying } from './book.js';
 import { ballHop } from './toy.js';
+import { Regalia, diceHop } from './regalia.js';
 import { Waters } from './water.js';
 import { Stain } from './stain.js';
 import { Hares } from './hare.js';
@@ -233,6 +234,7 @@ export class Session {
     this.purseUI = new Purse(this); // the gold, counted in the top right corner (5.5, gold)
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
+    this.regalia = new Regalia(this); // the beest's sceptre, held (5.7c, the merchant a third time)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
     this.batchIn = 0;
@@ -4117,6 +4119,8 @@ export class Session {
               // (pious, calm and fed: it prays a while)
             } else if (ballHop(this, beest)) {
               // (the ball near: knocking it about)
+            } else if (diceHop(this, beest)) {
+              // (the dice near: tossing them, for the fun of it)
             } else if (roll < 0.25) {
               beest.peck = 1; // peck at the straw instead
               sfx.rustle(0.3);
@@ -5279,6 +5283,7 @@ export class Session {
     this.dweller.update(realDt, dt);
     this.fishFolk.update(realDt, dt);
     this.orb.update(realDt, dt);
+    this.regalia.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

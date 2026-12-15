@@ -359,6 +359,8 @@ export const tuning = {
     snipFinger: 2, // which finger the shears take: 0 index (never), 1 middle, 2 ring, 3 little
     secondAfterSec: 60, // game time after the second evolution that he comes again
     secondFinger: 3, // the finger he takes the second time
+    thirdAfterSec: 60, // game time after the third evolution (once he's been twice) that he comes a third time
+    thirdFinger: 1, // the finger he takes the third time
   },
 
   wafer: {
@@ -490,6 +492,30 @@ export const tuning = {
     push: 0.5, // m/s it knocks it on with its beak
     soothes: 0.08, // temper: each knock, a little more content
     burnSec: 1.5, // game time in flame (a blaze, the candle's flame) before it's burnt open: the rat inside
+  },
+
+  scepter: {
+    // The merchant's sceptre (5.7c, the third visit): held by the beest, its authority
+    size: 1.2, // times its model (about 0.16 long), lying loose
+    heldSize: 0.8, // times its model, in the beest's grip (the beest's own scale on top)
+    grabReach: 0.2, // m: let go of this near the beest, it takes it
+    authority: 0.3, // more fear of it, held (fealty.js): the dead serve it more readily
+    everySec: [25, 45], // game time between its raisings of it (with a crowd about)
+    mobFrom: 2, // of the dead within mobReach: a crowd, to bless or smite
+    mobReach: 0.9, // m
+    raiseSec: 1.4, // real time it's held up
+  },
+
+  dice: {
+    // The merchant's pair of dice (5.7c, the third visit): a toy
+    edge: 0.04, // m: each die
+    playReach: 0.6, // m: lying this near, it goes and tosses them (not hungry)
+    playChance: 0.4, // each time it thinks what to do next, with dice near
+    toss: 0.9, // m/s up, tossed
+    push: 0.12, // m/s along, tossed
+    spin: 40, // how hard they spin
+    soothes: 0.06, // temper: each toss, a little more content
+    watchSec: 1.6, // game time it watches them tumble before it does anything else
   },
 
   pet: {

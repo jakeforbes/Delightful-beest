@@ -22,11 +22,12 @@ export class Fealty {
     this.forced = null; // the debug slider: held at this
   }
 
-  /** How feared the beest is: a cross temper, a fighting form. 0 … 1. */
+  /** How feared the beest is: a cross temper, a fighting form, a sceptre in its hand. 0 … 1. */
   fear(b) {
     const cfg = tuning.fealty;
     const fights = b.evolved?.bestial > 0 || ['burn', 'peck', 'tongue', 'grab'].includes(b.evolved2?.fights);
-    return clamp(cfg.fearOfTemper * Math.max(0, b.temper) + (fights ? cfg.fearOfForm : 0));
+    // (its sceptre, its authority: regalia.js)
+    return clamp(cfg.fearOfTemper * Math.max(0, b.temper) + (fights ? cfg.fearOfForm : 0) + (this.s.regalia?.authority() ?? 0));
   }
 
   /** How much it demands of them: its vanity, and its cruelty (skeletons broken lately). 0 … 1. */

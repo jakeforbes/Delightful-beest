@@ -16,14 +16,16 @@ export const merchant = {
       s.hatchAtOnce(TRAIT_PRESETS.healthy);
       s.debugEvolve('straw');
     }
-    const round = opts.round ?? (s.beest?.evolved2 ? 2 : 1);
+    const round = opts.round ?? (s.beest?.evolved3 ? 3 : s.beest?.evolved2 ? 2 : 1);
     if (round === 2) s.merchantCame2 = true;
+    if (round === 3) s.merchantCame3 = true;
     else s.merchantCame = true;
     game.gestures.enabled = true;
     s.visit = new MerchantVisit(s, game.overlay, {
       round,
       onDone: (choice) => {
-        if (round === 2) s.merchantDeal2 = choice ?? 'spurned';
+        if (round === 3) s.merchantDeal3 = choice ?? 'spurned';
+        else if (round === 2) s.merchantDeal2 = choice ?? 'spurned';
         else s.merchantDeal = choice ?? 'spurned';
         if (choice) s.spawnWare(choice);
         game.goto('hatchling', { keepSession: true });

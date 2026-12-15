@@ -8744,3 +8744,99 @@ export function makeBlackTower() {
   g.userData = { top };
   return g;
 }
+
+/**
+ * A royal sceptre (the merchant's third visit, 5.7c): a gold rod, ringed and knopped, with a red
+ * jewel set in its grip, crowned by a gold orb with a little cross on it. Lying along +y, its
+ * foot at y = 0, about 0.16 long. userData: { tip } (an Object3D at the orb's top: where its
+ * light comes from when raised).
+ */
+export function makeScepter() {
+  const g = new THREE.Group();
+  const gold = ps1Phong({ color: 0xd4a43c, specular: 0xfff0b0, shininess: 70 });
+  const darkGold = ps1Phong({ color: 0x9a7020, specular: 0xd0b070, shininess: 40 });
+  const ruby = ps1Phong({ color: 0xb01020, specular: 0xffc0c0, shininess: 90, emissive: new THREE.Color(0x300004) });
+  const pearl = ps1Lambert({ color: 0xf0ece0 });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0055, 0.13, 6), gold);
+  rod.position.y = 0.065;
+  g.add(rod);
+  // knops and rings along it
+  for (const [y, r] of [[0.004, 0.009], [0.045, 0.008], [0.09, 0.008], [0.125, 0.011]]) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), y === 0.125 ? gold : darkGold);
+    k.scale.y = 0.6;
+    k.position.y = y;
+    g.add(k);
+  }
+  // a red jewel set in the grip, and pearls round the top
+  const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.006, 0), ruby);
+  jewel.position.set(0, 0.068, 0.006);
+  g.add(jewel);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 4, 3), pearl);
+    p.position.set(Math.cos(a) * 0.011, 0.128, Math.sin(a) * 0.011);
+    g.add(p);
+  }
+  // the orb, banded, and its cross
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 9, 7), gold);
+  orb.position.y = 0.145;
+  g.add(orb);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.0142, 0.0018, 3, 14), darkGold);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.145;
+  g.add(band);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.0142, 0.0016, 3, 14, Math.PI), darkGold);
+  arch.position.y = 0.145;
+  g.add(arch);
+  const up = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.018, 0.003), gold);
+  up.position.y = 0.166;
+  g.add(up);
+  const across = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.003, 0.003), gold);
+  across.position.y = 0.169;
+  g.add(across);
+  const top = new THREE.Object3D();
+  top.position.y = 0.17;
+  g.add(top);
+  g.userData = { tip: top, jewel };
+  return g;
+}
+
+/**
+ * A six-sided die of bone: a cube, 1 across (scale it), its pips dark, set as dice are
+ * (opposite faces adding to seven). userData: { faces: [{ n, normal }] } (each face's number
+ * and its outward normal, in the die's own frame: to read which is up).
+ */
+export function makeDie(seed = 1) {
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const bone = ps1Lambert({ color: new THREE.Color(0xe8dcc0).lerp(new THREE.Color(0xd0c098), r() * 0.5) });
+  const pipMat = ps1Basic({ color: 0x1a1008 });
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), bone);
+  g.add(cube);
+  const at = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] };
+  // face numbers on +x, -x, +y, -y, +z, -z (opposites add to seven)
+  const faces = [
+    { n: 1, normal: new THREE.Vector3(0, 1, 0) },
+    { n: 6, normal: new THREE.Vector3(0, -1, 0) },
+    { n: 2, normal: new THREE.Vector3(1, 0, 0) },
+    { n: 5, normal: new THREE.Vector3(-1, 0, 0) },
+    { n: 3, normal: new THREE.Vector3(0, 0, 1) },
+    { n: 4, normal: new THREE.Vector3(0, 0, -1) },
+  ];
+  const pipGeo = new THREE.CircleGeometry(0.09, 7);
+  for (const f of faces) {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), f.normal);
+    // two axes across the face
+    const u = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+    const v = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    for (const [a, b] of at[f.n]) {
+      const pip = new THREE.Mesh(pipGeo, f.n === 1 ? ps1Basic({ color: 0x8a1010 }) : pipMat);
+      pip.position.copy(f.normal).multiplyScalar(0.505).addScaledVector(u, a * 0.25).addScaledVector(v, b * 0.25);
+      pip.quaternion.copy(q);
+      if (f.n === 1) pip.scale.setScalar(1.5);
+      g.add(pip);
+    }
+  }
+  g.userData = { faces };
+  return g;
+}

@@ -32,11 +32,26 @@ export const MERCHANT_GREETING_2 = [
   'A yifte of greet merveille, in eschaunge for but oon fynger that ye nede nat.',
 ];
 
+// His third visit, after the beest's third evolution (then "Be we acorded?", as before).
+export const MERCHANT_GREETING_3 = [
+  'Lo, how youre beest is wexen!',
+  'A trewe preef of youre gydynge hond.',
+  'And how muche yet that hond may yeve!',
+  'My profre stant yet.',
+  'A fynger for a tresor.',
+];
+
 export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of my ware.'];
+
+// (the third time)
+export const MERCHANT_DEAL_3 = ['The bargayn is maad, my leeve freend.', 'Chees what yow liketh of my ware.'];
 
 export const MERCHANT_FAREWELL = ['God yeve yow good day.'];
 
 export const MERCHANT_CURSE = ['Thou horeson! The devel fecche thy beest!'];
+
+// (the third time)
+export const MERCHANT_CURSE_3 = ['Thou lurkynge horeson!'];
 
 // The skeleton caught slipping into a skin, when the altar reaches its fifth size (5.6).
 export const SKIN_PLEA = ['Mercy! Spare me!', 'I felte shame under the beestes eyen.', 'Lat me covere thise unworthy bones.'];

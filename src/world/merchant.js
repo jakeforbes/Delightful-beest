@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_DEAL, MERCHANT_FAREWELL, MERCHANT_CURSE } from '../stages/text.js';
-import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel } from './models.js';
+import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3 } from '../stages/text.js';
+import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel, makeScepter, makeDie } from './models.js';
 
 // His first visit's wares: three of these, drawn at random.
 const WARES = [
@@ -30,13 +30,32 @@ function drawWares() {
   return pool;
 }
 
-// His second visit's wares (after the beest's second evolution): all four laid out.
+// His second visit's wares (after the beest's second evolution): all three laid out.
 const WARES_2 = [
   { kind: 'apple', make: makeApple, scale: 0.85, y: 0.0 },
-  { kind: 'kettle', make: makeKettle, scale: 0.42, y: -0.03 },
   { kind: 'shovel', make: makeShovel, scale: 0.28, y: 0.0, turn: true },
   { kind: 'book', make: makeBook, scale: 0.42, y: -0.01, tilt: true },
 ];
+
+// His third visit's wares (after the beest's third evolution): all three laid out.
+const WARES_3 = [
+  { kind: 'scepter', make: makeScepter, scale: 0.95, y: -0.075, lean: true },
+  { kind: 'dice', make: makeDicePair, scale: 0.95, y: -0.03 },
+  { kind: 'kettle', make: makeKettle, scale: 0.42, y: -0.03 },
+];
+
+/** The pair of dice, as he lays them out: side by side, a little askew. */
+function makeDicePair() {
+  const g = new THREE.Group();
+  for (const [x, ry, seed] of [[-0.03, 0.4, 977], [0.03, -0.3, 1954]]) {
+    const d = makeDie(seed);
+    d.scale.setScalar(0.03);
+    d.position.set(x, 0.015, 0);
+    d.rotation.set(0.15, ry, 0.1);
+    g.add(d);
+  }
+  return g;
+}
 
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const span = (t, a, b) => smooth((t - a) / (b - a));
@@ -53,7 +72,7 @@ export class MerchantVisit {
    * @param {import('../ui/overlay.js').Overlay} overlay
    * @param {{ onDone:(choice:string|null)=>void, round?:number }} opts  onDone: the visit is over (he's
    *   leaving). round 2: his second visit, after the beest's second evolution: other wares, and
-   *   another finger.
+   *   another finger. round 3: his third, after its third: the sceptre, the dice, the kettle.
    */
   constructor(session, overlay, { onDone, round = 1 }) {
     this.s = session;
@@ -186,7 +205,7 @@ export class MerchantVisit {
     hand.position.copy(pose.pos);
     hand.quaternion.copy(pose.quat);
     // which finger the shears take (never the pointer: you still need it)
-    const which = this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
+    const which = this.round === 3 ? tuning.merchant.thirdFinger : this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
     const finger = hand.userData.fingers[Math.max(1, Math.min(3, which))];
     this.finger = finger;
     this.which = which;
@@ -254,7 +273,7 @@ export class MerchantVisit {
     this.s.bleedUntil = this.s.time + tuning.blood.bleedSec;
     this.setPhase('deal');
     sfx.chuckle();
-    this.say(MERCHANT_DEAL, () => this.showWares());
+    this.say(this.round === 3 ? MERCHANT_DEAL_3 : MERCHANT_DEAL, () => this.showWares());
   }
 
   showWares() {
@@ -271,7 +290,7 @@ export class MerchantVisit {
     cloth.position.set(0, -0.06, -dist);
     this.rig.add(cloth);
     this.cloth = cloth;
-    const laid = this.round === 2 ? WARES_2 : drawWares();
+    const laid = this.round === 3 ? WARES_3 : this.round === 2 ? WARES_2 : drawWares();
     const gap = hw * (laid.length > 3 ? 0.46 : 0.64); // (four closer together, to fit the cloth)
     this.wares = laid.map((w, i) => {
       const holder = new THREE.Group();
@@ -283,6 +302,7 @@ export class MerchantVisit {
       obj.position.y = w.y;
       if (w.turn) obj.rotation.z = 0.9; // the shovel, propped up so it fits
       if (w.tilt) obj.rotation.x = 0.9; // the book, tipped up toward you
+      if (w.lean) obj.rotation.z = -0.35; // the sceptre, leant over a little
       holder.add(obj);
       const target = new THREE.Mesh(new THREE.SphereGeometry(Math.min(hw * 0.3, gap * 0.48), 6, 4), invisible());
       holder.add(target);
@@ -347,7 +367,7 @@ export class MerchantVisit {
         m.position.z = Math.min(this.stopZ, m.position.z + realDt * 1.3);
         if (m.position.z >= this.stopZ) {
           this.setPhase('talk');
-          this.say(this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
+          this.say(this.round === 3 ? MERCHANT_GREETING_3 : this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
         }
         break;
       case 'offer': {
@@ -443,7 +463,7 @@ export class MerchantVisit {
           this.scissors.removeFromParent();
           this.scissors = null;
           this.setPhase('curse');
-          this.say(MERCHANT_CURSE, () => this.leave());
+          this.say(this.round === 3 ? MERCHANT_CURSE_3 : MERCHANT_CURSE, () => this.leave());
         }
         break;
       }
