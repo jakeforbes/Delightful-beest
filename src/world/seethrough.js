@@ -45,6 +45,7 @@ export class SeeThrough {
     const skip = new Set([m, s.camera, s.beest?.mesh].filter(Boolean));
     const tops = s.scene.children.filter((t) => t.visible && !skip.has(t));
     const eye = s.camera.position;
+    this.ray.camera = s.camera; // (sprites — glints, sigils — need it to be hit-tested at all, or they throw)
     const hit = new Set();
     for (const p of this.points(m)) {
       const d = p.clone().sub(eye);
