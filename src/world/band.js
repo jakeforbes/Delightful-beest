@@ -14,6 +14,24 @@ import * as sfx from '../audio/sfx.js';
 import { makePipes, makeHarpist, makeGurdyMan, makeDrummer, makeBackside, makeEars, BOX } from './models.js';
 import { nearHole } from './wares2.js';
 
+let glowTex = null;
+/** A soft round glow (white, fading out to nothing at its edge), made once. */
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.25, 'rgba(255,250,230,0.8)');
+  r.addColorStop(0.6, 'rgba(255,230,170,0.25)');
+  r.addColorStop(1, 'rgba(255,220,150,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
 const JOINERS = ['gurdy', 'drummer', 'backside'];
 const NAMES = { pipes: 'the pipes', harpist: 'the harpist', gurdy: 'hurdy-gurdy man', drummer: 'drummer', backside: 'singing backside' };
 const MAKERS = { pipes: makePipes, harpist: makeHarpist, gurdy: makeGurdyMan, drummer: makeDrummer, backside: makeBackside };
@@ -25,6 +43,9 @@ export class Band {
   constructor(session) {
     this.s = session;
     this.players = []; // { kind, mesh, parts, pos, post, heading, state, t, bow, restIn, y }
+    this.glows = []; // the harpist's burst of light, fading
+    this.feathers = []; // feathers off its wings, drifting down
+    this.burning = []; // hounds of Hell burning away
     this.playing = 0; // real seconds left of the tune
     this.song = null;
     this.startedAt = 0;
@@ -261,10 +282,122 @@ export class Band {
 
   // ------------------------------------------------------------------ every frame
 
+  /**
+   * The harpist, come down: a burst of light off it and feathers shed from its wings as it fans
+   * them, cherubs (`harpist.cherubs`) springing up round it, and every hound of Hell about catching
+   * fire and dying, yelping.
+   */
+  gloryBurst(p) {
+    const s = this.s;
+    const cfg = tuning.harpist;
+    const at = p.mesh.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3 * cfg.size, 0));
+    sfx.choir?.(2);
+    sfx.shimmer(1.2);
+    sfx.swish(1);
+    s.afterDelay(0.35, () => sfx.swish(0.8));
+    s.afterDelay(0.7, () => sfx.swish(0.6));
+    // the light: a bright ball swelling and fading, and gold motes flung out
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff4d0, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    flash.position.copy(at);
+    flash.scale.setScalar(0.05);
+    s.scene.add(flash);
+    this.glows.push({ mesh: flash, t: 0 });
+    for (let i = 0; i < 40; i++) {
+      const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 - 0.2, Math.random() - 0.5).normalize();
+      s.flames.spawn({ pos: at.clone(), vel: d.multiplyScalar(0.5 + Math.random() * 0.6), life: 0.6 + Math.random() * 0.5, size: 0.02, grow: -0.8, colors: [new THREE.Color(0xfffae0), new THREE.Color(0xe0b040)] });
+    }
+    // feathers off its wings, drifting down
+    const mats = [0xf8f8f0, 0xb8d8f0, 0xf0e0a0].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    for (let i = 0; i < cfg.feathers; i++) {
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.05), mats[i % mats.length]);
+      f.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.2) * 0.2, (Math.random() - 0.5) * 0.15));
+      f.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      s.scene.add(f);
+      const out = f.position.clone().sub(at).setY(0).normalize();
+      this.feathers.push({ mesh: f, vel: out.multiplyScalar(0.25 + Math.random() * 0.3).setY(0.25 + Math.random() * 0.3), t: 0, life: cfg.featherSec * (0.7 + Math.random() * 0.6), sway: Math.random() * 6 });
+    }
+    // cherubs, springing out of the light round it, each flying off to its own spot near it
+    for (let i = 0; i < cfg.cherubs; i++) {
+      const a = (i / cfg.cherubs) * Math.PI * 2 + Math.random() * 0.4;
+      const spot = p.pos.clone().setY(0).add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a) * 0.8).multiplyScalar(cfg.cherubRing));
+      s.afterDelay(0.15 * i, () => {
+        const c = s.cherubs?.spawn(spot);
+        if (c) c.mesh.position.copy(at);
+      });
+    }
+    // the hounds of Hell: they catch fire, yelp, and burn away
+    for (const h of s.hounds?.list ?? []) {
+      if (h.state === 'dying' || h.burning) continue;
+      if (h.state === 'duel') s.hounds.endDuel(h);
+      // (its own materials, to char: hounds share theirs; the PS1 look kept)
+      h.mesh.traverse((o) => {
+        if (!o.material || Array.isArray(o.material)) return;
+        const m = o.material.clone();
+        m.onBeforeCompile = o.material.onBeforeCompile;
+        if (o.material.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) m.customProgramCacheKey = o.material.customProgramCacheKey;
+        o.material = m;
+      });
+      h.burning = 0;
+      h.state = 'flee';
+      this.burning.push(h);
+      sfx.dogYelp();
+      sfx.fireStart(1);
+    }
+  }
+
+  /** The glory's light, feathers and burning hounds, as they go (real time: a look). */
+  updateGlory(dt) {
+    const s = this.s;
+    for (const g of [...this.glows]) {
+      g.t += dt;
+      const k = g.t / 1.1;
+      g.mesh.scale.setScalar(0.1 + 1.6 * Math.sqrt(Math.min(1, k)));
+      g.mesh.material.opacity = 0.85 * Math.max(0, 1 - k);
+      if (k >= 1) {
+        g.mesh.removeFromParent();
+        this.glows = this.glows.filter((x) => x !== g);
+      }
+    }
+    for (const f of [...this.feathers]) {
+      f.t += dt;
+      f.vel.y = Math.max(-0.12, f.vel.y - dt * 0.7); // (falling slow, held up by the air)
+      f.vel.x *= 1 - dt * 1.2;
+      f.vel.z *= 1 - dt * 1.2;
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.mesh.position.x += Math.sin(f.t * 3 + f.sway) * dt * 0.06;
+      f.mesh.rotation.z += dt * 2 * Math.sin(f.t * 2 + f.sway);
+      f.mesh.rotation.y += dt;
+      const floor = s.groundHeight(f.mesh.position.x, f.mesh.position.z) + 0.004;
+      if (f.mesh.position.y <= floor) {
+        f.mesh.position.y = floor;
+        f.vel.set(0, 0, 0);
+      }
+      if (f.t > f.life) {
+        f.mesh.removeFromParent();
+        this.feathers = this.feathers.filter((x) => x !== f);
+      }
+    }
+    for (const h of [...this.burning]) {
+      h.burning += dt;
+      if (Math.random() < dt * 40) {
+        s.flames.spawn({ pos: h.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.14, 0.05 + Math.random() * 0.15, (Math.random() - 0.5) * 0.08)), vel: new THREE.Vector3(0, 0.35, 0), life: 0.5, size: 0.04, grow: -0.5, colors: [new THREE.Color(0xffd060), new THREE.Color(0xff3010)] });
+      }
+      // (charred as it burns)
+      const k = Math.min(1, h.burning / tuning.harpist.houndBurnSec);
+      h.mesh.traverse((o) => o.material?.color && !o.userData.charredFrom && (o.userData.charredFrom = o.material.color.clone()));
+      h.mesh.traverse((o) => o.userData.charredFrom && o.material.color.copy(o.userData.charredFrom).multiplyScalar(1 - 0.85 * k));
+      if (h.burning >= tuning.harpist.houndBurnSec) {
+        this.burning = this.burning.filter((x) => x !== h);
+        if (s.hounds?.list.includes(h) && h.state !== 'dying') s.hounds.die(h);
+      }
+    }
+  }
+
   update(dt, gameDt) {
     const s = this.s;
     const b = s.beest;
     const alive = b && !['dead', 'taken'].includes(b.state);
+    this.updateGlory(dt);
     // who comes
     if (!this.came.has('pipes')) {
       const T = s.peach?.tm;
@@ -346,6 +479,14 @@ export class Band {
       p.y = 2.4 * (1 - k) * (1 - k) + 0.06 * k;
       p.shaft.material.opacity = 0.22 * Math.sin(Math.min(1, p.t / (tuning.harpist.descendSec + 2)) * Math.PI);
       if (k >= 1) {
+        p.state = 'glory';
+        p.glory = 0;
+        this.gloryBurst(p);
+      }
+    } else if (p.state === 'glory') {
+      // down: it spreads and fans its great wings, light bursting from it, feathers drifting
+      p.glory += dt;
+      if (p.glory >= tuning.harpist.glorySec) {
         p.state = 'rest';
         sfx.bandTap('harpist');
       }
@@ -406,7 +547,9 @@ export class Band {
     } else if (p.kind === 'harpist') {
       P.body.position.y = 0.02 * Math.sin(p.t * 1.3);
       P.body.rotation.z = bow + (beat !== null ? 0.04 * Math.sin((beat * Math.PI) / 4) : 0);
-      P.wings.forEach((w, i) => (w.rotation.x = (i ? 1 : -1) * (0.1 + 0.12 * Math.sin(p.t * 1.6))));
+      // (come down, in its glory, it fans its wings wide a few times, then settles)
+      const fan = p.state === 'glory' ? Math.max(0, 1 - p.glory / tuning.harpist.glorySec) : 0;
+      P.wings.forEach((w, i) => (w.rotation.x = (i ? 1 : -1) * (0.1 + 0.12 * Math.sin(p.t * 1.6) + fan * 0.75 * Math.abs(Math.sin(p.glory * 6)))));
       P.arms.forEach((a, i) => (a.rotation.z = beat !== null ? 0.12 * Math.sin(beat * Math.PI + i * 1.7) : 0));
       P.strings.scale.x = beat !== null ? 1 + 0.06 * Math.sin(p.t * 60) : 1;
       P.halo.rotation.z += dt * 0.5;

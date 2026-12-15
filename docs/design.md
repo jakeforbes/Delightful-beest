@@ -1196,6 +1196,14 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
     - **the Fountain of Life** has risen (and no black tower stands, 5.7d);
     - **a mausoleum altar** of tier `harpist.altarTier` or more (not the sewage shrine).
     The debug overlay shows which have come about.
+    **Come down, in its glory,** it fans its great wings wide a few times (`harpist.glorySec`):
+    a burst of soft light swells off it and fades, gold motes fly out, and feathers (white,
+    blue and gold; `harpist.feathers`) shed from its wings drift slowly down and lie a while
+    (`harpist.featherSec`). Out of the light spring **`harpist.cherubs` cherubs**, each flying
+    off to its own spot round it (about `harpist.cherubRing` away), to garden as cherubs do (5.7).
+    **Any hound of Hell about catches fire:** it yelps and bolts, burning and blackening, and
+    after `harpist.houndBurnSec` it dies (sinking back into Hell). Then the harpist settles to
+    play.
     It plays the opening of Handel's **"Hallelujah" chorus** from *Messiah* (1741), in D major,
     plucked on the harp, with a rolled chord at the start of each bar.
   - **Who joins in:** once two or more players are about, the band has played
@@ -2760,6 +2768,8 @@ in `src/tuning.js`.
 | `band.joinAfterSongs` / `.joinEverySec` / `.spacing` / `.walkSpeed` | 3 / 30 / 0.26 m / 0.1 m/s | / game time / / |
 | `pipes.offHatAfterSec` / `.afterMinstrelPlays` / `.firstPlaySec` / `.restSec` / `.tempo` | 30 / 4 / 6 / 18 / 9 | Game time / / game time / game time / sixteenths a second |
 | `pipes.size` / `harpist.size` | 1 / 0.72 | Times their models (about 0.3 m and 0.6 m tall) |
+| `harpist.glorySec` / `.feathers` / `.featherSec` | 2.4 / 16 / 6 | Real time / feathers shed / real time they lie |
+| `harpist.cherubs` / `.cherubRing` / `.houndBurnSec` | 5 / 0.4 m / 1.2 | Cherubs round it / how far / real time a hound burns before it dies |
 | `harpist.milestones` / `.altarTier` | 3 / 2 | Holy things come about that bring it / a mausoleum altar's tier that counts |
 | `harpist.graceFrom` / `.checkEverySec` / `.descendSec` / `.firstPlaySec` / `.restSec` / `.tempo` | 0.5 / 5 / 6 / 8 / 22 / 7 | / game time / real time / game time / game time / sixteenths a second |
 | `ears.musicians` / `.afterSec` / `.leaveAfterSec` | 2 / 20 / 30 | Players / game time / game time |
