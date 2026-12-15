@@ -4294,11 +4294,15 @@ export class Session {
           if (hop.t >= 1) beest.land();
         }
         if (beest.held) {
-          // carried: it follows the finger, dangling
+          // carried: it follows the finger, dangling; but not out past a standing wall of the
+          // box (held against it, low, as if the wall stopped it), only over a fallen one
           const h = beest.held;
-          pos.x += (h.target.x - pos.x) * Math.min(1, dt * 14);
-          pos.z += (h.target.z - pos.z) * Math.min(1, dt * 14);
-          pos.y += (h.height - pos.y) * Math.min(1, dt * 14);
+          const to = clampTo(h.target);
+          const stopped = to.x !== h.target.x || to.z !== h.target.z;
+          const height = stopped ? Math.min(h.height, this.groundHeight(to.x, to.z) + h.lift) : h.height;
+          pos.x += (to.x - pos.x) * Math.min(1, dt * 14);
+          pos.z += (to.z - pos.z) * Math.min(1, dt * 14);
+          pos.y += (height - pos.y) * Math.min(1, dt * 14);
           // held, a cross one squawks and struggles now and then; a content one hangs quiet
           if (beest.temper > 0 && Math.random() < dt * (0.4 + beest.temper)) sfx.squawk(0.4);
         } else if (beest.drop) {
