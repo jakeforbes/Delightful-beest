@@ -151,7 +151,7 @@ export class Debug {
           <button data-merchant>merchant now</button>
           <button data-skin>skin now</button>
           <select data-ware>
-            ${['bell', 'thimble', 'candle', 'book', 'ball', 'wafers', 'apple', 'kettle', 'shovel'].map((k) => `<option value="${k}">${k}</option>`).join('')}
+            ${['bell', 'thimble', 'candle', 'book', 'ball', 'wafers', 'apple', 'kettle', 'shovel', 'scepter', 'dice'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-give>give</button>
           <button data-spark>spark</button>
@@ -418,7 +418,7 @@ export class Debug {
     // the skeleton caught slipping into a skin (as if the altar had reached its fifth tier)
     root.querySelector('[data-skin]').addEventListener('click', () => game.goto('skins'));
     root.querySelector('[data-merchant]').addEventListener('click', () =>
-      game.goto('merchant', { keepSession: game.stageName === 'hatchling', round: game.session?.beest?.evolved2 ? 2 : 1 }),
+      game.goto('merchant', { keepSession: game.stageName === 'hatchling', round: game.session?.beest?.evolved3 ? 3 : game.session?.beest?.evolved2 ? 2 : 1 }),
     );
     const wareSel = root.querySelector('[data-ware]');
     // a spark in the straw beside the beest

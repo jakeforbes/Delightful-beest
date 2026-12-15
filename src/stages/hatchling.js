@@ -77,6 +77,11 @@ export const hatchling = {
       s.sinceEvolved2 = (s.sinceEvolved2 ?? 0) + dt;
       if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
     }
+    // and a third time, a while after it's grown up (its third evolution), once he's been twice
+    if (b.evolved3 && s.merchantCame2 && !s.merchantCame3) {
+      s.sinceEvolved3 = (s.sinceEvolved3 ?? 0) + dt;
+      if (s.sinceEvolved3 >= tuning.merchant.thirdAfterSec && calm && !s.visit) return game.goto('merchant', { keepSession: true, round: 3 });
+    }
     // after the second merchant, once a while's gone by with no skeleton dying: the minstrel (5d)
     // (and again, if he went for want of a penny, once there's a coin in the purse)
     if (s.merchantCame2 && (!s.minstrelAsked || (s.minstrelBroke && s.purse > 0))) {
@@ -165,6 +170,7 @@ export const hatchling = {
       ...s.unicorns.meters(),
       ...s.fishFolk.meters(),
       ...s.orb.meters(),
+      ...s.regalia.meters(),
       ...s.fountain.meters(),
       ...s.bag.meters(),
       ...s.belfry.meters(),

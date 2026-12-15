@@ -191,6 +191,12 @@ export class CloseUp {
       // a skull let go of anywhere else: a skeleton to play with
       return kind === 'skull' ? this.summon(item) : false;
     }
+    // the sceptre, to its beak: it takes it in its hand (regalia.js)
+    if (item.ent.kind === 'scepter' && !s.regalia.held) {
+      s.bag.discard(item);
+      s.regalia.grasp(null);
+      return true;
+    }
     if (!kind) {
       // no food at all: a puzzled sniff
       b.refuse = 1;

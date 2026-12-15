@@ -113,7 +113,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 3 | The egg (incubation) | It hatches, breaks or burns |
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
-| 5b | The merchant (once, `merchant.afterHatchSec` after it hatches) | A ware is taken, or he is poked and leaves; back to the hatchling |
+| 5b | The merchant (`merchant.afterHatchSec` after it hatches; again after its second evolution, 5.7c, and a third time after its third) | A ware is taken, or he is poked and leaves; back to the hatchling |
 | 5c | The skin (once, at `shrine.pointsForSkin` altar points, or `shrine.skinFallbackSec` after the altar rose, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
@@ -2199,9 +2199,9 @@ merchant comes back, with another bargain:
 then *Be we acorded?*, and so on as before (the same lines for the deal, the farewell and the
 curse). If the player agrees, the shears take another
 finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
-before. Poked in the face, he curses and goes, as before. His wares this time, all four laid out
-on the cloth: the apple, the kettle and the shovel (below), and the **book** (its ways are told
-with the wares, 5.7b):
+before. Poked in the face, he curses and goes, as before. His wares this time, all three laid out
+on the cloth: the apple and the shovel (below), and the **book** (its ways are told with the
+wares, 5.7b). (The kettle, below, is his third visit's.)
 
 - **Apple:** a big red apple (`apple.size`, bigger than the hatchling's head), food
   (`food.apple`). The beest eats it in `apple.bites` bites, each a share of it: a pale scoop of
@@ -2223,7 +2223,7 @@ with the wares, 5.7b):
   - Grown, the tree lets an apple fall every `apple.fruitEverySec`, and each apple leaves a core
     of its own.
   - The apple is red fruit, a treat (5.5): any beest takes it, picky or full.
-- **Kettle:** an iron kettle on three legs. Drop things into its mouth (anything carried, let go
+- **Kettle** (offered on his third visit, below): an iron kettle on three legs. Drop things into its mouth (anything carried, let go
   over it) and they go in. Heated (a candle's flame within `kettle.heatReach`, a fire in the
   straw or a smouldering spot under it, or a fiery beest sitting by it) for `kettle.cookSec`,
   what's in it cooks into stew, one portion for each thing: it steams and bubbles. Press and hold
@@ -2254,6 +2254,59 @@ with the wares, 5.7b):
     and it's food (`food.lizard`); a hungry or fierce beest catches it like a cherub. Eaten, a
     lizard gives the beest **reptile traits** at once: overlapping scales down its back, a frill
     of skin round its neck, slit pupils, an olive tinge.
+
+#### The merchant a third time (5.7c)
+
+`merchant.thirdAfterSec` (game time) after the beest's third evolution (it's grown up), once
+he's been twice and it's calm, the merchant comes a third time:
+
+> Lo, how youre beest is wexen!
+> A trewe preef of youre gydynge hond.
+> And how muche yet that hond may yeve!
+> My profre stant yet.
+> A fynger for a tresor.
+
+then *Be we acorded?*, and so on as before, but agreed, he says:
+
+> The bargayn is maad, my leeve freend.
+
+(then *Chees what yow liketh of my ware.*, as before), and poked in the face, he curses:
+
+> Thou lurkynge horeson!
+
+If the player agrees, the shears take another finger (`merchant.thirdFinger`, the middle
+finger); the hand shows the stumps of the two he took before. His wares this time, all three
+laid out on the cloth:
+
+- **A royal sceptre:** a gold rod, ringed and knopped, a red jewel in its grip, pearls round its
+  top, crowned with a gold orb and a little cross (`scepter.size`). A loose thing: carry it, or
+  keep it in the bag.
+  - **Given to the beest:** carry it to the beest and let it go within `scepter.grabReach` of
+    it (or, up close, drag it from the bag to its beak): it **takes it in its hand** (an arm, if
+    it has arms: the mirror's, or its human forearms; else at its side, by its wing), held
+    upright, the orb above (`scepter.heldSize`), and keeps it for good, whatever it grows into.
+  - **Its authority:** held, the dead fear it more (`scepter.authority` added to its fear, 5.6,
+    fealty), so they serve it more readily.
+  - **Smiting and blessing:** every `scepter.everySec` (game time), when there's a crowd of the
+    dead about it (`scepter.mobFrom` or more skeletons and naked folk within
+    `scepter.mobReach`, in the light), it turns to one and **raises the sceptre** (for
+    `scepter.raiseSec`), gold sparks off the orb, with a bellow:
+    - **The world leaning to flesh** (the garden side, 5.6, the skin: the skin given, or the
+      green outweighing the bone): it **blesses** the nearest bare skeleton, which is clothed in
+      flesh where it stands, a naked soul now, in a rising shimmer of gold and a choir.
+    - **The world leaning to bone** (the bone side): it **smites** the nearest of the naked
+      folk, which bursts into flame and is burnt to its bones (it falls apart, charred).
+    - With no one of that sort in the crowd, it doesn't raise it (it waits a little and looks
+      again).
+- **A pair of dice:** two bone dice (`dice.edge` across), pipped as dice are (the one in red),
+  opposite faces adding to seven. Loose things, each its own: tap one to toss it, nudge it,
+  carry it, keep it in the bag. **A toy, as the ball is:** lying within `dice.playReach`, a beest
+  that isn't hungry (or busy with its sceptre) now and then (`dice.playChance` each time it
+  thinks what to do) goes to the nearer die and **tosses** it with its beak (both, if they lie
+  together): up they go (`dice.toss`, `dice.push`), spinning, and tumble down; it watches them
+  (`dice.watchSec`), a little more content each time (`dice.soothes`), chirping. Each die knows
+  which face lies up once it's still (nothing comes of it yet: more later).
+- **The kettle** (above, 5.7c).
 
 #### The bell's song (a secret)
 
@@ -2901,6 +2954,12 @@ in `src/tuning.js`.
 | `flies.tapRadius` / `.nearMiss` | 0.08 m / 0.045 screen heights | |
 | `food.cherub` | hunger 0.4, animal 0.5 | |
 | `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
+| `merchant.thirdAfterSec` / `.thirdFinger` | 60 / 1 (middle) | Game time after the third evolution |
+| `scepter.size` / `.heldSize` / `.grabReach` | 1.2 / 0.8 / 0.2 m | Loose / in its grip (times its model) / let go this near the beest |
+| `scepter.authority` | 0.3 | Added to its fear, held |
+| `scepter.everySec` / `.mobFrom` / `.mobReach` / `.raiseSec` | 25–45 / 2 / 0.9 m / 1.4 | Game time / a crowd / real time |
+| `dice.edge` / `.playReach` / `.playChance` | 0.04 m / 0.6 m / 0.4 | |
+| `dice.toss` / `.push` / `.spin` / `.soothes` / `.watchSec` | 0.9 m/s / 0.12 m/s / 40 / 0.06 / 1.6 | `soothes`: temper a toss; `watchSec`: game time |
 | `food.apple` / `.strawberry` / `.cherries` | hunger 0.6 (the whole apple) / 0.3 / 0.15; treats: no diet | |
 | `food.stew` / `.lizard` | hunger 0.5, plant 0.2, animal 0.2 / hunger 0.2, animal 0.4 | |
 | `apple.size` / `.bites` | 2.2 / 3 | |
