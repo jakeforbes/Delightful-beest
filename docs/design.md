@@ -1994,9 +1994,9 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   > The bargayn is maad.
   > Chees what yow liketh of my ware.
 
-  Three wares are laid out on a scrap of cloth, drawn at random from six: a **bell**, a
-  **thimble**, a **candle**, a **book**, a **ball** and **holy wafers** (so not every run sees
-  each). Tap one to
+  Three wares are laid out on a scrap of cloth, drawn at random from five: a **bell**, a
+  **thimble**, a **candle**, a **ball** and **holy wafers** (so not every run sees each). (The
+  **book** is his second visit's, 5.7c.) Tap one to
   take it; the others go back under his wrappings. He says:
 
   > God yeve yow good day.
@@ -2070,7 +2070,7 @@ they needn't be to scale as other things are.
   `candle.mothEverySec` after each one is gone). A tap kills it and it drops: a dead moth is
   food (`food.moth`), picked up and fed like a dead fly. A hunting beest catches it out of the
   air like a fly. More on light later.
-- **Book:** a little book bound in red leather, with brass clasps, lying flat. Tap it to flip it
+- **Book** (offered on his second visit, 5.7c): a little book bound in red leather, with brass clasps, lying flat. Tap it to flip it
   open (the cover swings over on the spine) or shut. Press and hold to carry it; it goes in the
   bag.
   - **Up close:** double-tap it (the first tap's flip is undone) and the view comes down over it,
@@ -2199,7 +2199,9 @@ merchant comes back, with another bargain:
 then *Be we acorded?*, and so on as before (the same lines for the deal, the farewell and the
 curse). If the player agrees, the shears take another
 finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
-before. Poked in the face, he curses and goes, as before. His wares this time:
+before. Poked in the face, he curses and goes, as before. His wares this time, all four laid out
+on the cloth: the apple, the kettle and the shovel (below), and the **book** (its ways are told
+with the wares, 5.7b):
 
 - **Apple:** a big red apple (`apple.size`, bigger than the hatchling's head), food
   (`food.apple`). The beest eats it in `apple.bites` bites, each a share of it: a pale scoop of

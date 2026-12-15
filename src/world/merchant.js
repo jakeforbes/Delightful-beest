@@ -19,7 +19,6 @@ const WARES = [
   { kind: 'bell', make: makeBell, scale: 0.62, y: 0.0 },
   { kind: 'thimble', make: makeThimble, scale: 1.35, y: -0.012 },
   { kind: 'candle', make: makeCandle, scale: 0.8, y: -0.042 },
-  { kind: 'book', make: makeBook, scale: 0.42, y: -0.01, tilt: true },
   { kind: 'ball', make: makeBall, scale: 0.75, y: 0.0 },
   { kind: 'wafers', make: makeWaferParcel, scale: 2.2, y: -0.012 },
 ];
@@ -31,11 +30,12 @@ function drawWares() {
   return pool;
 }
 
-// His second visit's wares (after the beest's second evolution).
+// His second visit's wares (after the beest's second evolution): all four laid out.
 const WARES_2 = [
   { kind: 'apple', make: makeApple, scale: 0.85, y: 0.0 },
   { kind: 'kettle', make: makeKettle, scale: 0.42, y: -0.03 },
   { kind: 'shovel', make: makeShovel, scale: 0.28, y: 0.0, turn: true },
+  { kind: 'book', make: makeBook, scale: 0.42, y: -0.01, tilt: true },
 ];
 
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -271,9 +271,11 @@ export class MerchantVisit {
     cloth.position.set(0, -0.06, -dist);
     this.rig.add(cloth);
     this.cloth = cloth;
-    this.wares = (this.round === 2 ? WARES_2 : drawWares()).map((w, i) => {
+    const laid = this.round === 2 ? WARES_2 : drawWares();
+    const gap = hw * (laid.length > 3 ? 0.46 : 0.64); // (four closer together, to fit the cloth)
+    this.wares = laid.map((w, i) => {
       const holder = new THREE.Group();
-      const x = (i - 1) * hw * 0.64;
+      const x = (i - (laid.length - 1) / 2) * gap;
       holder.userData.home = new THREE.Vector3(x, -0.035, -dist);
       holder.position.set(x, -0.4, -dist);
       const obj = w.make();
@@ -282,7 +284,7 @@ export class MerchantVisit {
       if (w.turn) obj.rotation.z = 0.9; // the shovel, propped up so it fits
       if (w.tilt) obj.rotation.x = 0.9; // the book, tipped up toward you
       holder.add(obj);
-      const target = new THREE.Mesh(new THREE.SphereGeometry(hw * 0.3, 6, 4), invisible());
+      const target = new THREE.Mesh(new THREE.SphereGeometry(Math.min(hw * 0.3, gap * 0.48), 6, 4), invisible());
       holder.add(target);
       target.userData.entity = { name: w.kind, onTap: () => this.choose(w.kind) };
       this.pickables.push(target);
