@@ -837,6 +837,14 @@ export function clink() {
   noise(t, 0.02, { freq: 4500, q: 4, gain: 0.15 });
 }
 
+/** A knock on solid wood that does nothing to it: dull, low, muffled. */
+export function thunk(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.12, { freq: 120, endFreq: 75, gain: 0.35 * strength });
+  noise(t, 0.05, { type: 'lowpass', freq: 400, gain: 0.25 * strength });
+}
+
 /** Wood splitting into splinters. */
 export function splinter() {
   if (!ready()) return;
