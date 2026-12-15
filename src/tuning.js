@@ -1093,6 +1093,13 @@ export const tuning = {
     restSec: 22, // game time between its tunes (more or less)
     tempo: 7, // sixteenths a second: the Hallelujah
     size: 0.72,
+    // come down, in its glory: it fans its wings, light bursting off it, feathers drifting down
+    glorySec: 2.4, // real time it fans its wings before it settles to play
+    feathers: 16, // shed as it fans them …
+    featherSec: 6, // … lying a while (real time, more or less) before they're gone
+    cherubs: 5, // springing out of the light round it …
+    cherubRing: 0.4, // m: … each to a spot about this far from it
+    houndBurnSec: 1.2, // real time a hound of Hell about burns before it dies
   },
 
   ears: {
