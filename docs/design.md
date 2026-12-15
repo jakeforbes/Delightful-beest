@@ -148,7 +148,18 @@ fades. He gives the player a box:
   tufts of straw on it and an egg nestled in the middle.
 - **The walls can come down,** in order:
   1. The side walls: tapping one's inside face, or its top edge, `box.wallTapsToFall` times makes
-     it tip outward and land flat with a thud (it creaks on the last taps).
+     it tip outward and land flat with a thud (it creaks on the last taps). **Each tap that
+     tells shows:** a sharp crack (not the dull thunk of a tap that does nothing: the outside
+     face, a wall not yet loose), splinters off the board, a jagged crack opening on the inside
+     face where it struck (longer each time, `box.crackStep` a bit) and a split across the top
+     edge; from the third, warm light shows through the cracks and the wood splits audibly; two
+     taps from the end a nail starts out of it near the top; and the wall leans out a little more
+     each time (`box.leanPerTapDeg`).
+     **The hatchling pecks at them too:** shut in with every wall standing for
+     `box.peckAfterSec` (game time, from hatching), now and then (`box.peckChance` each time it
+     thinks what to do, not hungry, not up close) it hops to a side wall and pecks it
+     `box.pecksEach` times (`box.peckGapSec` apart), each peck a tap that tells: the player sees
+     how, and a beest left alone gets out in the end.
   2. Once both sides are down, the front is loose: drag it toward you to pull it down. Let go
      past `box.frontFallsPastDeg` and it falls flat; short of that, it swings back up.
   3. Also once both sides are down, the back wall falls to taps like the sides did. The lid's
@@ -2645,6 +2656,8 @@ in `src/tuning.js`.
 | `lock.tapsToBreak` | 5 | |
 | `lock.tapsToSharpen` | 4 | Taps on the fallen lock |
 | `box.wallTapsToFall` | 6 | Inside face or top edge; not the back wall |
+| `box.crackStep` / `.leanPerTapDeg` | 0.04 m / 1.2° | Each tap that tells |
+| `box.peckAfterSec` / `.peckChance` / `.pecksEach` / `.peckGapSec` | 60 / 0.35 / 2 / 0.7 | Shut in: the hatchling pecks at a side wall (game time) |
 | `dark.lightRadius` | 1.0 | Metres from the box's centre, before evolving |
 | `dark.growPerEvolution` / `.zoomPerEvolution` | 0.25 / 0.2 | Share of the first size, per evolution |
 | `dark.maxZoom` / `.wideMin` | 1.3 / 1.5 | Times the yard view's first distance / times the close view's |

@@ -427,16 +427,152 @@ export class Session {
     const fromInside = e.normal && (e.normal.dot(wall.inward) > 0.5 || e.normal.y > 0.7);
     const canFallNow = wall.side === 'left' || wall.side === 'right' || (wall.side === 'back' && this.sidesDown);
     if (!fromInside || !canFallNow || wall.fallen || wall.fall) {
-      sfx.knock(0.8);
-      if (wall.side === 'front' && this.sidesDown && !wall.fallen) wall.shake = 0.6; // loose now: pull it
+      // (a tap that does nothing to it: a dull, solid thunk)
+      if (wall.side === 'front' && this.sidesDown && !wall.fallen) {
+        wall.shake = 0.6; // loose now: pull it
+        sfx.knock(0.8);
+      } else sfx.thunk(0.8);
       return;
     }
     wall.taps++;
     wall.shake = 1;
-    sfx.knock(0.8 + 0.05 * wall.taps);
+    // (a tap that tells: a sharp crack, splitting wood, and the wall shows it)
+    sfx.knock(0.6 + 0.05 * wall.taps);
+    sfx.crack(0.35 + 0.1 * wall.taps);
+    if (wall.taps >= 3) sfx.splinter();
     if (wall.taps >= tuning.box.wallTapsToFall - 2) sfx.creak(1);
     sfx.buzz(10);
-    if (wall.taps >= tuning.box.wallTapsToFall) this.dropWall(wall);
+    this.markWall(wall, e);
+    if (wall.taps >= tuning.box.wallTapsToFall) this.dropWall(wall, wall.lean ?? 0);
+  }
+
+  /**
+   * A tap that tells on a wall's inside face: a crack opens where it landed (longer each time),
+   * splinters fly, light shows through the cracks from the third tap, a nail starts out of it,
+   * and the wall leans outward a little more (5.2, the box).
+   */
+  markWall(wall, e) {
+    const cfg = tuning.box;
+    const [sx, sy, sz] = wall.mesh.userData.size;
+    const inward = wall.inward;
+    const along = new THREE.Vector3(inward.z, 0, -inward.x); // across the face
+    const half = Math.abs(inward.x) * (sx / 2) + Math.abs(inward.z) * (sz / 2);
+    const len = Math.abs(along.x) * sx + Math.abs(along.z) * sz;
+    // where on the face (in the wall's own frame: it's upright and unturned till it falls)
+    const hit = e.point ? wall.mesh.worldToLocal(e.point.clone()) : new THREE.Vector3();
+    let u = hit.dot(along);
+    let v = e.normal?.y > 0.7 ? sy / 2 - 0.03 : hit.y;
+    u = THREE.MathUtils.clamp(u + (Math.random() - 0.5) * 0.04, -len / 2 + 0.03, len / 2 - 0.03);
+    v = THREE.MathUtils.clamp(v, -sy / 2 + 0.03, sy / 2 - 0.02);
+    const onFace = (uu, vv, out = 0.0015) => inward.clone().multiplyScalar(half + out).addScaledVector(along, uu).add(new THREE.Vector3(0, vv, 0));
+    const dark = new THREE.MeshBasicMaterial({ color: 0x140a04 });
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffc872 });
+    const face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), inward);
+    // a jagged crack, wandering from where it was struck
+    let a = Math.random() * Math.PI * 2;
+    let pu = u;
+    let pv = v;
+    const segments = 2 + wall.taps;
+    for (let i = 0; i < segments; i++) {
+      a += (Math.random() - 0.5) * 1.4;
+      const step = cfg.crackStep * (0.6 + Math.random() * 0.8);
+      const nu = THREE.MathUtils.clamp(pu + Math.cos(a) * step, -len / 2 + 0.01, len / 2 - 0.01);
+      const nv = THREE.MathUtils.clamp(pv + Math.sin(a) * step, -sy / 2 + 0.01, sy / 2 - 0.005);
+      const from = onFace(pu, pv);
+      const to = onFace(nu, nv);
+      const l = from.distanceTo(to);
+      if (l > 1e-4) {
+        const mid = from.clone().add(to).multiplyScalar(0.5);
+        const tilt = Math.atan2(nv - pv, (nu - pu) * (along.x + along.z >= 0 ? 1 : -1));
+        const seg = new THREE.Mesh(new THREE.PlaneGeometry(l + 0.004, 0.008 * (1 - i / (segments + 3))), dark);
+        seg.position.copy(mid);
+        seg.quaternion.copy(face).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt));
+        wall.mesh.add(seg);
+        if (wall.taps >= 3 && i < segments - 1) {
+          // light from outside, showing through the split
+          const core = new THREE.Mesh(new THREE.PlaneGeometry(l, 0.003), glow);
+          core.position.copy(onFace((pu + nu) / 2, (pv + nv) / 2, 0.0022));
+          core.quaternion.copy(seg.quaternion);
+          wall.mesh.add(core);
+        }
+      }
+      pu = nu;
+      pv = nv;
+    }
+    // and a split across its top edge (the part of a side wall most seen from above)
+    {
+      const tu = THREE.MathUtils.clamp(u + (Math.random() - 0.5) * 0.06, -len / 2 + 0.02, len / 2 - 0.02);
+      const notch = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 * 0.9, 0.006), dark);
+      notch.position.copy(inward.clone().multiplyScalar(0).addScaledVector(along, tu)).add(new THREE.Vector3(0, sy / 2 + 0.0015, 0));
+      notch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+      notch.rotateZ(Math.atan2(inward.z, inward.x) + (Math.random() - 0.5) * 0.5);
+      wall.mesh.add(notch);
+    }
+    // splinters off the board
+    const at = wall.mesh.localToWorld(onFace(u, v, 0.005));
+    for (let i = 0; i < 3 + wall.taps; i++) {
+      this.smoke.spawn({
+        pos: at.clone(),
+        vel: inward.clone().multiplyScalar(0.3 + Math.random() * 0.4).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3)),
+        life: 0.7,
+        size: 0.006,
+        grow: 0,
+        gravity: 3,
+        colors: [new THREE.Color(0xc49a5a), new THREE.Color(0x6a4420)],
+        opacity: 1,
+      });
+    }
+    // near the end, a nail working loose at the top: a hint it's nearly through
+    if (wall.taps === cfg.wallTapsToFall - 2 && !wall.nail) {
+      const iron = new THREE.MeshLambertMaterial({ color: 0x3a3430 });
+      const nail = new THREE.Group();
+      const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.02, 4), iron);
+      shank.position.y = 0.006;
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.0012, 6), iron);
+      head.position.y = 0.016;
+      nail.add(shank, head);
+      nail.position.copy(onFace(THREE.MathUtils.clamp(u, -len / 2 + 0.03, len / 2 - 0.03), sy / 2 - 0.02, 0));
+      nail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inward.clone().add(new THREE.Vector3(0, 0.25, 0)).normalize());
+      wall.mesh.add(nail);
+      wall.nail = nail;
+    }
+    // leaning out, a little more each time
+    wall.lean = (wall.taps * cfg.leanPerTapDeg * Math.PI) / 180;
+    this.poseWall(wall, wall.lean);
+  }
+
+  /**
+   * Shut in, its walls all standing, a hatchling now and then goes to a side wall and pecks at
+   * it, each peck a tap that tells (5.2): the player sees how, and it'll get out in the end.
+   * Returns true if it's off to do so (or doing it).
+   */
+  wallPeck(b, gameDt) {
+    const cfg = tuning.box;
+    const walls = Object.values(this.walls);
+    if (walls.some((w) => w.fallen || w.fall) || b.tended || b.belly.hungry) return false;
+    if ((this.boxedSec ?? 0) < cfg.peckAfterSec) return false;
+    if (!b.pecking) {
+      if (Math.random() > cfg.peckChance) return false;
+      const side = Math.abs(b.pos.z) < 0.5 && Math.random() < 0.5 ? (b.pos.x < 0 ? 'left' : 'right') : b.pos.x < 0 ? 'left' : 'right';
+      b.pecking = { wall: this.walls[side], left: cfg.pecksEach };
+    }
+    const w = b.pecking.wall;
+    const lim = BOX.w / 2 - BOX.wall - 0.09;
+    const spot = new THREE.Vector3(-w.inward.x * lim, 0, THREE.MathUtils.clamp(b.pos.z, -0.15, 0.15));
+    const d = Math.hypot(spot.x - b.pos.x, spot.z - b.pos.z);
+    if (d > 0.03) {
+      b.startHop(b.pos.clone().add(spot.clone().sub(b.pos).setY(0).setLength(Math.min(0.18, d))));
+      return true;
+    }
+    // at the wall: a peck at it, beak first
+    b.heading = Math.atan2(w.inward.z, -w.inward.x);
+    b.peck = 1;
+    b.squash = Math.max(b.squash, 0.5);
+    const beak = new THREE.Vector3(-w.inward.x * (BOX.w / 2 - BOX.wall), 0.07 * tuning.beest.size, b.pos.z);
+    this.tapWall(w, { normal: w.inward.clone(), point: beak });
+    b.hopIn = cfg.peckGapSec;
+    if (--b.pecking.left <= 0) b.pecking = null;
+    return true;
   }
 
   /** The wall tips outward about its bottom outer edge and lands flat. */
@@ -500,7 +636,9 @@ export class Session {
       } else if (wall.shake > 0 && !wall.fallen) {
         wall.shake = Math.max(0, wall.shake - dt * 4);
         const j = wall.shake * 0.006 * Math.sin(this.time * 80);
-        wall.mesh.position.copy(wall.home).addScaledVector(wall.inward, j);
+        if (wall.lean) this.poseWall(wall, wall.lean); // (leaning out, cracked)
+        else wall.mesh.position.copy(wall.home);
+        wall.mesh.position.addScaledVector(wall.inward, j);
       }
     }
   }
@@ -4117,6 +4255,8 @@ export class Session {
               // (an open book near: off to read it)
             } else if (prayHop(this, beest)) {
               // (pious, calm and fed: it prays a while)
+            } else if (this.wallPeck(beest)) {
+              // (shut in: pecking at a side wall)
             } else if (ballHop(this, beest)) {
               // (the ball near: knocking it about)
             } else if (diceHop(this, beest)) {
@@ -5241,6 +5381,8 @@ export class Session {
     if (!still) this.horde?.update(realDt, dt);
     updateWares(this, realDt, dt);
     this.fire.update(realDt, dt);
+    // (how long it's been shut in, every wall standing: a hatchling pecks its way out, in time)
+    if (this.beest && !Object.values(this.walls).some((w) => w.fallen || w.fall)) this.boxedSec = (this.boxedSec ?? 0) + dt;
     this.light.update(realDt, dt);
     this.song.update();
     if (!still) this.cherubs.update(realDt, dt);

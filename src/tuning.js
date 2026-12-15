@@ -59,6 +59,15 @@ export const tuning = {
     // the front is pulled down by dragging it toward you:
     frontPullDegPerScreen: 300, // wall tilt per screen height of drag
     frontFallsPastDeg: 40, // let go past this and it falls flat; short of it, it swings back
+    // a tap that tells shows on the wall: a crack (each tap's longer), light through it from the
+    // third, a nail working loose near the end, and the wall leaning out
+    crackStep: 0.04, // m: each bit of a crack
+    leanPerTapDeg: 1.2, // degrees the wall leans out, each tap that tells
+    // shut in, walls all standing, a hatchling pecks at a side wall now and then
+    peckAfterSec: 60, // game time shut in (from hatching, all walls standing) before it starts
+    peckChance: 0.35, // each time it thinks what to do next, once it has
+    pecksEach: 2, // pecks at the wall each time it goes there
+    peckGapSec: 0.7, // game time between them
   },
 
   dark: {
