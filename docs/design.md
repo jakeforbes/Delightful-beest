@@ -445,13 +445,19 @@ Its look and movement vary with its traits (see "How traits show" in 5.4).
 - **Up close is where it's cared for:**
   - **Petting** (stroking and rubbing) works only here (handling, above).
   - **Feeding:** the bag comes up open (5.7d), its contents in a strip along the bottom. Drag a food
-    out of it to its beak and let go within `closeup.mouthReach` of it: if it'll eat it, it does;
+    out of it to the beest and let go: **anywhere on it, or a little round it**
+    (`closeup.bodyPad`), or near its beak (`closeup.mouthReach`), is offering it (a skull only
+    right at its beak, `closeup.skullReach`: let go elsewhere, it's a skeleton to play with). **As the food
+    comes near, before it's let go, it shows what it'll do:** it'll eat it: it looks to it and
+    gapes, begging, with a cheep; it won't: it turns its beak away (picky, with a sniff). Let go
+    there: if it'll eat it, it does;
     if it's its favourite group (below), gladly, with a bounce and a chirp. If it won't, the food
     goes back into the bag and it shows why: **full** (it turns its beak away and shakes its head,
     with a closed-mouthed, falling "mm-mm"),
     **picky** (a sniff, a recoil, a spitting "pthh"), or **sick** (poisoned: a gurgle; it'll take
-    only medicine). Something that isn't food (a bell, a shovel) gets a puzzled sniff. While it's
-    still chewing, its mouth's full (a huff).
+    only medicine). Something that isn't food (a bell, a shovel) gets a puzzled sniff. Still
+    chewing the last, it gulps that down (a smack) and takes this one. Let go anywhere else, the
+    food goes back into the bag.
   - **Feeding from a bleeding finger:** with the finger bleeding (pricked on the lock's spike,
     in the world or in the bag), press and hold on it: it licks the blood from your finger, a
     lick every `blood.lickEverySec`, each `blood.lickAmount` of a blood meal (and using up
@@ -3008,7 +3014,7 @@ in `src/tuning.js`.
 | `closeup.doubleTapSec` / `.doubleTapReach` | 0.4 / 0.08 | Real time / screen heights |
 | `closeup.distance` / `.tipDown` / `.fov` | 4.6 / 0.85 / 42 | Its half-heights / steepness kept / degrees |
 | `closeup.lookBelow` / `.pairLookBelow` | 1.4 / 0.6 | Its half-heights below its middle / the pair's sizes below their middle |
-| `closeup.mouthReach` | 0.09 | Screen heights |
+| `closeup.mouthReach` / `.bodyPad` / `.skullReach` | 0.15 / 0.06 / 0.09 | Screen heights: from its beak / round its outline / a skull, from its beak |
 | `closeup.mirrorGlanceSec` | 2 | Game time |
 | `closeup.play.sec` / `.riseSec` | 12 / 1.6 | Game time / real time |
 | `closeup.play.size` | 3 | Its half-heights tall (never more than a skeleton) |

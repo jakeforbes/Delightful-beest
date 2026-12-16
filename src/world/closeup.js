@@ -184,10 +184,10 @@ export class CloseUp {
     if (item.kind === 'mirror') return this.propMirror(item);
     // the ball: tossed out beside it, a game
     if (item.kind === 'ball') return this.tossBall(item);
-    const cam = s.camera;
-    const m = b.mouth().project(cam);
-    const kind = item.ent.food?.kind ?? (item.ent.dealOne && item.ent.opened && item.ent.left > 0 ? 'wafer' : undefined); // (an untied parcel: the top wafer)
-    if (Math.hypot((ndc.x - m.x) * cam.aspect, ndc.y - m.y) / 2 > tuning.closeup.mouthReach) {
+    const kind = this.foodOf(item);
+    this.offered = null;
+    // (a skull is fed it only right at its beak: let go anywhere else it's a skeleton to play with)
+    if (kind === 'skull' ? !this.atBeak(ndc, tuning.closeup.skullReach) : !this.nearBeest(ndc)) {
       // a skull let go of anywhere else: a skeleton to play with
       return kind === 'skull' ? this.summon(item) : false;
     }
@@ -204,14 +204,15 @@ export class CloseUp {
       sfx.sniff(0.5);
       return false;
     }
-    if (b.eating) {
-      sfx.huff(); // (its mouth's full)
-      return false;
-    }
     const v = b.verdict(kind);
     if (v !== 'eat' && v !== 'relish') {
       b.decline(v);
       return false;
+    }
+    // still chewing the last: it gulps that down and takes this one
+    if (b.eating) {
+      b.eating = null;
+      sfx.smack();
     }
     b.relishing = v === 'relish';
     const mouth = b.mouth();
@@ -241,11 +242,83 @@ export class CloseUp {
     return false;
   }
 
-  /** A thing from the bag dragged about up close: the sponge, rubbed over it, washes it. */
+  /** The food a thing from the bag is (an untied parcel of wafers: its top wafer), if any. */
+  foodOf(item) {
+    return item.ent.food?.kind ?? (item.ent.dealOne && item.ent.opened && item.ent.left > 0 ? 'wafer' : undefined);
+  }
+
+  /**
+   * Is a point on screen (ndc) near enough the beest to be offered it? Generous: anywhere on it,
+   * or a little round it (`closeup.bodyPad`), or near its beak (`closeup.mouthReach`).
+   */
+  /** Within `reach` (screen heights) of its beak, on screen? */
+  atBeak(ndc, reach) {
+    const cam = this.s.camera;
+    const m = this.s.beest.mouth().project(cam);
+    return Math.hypot((ndc.x - m.x) * cam.aspect, ndc.y - m.y) / 2 <= reach;
+  }
+
+  nearBeest(ndc) {
+    const s = this.s;
+    const b = s.beest;
+    const cam = s.camera;
+    if (this.atBeak(ndc, tuning.closeup.mouthReach)) return true;
+    this.ray.setFromCamera(ndc, cam);
+    if (this.ray.intersectObject(b.mesh, true).some((h) => h.object.visible)) return true;
+    // its outline on screen, padded (what's seen of it only: not its unseen hit-spheres)
+    const box = new THREE.Box3();
+    b.mesh.updateMatrixWorld(true);
+    b.mesh.traverseVisible((o) => {
+      if (o.isMesh && o.material?.visible !== false && !(o.material?.transparent && o.material.opacity < 0.3)) box.expandByObject(o, true);
+    });
+    if (box.isEmpty()) return false;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const q = new THREE.Vector3(x, y, z).project(cam);
+      x0 = Math.min(x0, q.x);
+      x1 = Math.max(x1, q.x);
+      y0 = Math.min(y0, q.y);
+      y1 = Math.max(y1, q.y);
+    }
+    const pad = tuning.closeup.bodyPad * 2; // (screen heights to ndc)
+    return ndc.x >= x0 - pad / cam.aspect && ndc.x <= x1 + pad / cam.aspect && ndc.y >= y0 - pad && ndc.y <= y1 + pad;
+  }
+
+  /**
+   * Food from the bag brought near it, before it's let go of: it shows what it'll do. It'll eat
+   * it: it looks to it, gapes and cheeps for it. It won't: it turns its beak away (full, picky,
+   * sick). Once each time the food comes near.
+   */
+  foodNear(item, e) {
+    const s = this.s;
+    const b = s.beest;
+    const kind = this.foodOf(item);
+    const near = kind && (kind === 'skull' ? this.atBeak(e.ndc, tuning.closeup.skullReach) : this.nearBeest(e.ndc));
+    if (!near) {
+      if (this.offered === item) this.offered = null;
+      return;
+    }
+    const v = b.verdict(kind);
+    const will = v === 'eat' || v === 'relish';
+    if (this.offered === item) return;
+    this.offered = item;
+    this.offeredWill = will;
+    if (will) sfx.beg(0.5);
+    else {
+      b.refuse = Math.max(b.refuse, 0.7);
+      if (v === 'picky') sfx.sniff(0.5);
+    }
+  }
+
+  /** A thing from the bag dragged about up close: food shows what it'll do; the sponge, rubbed over it, washes it. */
   dragOver(item, e) {
     const s = this.s;
     const b = s.beest;
-    if (item.kind !== 'sponge' || !this.active || !b) return;
+    if (!this.active || !b) return;
+    if (item.kind !== 'sponge') return this.foodNear(item, e);
     this.ray.setFromCamera(e.ndc, s.camera);
     const hit = this.ray.intersectObject(b.mesh, true).find((h) => h.object.visible);
     if (hit) scrub(s, Math.hypot(e.dx, e.dy), hit.point);
@@ -333,6 +406,11 @@ export class CloseUp {
     if (this.resting) b.pet(tuning.handle.restPxPerSec * realDt); // (a hand resting on it: a slow, steady petting)
     if (this.play) this.updatePlay(realDt, gameDt);
     if (this.ballPlay) this.updateBall(realDt, gameDt);
+    // food held near it that it'll eat: it keeps gaping for it, looking to it, till it's let go
+    if (this.offered && this.offeredWill && this.offered.dragging) {
+      b.beg = Math.max(b.beg ?? 0, 0.9);
+      b.lookAt = Math.max(b.lookAt, 0.6);
+    } else if (this.offered && !this.offered.dragging) this.offered = null;
     // the mirror just propped up: it turns to look, even hungry (gazing into it, though, it leaves
     // till it's fed: see Session, the mirror)
     if (this.prop) {
