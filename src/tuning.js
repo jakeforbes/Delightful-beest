@@ -781,7 +781,9 @@ export const tuning = {
     pairLookBelow: 0.6, // with the mirror or a skeleton beside it: the view takes in both, aimed this far below their middle
     tipDown: 0.85, // the view comes in along the line the camera saw it along, this much less steeply
     fov: 42,
-    mouthReach: 0.09, // screen heights from its beak a thing from the bag must be let go within to feed it
+    mouthReach: 0.15, // screen heights from its beak a thing from the bag let go within is offered it …
+    bodyPad: 0.06, // … or anywhere on it, or within this (screen heights) round it
+    skullReach: 0.09, // screen heights: a skull only right at its beak (let go elsewhere, it's a skeleton to play with)
     ball: {
       // The ball tossed out up close (5.5, up close): a game
       toss: 0.12, // m/s it's set rolling across in front of it
