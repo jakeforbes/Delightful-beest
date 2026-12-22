@@ -41,6 +41,10 @@ export const MERCHANT_GREETING_3 = [
   'A fynger for a tresor.',
 ];
 
+// His fourth visit, after the beest's fourth round (then "Be we acorded?", as before; there's no
+// sending him away this time: 5.9).
+export const MERCHANT_GREETING_4 = ['The beest thryveth!', 'But youre fyngres wexen fewe, freend.', 'Peraventure the thombe this tyme.', 'Lat this chois be wel biset.'];
+
 export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of my ware.'];
 
 // (the third time)
@@ -52,6 +56,9 @@ export const MERCHANT_CURSE = ['Thou horeson! The devel fecche thy beest!'];
 
 // (the third time)
 export const MERCHANT_CURSE_3 = ['Thou lurkynge horeson!'];
+
+// Poked in the face (any visit): he swears one of these, at random, and waits on the shears.
+export const MERCHANT_SWEARS = ['Lat be!', 'Stynt, I seye!', 'Thou horeson!', 'The devel fecche thy beest!', 'Thou lurkynge horeson!'];
 
 // The skeleton caught slipping into a skin, when the altar reaches its fifth size (5.6).
 export const SKIN_PLEA = ['Mercy! Spare me!', 'I felte shame under the beestes eyen.', 'Lat me covere thise unworthy bones.'];

@@ -837,6 +837,15 @@ export function clink() {
   noise(t, 0.02, { freq: 4500, q: 4, gain: 0.15 });
 }
 
+/** A great drum struck, slow and mournful: a deep boom with the slap of the hide. */
+export function drumBeat(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  tone(t, 0.6, { freq: 70, endFreq: 42, gain: 0.55 * strength });
+  tone(t, 0.25, { freq: 140, endFreq: 90, gain: 0.15 * strength });
+  noise(t, 0.08, { type: 'lowpass', freq: 600, gain: 0.25 * strength });
+}
+
 /** A knock on solid wood that does nothing to it: dull, low, muffled. */
 export function thunk(strength = 1) {
   if (!ready()) return;
