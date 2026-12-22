@@ -96,3 +96,8 @@ export const BRUEGEL_NO = ['Kepe thanne youre unruly bones.'];
 
 // Bosch, at the end of the world (5.9): instead of his usual words.
 export const END_LINES = ['Allas, now is the beest falle.', 'Was it a worthy lyf?', 'A lyf nat spent in veyn?', 'I shal leve thee to moorne in pees.'];
+
+// The merchant, one last time, after the end of the world (5.9): his greeting, then his words
+// after the last finger.
+export const MERCHANT_GREETING_LAST = ['Where is your beest old friend?', 'Do you miss it?', 'I can help with the pain.', 'My price has not changed.', 'Just one last finger.'];
+export const MERCHANT_LAST = ['The price is paid.', 'Since you cannot choose, I will chose for you.', 'Fare thee well. I do not think we will meet again.'];

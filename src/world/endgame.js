@@ -134,6 +134,7 @@ export class Endgame {
    * work done) standing still. Returns { speed, mood } or null.
    */
   drive(sk, dt) {
+    if (this.over) return null;
     if (!this.way || sk.kind === 'banner' && this.way !== 'procession') return this.way ? { speed: 0, mood: 'pause' } : null;
     if (this.way === 'procession') return this.started ? this.march(sk, dt) : null;
     if (this.done) {
@@ -523,7 +524,7 @@ export class Endgame {
 
   update(realDt, gameDt) {
     const s = this.s;
-    if (!this.way) return;
+    if (!this.way || this.over) return;
     const cfg = tuning.endgame;
     // the drifting creatures
     for (const d of [...this.drifting]) {

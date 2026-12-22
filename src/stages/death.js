@@ -71,7 +71,7 @@ export const death = {
     game.overlay.clear();
     game.gestures.enabled = true;
     s.visit = new Wings(s, () => {
-      // black (what follows is still to come: for now, after a while, a new game)
+      // black: then, out of it, the merchant one last time
       this.blackT = 0;
     });
   },
@@ -101,9 +101,14 @@ export const death = {
       this.blackT += dt;
       game.ps1.fade = Math.max(0, 1 - this.blackT);
       if (this.blackT > tuning.doom.blackHoldSec && !this.restarted) {
+        // out of the dark, the merchant, one last time (5.9)
         this.restarted = true;
-        game.session.visit?.dispose?.();
-        game.restart();
+        const s = game.session;
+        s.visit?.dispose?.();
+        s.toVoid();
+        game.goto('merchant', { keepSession: true, round: 5 });
+        game.ps1.fade = 0;
+        game.fadeTo(1, tuning.rebirth.fadeInSec);
       }
     }
     if (this.summaryT != null) this.summaryT += dt;

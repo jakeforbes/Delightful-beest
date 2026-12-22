@@ -118,7 +118,8 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
 | 5f | Bruegel (the skin refused, the altar at tier `shrine.bruegelTier` and `shrine.pointsForBruegel` points, 5.6) | The player sits for his portrait (the skeletons are taught order) or not; back to the hatchling |
-| — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart |
+| — | Death | Bosch's death lines, then how long it lived and what it died of; tap to restart (at the end of the world, 5.9: his last lines, the wings, the globe broken, then the merchant's last visit) |
+| — | The rebirth (5.9) | The egg, the Garden of Eden, the beest's rule; "begin again" |
 
 On a restart the cutscene can be skipped with a tap.
 
@@ -2588,7 +2589,7 @@ laid out on the cloth:
 ### 5.9 The end of the world
 
 The game's closing: an Old Testament end of the world, then a rebirth (after Bosch and Bruegel).
-Built in three parts: the last choice, the catastrophe and the closing; the rebirth is still to come.
+Built in three parts: the last choice; the catastrophe and the closing; the last merchant and the rebirth.
 
 #### The merchant a fourth and last time
 
@@ -2702,10 +2703,68 @@ catching their edges, a little more each time, a tinkle and a crack; after `doom
 **breaks**: its pieces fall away and tumble off into the dark behind it, leaving a black hole in
 the wings; the wings go dark (`doom.toBlackSec`); black.
 
-#### Still to come
+#### The merchant, the last time
 
-- The merchant's last visit (the pointer finger), the new egg, the rebirth and the Garden of
-  Eden. For now, after `doom.blackHoldSec` of black, a new game.
+After `doom.blackHoldSec` of black, the world is gone (nothing of it is left, and nothing of it
+runs again) and **the merchant comes out of the dark one last time** (fading in over
+`rebirth.fadeInSec`):
+
+> Where is your beest old friend?
+> Do you miss it?
+> I can help with the pain.
+> My price has not changed.
+> Just one last finger.
+
+No wares: only the shears, and only the player's **pointer finger** left (every other finger a
+stump already). Tapping his face, he swears as on every visit (5.7b); tapping the shears (or near
+them), the pointer goes, leaving a bloody stump of a hand, and **an echoing thud of finality**
+sounds. Then:
+
+> The price is paid.
+> Since you cannot choose, I will chose for you.
+> Fare thee well. I do not think we will meet again.
+
+and he goes back into the dark.
+
+#### The egg
+
+As he goes, **a light glows up round an egg** in the dark (the light pooled small,
+`rebirth.voidLight`; the ground all but black, `rebirth.voidGround`). From here **the player can
+touch nothing**: no bag, no purse, no taps (only the debug panel, and at the very end "begin
+again"). Counted (game time) from the glow: it **quivers** at `rebirth.quiverAt`, **shakes** at
+`rebirth.shakeAt`, **cracks** at `rebirth.crackAt` and **hatches** at `rebirth.hatchAt`, its shell
+flying apart in a burst of light.
+
+#### The Garden of Eden
+
+Out of it comes **the beest again**: as it was when it died (its form, its evolutions, its nature),
+but whole (burned, its own colours are back) and free of hunger and sickness for good. It **hops
+about** (`rebirth.hopEverySec`), and where it lands **the garden comes up**: grass, flowers, now
+and then a young tree, some with fruit; the light spreads out round it (to `rebirth.edenLight`,
+over `rebirth.spreadSec`), a green meadow spreading with it, the ground and the day coming back up
+(`rebirth.edenAmbient`), and the garden coming up of itself all over the meadow
+(`rebirth.sowEverySec`). Counted from the hatching:
+
+- `rebirth.adamAt`: **Adam** walks in out of the dark, naked; at `rebirth.eveAt`, **Eve** (her hair
+  long down her back). They wander the garden, stopping to tend it.
+- `rebirth.birdsAt`: **birds** (`rebirth.birds`), wheeling over the beest.
+- `rebirth.beastsAt`: **the beasts, two by two** (a pair every `rebirth.pairEverySec`: goats,
+  camels, giraffes, elephants, lions), grazing, drinking and wandering in peace.
+- `rebirth.waterAt`: **water**, two pools welling up.
+
+At `rebirth.ruleAt` the garden is made, and **the beest rules over it, after the nature the player
+gave it** (its adult personality, 5.7; a beest that never grew up rules as a nurturer):
+
+- **Royalty** holds court: it sits up on a mound of turf at the garden's heart, looking about it;
+  the beasts gather in a ring round it and stay, Adam and Eve kneel before it, and light sifts down
+  on its court.
+- **A nurturer** tends it: it hops on about the garden, planting as it goes, and Adam, Eve and the
+  beasts follow it about.
+- **A tyrant** lords it: every few seconds it stamps and growls (the view jolts) and the beasts
+  scatter from it; Adam and Eve keep their distance, cowering.
+
+After `rebirth.againAfterSec` of its rule, **"begin again"** shows at the foot of the screen: the
+one thing left to touch, it starts a new game (the gift, as after a death).
 
 ### 5.8 Death
 
@@ -2737,10 +2796,13 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
   stay at normal speed, so objects still behave properly.
 - The end of the world (5.9): the ware picker gives **ark**, **trowel** or **drum** to begin it;
   **end: hurry** finishes the work now (striking the drum first) and brings the catastrophe a
-  second later.
+  second later. **rebirth** ends the world at once and goes to the egg (with the beest as it is);
+  **eden: hurry** skips on to the next thing in the egg and the garden (the next crack, the next
+  to come, its rule). `?start=rebirth` goes straight to the egg with a healthy grown beest, and
+  `&rule=royalty|nurturer|tyrant` sets how it'll rule.
 - Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
   the stranger's gift, as after a death.
-- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|fruiterer|death` so far (`merchant`
+- Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|fruiterer|death|rebirth` so far (`merchant`
   starts with a healthy beest evolving on straw); `skeletons` and
   `evolve` come with their milestones. `?speed=5` starts at that speed.
 - **Crash and freeze reports** (`src/debug/crash.js`): an error anywhere in the game no longer
@@ -3126,6 +3188,11 @@ in `src/tuning.js`.
 | `doom.floodRiseSec` / `.floodHeight` / `.floodFlailSec` / `.floodFallSec` | 14 / 1.4 m / 5 / 6 | Real time |
 | `doom.quakeSec` / `.fireSec` / `.mournAfterSec` | 16 / 14 / 3 | Real time |
 | `doom.wingsCloseSec` / `.tapsToBreak` / `.toBlackSec` / `.blackHoldSec` | 3.5 / 9 / 2.5 / 5 | Real time; taps |
+| `rebirth.fadeInSec` / `.voidLight` / `.voidGround` | 4 / 0.25 / 0.25 | Game time; times the first light; times the ground's and the day's brightness |
+| `rebirth.quiverAt` / `.shakeAt` / `.crackAt` / `.hatchAt` | 15 / 25 / 40 / 45 | Game time, from the egg's glow |
+| `rebirth.hopEverySec` / `.sowEverySec` / `.spreadSec` / `.edenLight` / `.edenAmbient` | 1.6 / 1.5 / 100 / 2.0 / 1.8 | The garden spreading (game time, from the hatching) |
+| `rebirth.adamAt` / `.eveAt` / `.birdsAt` / `.birds` / `.beastsAt` / `.pairEverySec` / `.waterAt` | 60 / 70 / 76 / 6 / 82 / 6 / 90 | Game time, from the hatching |
+| `rebirth.ruleAt` / `.againAfterSec` | 125 / 20 | The garden made; "begin again" after ruling this long |
 | `scepter.size` / `.heldSize` / `.grabReach` | 1.2 / 0.8 / 0.2 m | Loose / in its grip (times its model) / let go this near the beest |
 | `scepter.authority` | 0.3 | Added to its fear, held |
 | `scepter.everySec` / `.mobFrom` / `.mobReach` / `.raiseSec` | 25–45 / 2 / 0.9 m / 1.4 | Game time / a crowd / real time |

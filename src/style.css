@@ -414,3 +414,24 @@ body {
   70% { transform: translate(-50%, -80%) scale(1) rotate(-2deg); opacity: 1; }
   100% { transform: translate(-50%, -110%) scale(0.95) rotate(-2deg); opacity: 0; }
 }
+
+/* the end (5.9): "begin again", once the garden's made (the only thing to touch) */
+.ov-again {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6%;
+  text-align: center;
+}
+.ov-again-btn {
+  pointer-events: auto;
+  font-family: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  color: #d9c39a;
+  background: rgba(20, 14, 10, 0.55);
+  border: 1px solid rgba(217, 195, 154, 0.4);
+  border-radius: 4px;
+  padding: 0.5em 1.2em;
+  opacity: 0.75;
+}

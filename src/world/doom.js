@@ -39,7 +39,7 @@ export class Doom {
   update(realDt, gameDt) {
     const s = this.s;
     const E = s.endgame;
-    if (!E?.way) return;
+    if (!E?.way || this.over) return;
     if (!this.kind) {
       // its moment: the beest in the ark, at the top, or lit
       const ready = (E.way === 'ark' && E.aboard) || (E.way === 'babel' && E.atTop) || (E.way === 'procession' && E.shaft?.k >= 1);
@@ -453,6 +453,7 @@ export class Doom {
       if (!o.material || Array.isArray(o.material) || !o.material.color || o.material.userData.charred) return;
       const m = o.material.clone();
       m.userData = { ...m.userData, charred: true };
+      o.userData.preChar ??= o.material;
       m.onBeforeCompile = o.material.onBeforeCompile;
       if (o.material.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) m.customProgramCacheKey = o.material.customProgramCacheKey;
       m.color.multiplyScalar(0.12);

@@ -81,7 +81,7 @@ export class SkeletonHorde {
     // a bannerman rallies them: they come sooner, and more of them
     const banner = this.bannerman;
     const max = cfg.maxAlive + (banner ? cfg.banner.rallyExtra : 0);
-    if (beestOk && this.clock >= this.nextAt && this.alive < max) {
+    if (beestOk && !this.s.eden && this.clock >= this.nextAt && this.alive < max) {
       this.nextAt = this.clock + cfg.spawnEverySec * (banner ? cfg.banner.rallyRate : 1);
       const bannerNow = !banner && this.spawned >= cfg.banner.afterSpawns && Math.random() < cfg.banner.chance;
       if (bannerNow) this.spawn('walk', null, 'banner');
@@ -352,7 +352,7 @@ export class SkeletonHorde {
         sk.moveT = sk.move === 'creep' ? 0.8 + Math.random() * 1.1 : 0.5 + Math.random() * 0.9;
         if (sk.move === 'pause' && Math.random() < 0.4) sfx.chatter();
       }
-      const duty = this.s.endgame?.drive(sk, dt) ?? this.s.band?.drive(sk, dt) ?? this.s.peach?.drive(sk, dt) ?? this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.gems?.drive(sk, dt) ?? this.s.gardenAge?.tendDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
+      const duty = this.s.eden?.drive(sk, dt) ?? this.s.endgame?.drive(sk, dt) ?? this.s.band?.drive(sk, dt) ?? this.s.peach?.drive(sk, dt) ?? this.s.adult?.drive(sk, dt) ?? this.s.boneAge?.guardDrive(sk, dt) ?? this.s.gems?.drive(sk, dt) ?? this.s.gardenAge?.tendDrive(sk, dt) ?? this.s.shrine?.drive(sk, dt);
       if (duty) {
         // the altar (or the shrine's work) comes before the beest
         speed = duty.speed;

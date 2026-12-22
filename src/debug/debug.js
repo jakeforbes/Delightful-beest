@@ -210,6 +210,8 @@ export class Debug {
           <button data-coinsdown>+3 coins down</button>
           <button data-orb>black orb</button>
           <button data-endhurry>end: hurry</button>
+          <button data-rebirth>rebirth</button>
+          <button data-edenhurry>eden: hurry</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -664,6 +666,21 @@ export class Debug {
       if (E.way === 'procession' && !E.started && E.drum) E.strike(E.drum);
       E.t = Math.max(E.t, tuning.endgame.workSec);
       s.doom.waitT = Math.max(s.doom.waitT, tuning.doom.calmSec - 1);
+    });
+    // the rebirth (5.9): the world ended at once, the egg; and on through it to the next thing
+    root.querySelector('[data-rebirth]').addEventListener('click', () => {
+      const s = game.session;
+      if (!s?.beest || game.stageName === 'rebirth' || s.visit) return;
+      game.goto('rebirth', { keepSession: true });
+    });
+    root.querySelector('[data-edenhurry]').addEventListener('click', () => {
+      const e = game.session?.eden;
+      if (!e) return;
+      const r = tuning.rebirth;
+      const marks = e.phase === 'egg' ? [r.quiverAt, r.shakeAt, r.crackAt, r.hatchAt] : [r.adamAt, r.eveAt, r.birdsAt, r.beastsAt, r.waterAt, r.ruleAt];
+      const next = marks.find((m) => m > e.t + 0.01);
+      if (next != null) e.t = next;
+      else if (e.phase === 'rule') e.ruleT = r.againAfterSec;
     });
     // the black orb, up out of the open hole (or before the box), as if the whole parcel of wafers went down (orb.js)
     root.querySelector('[data-orb]').addEventListener('click', () => {
