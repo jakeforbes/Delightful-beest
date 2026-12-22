@@ -33,6 +33,7 @@ export const tuning = {
     summaryHoldSec: 1, // game time the summary (how long it lived, what of) ignores taps, so it isn't tapped past
     fadeOutSec: 2, // game time: touched past the summary, the view fades to black
     fadeInSec: 1.5, // and the new run fades in
+    missedAfterSec: 6, // game time: dead this long out in the world and Bosch not come (its death fell in a visit, say), he comes now
   },
 
   stranger: {
@@ -515,6 +516,7 @@ export const tuning = {
     flySec: 4, // real time the beest's flight to the top of the tower
     driftSec: 4, // real time a creature takes to drift away
     drumSize: 1.3, // times the drum's model
+    drumWaitSec: 40, // game time: the drum not struck, it sounds faintly from halfway, and strikes itself at this
     beatSec: 1.6, // game time between beats
     marchSpeed: 0.07, // m/s along the way
     spacing: 0.22, // m between marchers

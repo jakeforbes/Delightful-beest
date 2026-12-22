@@ -1773,15 +1773,19 @@ export class Session {
       }
       this.fingerBlood = false;
     }
-    // the second of a double-tap on the beest, near where it is now (the first poke makes it jump)
+    // the second of a double-tap on the beest, near where it is now (the first poke makes it jump),
+    // or near where the first tap landed on it (a big beest, tapped high up; a cherub or a skeleton
+    // got in the way of the second)
     const b = this.beest;
     if (b && !this.visit && hit?.entity !== b && b.tapUndo && this.time - (b.lastTapAt ?? -9) < tuning.closeup.doubleTapSec) {
       const p = b.mesh.position.clone().add(new THREE.Vector3(0, 0.04, 0)).project(this.camera);
-      if (Math.hypot((p.x - ndc.x) * this.camera.aspect, p.y - ndc.y) / 2 < tuning.closeup.doubleTapReach) {
+      const off = (q) => (q ? Math.hypot((q.x - ndc.x) * this.camera.aspect, q.y - ndc.y) / 2 : Infinity);
+      if (Math.min(off(p), off(this.beestTapNdc)) < tuning.closeup.doubleTapReach) {
         b.onTap();
         return true;
       }
     }
+    if (b && hit?.entity === b) this.beestTapNdc = { x: ndc.x, y: ndc.y }; // (where it was touched: for the second tap of a double)
     // the bag open, and a tap somewhere else: it shuts (and the tap goes on to what it's on)
     if (this.bag?.open && !this.bag.owns(hit?.entity)) this.bag.setOpen(false);
     // a near miss on a fly still swats it: the nearest one within a fingertip of the tap
@@ -3480,6 +3484,7 @@ export class Session {
         if (beest.state === 'dead') return;
         beest.state = 'dead';
         this.diedAt ??= this.clock;
+        this.deathHow = how;
         beest.eating = null;
         sfx.peep(0.4);
         this.afterDelay(2.5, () => this.events.dispatchEvent({ type: 'beestDead', how }));
