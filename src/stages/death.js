@@ -3,7 +3,9 @@
 
 import { tuning } from '../tuning.js';
 import { TextBox } from '../ui/overlay.js';
-import { DEATH_LINES } from './text.js';
+import { DEATH_LINES, END_LINES } from './text.js';
+import { CAMERA_POSES } from '../world/session.js';
+import { Wings } from '../world/wings.js';
 
 /** What it died of, said plainly (the `how` each death passes along). */
 const CAUSES = {
@@ -37,7 +39,16 @@ export const death = {
     const s = game.session;
     game.gestures.enabled = false;
     s.summonStranger();
-    s.setCamera('mourn', 3);
+    // the end of the world (5.9): he comes to where the beest lies, and says other words
+    this.end = !!s.endOfWorld;
+    if (this.end) {
+      const c = s.beest?.pos ?? { x: 0, z: 0 };
+      s.yardView = false;
+      s.stranger.mesh.position.x = c.x - 0.85;
+      s.stranger.stopZ = c.z + 0.1;
+      CAMERA_POSES.endMourn = { pos: [c.x + 0.15, 1.8, c.z + 2.5], look: [c.x - 0.4, 0.75, c.z + 0.05] };
+      s.setCamera('endMourn', 3);
+    } else s.setCamera('mourn', 3);
     game.ps1.fade = 0.8;
     this.how = opts.how ?? 'debug jump';
     this.summaryT = null;
@@ -45,11 +56,26 @@ export const death = {
     const egg = this.how === 'broken' || (this.how === 'burned' && s.bornAt == null);
     this.lived = s.bornAt == null ? null : (s.diedAt ?? s.clock ?? 0) - s.bornAt;
     this.cause = (egg && this.how === 'burned' ? 'burned in the egg' : CAUSES[this.how]) ?? this.how;
-    this.box = new TextBox(game.overlay, DEATH_LINES, {
+    this.box = new TextBox(game.overlay, this.end ? END_LINES : DEATH_LINES, {
       hold: tuning.cutscene.lineHoldSec,
-      onDone: () => this.summary(game),
+      onDone: () => (this.end ? this.closeWings(game) : this.summary(game)),
     });
   },
+  /**
+   * The end of the world, after his lines: he closes the world up like the wings of his Garden
+   * (wings.js); the globe on them, tapped, cracks and breaks away into the dark; black.
+   */
+  closeWings(game) {
+    const s = game.session;
+    this.box = null;
+    game.overlay.clear();
+    game.gestures.enabled = true;
+    s.visit = new Wings(s, () => {
+      // black (what follows is still to come: for now, after a while, a new game)
+      this.blackT = 0;
+    });
+  },
+
   /** After his lines: how long it lived, and what of; touch to begin again. */
   summary(game) {
     this.box = null;
@@ -71,9 +97,20 @@ export const death = {
   },
   update(game, dt) {
     this.box?.update(dt);
+    if (this.blackT != null) {
+      this.blackT += dt;
+      game.ps1.fade = Math.max(0, 1 - this.blackT);
+      if (this.blackT > tuning.doom.blackHoldSec && !this.restarted) {
+        this.restarted = true;
+        game.session.visit?.dispose?.();
+        game.restart();
+      }
+    }
     if (this.summaryT != null) this.summaryT += dt;
   },
   exit(game) {
+    this.blackT = null;
+    this.restarted = false;
     if (!game.fading) game.ps1.fade = 1; // restart() fades it back in itself
     this.box = null;
     game.overlay.clear();

@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Endgame } from './endgame.js';
+import { Doom } from './doom.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -237,6 +238,7 @@ export class Session {
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
     this.regalia = new Regalia(this); // the beest's sceptre, held (5.7c, the merchant a third time)
     this.endgame = new Endgame(this); // the end of the world (5.9: the merchant's fourth visit)
+    this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
     this.batchIn = 0;
@@ -319,6 +321,7 @@ export class Session {
     );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
+    this.groundMesh = ground;
     // the bare earth: a thimbled finger can scratch it up (water.js)
     this.waters = new Waters(this);
     ground.userData.entity = this.waters.ground;
@@ -5450,6 +5453,7 @@ export class Session {
     this.egg.update(realDt, dt);
     if (this.egg.burn) this.updateBurn(realDt);
     this.beest?.update(realDt, dt);
+    this.doom.update(realDt, dt); // (after the beest: it lays out the corpse the beest's own update would pose)
     this.smoke.update(realDt);
     this.flames.update(realDt);
 

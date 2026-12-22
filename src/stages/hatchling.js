@@ -178,6 +178,7 @@ export const hatchling = {
       ...s.orb.meters(),
       ...s.regalia.meters(),
       ...s.endgame.meters(),
+      ...s.doom.meters(),
       ...s.fountain.meters(),
       ...s.bag.meters(),
       ...s.belfry.meters(),
