@@ -2579,6 +2579,84 @@ laid out on the cloth:
 - Debug: the panel's **peach** button rolls it in at once (with **garden** or **farm** to choose
   the pair); **burst** bursts it where it lies; **feed** grows the Tree-Man a quarter.
 
+### 5.9 The end of the world
+
+The game's closing: an Old Testament end of the world, then a rebirth (after Bosch and Bruegel).
+Built in three parts; this is the first (the rest, below it, is still to come).
+
+#### The merchant a fourth and last time
+
+`merchant.fourthAfterSec` (game time) after the beest's fourth round, once he's been three times,
+and it's calm, the merchant comes a fourth time:
+
+> The beest thryveth!
+> But youre fyngres wexen fewe, freend.
+> Peraventure the thombe this tyme.
+> Lat this chois be wel biset.
+
+then *Be we acorded?* as before; but **this time there's no sending him away**: poked in the face
+he swears (*Thou lurkynge horeson!*) and holds his shears out again, waiting; touch the shears (or
+anywhere near them) and they take **the thumb** (`merchant.fourthFinger`), the stumps of the other
+three showing. *The bargayn is maad. Chees what yow liketh of my ware.* His last three wares, all
+laid out: **an ark** (a little boxy boat with a house on its deck), **a mason's trowel** (the
+"spade") and **a drum**. Whichever is chosen sets the end going, and **no more visitors come**
+from then on (the merchant, the fruiterer, Bruegel, the minstrel…).
+
+#### The ark
+
+- The dead (skeletons and naked folk alike; `endgame.builders` of them at least, more coming out of
+  the dark if there are fewer) **leave all else and build an ark** beside the box, behind it to the
+  left: a long hull on a keel, ribs, two strakes of planking, a deck, a long house with a pitched
+  roof, a door and a ramp, each part rising into place in turn with scaffolding round it, over
+  `endgame.workSec` (game time). They walk to their places round it and hammer.
+- As it rises **the beasts come out of the dark two by two**: giraffes, elephants, camels, goats,
+  lions (after those of the left panel of Bosch's Garden), a pair every fifth of the work. They keep
+  to gentle ways: they **drink** at a pond (dug, clear or foul), **eat fruit** lying about (red
+  fruit: apples, strawberries, cherries), **graze** where there's green, or wander about in the
+  light, clear of the box.
+- **Built,** the scaffolding comes down and the beasts **go up its ramp two by two** and in at the
+  door; then **the beest goes after them**, hop by hop to the ramp's foot, up it and in (its own wits
+  set aside: it's led).
+
+#### The Tower of Babel
+
+- The dead **leave all else and build a Tower of Babel** behind the box to the right (after
+  Bruegel): a great round tower of narrowing tiers on a rock, each ringed with dark arches and a
+  ramp winding up it, the newest stone pale and reddish at the top, scaffolding round the newest
+  tier, tier by tier over `endgame.workSec` (`endgame.babelSize`).
+- **The creatures of the realm drift away**: the cherubs, the unicorn, the hounds, the cats, the
+  hare, the frog, the fish-folk, the band (the harpist too), the black orb: each rises a little and
+  fades out into the dark (`endgame.driftSec`), and any that come after go the same way, till
+  there's only the dead, their tower and the beest.
+- **Built,** the beest **flies to its top**, in a long arc (`endgame.flySec`), and perches there.
+
+#### The procession
+
+- The drum is dropped into the box, a loose thing. **Tap it to strike it**: a deep, slow,
+  mournful beat, and from the first stroke it beats on by itself (every `endgame.beatSec`).
+- **The dead form a procession** (after Bruegel's *Procession to Calvary*): each walks to the
+  way and joins it; it goes along the front, off to the right into the dark, back further off
+  (higher up the view) and winding away to the left into the dark. More keep coming to keep it
+  going (`endgame.marchers` at once, `endgame.spacing` apart, at `endgame.marchSpeed`), and now
+  and then (`endgame.riderChance`) a rider on a gaunt horse.
+- **The creatures drift away**, as for the tower.
+- Every `endgame.wheelEverySec` someone **raises a breaking wheel** on a pole by the way (a pole
+  with a cartwheel laid on its top, swung up from the ground; `endgame.maxWheels` at most).
+- After `endgame.workSec` (from the first stroke), **the procession halts** where it is, the drum
+  falls silent, and **a holy light shines down on the beest**: a soft shaft of gold-white light
+  from above, a pool of it round the beest, motes drifting down in it, a choir.
+
+#### Still to come
+
+- The catastrophe, tied to the choice: **the ark: the flood** (the world drowned, the ark sinks,
+  the beest flails on the waves and drowns; the waters go down, leaving it), **the trowel: the
+  earthquake** (the tower and the world crumble to rubble, the beest broken on it), **the drum:
+  the fire** (all burnt to ash, the beest charred).
+- Bosch comes as after any death, but says something else, and closes the world into the grey
+  outer wings of the Garden of Earthly Delights (the globe of creation, drawn in-game), which the
+  player taps till it cracks and falls away into the dark.
+- The merchant's last visit (the pointer finger), the new egg, the rebirth and the Garden of Eden.
+
 ### 5.8 Death
 
 On any fail state, Bosch walks back out of the fog, an old man's lurch from foot to foot
@@ -2984,6 +3062,13 @@ in `src/tuning.js`.
 | `food.cherub` | hunger 0.4, animal 0.5 | |
 | `merchant.secondAfterSec` / `.secondFinger` | 60 / 3 (little) | |
 | `merchant.thirdAfterSec` / `.thirdFinger` | 60 / 1 (middle) | Game time after the third evolution |
+| `merchant.fourthAfterSec` / `.fourthFinger` | 90 / 4 (the thumb) | Game time after round four |
+| `endgame.workSec` / `.builders` | 180 / 7 | Game time the ark, the tower or the procession goes on / the dead at the work, at least |
+| `endgame.babelSize` / `.beastSize` / `.beastSpeed` | 1.35 / 1.25 / 0.16 m/s | |
+| `endgame.flySec` / `.driftSec` | 4 / 4 | Real time |
+| `endgame.drumSize` / `.beatSec` | 1.3 / 1.6 | `beatSec`: game time |
+| `endgame.marchSpeed` / `.spacing` / `.marchers` / `.riderChance` | 0.07 m/s / 0.22 m / 22 / 0.15 | |
+| `endgame.wheelEverySec` / `.maxWheels` | 30 / 8 | Game time |
 | `scepter.size` / `.heldSize` / `.grabReach` | 1.2 / 0.8 / 0.2 m | Loose / in its grip (times its model) / let go this near the beest |
 | `scepter.authority` | 0.3 | Added to its fear, held |
 | `scepter.everySec` / `.mobFrom` / `.mobReach` / `.raiseSec` | 25–45 / 2 / 0.9 m / 1.4 | Game time / a crowd / real time |

@@ -42,6 +42,13 @@ function addTarget(s, mesh, entity, r, y = 0) {
 export function spawnWare(s, kind) {
   s.wares ??= [];
   const at = new THREE.Vector3(0.22, 0.45, -0.05);
+  // the last wares (5.9): the ark and the trowel set the dead to work; the drum's a thing to strike
+  if (['ark', 'trowel', 'drum'].includes(kind)) {
+    const drum = s.endgame.begin(kind);
+    if (drum) s.wares.push(drum);
+    sfx.thud(0.3);
+    return drum;
+  }
   const ware = { bell: spawnBell, thimble: spawnThimble, candle: spawnCandle, book: spawnBook, ball: spawnBall, wafers: spawnWafers, apple: spawnApple, kettle: spawnKettle, shovel: spawnShovel, scepter: spawnScepter, dice: spawnDice }[kind](s, at);
   ware.pickPriority = true; // small things by a wall: the finger means them, not the wall
   if (kind === 'apple') ware.fromMerchant = true; // (down a hole, it brings the giant peach: peach.js)

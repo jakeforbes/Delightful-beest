@@ -111,6 +111,7 @@ import { FishFolk } from './fishfolk.js';
 import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
+import { Endgame } from './endgame.js';
 
 const DEG = Math.PI / 180;
 const FIXED_DT = 1 / 60;
@@ -235,6 +236,7 @@ export class Session {
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
     this.regalia = new Regalia(this); // the beest's sceptre, held (5.7c, the merchant a third time)
+    this.endgame = new Endgame(this); // the end of the world (5.9: the merchant's fourth visit)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
     this.batchIn = 0;
@@ -3871,6 +3873,7 @@ export class Session {
       update: (dt, gameDt = dt) => {
         beest.t += dt;
         if (beest.state === 'taken') return beest.updateDark(dt);
+        if (beest.state === 'scripted') return this.endgame.lead(beest, dt); // (led at the end of the world: endgame.js)
         // its temper settles back over time; a cross one snorts now and then
         beest.temper -= beest.temper * Math.min(1, gameDt / tuning.temper.settleSec);
         beest.pleased = Math.max(0, (beest.pleased ?? 0) - dt * 0.5);
@@ -5430,6 +5433,7 @@ export class Session {
     this.fishFolk.update(realDt, dt);
     this.orb.update(realDt, dt);
     this.regalia.update(realDt, dt);
+    this.endgame.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

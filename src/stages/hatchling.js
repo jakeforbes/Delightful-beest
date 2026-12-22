@@ -47,6 +47,7 @@ export const hatchling = {
     const s = game.session;
     const b = s.beest;
     if (!b || b.state === 'evolving' || s.visit) return; // (looking down a hole, say)
+    if (s.endgame?.active) return; // (the end of the world under way: no more visitors, 5.9)
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;
     // the altar's points (each skeleton praying there adds one a second): at pointsForSkin (or
     // skinFallbackSec after the altar rose) one is caught slipping into a skin (5c); the skin
@@ -78,6 +79,11 @@ export const hatchling = {
       if (s.sinceEvolved2 >= tuning.merchant.secondAfterSec && calm) game.goto('merchant', { keepSession: true, round: 2 });
     }
     // and a third time, a while after it's grown up (its third evolution), once he's been twice
+    // and a fourth and last time, after its fourth round: the end of the world (5.9)
+    if (b.evolved4 && s.merchantCame3 && !s.merchantCame4) {
+      s.sinceEvolved4 = (s.sinceEvolved4 ?? 0) + dt;
+      if (s.sinceEvolved4 >= tuning.merchant.fourthAfterSec && calm && !s.visit) return game.goto('merchant', { keepSession: true, round: 4 });
+    }
     if (b.evolved3 && s.merchantCame2 && !s.merchantCame3) {
       s.sinceEvolved3 = (s.sinceEvolved3 ?? 0) + dt;
       if (s.sinceEvolved3 >= tuning.merchant.thirdAfterSec && calm && !s.visit) return game.goto('merchant', { keepSession: true, round: 3 });
@@ -171,6 +177,7 @@ export const hatchling = {
       ...s.fishFolk.meters(),
       ...s.orb.meters(),
       ...s.regalia.meters(),
+      ...s.endgame.meters(),
       ...s.fountain.meters(),
       ...s.bag.meters(),
       ...s.belfry.meters(),

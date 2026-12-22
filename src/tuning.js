@@ -370,6 +370,8 @@ export const tuning = {
     secondFinger: 3, // the finger he takes the second time
     thirdAfterSec: 60, // game time after the third evolution (once he's been twice) that he comes a third time
     thirdFinger: 1, // the finger he takes the third time
+    fourthAfterSec: 90, // game time after round four (once he's been three times) that he comes a fourth and last time
+    fourthFinger: 4, // the thumb
   },
 
   wafer: {
@@ -501,6 +503,25 @@ export const tuning = {
     push: 0.5, // m/s it knocks it on with its beak
     soothes: 0.08, // temper: each knock, a little more content
     burnSec: 1.5, // game time in flame (a blaze, the candle's flame) before it's burnt open: the rat inside
+  },
+
+  endgame: {
+    // the end of the world, part one (5.9): the merchant's last choice
+    workSec: 180, // game time the work goes on (the ark, the tower, the procession)
+    builders: 7, // the dead at the work, at least (more come out of the dark)
+    babelSize: 1.35, // times the tower's model (about 1.25 tall)
+    beastSize: 1.25, // times the beasts' models
+    beastSpeed: 0.16, // m/s (real time)
+    flySec: 4, // real time the beest's flight to the top of the tower
+    driftSec: 4, // real time a creature takes to drift away
+    drumSize: 1.3, // times the drum's model
+    beatSec: 1.6, // game time between beats
+    marchSpeed: 0.07, // m/s along the way
+    spacing: 0.22, // m between marchers
+    marchers: 22, // in the procession at once, at most
+    riderChance: 0.15, // each one joining, a rider on a horse instead
+    wheelEverySec: 30, // game time between breaking wheels raised by the way
+    maxWheels: 8,
   },
 
   scepter: {

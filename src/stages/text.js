@@ -41,6 +41,10 @@ export const MERCHANT_GREETING_3 = [
   'A fynger for a tresor.',
 ];
 
+// His fourth visit, after the beest's fourth round (then "Be we acorded?", as before; there's no
+// sending him away this time: 5.9).
+export const MERCHANT_GREETING_4 = ['The beest thryveth!', 'But youre fyngres wexen fewe, freend.', 'Peraventure the thombe this tyme.', 'Lat this chois be wel biset.'];
+
 export const MERCHANT_DEAL = ['The bargayn is maad.', 'Chees what yow liketh of my ware.'];
 
 // (the third time)

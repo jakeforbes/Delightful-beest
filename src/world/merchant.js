@@ -11,8 +11,9 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3 } from '../stages/text.js';
+import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_GREETING_4, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3 } from '../stages/text.js';
 import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel, makeScepter, makeDie } from './models.js';
+import { makeArkToy, makeTrowel, makeDrum } from './endmodels.js';
 
 // His first visit's wares: three of these, drawn at random.
 const WARES = [
@@ -42,6 +43,13 @@ const WARES_3 = [
   { kind: 'scepter', make: makeScepter, scale: 0.95, y: -0.075, lean: true },
   { kind: 'dice', make: makeDicePair, scale: 0.95, y: -0.03 },
   { kind: 'kettle', make: makeKettle, scale: 0.42, y: -0.03 },
+];
+
+// His fourth and last choice (after the beest's fourth round): the end of the world (5.9).
+const WARES_4 = [
+  { kind: 'ark', make: makeArkToy, scale: 0.45, y: -0.03 },
+  { kind: 'trowel', make: makeTrowel, scale: 0.5, y: -0.02, turn: true },
+  { kind: 'drum', make: makeDrum, scale: 0.42, y: -0.04 },
 ];
 
 /** The pair of dice, as he lays them out: side by side, a little askew. */
@@ -171,7 +179,8 @@ export class MerchantVisit {
     this.scissorsFrom = sc.position.clone();
     this.rig.add(sc);
     this.scissors = sc;
-    const target = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), invisible());
+    // (the last times there's no refusing him: the shears are easy to touch, anywhere near them)
+    const target = new THREE.Mesh(new THREE.SphereGeometry(this.round >= 4 ? 0.17 : 0.13, 6, 4), invisible());
     target.position.z = -0.03;
     sc.add(target);
     target.userData.entity = { name: 'shears', onTap: () => this.agree() };
@@ -205,8 +214,8 @@ export class MerchantVisit {
     hand.position.copy(pose.pos);
     hand.quaternion.copy(pose.quat);
     // which finger the shears take (never the pointer: you still need it)
-    const which = this.round === 3 ? tuning.merchant.thirdFinger : this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
-    const finger = hand.userData.fingers[Math.max(1, Math.min(3, which))];
+    const which = this.round === 4 ? tuning.merchant.fourthFinger : this.round === 3 ? tuning.merchant.thirdFinger : this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
+    const finger = hand.userData.fingers[Math.max(1, Math.min(4, which))];
     this.finger = finger;
     this.which = which;
     // the fingers he has had already are gone from it
@@ -290,7 +299,7 @@ export class MerchantVisit {
     cloth.position.set(0, -0.06, -dist);
     this.rig.add(cloth);
     this.cloth = cloth;
-    const laid = this.round === 3 ? WARES_3 : this.round === 2 ? WARES_2 : drawWares();
+    const laid = this.round === 4 ? WARES_4 : this.round === 3 ? WARES_3 : this.round === 2 ? WARES_2 : drawWares();
     const gap = hw * (laid.length > 3 ? 0.46 : 0.64); // (four closer together, to fit the cloth)
     this.wares = laid.map((w, i) => {
       const holder = new THREE.Group();
@@ -328,6 +337,22 @@ export class MerchantVisit {
   /** Poked in the face instead: no bargain. */
   poked() {
     if (this.phase !== 'offer') return;
+    // the fourth time there's no sending him away: he swears, and waits on the shears
+    if (this.round >= 4) {
+      const keep = this.pickables;
+      this.setPhase('swear');
+      this.pickables = [];
+      this.flinch = 1;
+      sfx.hiss();
+      sfx.buzz(30);
+      this.say(MERCHANT_CURSE_3, () => {
+        this.setPhase('offer');
+        this.flinch = 0.3;
+        this.pickables = keep;
+        passiveLine(this.overlay, MERCHANT_GREETING[5]);
+      });
+      return;
+    }
     this.setPhase('flinch');
     this.overlay.clear();
     this.pickables = [];
@@ -367,7 +392,7 @@ export class MerchantVisit {
         m.position.z = Math.min(this.stopZ, m.position.z + realDt * 1.3);
         if (m.position.z >= this.stopZ) {
           this.setPhase('talk');
-          this.say(this.round === 3 ? MERCHANT_GREETING_3 : this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
+          this.say(this.round === 4 ? MERCHANT_GREETING_4 : this.round === 3 ? MERCHANT_GREETING_3 : this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
         }
         break;
       case 'offer': {
@@ -469,6 +494,9 @@ export class MerchantVisit {
       }
       case 'curse':
         this.flinch = Math.max(0.5, this.flinch - realDt);
+        break;
+      case 'swear':
+        this.flinch = Math.max(0.3, this.flinch - realDt * 2);
         break;
       case 'leave':
         // he turns his back and goes into the dark

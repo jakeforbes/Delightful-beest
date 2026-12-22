@@ -4076,12 +4076,30 @@ export function makePlayerHand() {
     tip.add(nail);
     fingers.push({ root, tip });
   }
-  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.06, 6), skin);
-  thumb.rotation.set(Math.PI / 2, 0, 0);
-  thumb.rotation.y = -0.6;
-  thumb.position.set(-0.052, -0.004, -0.01);
-  g.add(thumb);
-  g.userData.fingers = fingers;
+  // the thumb, jointed like the fingers (fingers[4]: the merchant may have it too, 5.9)
+  {
+    const root = new THREE.Group();
+    root.position.set(-0.05, -0.004, -0.005);
+    root.rotation.y = 0.75;
+    g.add(root);
+    const len = 0.062;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.011, len * 0.55, 6), skin);
+    base.rotation.x = Math.PI / 2;
+    base.position.z = -len * 0.275;
+    root.add(base);
+    const tip = new THREE.Group();
+    tip.position.z = -len * 0.55;
+    root.add(tip);
+    const end = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, len * 0.45, 6), skin);
+    end.rotation.x = Math.PI / 2;
+    end.position.z = -len * 0.225;
+    tip.add(end);
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.003, 0.012), ps1Lambert({ color: 0xe8c8b8 }));
+    nail.position.set(0, 0.008, -len * 0.38);
+    tip.add(nail);
+    fingers.push({ root, tip });
+  }
+  g.userData.fingers = fingers; // 0 the pointer, 1 middle, 2 ring, 3 little, 4 the thumb
   return g;
 }
 
