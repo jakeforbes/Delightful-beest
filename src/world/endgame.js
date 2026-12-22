@@ -617,7 +617,17 @@ export class Endgame {
     const s = this.s;
     const cfg = tuning.endgame;
     if (this.drum) this.drum.mesh.userData.head.scale.y += (1 - this.drum.mesh.userData.head.scale.y) * Math.min(1, realDt * 10);
-    if (!this.started) return;
+    if (!this.started) {
+      // never struck: a while, and it sounds of itself, softly at first (no end left waiting on it)
+      this.unstruck = (this.unstruck ?? 0) + gameDt;
+      if (this.drum && this.unstruck >= tuning.endgame.drumWaitSec) this.strike(this.drum);
+      else if (this.drum && this.unstruck >= tuning.endgame.drumWaitSec * 0.5 && (this.hintIn = (this.hintIn ?? 0) - gameDt) <= 0) {
+        this.hintIn = tuning.endgame.beatSec * 3;
+        sfx.drumBeat(0.25); // (a faint beat, as if it wanted striking)
+        this.drum.mesh.userData.head.scale.y = 1.6;
+      }
+      return;
+    }
     // the beat goes on, slow
     this.beatIn -= gameDt;
     if (this.beatIn <= 0 && !this.done) {
