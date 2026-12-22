@@ -2027,9 +2027,14 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   > God yeve yow good day.
 
   and walks back into the dark. The ware is dropped into the box.
-- **Tap his face instead:** he flinches back with a hiss and swears
+- **Tap his face instead:** he flinches back with a hiss and swears, one of these at random (not
+  the same twice running):
 
-  > Thou horeson! The devel fecche thy beest!
+  > Lat be!
+  > Stynt, I seye!
+  > Thou horeson!
+  > The devel fecche thy beest!
+  > Thou lurkynge horeson!
 
   but **he doesn't go**: there's no sending him away. He holds the shears out again (*Be we
   acorded?*) and waits; poke him as often as you like, sooner or later it's the shears (touch
@@ -2297,10 +2302,8 @@ then *Be we acorded?*, and so on as before, but agreed, he says:
 
 > The bargayn is maad, my leeve freend.
 
-(then *Chees what yow liketh of my ware.*, as before), and poked in the face, he swears (and
-waits on the shears, as ever):
-
-> Thou lurkynge horeson!
+(then *Chees what yow liketh of my ware.*, as before). Poked in the face, he swears and waits on
+the shears, as ever.
 
 If the player agrees, the shears take another finger (`merchant.thirdFinger`, the middle
 finger); the hand shows the stumps of the two he took before. His wares this time, all three
@@ -2597,7 +2600,7 @@ and it's calm, the merchant comes a fourth time:
 > Peraventure the thombe this tyme.
 > Lat this chois be wel biset.
 
-then *Be we acorded?* as before; poked in the face he swears (*Thou lurkynge horeson!*) and holds
+then *Be we acorded?* as before; poked in the face he swears (as ever, 5.7b) and holds
 his shears out again, waiting, as ever; touch the shears (or anywhere near them) and they take
 **the thumb** (`merchant.fourthFinger`), the stumps of the other
 three showing. *The bargayn is maad. Chees what yow liketh of my ware.* His last three wares, all

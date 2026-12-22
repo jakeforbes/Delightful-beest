@@ -57,6 +57,9 @@ export const MERCHANT_CURSE = ['Thou horeson! The devel fecche thy beest!'];
 // (the third time)
 export const MERCHANT_CURSE_3 = ['Thou lurkynge horeson!'];
 
+// Poked in the face (any visit): he swears one of these, at random, and waits on the shears.
+export const MERCHANT_SWEARS = ['Lat be!', 'Stynt, I seye!', 'Thou horeson!', 'The devel fecche thy beest!', 'Thou lurkynge horeson!'];
+
 // The skeleton caught slipping into a skin, when the altar reaches its fifth size (5.6).
 export const SKIN_PLEA = ['Mercy! Spare me!', 'I felte shame under the beestes eyen.', 'Lat me covere thise unworthy bones.'];
 

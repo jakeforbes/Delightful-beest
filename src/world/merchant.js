@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_GREETING_4, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3 } from '../stages/text.js';
+import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_GREETING_4, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3, MERCHANT_SWEARS } from '../stages/text.js';
 import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel, makeScepter, makeDie } from './models.js';
 import { makeArkToy, makeTrowel, makeDrum } from './endmodels.js';
 
@@ -345,7 +345,10 @@ export class MerchantVisit {
       this.flinch = 1;
       sfx.hiss();
       sfx.buzz(30);
-      this.say(this.round >= 3 ? MERCHANT_CURSE_3 : MERCHANT_CURSE, () => {
+      // (one of his oaths, at random: not the same twice running)
+      const pool = MERCHANT_SWEARS.filter((l) => l !== this.lastSwear);
+      this.lastSwear = pool[Math.floor(Math.random() * pool.length)];
+      this.say([this.lastSwear], () => {
         this.setPhase('offer');
         this.flinch = 0.3;
         this.pickables = keep;
