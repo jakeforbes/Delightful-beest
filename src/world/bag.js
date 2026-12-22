@@ -451,7 +451,7 @@ export class Bag {
     const s = this.s;
     const cam = s.camera;
     // (in the merchant's, the minstrel's or the skins' close-ups it's put away)
-    const away = s.visit?.blocking && !this.peering;
+    const away = (s.visit?.blocking && !this.peering) || s.noBag; // (noBag: the rebirth, 5.9)
     const want = !away && (this.items.length > 0 || this.carrying() || !!this.peering) ? 1 : 0;
     this.shown += (want - this.shown) * Math.min(1, dt * 6);
     if (this.shown < 0.6 && this.open && !this.peering) this.open = false;

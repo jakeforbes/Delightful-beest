@@ -20,11 +20,14 @@ export const merchant = {
     if (round === 2) s.merchantCame2 = true;
     if (round === 3) s.merchantCame3 = true;
     if (round === 4) s.merchantCame4 = true;
+    if (round === 5) s.merchantCameLast = true;
     else s.merchantCame = true;
     game.gestures.enabled = true;
     s.visit = new MerchantVisit(s, game.overlay, {
       round,
       onDone: (choice) => {
+        // the very last time (5.9): no ware; the rebirth
+        if (round === 5) return game.goto('rebirth');
         if (round === 4) s.merchantDeal4 = choice;
         else if (round === 3) s.merchantDeal3 = choice ?? 'spurned';
         else if (round === 2) s.merchantDeal2 = choice ?? 'spurned';

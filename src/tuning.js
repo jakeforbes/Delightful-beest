@@ -540,6 +540,31 @@ export const tuning = {
     blackHoldSec: 5, // real time black, before (for now) a new game
   },
 
+  rebirth: {
+    // the end of the world, part three (5.9): the last merchant, the egg, Eden (real time)
+    fadeInSec: 4, // out of the black, the merchant coming
+    voidLight: 0.25, // the light's size in the dark (times its first), round the egg
+    voidGround: 0.25, // the ground's brightness in the dark (it comes back as the garden spreads)
+    quiverAt: 15, // seconds after the egg's first glow: it quivers …
+    shakeAt: 25, // … shakes …
+    crackAt: 40, // … cracks …
+    hatchAt: 45, // … hatches
+    hopEverySec: 1.6, // the reborn beest hopping about, planting the garden
+    sowEverySec: 1.5, // and the garden coming up of itself, out over the meadow, this often
+    spreadSec: 100, // the light spreading to its full size
+    edenLight: 2.0, // (times its first)
+    edenAmbient: 1.8, // the day over Eden, at its full (times the usual ambient light)
+    adamAt: 60, // seconds after hatching that Adam comes …
+    eveAt: 70, // … and Eve …
+    birdsAt: 76, // … birds …
+    birds: 6,
+    beastsAt: 82, // … the beasts, two by two …
+    pairEverySec: 6,
+    waterAt: 90, // … water
+    ruleAt: 125, // the garden made: it rules over it
+    againAfterSec: 20, // ruling this long, "begin again" is offered
+  },
+
   scepter: {
     // The merchant's sceptre (5.7c, the third visit): held by the beest, its authority
     size: 1.2, // times its model (about 0.16 long), lying loose

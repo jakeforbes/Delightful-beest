@@ -176,7 +176,8 @@ export class Session {
     this.scene.background = new THREE.Color(fogColor);
     this.scene.fog = new THREE.Fog(fogColor, 3.2, 8);
     // A pool of warm light on the box; dim, cold moonlight everywhere else.
-    this.scene.add(new THREE.AmbientLight(0x6b5a4a, 0.42));
+    this.ambient = new THREE.AmbientLight(0x6b5a4a, 0.42);
+    this.scene.add(this.ambient);
     const moon = new THREE.DirectionalLight(0x7d86a8, 0.35);
     moon.position.set(-1.5, 3, 2);
     this.scene.add(moon);
@@ -278,6 +279,33 @@ export class Session {
     this.panAllowed = allowed;
   }
 
+  /**
+   * The end of the world over (5.9): nothing left at all but the dark (the merchant comes out of
+   * it; then the egg). Everything hidden, the light shrunk to a little pool.
+   */
+  toVoid() {
+    this.voided = true;
+    for (const o of this.scene.children) {
+      if (o === this.camera || o.isLight || o === this.groundMesh || o.isPoints) continue; // (the sparks and motes stay: they're for what comes)
+      o.visible = false;
+      o.userData.erased = true;
+    }
+    if (this.doom) {
+      this.doom.corpse = null;
+      this.doom.over = true;
+    }
+    if (this.endgame) this.endgame.over = true;
+    if (this.beest) this.beest.mesh.visible = false;
+    this.pickables = [];
+    this.yardView = false;
+    this.pan?.set(0, 0, 0);
+    this.lightGoal = tuning.rebirth.voidLight;
+    this.lightScale = this.lightGoal;
+    this.noBag = true;
+    this.horde && (this.horde.nextAt = Infinity);
+    for (const k of [...(this.horde?.list ?? [])]) this.horde.remove(k);
+  }
+
   get lightRadius() {
     return tuning.dark.lightRadius * this.lightScale;
   }
@@ -288,7 +316,7 @@ export class Session {
     const evolutions = (b?.evolved ? 1 : 0) + (b?.evolved2 ? 1 : 0);
     if (b?.belly) b.belly.stage = evolutions + (b?.evolved3 ? 1 : 0); // an evolved gut makes fewer droppings
     // (the adult opens the world up by half again)
-    const goal = (1 + tuning.dark.growPerEvolution * evolutions) * (b?.evolved3 ? 1 + tuning.dark.growThird : 1);
+    const goal = this.lightGoal ?? (1 + tuning.dark.growPerEvolution * evolutions) * (b?.evolved3 ? 1 + tuning.dark.growThird : 1); // (lightGoal: set at the end of the world, 5.9)
     if (Math.abs(goal - this.lightScale) < 1e-4) return;
     this.lightScale += (goal - this.lightScale) * Math.min(1, realDt * (3 / tuning.dark.growSec));
     if (Math.abs(goal - this.lightScale) < 1e-3) this.lightScale = goal;
@@ -3876,7 +3904,7 @@ export class Session {
       update: (dt, gameDt = dt) => {
         beest.t += dt;
         if (beest.state === 'taken') return beest.updateDark(dt);
-        if (beest.state === 'scripted') return this.endgame.lead(beest, dt); // (led at the end of the world: endgame.js)
+        if (beest.state === 'scripted') return this.eden ? undefined : this.endgame.lead(beest, dt); // (led at the end of the world: endgame.js)
         // its temper settles back over time; a cross one snorts now and then
         beest.temper -= beest.temper * Math.min(1, gameDt / tuning.temper.settleSec);
         beest.pleased = Math.max(0, (beest.pleased ?? 0) - dt * 0.5);
@@ -5355,6 +5383,9 @@ export class Session {
       return;
     }
     this.time += realDt;
+    // the world ended (5.9): nothing of it runs any more, only what comes after (the merchant's
+    // last visit, the egg, Eden)
+    if (this.voided) return this.updateVoid(dt, realDt);
 
     // Physics runs at normal speed whatever the debug time-speed is.
     this.accum += realDt;
@@ -5453,6 +5484,7 @@ export class Session {
     this.egg.update(realDt, dt);
     if (this.egg.burn) this.updateBurn(realDt);
     this.beest?.update(realDt, dt);
+    this.eden?.update(realDt, dt); // (the rebirth: eden.js)
     this.doom.update(realDt, dt); // (after the beest: it lays out the corpse the beest's own update would pose)
     this.smoke.update(realDt);
     this.flames.update(realDt);
@@ -5464,6 +5496,27 @@ export class Session {
 
     if (this.stranger) this.updateStranger(realDt);
 
+    this.updateLightSpread(realDt);
+    this.updateView(realDt);
+    this.updateCamera(realDt);
+  }
+
+  /** After the end of the world (5.9): only the rebirth and what it brings runs. */
+  updateVoid(dt, realDt) {
+    this.horde?.update(realDt, dt); // (Adam and Eve: eden.js drives them)
+    this.waters.update(realDt, dt);
+    this.stain.update(realDt, dt);
+    this.bag.update(realDt);
+    this.purseUI.update(realDt);
+    this.visit?.update(realDt, dt);
+    this.beest?.update(realDt, dt);
+    this.eden?.update(realDt, dt);
+    this.smoke.update(realDt);
+    this.flames.update(realDt);
+    this.animations = this.animations.filter((fn) => fn(realDt, dt));
+    const due = this.timers.filter((t) => t.at <= this.time);
+    this.timers = this.timers.filter((t) => t.at > this.time);
+    for (const t of due) t.fn();
     this.updateLightSpread(realDt);
     this.updateView(realDt);
     this.updateCamera(realDt);

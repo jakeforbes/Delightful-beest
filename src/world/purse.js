@@ -179,7 +179,7 @@ export class Purse {
     const s = this.s;
     const cam = s.camera;
     // (put away in the merchant's, the minstrel's, the fruit merchant's and the skins' close-ups)
-    const away = s.visit?.blocking && !s.bag?.peering;
+    const away = (s.visit?.blocking && !s.bag?.peering) || s.noBag; // (noBag: the rebirth, 5.9)
     const want = !away && (this.count > 0 || this.out || this.peerCoin) ? 1 : 0;
     this.shown += (want - this.shown) * Math.min(1, dt * 6);
     this.rig.visible = this.shown > 0.02;

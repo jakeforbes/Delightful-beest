@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
-import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_GREETING_4, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3, MERCHANT_SWEARS } from '../stages/text.js';
+import { MERCHANT_GREETING, MERCHANT_GREETING_2, MERCHANT_GREETING_3, MERCHANT_GREETING_4, MERCHANT_DEAL, MERCHANT_DEAL_3, MERCHANT_FAREWELL, MERCHANT_CURSE, MERCHANT_CURSE_3, MERCHANT_SWEARS, MERCHANT_GREETING_LAST, MERCHANT_LAST } from '../stages/text.js';
 import { makeMerchant, makeScissors, makePlayerHand, makeBell, makeThimble, makeCandle, makeApple, makeKettle, makeShovel, makeBook, makeBall, makeWaferParcel, makeScepter, makeDie } from './models.js';
 import { makeArkToy, makeTrowel, makeDrum } from './endmodels.js';
 
@@ -163,7 +163,7 @@ export class MerchantVisit {
   /** Done talking: he holds out his shears. "Be we acorded?" */
   offer() {
     this.setPhase('offer');
-    passiveLine(this.overlay, MERCHANT_GREETING[5]); // Be we acorded?
+    passiveLine(this.overlay, this.round === 5 ? MERCHANT_GREETING_LAST[4] : MERCHANT_GREETING[5]); // Be we acorded? (the last time: one last finger)
     this.talk = 1;
     const sc = makeScissors();
     sc.scale.setScalar(0.62);
@@ -214,12 +214,13 @@ export class MerchantVisit {
     hand.position.copy(pose.pos);
     hand.quaternion.copy(pose.quat);
     // which finger the shears take (never the pointer: you still need it)
-    const which = this.round === 4 ? tuning.merchant.fourthFinger : this.round === 3 ? tuning.merchant.thirdFinger : this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
-    const finger = hand.userData.fingers[Math.max(1, Math.min(4, which))];
+    const which = this.round === 5 ? 0 : this.round === 4 ? tuning.merchant.fourthFinger : this.round === 3 ? tuning.merchant.thirdFinger : this.round === 2 ? tuning.merchant.secondFinger : tuning.merchant.snipFinger;
+    const finger = hand.userData.fingers[which === 0 ? 0 : Math.max(1, Math.min(4, which))]; // (0: the pointer, the very last)
     this.finger = finger;
     this.which = which;
     // the fingers he has had already are gone from it
-    for (const gone of this.s.fingersCut ?? []) {
+    // (the last time, all the rest are gone, whatever was taken before)
+    for (const gone of this.round === 5 ? [1, 2, 3, 4] : (this.s.fingersCut ?? [])) {
       const f = hand.userData.fingers[gone];
       if (!f || f === finger) continue;
       f.tip.visible = false;
@@ -267,6 +268,8 @@ export class MerchantVisit {
     this.bead = bead;
     this.s.fingersLost = (this.s.fingersLost ?? 0) + 1;
     (this.s.fingersCut ??= []).push(this.which);
+    // the very last: a deep, echoing thud of finality
+    if (this.round === 5) this.s.afterDelay?.(0.15, () => sfx.finality());
   }
 
   /** The hand and the shears are gone: the bargain is made. */
@@ -281,6 +284,8 @@ export class MerchantVisit {
     // the stump bleeds a while, like a pricked finger
     this.s.bleedUntil = this.s.time + tuning.blood.bleedSec;
     this.setPhase('deal');
+    // the last time: no wares; he goes
+    if (this.round === 5) return this.say(MERCHANT_LAST, () => this.leave());
     sfx.chuckle();
     this.say(this.round === 3 ? MERCHANT_DEAL_3 : MERCHANT_DEAL, () => this.showWares());
   }
@@ -352,7 +357,7 @@ export class MerchantVisit {
         this.setPhase('offer');
         this.flinch = 0.3;
         this.pickables = keep;
-        passiveLine(this.overlay, MERCHANT_GREETING[5]);
+        passiveLine(this.overlay, this.round === 5 ? MERCHANT_GREETING_LAST[4] : MERCHANT_GREETING[5]);
       });
       return;
     }
@@ -395,7 +400,7 @@ export class MerchantVisit {
         m.position.z = Math.min(this.stopZ, m.position.z + realDt * 1.3);
         if (m.position.z >= this.stopZ) {
           this.setPhase('talk');
-          this.say(this.round === 4 ? MERCHANT_GREETING_4 : this.round === 3 ? MERCHANT_GREETING_3 : this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
+          this.say(this.round === 5 ? MERCHANT_GREETING_LAST : this.round === 4 ? MERCHANT_GREETING_4 : this.round === 3 ? MERCHANT_GREETING_3 : this.round === 2 ? MERCHANT_GREETING_2 : MERCHANT_GREETING.slice(0, 5), () => this.offer());
         }
         break;
       case 'offer': {

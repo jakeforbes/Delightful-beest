@@ -508,3 +508,68 @@ export function makeHolyShaft(r = 0.25, h = 3) {
   g.userData = { mats: [mat, pool.material] };
   return g;
 }
+
+// ---------------------------------------------------------------- Eden (5.9, the rebirth)
+
+let edenMats = null;
+function edenMaterials() {
+  edenMats ??= {
+    blade: ps1Lambert({ color: 0x5a8a2a }),
+    dark: ps1Lambert({ color: 0x3a6a1e }),
+    bark: ps1Lambert({ color: 0x5a3a1e }),
+    petals: [0xf0e8d0, 0xe08a9a, 0xe8c040, 0xa0a0e8, 0xd04030].map((c) => ps1Lambert({ color: c })),
+  };
+  return edenMats;
+}
+
+/** A tuft of Eden's grass with a flower or two in it, as Bosch paints the garden's floor. */
+export function makeEdenTuft(seed) {
+  const M = edenMaterials();
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const blade = new THREE.ConeGeometry(0.006, 0.05, 3);
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(blade, r() < 0.5 ? M.blade : M.dark);
+    m.position.set((r() - 0.5) * 0.04, 0.022, (r() - 0.5) * 0.04);
+    m.rotation.set((r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6);
+    g.add(m);
+  }
+  const head = new THREE.IcosahedronGeometry(0.009, 0);
+  for (let i = 0, n = 1 + Math.floor(r() * 2); i < n; i++) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.06, 3), M.blade);
+    const x = (r() - 0.5) * 0.03;
+    const z = (r() - 0.5) * 0.03;
+    stem.position.set(x, 0.03, z);
+    g.add(stem);
+    const f = new THREE.Mesh(head, M.petals[Math.floor(r() * M.petals.length)]);
+    f.position.set(x, 0.062, z);
+    g.add(f);
+  }
+  return g;
+}
+
+/** A young tree of the garden: a crooked trunk, a round crown, now and then fruit. */
+export function makeEdenTree(seed) {
+  const M = edenMaterials();
+  const r = rng(seed);
+  const g = new THREE.Group();
+  const h = 0.22 + r() * 0.12;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, h, 5), M.bark);
+  trunk.position.y = h / 2;
+  trunk.rotation.z = (r() - 0.5) * 0.2;
+  g.add(trunk);
+  const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07 + r() * 0.03, 0), r() < 0.5 ? M.blade : M.dark);
+  crown.position.y = h + 0.03;
+  crown.scale.y = 0.8;
+  g.add(crown);
+  if (r() < 0.6) {
+    const fruit = ps1Lambert({ color: r() < 0.5 ? 0xd03020 : 0xe8b030 });
+    for (let i = 0; i < 4; i++) {
+      const a = r() * Math.PI * 2;
+      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.011, 0), fruit);
+      f.position.set(Math.cos(a) * 0.065, h + 0.01 + r() * 0.04, Math.sin(a) * 0.065);
+      g.add(f);
+    }
+  }
+  return g;
+}

@@ -837,6 +837,16 @@ export function clink() {
   noise(t, 0.02, { freq: 4500, q: 4, gain: 0.15 });
 }
 
+/** Finality: a deep, heavy thud that echoes away and away (the last finger). */
+export function finality() {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  const out = echoShaft({ delay: 0.42, feedback: 0.7, cutoff: 600, wet: 0.9, life: 9 });
+  tone(t, 0.9, { freq: 58, endFreq: 34, gain: 0.8, out });
+  tone(t, 0.3, { freq: 110, endFreq: 60, gain: 0.25, out });
+  noise(t, 0.12, { type: 'lowpass', freq: 300, gain: 0.5, out });
+}
+
 /** A great drum struck, slow and mournful: a deep boom with the slap of the hide. */
 export function drumBeat(strength = 1) {
   if (!ready()) return;
