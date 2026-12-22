@@ -2781,7 +2781,8 @@ death: "Your beest lived 4 minutes 12 seconds.", or "Your beest never hatched." 
 died) and **the cause of death**, said plainly (starvation, burned, poison, taken by the dark,
 dragged away by skeletons…), and "touch to begin again" (taps are ignored for its first
 `death.summaryHoldSec`, so tapping through his lines doesn't skip it). Touch, and the view fades to black over
-`death.fadeOutSec`, and the new run fades in from black over `death.fadeInSec`.
+`death.fadeOutSec`, and the new run fades in from black over `death.fadeInSec`. (Should its death
+fall where Bosch misses it, during a visitor's call, say, he comes `death.missedAfterSec` after.)
 
 Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to death as a
 hatchling, taken by the dark, starved, poisoned, dragged away by skeletons, burned in the straw, fell
@@ -2949,6 +2950,7 @@ in `src/tuning.js`.
 | `stranger.introFromZ` / `.giftStopZ` | −6.5 / −0.78 | m: where he starts the gift, out in the fog / where he stops, the box held out |
 | `stranger.setDownSec` / `.fadeSec` | 1.4 / 2 | Real time |
 | `death.fadeOutSec` / `.fadeInSec` | 2 / 1.5 | Game time |
+| `death.missedAfterSec` | 6 | Game time: dead this long and Bosch not come (its death fell during a visit, say), he comes now |
 | `death.summaryHoldSec` | 1 | Game time |
 | `food.straw.hunger` | 0.4 | |
 | `food.blood.hunger` | 0.3 | |

@@ -46,6 +46,8 @@ export const hatchling = {
   update(game, dt) {
     const s = game.session;
     const b = s.beest;
+    // dead, and Bosch not come for it (its death fell while a visitor was here, say): he comes now
+    if (b?.state === 'dead' && !s.endOfWorld && !s.visit && (s.clock ?? 0) - (s.diedAt ?? Infinity) > tuning.death.missedAfterSec) return game.goto('death', { how: s.deathHow });
     if (!b || b.state === 'evolving' || s.visit) return; // (looking down a hole, say)
     if (s.endgame?.active) return; // (the end of the world under way: no more visitors, 5.9)
     const calm = ['idle', 'wobble', 'fallen'].includes(b.state) && !b.grabbedBy.size && !b.eating && b.darkness === 0;

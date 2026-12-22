@@ -33,6 +33,7 @@ export const tuning = {
     summaryHoldSec: 1, // game time the summary (how long it lived, what of) ignores taps, so it isn't tapped past
     fadeOutSec: 2, // game time: touched past the summary, the view fades to black
     fadeInSec: 1.5, // and the new run fades in
+    missedAfterSec: 6, // game time: dead this long out in the world and Bosch not come (its death fell in a visit, say), he comes now
   },
 
   stranger: {
