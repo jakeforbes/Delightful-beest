@@ -93,3 +93,6 @@ export const BRUEGEL_OFFER = [
 export const BRUEGEL_YES = ['Lo, my beste werk!', 'The bargayn is seled.', 'I shal brynge youre bones in good array.'];
 
 export const BRUEGEL_NO = ['Kepe thanne youre unruly bones.'];
+
+// Bosch, at the end of the world (5.9): instead of his usual words.
+export const END_LINES = ['Allas, now is the beest falle.', 'Was it a worthy lyf?', 'A lyf nat spent in veyn?', 'I shal leve thee to moorne in pees.'];

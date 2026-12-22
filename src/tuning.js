@@ -524,6 +524,22 @@ export const tuning = {
     maxWheels: 8,
   },
 
+  doom: {
+    // the end of the world, part two (5.9): the catastrophe, and the closing of the wings
+    calmSec: 12, // game time after the work's done (the beest in the ark, on top, or lit) before it comes
+    floodRiseSec: 14, // real time the waters take to rise over everything
+    floodHeight: 1.4, // m they rise to
+    floodFlailSec: 5, // real time the beest flails on the waves before it goes limp
+    floodFallSec: 6, // real time the waters take to go down
+    quakeSec: 16, // real time the earthquake shakes before the world's rubble
+    fireSec: 14, // real time the ring of fire takes to close in
+    mournAfterSec: 3, // real time after it dies before Bosch comes
+    wingsCloseSec: 3.5, // real time the wings take to swing shut
+    tapsToBreak: 9, // taps on the globe before it breaks
+    toBlackSec: 2.5, // real time the wings take to go dark, after
+    blackHoldSec: 5, // real time black, before (for now) a new game
+  },
+
   scepter: {
     // The merchant's sceptre (5.7c, the third visit): held by the beest, its authority
     size: 1.2, // times its model (about 0.16 long), lying loose

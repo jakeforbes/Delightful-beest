@@ -209,6 +209,7 @@ export class Debug {
           <button data-fishout>fish out</button>
           <button data-coinsdown>+3 coins down</button>
           <button data-orb>black orb</button>
+          <button data-endhurry>end: hurry</button>
         </div>
         <h4>state</h4>
         <div class="dbg-kv" data-kv></div>
@@ -654,6 +655,15 @@ export class Debug {
       if (!s) return;
       s.coinsDown = (s.coinsDown ?? 0) + 3;
       s.dweller?.coinLanded();
+    });
+    // the end of the world (5.9): the work done now (and the drum struck), the catastrophe soon after
+    root.querySelector('[data-endhurry]').addEventListener('click', () => {
+      const s = game.session;
+      const E = s?.endgame;
+      if (!E?.way) return;
+      if (E.way === 'procession' && !E.started && E.drum) E.strike(E.drum);
+      E.t = Math.max(E.t, tuning.endgame.workSec);
+      s.doom.waitT = Math.max(s.doom.waitT, tuning.doom.calmSec - 1);
     });
     // the black orb, up out of the open hole (or before the box), as if the whole parcel of wafers went down (orb.js)
     root.querySelector('[data-orb]').addEventListener('click', () => {

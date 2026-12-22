@@ -2588,7 +2588,7 @@ laid out on the cloth:
 ### 5.9 The end of the world
 
 The game's closing: an Old Testament end of the world, then a rebirth (after Bosch and Bruegel).
-Built in three parts; this is the first (the rest, below it, is still to come).
+Built in three parts: the last choice, the catastrophe and the closing; the rebirth is still to come.
 
 #### The merchant a fourth and last time
 
@@ -2652,16 +2652,60 @@ from then on (the merchant, the fruiterer, Bruegel, the minstrel…).
   falls silent, and **a holy light shines down on the beest**: a soft shaft of gold-white light
   from above, a pool of it round the beest, motes drifting down in it, a choir.
 
+#### The catastrophe
+
+`doom.calmSec` (game time) after the work's done and the beest's in its place (in the ark, on the
+tower's top, or in the holy light), the catastrophe comes, tied to the choice. The view pulls back
+to take it in. While it lasts the beest is not the player's (it's led).
+
+- **The ark: the flood.** Rain comes slanting down in streaks, with thunder; the waters rise,
+  dark and rolling, over everything (`doom.floodHeight`, over `doom.floodRiseSec`), drowning the
+  world (gone, under it). The ark floats up on them, rocking; then it founders, creaking and
+  cracking, heels over and goes down. The beest comes up out of it and **flails on the waves**
+  (beating its wings, rolling, squawking, splashing) for `doom.floodFlailSec`, then **goes limp**,
+  on its side; the waters go down (`doom.floodFallSec`), carrying it to lie where the box was, on
+  bare mud. Drowned.
+- **The trowel: the earthquake.** The ground shakes, harder and harder (the view jolting, deep
+  rumbles), everything standing shivering where it stands; **the tower comes down** tier by tier
+  from the top, each tumbling off and crashing to a heap of rubble, the beest falling with the
+  topmost to land where the box was; then **the world crumbles** in a great cloud of dust (gone),
+  leaving rubble everywhere, and the beest **broken** upon a heap of it (`doom.quakeSec`).
+- **The drum: the fire.** A wall of fire comes in out of the dark from all round (`doom.fireSec`),
+  a glowing, roaring ring closing on the beest; all it passes **burns**: the dead burnt to their
+  bones, everything else blackened and gone, leaving ash behind it; the holy light goes out; it
+  reaches the beest, which shrieks and is **charred**. Embers glow in the ash after.
+
+Then it's dead (`doom.mournAfterSec` after): drowned in the flood, broken in the earthquake, or
+burned in the fire, and nothing of the world is left but the mud, the rubble or the ash.
+
+#### Bosch, and the closing of the wings
+
+Bosch comes out of the fog as after any death (5.8), but to where the beest lies, and says, instead
+of his usual words:
+
+> Allas, now is the beest falle.
+> Was it a worthy lyf?
+> A lyf nat spent in veyn?
+> I shal leve thee to moorne in pees.
+
+(no summary, no beginning again). Then **he closes the world up like the wings of his Garden**:
+two great panels swing in from the sides of the world and shut over the view with a thud
+(`doom.wingsCloseSec`), painted in greys as the outer wings of the Garden of Earthly Delights are:
+the globe of creation across them (a glass sphere, the flat disc of the world inside it, dark
+waters under it, hills and the first strange plants along its rim, clouds above, light falling
+in rays), a small figure throned in the clouds at the top left, and at their heads *Ipse dixit, et
+facta sunt* / *Ipse mandavit, et creata sunt* (Psalm 33:9, as on the painting). All painted in
+code, after the painting.
+
+**Tap the globe** and it cracks from where it's struck, a spreading web of dark cracks with light
+catching their edges, a little more each time, a tinkle and a crack; after `doom.tapsToBreak` it
+**breaks**: its pieces fall away and tumble off into the dark behind it, leaving a black hole in
+the wings; the wings go dark (`doom.toBlackSec`); black.
+
 #### Still to come
 
-- The catastrophe, tied to the choice: **the ark: the flood** (the world drowned, the ark sinks,
-  the beest flails on the waves and drowns; the waters go down, leaving it), **the trowel: the
-  earthquake** (the tower and the world crumble to rubble, the beest broken on it), **the drum:
-  the fire** (all burnt to ash, the beest charred).
-- Bosch comes as after any death, but says something else, and closes the world into the grey
-  outer wings of the Garden of Earthly Delights (the globe of creation, drawn in-game), which the
-  player taps till it cracks and falls away into the dark.
-- The merchant's last visit (the pointer finger), the new egg, the rebirth and the Garden of Eden.
+- The merchant's last visit (the pointer finger), the new egg, the rebirth and the Garden of
+  Eden. For now, after `doom.blackHoldSec` of black, a new game.
 
 ### 5.8 Death
 
@@ -2691,6 +2735,9 @@ Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
 - An overlay showing every hidden meter, trait, timer and the tap streak, updating live.
 - A time-speed control: 1×, 5×, 20×. Every timer in the game follows it. Physics and animation
   stay at normal speed, so objects still behave properly.
+- The end of the world (5.9): the ware picker gives **ark**, **trowel** or **drum** to begin it;
+  **end: hurry** finishes the work now (striking the drum first) and brings the catastrophe a
+  second later.
 - Reset: back to the start of the box. Restart: a whole new run, fading to black and back to
   the stranger's gift, as after a death.
 - Jump to a stage: `?start=title|cutscene|box|egg|hatchling|merchant|skins|minstrel|fruiterer|death` so far (`merchant`
@@ -3075,6 +3122,10 @@ in `src/tuning.js`.
 | `endgame.drumSize` / `.beatSec` | 1.3 / 1.6 | `beatSec`: game time |
 | `endgame.marchSpeed` / `.spacing` / `.marchers` / `.riderChance` | 0.07 m/s / 0.22 m / 22 / 0.15 | |
 | `endgame.wheelEverySec` / `.maxWheels` | 30 / 8 | Game time |
+| `doom.calmSec` | 12 | Game time after the work's done before the catastrophe |
+| `doom.floodRiseSec` / `.floodHeight` / `.floodFlailSec` / `.floodFallSec` | 14 / 1.4 m / 5 / 6 | Real time |
+| `doom.quakeSec` / `.fireSec` / `.mournAfterSec` | 16 / 14 / 3 | Real time |
+| `doom.wingsCloseSec` / `.tapsToBreak` / `.toBlackSec` / `.blackHoldSec` | 3.5 / 9 / 2.5 / 5 | Real time; taps |
 | `scepter.size` / `.heldSize` / `.grabReach` | 1.2 / 0.8 / 0.2 m | Loose / in its grip (times its model) / let go this near the beest |
 | `scepter.authority` | 0.3 | Added to its fear, held |
 | `scepter.everySec` / `.mobFrom` / `.mobReach` / `.raiseSec` | 25–45 / 2 / 0.9 m / 1.4 | Game time / a crowd / real time |
