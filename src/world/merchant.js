@@ -179,8 +179,8 @@ export class MerchantVisit {
     this.scissorsFrom = sc.position.clone();
     this.rig.add(sc);
     this.scissors = sc;
-    // (the last times there's no refusing him: the shears are easy to touch, anywhere near them)
-    const target = new THREE.Mesh(new THREE.SphereGeometry(this.round >= 4 ? 0.17 : 0.13, 6, 4), invisible());
+    // (there's no refusing him: the shears are easy to touch, anywhere near them)
+    const target = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 4), invisible());
     target.position.z = -0.03;
     sc.add(target);
     target.userData.entity = { name: 'shears', onTap: () => this.agree() };
@@ -337,15 +337,15 @@ export class MerchantVisit {
   /** Poked in the face instead: no bargain. */
   poked() {
     if (this.phase !== 'offer') return;
-    // the fourth time there's no sending him away: he swears, and waits on the shears
-    if (this.round >= 4) {
+    // there's no sending him away: he swears, and waits on the shears (5.7b)
+    {
       const keep = this.pickables;
       this.setPhase('swear');
       this.pickables = [];
       this.flinch = 1;
       sfx.hiss();
       sfx.buzz(30);
-      this.say(MERCHANT_CURSE_3, () => {
+      this.say(this.round >= 3 ? MERCHANT_CURSE_3 : MERCHANT_CURSE, () => {
         this.setPhase('offer');
         this.flinch = 0.3;
         this.pickables = keep;

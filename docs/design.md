@@ -113,7 +113,7 @@ One finger at a time. The game tells gestures apart by how the finger moves:
 | 3 | The egg (incubation) | It hatches, breaks or burns |
 | 4 | Hatchling | Death, or evolution at ~5 min |
 | 5 | Evolution | Next prototype |
-| 5b | The merchant (`merchant.afterHatchSec` after it hatches; again after its second evolution, 5.7c, and a third time after its third) | A ware is taken, or he is poked and leaves; back to the hatchling |
+| 5b | The merchant (`merchant.afterHatchSec` after it hatches; again after its second evolution, 5.7c, and a third time after its third) | A finger and a ware taken (poked, he swears and waits: there's no sending him away); back to the hatchling |
 | 5c | The skin (once, at `shrine.pointsForSkin` altar points, or `shrine.skinFallbackSec` after the altar rose, 5.6) | The player lets the skeleton have the skin or not; back to the hatchling |
 | 5d | The minstrel (after the second merchant, when no skeleton has died for `minstrel.quietSec`, 5.6d) | The player pays him a coin (he stays) or not; back to the hatchling |
 | 5e | The fruit merchant (within `fruiterer.firstWithinSec` of the purse first holding `fruiterer.coinsFrom` coins; again every `fruiterer.everySec` while it does, 5.6e) | The player buys red fruit, or not; back to the hatchling, with the fruit in the box |
@@ -2027,11 +2027,13 @@ Then he holds his shears out toward the player, snicking them open and shut, and
   > God yeve yow good day.
 
   and walks back into the dark. The ware is dropped into the box.
-- **Tap his face instead:** he flinches back with a hiss, snatches the shears away and says
+- **Tap his face instead:** he flinches back with a hiss and swears
 
   > Thou horeson! The devel fecche thy beest!
 
-  and leaves: no sale, no finger lost.
+  but **he doesn't go**: there's no sending him away. He holds the shears out again (*Be we
+  acorded?*) and waits; poke him as often as you like, sooner or later it's the shears (touch
+  them, or anywhere near them). Every visit he takes a finger.
 
 #### The wares
 
@@ -2224,7 +2226,7 @@ merchant comes back, with another bargain:
 then *Be we acorded?*, and so on as before (the same lines for the deal, the farewell and the
 curse). If the player agrees, the shears take another
 finger (`merchant.secondFinger`, the little finger); the hand shows the stump of the one he took
-before. Poked in the face, he curses and goes, as before. His wares this time, all three laid out
+before. Poked in the face, he swears and waits on the shears, as before. His wares this time, all three laid out
 on the cloth: the apple and the shovel (below), and the **book** (its ways are told with the
 wares, 5.7b). (The kettle, below, is his third visit's.)
 
@@ -2295,7 +2297,8 @@ then *Be we acorded?*, and so on as before, but agreed, he says:
 
 > The bargayn is maad, my leeve freend.
 
-(then *Chees what yow liketh of my ware.*, as before), and poked in the face, he curses:
+(then *Chees what yow liketh of my ware.*, as before), and poked in the face, he swears (and
+waits on the shears, as ever):
 
 > Thou lurkynge horeson!
 
@@ -2594,9 +2597,9 @@ and it's calm, the merchant comes a fourth time:
 > Peraventure the thombe this tyme.
 > Lat this chois be wel biset.
 
-then *Be we acorded?* as before; but **this time there's no sending him away**: poked in the face
-he swears (*Thou lurkynge horeson!*) and holds his shears out again, waiting; touch the shears (or
-anywhere near them) and they take **the thumb** (`merchant.fourthFinger`), the stumps of the other
+then *Be we acorded?* as before; poked in the face he swears (*Thou lurkynge horeson!*) and holds
+his shears out again, waiting, as ever; touch the shears (or anywhere near them) and they take
+**the thumb** (`merchant.fourthFinger`), the stumps of the other
 three showing. *The bargayn is maad. Chees what yow liketh of my ware.* His last three wares, all
 laid out: **an ark** (a little boxy boat with a house on its deck), **a mason's trowel** (the
 "spade") and **a drum**. Whichever is chosen sets the end going, and **no more visitors come**
