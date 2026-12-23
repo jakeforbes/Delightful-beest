@@ -1582,6 +1582,26 @@ export const tuning = {
     callEverySec: 2.5, // real time: off the screen and in danger, the beest calls out this often
   },
 
+  night: {
+    // the dark, felt again (5.5e)
+    firstAfterSec: 120, // game time, once the box is open, before the first dark hour …
+    everySec: [150, 240], // … and between them after
+    warnSec: 4, // game time the light gutters first (a flicker, a stir)
+    closeSec: 3, // game time it takes to draw in (and to come back)
+    shrink: 0.6, // the light's reach, at its least (times what it was)
+    hourSec: 30, // game time it stays drawn in
+    hands: 7, // great hands round its edge …
+    handSize: 2.2, // … this big (a shadow hand's size times this) …
+    ringPast: 0.12, // … this far (m) past the edge
+    snatchEverySec: [16, 30], // game time between hands taking a loose thing near the edge …
+    snatchInHour: 3, // … this many times oftener in the dark hour
+    snatchFrom: 0.88, // … from this share of the light's reach …
+    snatchPast: 0.7, // … out to this many m past it (not in a candle's light, not in the box)
+    takeSize: 1.4, // a taking hand's size
+    signEverySec: [55, 110], // game time between signs: drumming on the box, a beckoning hand, scraping nails
+    beckonPast: 0.75, // m past the edge a hand beckons from
+  },
+
   way: {
     // getting about the tiny world (5.5d)
     followFrom: 0.35, // m from the middle before the yard view drifts after the beest …

@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Provision } from './provision.js';
+import { Night } from './night.js';
 import { Wayfinding } from './wayfinding.js';
 import { Feeding } from './feeding.js';
 import { Heart } from './heart.js';
@@ -249,6 +250,7 @@ export class Session {
     this.heart = new Heart(this); // its humour, its trust in you, its moments (5.5b)
     this.feeding = new Feeding(this); // what it wants, its favourite, fed in the world, food taking root (5.5c)
     this.way = new Wayfinding(this); // the view following it, the arrow to it, calling it with a tap (5.5d)
+    this.night = new Night(this); // the dark hour, hands that take things, signs (5.5e)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -327,12 +329,15 @@ export class Session {
     if (b?.belly) b.belly.stage = evolutions + (b?.evolved3 ? 1 : 0); // an evolved gut makes fewer droppings
     // (the adult opens the world up by half again)
     const goal = this.lightGoal ?? (1 + tuning.dark.growPerEvolution * evolutions) * (b?.evolved3 ? 1 + tuning.dark.growThird : 1); // (lightGoal: set at the end of the world, 5.9)
-    if (Math.abs(goal - this.lightScale) < 1e-4) return;
+    // (the dark hour draws the light in for a while, without moving the play space's edges: night.js)
+    const dim = this.dim ?? 1;
+    if (Math.abs(goal - this.lightScale) < 1e-4 && dim === this.dimWas) return;
+    this.dimWas = dim;
     this.lightScale += (goal - this.lightScale) * Math.min(1, realDt * (3 / tuning.dark.growSec));
     if (Math.abs(goal - this.lightScale) < 1e-3) this.lightScale = goal;
-    const r = this.lightRadius;
+    const r = this.lightRadius * dim;
     this.spot.angle = Math.atan((r + 0.25) / this.spot.position.distanceTo(this.spot.target.position));
-    this.dusk.repeat.setScalar(1 / this.lightScale);
+    this.dusk.repeat.setScalar(1 / (this.lightScale * dim));
   }
 
   /** How far the yard view pulls back for the beest's evolutions (grows with the light). */
@@ -3751,7 +3756,7 @@ export class Session {
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
-          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper)) * (this.heart?.h.curious ?? 1); // (a curious humour strays further: heart.js)
+          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (this.dim ?? 1) * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper)) * (this.heart?.h.curious ?? 1); // (a curious humour strays further: heart.js)
           if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
@@ -3818,7 +3823,7 @@ export class Session {
         // held by skeletons, it's theirs, not the dark's
         // a candle's circle of light keeps the hands off too
         // (and in the player's hand, it's safe)
-        const inDark = !beest.grabbedBy.size && beest.state !== 'held' && Math.hypot(pos.x, pos.z) > this.lightRadius && !litByCandle(this, pos);
+        const inDark = !beest.grabbedBy.size && beest.state !== 'held' && Math.hypot(pos.x, pos.z) > this.lightRadius * (this.dim ?? 1) && !litByCandle(this, pos); // (the dark hour's shrunken edge: night.js)
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -3882,10 +3887,10 @@ export class Session {
         const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
         const r = Math.hypot(pos.x, pos.z);
         // (not while a candle's light is round it)
-        let near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        let near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius * (this.dim ?? 1) - dark.warnDist)) / dark.warnDist)) : 0;
         // hopping out past the edge, into the dark: death's close, and they come at once
         const to = beest.hop?.to;
-        const headingOut = outside && !inDark && !!to && Math.hypot(to.x, to.z) > this.lightRadius && !litByCandle(this, to);
+        const headingOut = outside && !inDark && !!to && Math.hypot(to.x, to.z) > this.lightRadius * (this.dim ?? 1) && !litByCandle(this, to);
         if (headingOut) near = Math.max(near, 0.8);
         beest.lurkRest = Math.max(0, (beest.lurkRest ?? 0) - gameDt);
         if (beest.lurkRest > 0 && !headingOut) near = 0;
@@ -5545,6 +5550,7 @@ export class Session {
     this.heart.update(realDt, dt);
     this.feeding.update(realDt, dt);
     this.way.update(realDt);
+    this.night.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

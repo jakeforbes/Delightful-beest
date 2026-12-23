@@ -183,6 +183,7 @@ export const hatchling = {
       ...s.provision.meters(),
       ...s.heart.meters(),
       ...s.feeding.meters(),
+      ...s.night.meters(),
       ...s.doom.meters(),
       ...s.fountain.meters(),
       ...s.bag.meters(),

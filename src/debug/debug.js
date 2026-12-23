@@ -94,6 +94,11 @@ export class Debug {
           <button data-habit>habit</button>
         </div>
         <div class="dbg-row">
+          <button data-darkhour>dark hour</button>
+          <button data-darksign>dark sign</button>
+          <button data-darktake>dark takes</button>
+        </div>
+        <div class="dbg-row">
           <select data-fourthplan>
             ${['its world', 'upright', 'beast', 'limbs', 'scarab', 'moth'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
@@ -317,6 +322,13 @@ export class Debug {
     });
     root.querySelector('[data-trustdown]').addEventListener('click', () => game.session?.heart.trust(-0.2));
     root.querySelector('[data-trustup]').addEventListener('click', () => game.session?.heart.trust(0.2));
+    // the dark (5.5e): its hour now, a sign now, a hand taking a loose thing near the edge now
+    root.querySelector('[data-darkhour]').addEventListener('click', () => {
+      const n = game.session?.night;
+      if (n?.state === 'calm') n.nextIn = 0;
+    });
+    root.querySelector('[data-darksign]').addEventListener('click', () => game.session?.night?.sign());
+    root.querySelector('[data-darktake]').addEventListener('click', () => game.session?.night?.snatch());
     root.querySelector('[data-habit]').addEventListener('click', () => {
       const h = game.session?.heart;
       if (h?.b) h.startHabit(h.h.habit);

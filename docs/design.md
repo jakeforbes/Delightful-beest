@@ -790,6 +790,32 @@ Every food belongs to a group (`src/sim/diet.js`):
   real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
   (plant, animal, iron, calcium, and how much poop) will decide its evolution.
 
+#### The dark, felt again (5.5e)
+
+The hands are menacing because they're seldom seen; but the light keeps growing, and the dark
+must push back, or it's forgotten:
+
+- **The dark hour:** once the box is open, `night.firstAfterSec` and then every `night.everySec`
+  (game time, never in a visit or at the end of the world), the light gutters for
+  `night.warnSec` (a flicker, a stir out in the dark), then draws in over `night.closeSec` to
+  `night.shrink` of its reach and stays so for `night.hourSec`. A ring of `night.hands` great
+  hands (`night.handSize`) rises `night.ringPast` past its edge, fingers curling, creeping in with
+  it. Past the drawn-in edge is dark like any dark: the hands rise for the beest, it scrambles
+  back, and if it's out there too long it's taken. Keep it near the middle, in a candle's light,
+  or in your hand. Then the light comes back as it drew in, and the hands sink. (The play space's
+  edges don't move: only the light, and where the dark begins.)
+- **Hands that take things:** every `night.snatchEverySec` (`night.snatchInHour` times as often in
+  the dark hour), a loose thing (food, a coin, a bone…) or one of the wandering dead lying from
+  `night.snatchFrom` of the light's reach out to `night.snatchPast` past it (in no candle's light,
+  not in the box) is taken: a hand (`night.takeSize`) rises under it, closes on it and pulls it
+  down, with a crunch. (Not one of the dead bringing food, nor one at work.)
+- **Signs**, quietly, every `night.signEverySec`: **fingers drumming** on the outside of a standing
+  wall of the box, fingertips over its rim, tapping; **a hand far out** (`night.beckonPast` past
+  the edge, where it can be seen), rising and beckoning with its forefinger, then sinking;
+  **nails scraping** along the ground at the edge of the light, a hand dragging its fingers there.
+
+Debug: **dark hour**, **dark sign**, **dark takes**.
+
 #### Light and dark: the candle's reach, and what lies in the dark
 
 - **The play space grows with the light.** A candle set down out toward the edge of the light
@@ -2995,6 +3021,10 @@ in `src/tuning.js`.
 | `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
 | `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
 | `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `night.firstAfterSec` / `.everySec` / `.warnSec` / `.closeSec` | 120 / 150–240 / 4 / 3 | Game time |
+| `night.shrink` / `.hourSec` / `.hands` / `.handSize` / `.ringPast` | 0.6 / 30 / 7 / 2.2 / 0.12 | Times its reach; game time; hands; times a shadow hand; m |
+| `night.snatchEverySec` / `.snatchInHour` / `.snatchFrom` / `.snatchPast` / `.takeSize` | 16–30 / 3 / 0.88 / 0.7 / 1.4 | Game time; times as often; share of the reach; m; size |
+| `night.signEverySec` / `.beckonPast` | 55–110 / 0.75 | Game time; m |
 | `way.followFrom` / `.followShare` / `.followRate` | 0.35 / 0.6 / 0.8 | m; share; real time |
 | `way.arrowInset` / `.callFrom` / `.callSec` / `.nearMiss` | 0.09 / 0.08 / 4 / 0.035 | Of the screen; m; game time; screen heights |
 | `trust.comeAbove` | 0.4 | It comes when you tap the ground |

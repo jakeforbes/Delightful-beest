@@ -95,7 +95,7 @@ export class LitSpace {
 
   /** Dark here: out past the light round the box, and in no candle's light. */
   isDark(at) {
-    return Math.hypot(at.x, at.z) > this.s.lightRadius && !this.candleLit(at);
+    return Math.hypot(at.x, at.z) > this.s.lightRadius * (this.s.dim ?? 1) && !this.candleLit(at); // (the dark hour: night.js)
   }
 
   /** Hide something out in the dark: unseen and untouchable until a candle lights it. */
