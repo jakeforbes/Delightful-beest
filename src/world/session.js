@@ -4162,6 +4162,8 @@ export class Session {
         if (alive) fightBack(this, beest, gameDt);
         if (beest.state === 'idle' && !beest.hop && !beest.eating && !beest.tongue && beest.squat <= 0 && !beest.grabbedBy.size) {
           this.heart?.idle(dt, gameDt); // (now and then, its humour's habit: singing, sulking, kicking, dozing; heart.js)
+          // hungry enough to forage, and food lying by: it doesn't sit about first (a grown one rests long between hops)
+          if (beest.hopIn > 0.6 && (beest.veryHungry() || (beest.evolved3 && belly.hungry)) && !beest.tended && !beest.habit && beest.nearestFood()) beest.hopIn = 0.6;
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -4332,7 +4334,8 @@ export class Session {
             const cross = Math.max(0, beest.temper);
             beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross) * (beest.melancholy > 0 ? 1.8 : 1); // (melancholy: listless)
             const roll = Math.random();
-            const snack = ((beest.veryHungry() || (beest.evolved3 && beest.belly.hungry)) && !beest.tended && beest.nearestFood()) // (grown, it goes after food as soon as it's hungry: 5.6, provisioning) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest)); // (and, hungry, what's on its offering altar: 5.6f)
+            // (grown, it goes after food as soon as it's hungry: 5.6, provisioning; and, hungry, what's on its offering altar: 5.6f)
+            const snack = ((beest.veryHungry() || (beest.evolved3 && beest.belly.hungry)) && !beest.tended && beest.nearestFood()) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest));
             if (snack) {
               // go after it: land with its beak over the food
               const p = snack.body.translation();

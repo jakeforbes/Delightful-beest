@@ -1507,7 +1507,7 @@ export const tuning = {
     walkSpeed: 1.8, // times a skeleton's walk
     layAt: 0.16, // m in front of it (toward the view) that the food's laid
     bowSec: 1.2, // game time it bows before going
-    tossAfterSec: 1, // game time held up (a box wall between) before it tosses the food over to it
+    tossAfterSec: 2, // game time getting no nearer it (a box wall between, a crowd) before it tosses the food over to it
     seekTimes: 2.5, // grown, it goes after food lying this many times further (food.seekRange), as soon as it's hungry
   },
 

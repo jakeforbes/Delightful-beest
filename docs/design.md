@@ -3040,7 +3040,7 @@ in `src/tuning.js`.
 | `trust.habitEverySec` / `.habitSec` | 22–45 / sing 4, kick 3, sulk 9, nap 12 | Game time |
 | `provision.firstAfterSec` / `.everySec` / `.fromHunger` | 5 / 25 / 0.25 | Game time; its hunger (0 … 1) |
 | `provision.maxLying` / `.near` / `.maxAtOnce` | 2 / 1.2 / 2 | Meals; m; bringers |
-| `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 1 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |
+| `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 2 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |
 | `purse.flySec` / `.hintAfterSec` / `.hintEverySec` | 0.45 / 3 / 4 | Real time: a tapped coin flying to a hand; the ghost coin showing the way |
 | `visitor.fadeTo` / `.fadeSec` / `.fadeCheckSec` | 0.15 / 0.6 / 0.2 | Of its opacity / real time / real time |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |

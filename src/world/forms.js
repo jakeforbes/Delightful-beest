@@ -76,6 +76,7 @@ export function fightBack(s, b, dt) {
   let best = tuning.fight.reach[kind];
   for (const sk of s.horde.list) {
     if (['held', 'thrown', 'charmed'].includes(sk.state)) continue;
+    if (sk.provision && !b.grabbedBy.has(sk)) continue; // (not one bringing it food: provision.js)
     let d = Math.hypot(sk.pos.x - b.pos.x, sk.pos.z - b.pos.z);
     if (b.grabbedBy.has(sk)) d *= 0.5; // one holding on to it, first
     if (d < best) {
