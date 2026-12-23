@@ -16,7 +16,7 @@ export const tuning = {
 
   render: {
     internalHeight: 480, // low internal resolution, scaled up with nearest-neighbour
-    pointLights: 18, // point lights always counted in the scene (spares make up the rest), so shaders aren't rebuilt as lights come and go
+    pointLights: 10, // point lights always counted in the scene (spares make up the rest), so shaders aren't rebuilt as lights come and go; and never more drawn at once (the nearest to where the view looks)
     spotLights: 2, // and spot lights
     batchParts: true, // creatures' (and things') little meshes that share a material drawn as one (src/render/batch.js)
     maxDetail: 2, // pinched out to the wide yard view, it renders up to this much finer (things keep about their pixels)
@@ -1440,8 +1440,36 @@ export const tuning = {
     charredSec: 12, // game time the burnt-out stick lies before it crumbles
   },
 
+  provision: {
+    // food brought to the grown beest (5.6, provisioning): once it's an adult, its world feeds it
+    firstAfterSec: 5, // game time after it's grown (and in) before the first might come
+    everySec: 25, // game time between bringers, give or take a quarter (sooner, while it's hungry and none is coming)
+    fromHunger: 0.25, // its hunger (0 … 1) from which they bring (or once it's hungry)
+    maxLying: 2, // not while this much it'd eat lies within `near` of it
+    near: 1.2, // m
+    maxAtOnce: 2, // bringers on the way at once
+    walkSpeed: 1.8, // times a skeleton's walk
+    layAt: 0.16, // m in front of it (toward the view) that the food's laid
+    bowSec: 1.2, // game time it bows before going
+    tossAfterSec: 1, // game time held up (a box wall between) before it tosses the food over to it
+    seekTimes: 2.5, // grown, it goes after food lying this many times further (food.seekRange), as soon as it's hungry
+  },
+
+  sites: {
+    // room for the big things (5.0): a new throne, the ark, the tower stand clear of the rest
+    tallFrom: 0.3, // m: what stands this tall …
+    broadFrom: 0.12, // … and this broad (radius, m; not past broadTo: the ground, the dark) counts as a big thing
+    broadTo: 3,
+    gap: 0.25, // m kept clear between big things …
+    gapPerThing: 0.03, // … and this much more for each one already standing (the world spreads as it fills)
+    overlapCost: 4, // how much worse (in m) a spot is for crowding one …
+    hideCost: 3, // … and for standing in front of or behind one, as the view looks
+    ringStep: 0.15, // m: the rings of spots tried round the one wanted …
+    rings: 12, // … this many out
+  },
+
   visitor: {
-    turnMax: 1.05, // rad: how far round him the view may swing (either way) to see a visitor clear of what stands between
+    turnMax: 0, // rad: how far round him the view may swing (either way) to see a visitor clear of what stands between (0: always head on; what's between fades)
     turnStep: 0.17, // rad: the steps it tries, nearest first
     face: 0.7, // how much of the way round he turns to face the view, once he's stopped
     fadeTo: 0.15, // what stands between the view and him fades to this (of its opacity) …
@@ -1562,6 +1590,10 @@ export const tuning = {
     fromRight: 0.1, // rig units in from the right edge
     fromTop: 0.2, // rig units down from the top (clear of the debug button)
     tapRadius: 0.045, // m: a loose coin's target, for a fingertip
+    // paying the minstrel or the fruit merchant (5.6d, 5.6e): a tapped coin (or hand) flies over
+    flySec: 0.45, // real time a tapped coin takes to fly into the hand
+    hintAfterSec: 3, // real time with nothing paid before a ghost coin shows the way, purse to hand …
+    hintEverySec: 4, // … and again this often
   },
 
   mushroom: {

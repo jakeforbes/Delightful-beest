@@ -18,6 +18,7 @@ import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { makeMinstrel, makeCoin, BOX } from './models.js';
+import { flyCoin, CoinHint } from './payhint.js';
 
 /** How far into a phase, 0 … 1 over its first 1.2 s (for the shrug). */
 const t2 = (v) => v.t / 1.2;
@@ -105,6 +106,8 @@ export class MinstrelVisit {
     this.parts.head.add(faceTarget);
     faceTarget.userData.entity = { name: 'minstrel', onTap: () => this.refuse() };
     this.palm = palm;
+    // (the way to pay, shown now and then while he waits: a ghost coin into his palm)
+    this.hint = new CoinHint(session, () => (this.phase === 'choose' && this.purse && !this.dragging && !this.paying && this.s.purse > 0 ? { purse: this.purse, hand: this.palm } : null));
     this.faceTarget = faceTarget;
     this.purse = null; // the purse, shown while he waits to be paid
     this.waitFor = 0;
@@ -159,9 +162,11 @@ export class MinstrelVisit {
         home: c.position.clone(),
         holdToPick: false,
         pickPriority: true,
+        onTap: () => this.tapPay(coin), // (a tap: it flies into his palm)
         onDragStart: () => {
           sfx.clink();
           this.dragging = coin;
+          this.hint.poke();
         },
         onDragMove: (e) => this.dragCoin(coin, e),
         onDragEnd: () => this.dropCoin(coin),
@@ -186,6 +191,8 @@ export class MinstrelVisit {
   /** Let go: in (or near) his palm, it's paid; anywhere else, it slides back into the purse. */
   dropCoin(coin) {
     this.dragging = null;
+    // hardly moved: a tap (it flies into his palm)
+    if (coin.mesh.position.distanceTo(coin.home) < 0.012) return this.tapPay(coin);
     const cam = this.s.camera;
     const a = coin.mesh.getWorldPosition(new THREE.Vector3()).project(cam);
     const b = this.palm.getWorldPosition(new THREE.Vector3()).project(cam);
@@ -226,11 +233,20 @@ export class MinstrelVisit {
     this.purse = null;
   }
 
-  /** A tap on his empty palm: he nods at the purse (or, with nothing in it, at you). */
+  /** A tap on his empty palm: a coin from the purse flies into it (with nothing in it, he nods at you). */
   palmTapped() {
     if (this.phase !== 'choose') return;
+    if (this.s.purse > 0 && this.purseCoins?.length) return this.tapPay(this.purseCoins[this.purseCoins.length - 1]);
     this.nod = 1;
     sfx.chatter();
+  }
+
+  /** A coin tapped (or his palm): it flies from the purse into his hand, paid. */
+  tapPay(coin) {
+    if (this.phase !== 'choose' || this.paying || this.dragging) return;
+    this.hint.poke();
+    sfx.clink();
+    if (flyCoin(this.s, this.purse, coin, this.palm, () => this.pay(coin))) this.paying = true;
   }
 
   // ---------------------------------------------------------------- the answer
@@ -263,6 +279,7 @@ export class MinstrelVisit {
 
   update(realDt, dt) {
     this.t += realDt;
+    this.hint.update(realDt);
     this.clock += realDt;
     this.box?.update(dt);
     if (this.box && this.box.index !== this.lastLine) {
@@ -383,6 +400,7 @@ export class MinstrelVisit {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.hint.drop();
     this.blocking = false;
     this.rig.removeFromParent();
     if (this.s.visit === this) this.s.visit = null;

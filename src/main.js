@@ -84,7 +84,7 @@ async function boot() {
     crash.guard('render', () => {
       ps1.setDetail(game.session?.detail ?? 1);
       game.session.batcher?.watch(); // (any batched meshes moved since: drawn as themselves again)
-      ps1.render(game.session.scene, game.session.camera);
+      ps1.render(game.session.scene, game.session.camera, game.session.camLook);
     });
     crash.guard('debug', () => debug.update(realDt));
   }

@@ -15,6 +15,7 @@ import * as sfx from '../audio/sfx.js';
 import { TextBox } from '../ui/overlay.js';
 import { makeOwlMerchant, makeCoin, makeFruitBasket, makeApple, makeStrawberry, makeCherries } from './models.js';
 import { FRUITS } from './fruit.js';
+import { flyCoin, CoinHint } from './payhint.js';
 import { FRUITERER_GREETING } from '../stages/text.js';
 
 const invisible = () => new THREE.MeshBasicMaterial({ visible: false });
@@ -54,6 +55,8 @@ export class FruitVisit {
     this.s = session;
     this.overlay = overlay;
     this.onDone = onDone;
+    // (the way to pay, shown now and then till something's paid: a ghost coin into the one fruit's hand)
+    this.hint = new CoinHint(session, () => (this.phase === 'choose' && this.purse && !this.dragging && !this.flying && this.s.purse > 0 && !this.paidAny ? { purse: this.purse, hand: this.stands[0].hand } : null));
     this.blocking = true; // the world holds still; only he takes touches
     this.pickables = [];
     this.phase = 'enter';
@@ -213,9 +216,11 @@ export class FruitVisit {
         home: c.position.clone(),
         holdToPick: false,
         pickPriority: true,
+        onTap: () => this.tapPay(coin, this.stands[0]), // (a tap: it flies into the one fruit's hand)
         onDragStart: () => {
           sfx.clink();
           this.dragging = coin;
+          this.hint.poke();
         },
         onDragMove: (e) => this.dragCoin(coin, e),
         onDragEnd: () => this.dropCoin(coin),
@@ -238,6 +243,8 @@ export class FruitVisit {
   /** Let go: in (or near) one of his hands, it's paid toward that; anywhere else, back it goes. */
   dropCoin(coin) {
     this.dragging = null;
+    // hardly moved: a tap (it flies into the one fruit's hand)
+    if (coin.mesh.position.distanceTo(coin.home) < 0.012) return this.tapPay(coin, this.stands[0]);
     const cam = this.s.camera;
     const a = coin.mesh.getWorldPosition(new THREE.Vector3()).project(cam);
     let best = null;
@@ -266,6 +273,7 @@ export class FruitVisit {
   pay(coin, st) {
     const s = this.s;
     s.purse = Math.max(0, (s.purse ?? 0) - 1);
+    this.paidAny = true;
     coin.mesh.removeFromParent();
     const c = makeCoin(9 + st.paid);
     c.scale.setScalar(1.6);
@@ -294,11 +302,24 @@ export class FruitVisit {
     this.stock(st);
   }
 
-  /** A tap on a hand: he holds it up a little (and the board swings). */
+  /** A tap on a hand (the fruit in it): he holds it up a little, and a coin flies from the purse into it. */
   handTapped(st) {
     if (this.phase !== 'choose') return;
     st.lift = 1;
     sfx.hoot(1, 0.35);
+    const coin = this.purseCoins?.[this.purseCoins.length - 1];
+    if (this.s.purse > 0 && coin) this.tapPay(coin, st);
+  }
+
+  /** A coin flown from the purse into a hand: paid toward that (one at a time). */
+  tapPay(coin, st) {
+    if (this.phase !== 'choose' || this.flying || this.dragging) return;
+    this.hint.poke();
+    sfx.clink();
+    if (flyCoin(this.s, this.purse, coin, st.hand, () => {
+      this.flying = false;
+      this.pay(coin, st);
+    })) this.flying = true;
   }
 
   /** A tap anywhere but the purse and his hands, while he waits: that's all. */
@@ -333,6 +354,7 @@ export class FruitVisit {
   update(realDt, dt) {
     const cfg = tuning.fruiterer;
     this.t += realDt;
+    this.hint.update(realDt);
     this.clock += realDt;
     this.box?.update(dt);
     if (this.box && this.box.index !== this.lastLine) {
@@ -449,6 +471,7 @@ export class FruitVisit {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.hint.drop();
     this.blocking = false;
     this.rig.removeFromParent();
     if (this.s.visit === this) this.s.visit = null;

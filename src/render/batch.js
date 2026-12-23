@@ -13,14 +13,17 @@ const HIDDEN = 31; // a layer the camera never draws (raycasters, on layer 0, do
 
 /** A mesh's transform and state, to notice any change to it. */
 function stamp(m) {
-  const e = m.matrix.elements;
   m.updateMatrix();
-  return [m.parent, m.visible, m.material, ...e];
+  return { parent: m.parent, visible: m.visible, material: m.material, e: Float64Array.from(m.matrix.elements) };
 }
 
-function same(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(typeof a[i] === 'number' && Math.abs(a[i] - b[i]) < 1e-7)) return false;
+/** Is it still as stamped? (Every frame, for every batched part: so nothing's made anew, for a phone's sake.) */
+function unchanged(st, m) {
+  if (st.parent !== m.parent || st.visible !== m.visible || st.material !== m.material) return false;
+  m.updateMatrix();
+  const e = m.matrix.elements;
+  const a = st.e;
+  for (let i = 0; i < 16; i++) if (Math.abs(a[i] - e[i]) > 1e-7) return false;
   return true;
 }
 
@@ -125,11 +128,14 @@ export class Batcher {
       const b = this.batches[i];
       let changed = !b.merged.parent || b.merged.parent !== b.parent;
       // the merged mesh shows (and is picked) as its originals would be: with them
-      if (!changed) for (const p of b.parts) if (!same(p.stamp, stamp(p.mesh))) changed = true;
+      if (!changed) for (const p of b.parts) if (!unchanged(p.stamp, p.mesh)) {
+        changed = true;
+        break;
+      }
       if (changed) {
         this.undone = (this.undone ?? 0) + 1;
         if (globalThis.__batchDebug) {
-          const why = !b.merged.parent ? 'merged gone' : b.parts.map((p) => { const a = p.stamp; const c = stamp(p.mesh); return a[0] !== c[0] ? 'parent' : a[1] !== c[1] ? 'visible' : a[2] !== c[2] ? 'material' : !same(a, c) ? 'matrix' : ''; }).filter(Boolean)[0];
+          const why = !b.merged.parent ? 'merged gone' : b.parts.map((p) => { const a = p.stamp; const m = p.mesh; return a.parent !== m.parent ? 'parent' : a.visible !== m.visible ? 'visible' : a.material !== m.material ? 'material' : !unchanged(a, m) ? 'matrix' : ''; }).filter(Boolean)[0];
           let n = b.parent; let name = ''; while (n && !name) { name = n.userData?.entity?.name ?? ''; n = n.parent; }
           (globalThis.__undo ??= {})[name + ':' + why] = ((globalThis.__undo ??= {})[name + ':' + why] ?? 0) + 1;
         }

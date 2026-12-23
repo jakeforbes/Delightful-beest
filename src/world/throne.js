@@ -134,19 +134,23 @@ export class Throne {
     }
     if (pit) return { at: new THREE.Vector3(pit.at.x, 0, pit.at.z), pit };
     const inBox = Math.abs(b.pos.x) < BOX.w / 2 && Math.abs(b.pos.z) < BOX.d / 2;
+    const r = depth * 0.6;
+    const h = 0.6 * (depth / 0.2);
     if (inBox && !s.openSides.back) {
-      // against the back wall, as near behind it as fits
+      // against the back wall, as near behind it as fits (and clear of what's in the box with it,
+      // the Fountain of Life above all: 5.0, room for the big things)
       const lim = BOX.w / 2 - BOX.wall - depth * 0.7;
-      return { at: new THREE.Vector3(clamp(b.pos.x, -lim, lim), 0, -(BOX.d / 2 - BOX.wall) + depth / 2 + 0.02), pit: null };
+      const back = -(BOX.d / 2 - BOX.wall) + depth / 2 + 0.02;
+      const want = new THREE.Vector3(clamp(b.pos.x, -lim, lim), 0, back);
+      const at = s.sites.find(want, r, h, { ok: (p) => inside(p) && Math.abs(p.x) <= lim && p.z >= back - 1e-6 && p.z < 0 });
+      // no room in the box (the fountain fills it): not yet, not till it's out in the open
+      if (at.crowded) return null;
+      return { at, pit: null };
     }
-    // out in the light: just behind where it stands, clear of any hole
-    for (let i = 0; i < 12; i++) {
-      const a = i === 0 ? 0 : Math.random() * Math.PI * 2;
-      const r = i === 0 ? 0 : 0.1 + i * 0.03;
-      const at = new THREE.Vector3(b.pos.x + Math.cos(a) * r, 0, b.pos.z - depth * 0.3 + Math.sin(a) * r);
-      if (inside(at) && !nearHole(s, at, depth) && Math.hypot(at.x, at.z) < s.lightRadius * 0.85) return { at, pit: null };
-    }
-    return { at: new THREE.Vector3(b.pos.x, 0, b.pos.z), pit: null };
+    // out in the light: just behind where it stands, clear of any hole, and of the other big things
+    const want = new THREE.Vector3(b.pos.x, 0, b.pos.z - depth * 0.3);
+    const at = s.sites.find(want, r, h, { within: s.lightRadius * 0.85, ok: (p) => inside(p) && !nearHole(s, p, depth) });
+    return { at, pit: null };
   }
 
   /** A throne grinds up out of the earth. `force`: a debug look ('vain', 'foul'…), or null. */
@@ -162,7 +166,9 @@ export class Throne {
     const hip = (0.07 + ((b.evolved4 ?? b.evolved)?.standUp ?? 0)) * sz;
     const k = clamp(Math.max((hip * 0.9) / 0.14, sz * 0.75), 0.6, 3); // (a four-footed one's broad, and sits up on it)
     const depth = 0.2 * k;
-    const { at, pit } = this.spot(b, depth);
+    const where = this.spot(b, depth);
+    if (!where) return;
+    const { at, pit } = where;
     const look = {
       foul: L.appetite >= c.foulFrom,
       pit: !!pit,
