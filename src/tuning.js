@@ -520,6 +520,7 @@ export const tuning = {
     flySec: 4, // real time the beest's flight to the top of the tower
     driftSec: 4, // real time a creature takes to drift away
     drumSize: 1.3, // times the drum's model
+    hungerHold: 0.4, // from the fourth choice to the catastrophe its hunger stays below this: it doesn't starve in the middle of the end
     drumWaitSec: 40, // game time: the drum not struck, it sounds faintly from halfway, and strikes itself at this
     beatSec: 1.6, // game time between beats
     marchSpeed: 0.07, // m/s along the way

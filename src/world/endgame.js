@@ -527,6 +527,12 @@ export class Endgame {
     const s = this.s;
     if (!this.way || this.over) return;
     const cfg = tuning.endgame;
+    // the world's last days: it hungers no more (no starving in the middle of the end)
+    const belly = s.beest?.belly;
+    if (belly && s.beest.state !== 'dead') {
+      belly.hunger = Math.min(belly.hunger, cfg.hungerHold);
+      belly.hungrySec = 0;
+    }
     // the drifting creatures
     for (const d of [...this.drifting]) {
       d.t += realDt / cfg.driftSec;

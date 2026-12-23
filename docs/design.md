@@ -2805,6 +2805,9 @@ from then on (the merchant, the fruiterer, Bruegel, the minstrel…).
   falls silent, and **a holy light shines down on the beest**: a soft shaft of gold-white light
   from above, a pool of it round the beest, motes drifting down in it, a choir.
 
+From the fourth choice on, **it hungers no more** (its hunger held under `endgame.hungerHold`): the
+end of the world isn't the time to starve.
+
 #### The catastrophe
 
 `doom.calmSec` (game time) after the work's done and the beest's in its place (in the ark, on the
@@ -3359,6 +3362,7 @@ in `src/tuning.js`.
 | `endgame.workSec` / `.builders` | 180 / 7 | Game time the ark, the tower or the procession goes on / the dead at the work, at least |
 | `endgame.babelSize` / `.beastSize` / `.beastSpeed` | 1.35 / 1.25 / 0.16 m/s | |
 | `endgame.flySec` / `.driftSec` | 4 / 4 | Real time |
+| `endgame.hungerHold` | 0.4 | Its hunger held under this from the fourth choice to the catastrophe |
 | `endgame.drumSize` / `.beatSec` / `.drumWaitSec` | 1.3 / 1.6 / 40 | `beatSec`, `drumWaitSec`: game time |
 | `endgame.marchSpeed` / `.spacing` / `.marchers` / `.riderChance` | 0.07 m/s / 0.22 m / 22 / 0.15 | |
 | `endgame.wheelEverySec` / `.maxWheels` | 30 / 8 | Game time |
