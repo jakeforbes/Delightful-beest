@@ -520,6 +520,7 @@ export const tuning = {
     flySec: 4, // real time the beest's flight to the top of the tower
     driftSec: 4, // real time a creature takes to drift away
     drumSize: 1.3, // times the drum's model
+    hungerHold: 0.4, // from the fourth choice to the catastrophe its hunger stays below this: it doesn't starve in the middle of the end
     drumWaitSec: 40, // game time: the drum not struck, it sounds faintly from halfway, and strikes itself at this
     beatSec: 1.6, // game time between beats
     marchSpeed: 0.07, // m/s along the way
@@ -1507,7 +1508,7 @@ export const tuning = {
     walkSpeed: 1.8, // times a skeleton's walk
     layAt: 0.16, // m in front of it (toward the view) that the food's laid
     bowSec: 1.2, // game time it bows before going
-    tossAfterSec: 1, // game time held up (a box wall between) before it tosses the food over to it
+    tossAfterSec: 2, // game time getting no nearer it (a box wall between, a crowd) before it tosses the food over to it
     seekTimes: 2.5, // grown, it goes after food lying this many times further (food.seekRange), as soon as it's hungry
   },
 
@@ -1580,6 +1581,26 @@ export const tuning = {
     edgeAt: 0.78, // carrying something, the finger this far out toward the screen's edge (of 1) moves the view
     edgeSpeed: 1.2, // m/s (real time) it moves then, at the very edge
     callEverySec: 2.5, // real time: off the screen and in danger, the beest calls out this often
+  },
+
+  night: {
+    // the dark, felt again (5.5e)
+    firstAfterSec: 120, // game time, once the box is open, before the first dark hour …
+    everySec: [150, 240], // … and between them after
+    warnSec: 4, // game time the light gutters first (a flicker, a stir)
+    closeSec: 3, // game time it takes to draw in (and to come back)
+    shrink: 0.6, // the light's reach, at its least (times what it was)
+    hourSec: 30, // game time it stays drawn in
+    hands: 7, // great hands round its edge …
+    handSize: 2.2, // … this big (a shadow hand's size times this) …
+    ringPast: 0.12, // … this far (m) past the edge
+    snatchEverySec: [16, 30], // game time between hands taking a loose thing near the edge …
+    snatchInHour: 3, // … this many times oftener in the dark hour
+    snatchFrom: 0.88, // … from this share of the light's reach …
+    snatchPast: 0.7, // … out to this many m past it (not in a candle's light, not in the box)
+    takeSize: 1.4, // a taking hand's size
+    signEverySec: [55, 110], // game time between signs: drumming on the box, a beckoning hand, scraping nails
+    beckonPast: 0.75, // m past the edge a hand beckons from
   },
 
   way: {

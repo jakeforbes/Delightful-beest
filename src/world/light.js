@@ -95,7 +95,7 @@ export class LitSpace {
 
   /** Dark here: out past the light round the box, and in no candle's light. */
   isDark(at) {
-    return Math.hypot(at.x, at.z) > this.s.lightRadius && !this.candleLit(at);
+    return Math.hypot(at.x, at.z) > this.s.lightRadius * (this.s.dim ?? 1) && !this.candleLit(at); // (the dark hour: night.js)
   }
 
   /** Hide something out in the dark: unseen and untouchable until a candle lights it. */
@@ -282,6 +282,10 @@ export class LitSpace {
     for (const c of this.coins ?? []) c.update(dt);
     // hidden things come to light
     for (const thing of [...this.hidden]) {
+      if (thing.gone) {
+        this.hidden = this.hidden.filter((x) => x !== thing); // (gone from the world meanwhile)
+        continue;
+      }
       const p = thing.body.translation();
       // in a candle's light, or in the spreading light round the box (some things only a flame finds)
       const lit = thing.fireOnly ? this.fireLit(p, 0.05) : this.candleLit(p, 0.1);

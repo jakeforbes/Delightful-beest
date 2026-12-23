@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Provision } from './provision.js';
+import { Night } from './night.js';
 import { Wayfinding } from './wayfinding.js';
 import { Feeding } from './feeding.js';
 import { Heart } from './heart.js';
@@ -249,6 +250,7 @@ export class Session {
     this.heart = new Heart(this); // its humour, its trust in you, its moments (5.5b)
     this.feeding = new Feeding(this); // what it wants, its favourite, fed in the world, food taking root (5.5c)
     this.way = new Wayfinding(this); // the view following it, the arrow to it, calling it with a tap (5.5d)
+    this.night = new Night(this); // the dark hour, hands that take things, signs (5.5e)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -327,12 +329,15 @@ export class Session {
     if (b?.belly) b.belly.stage = evolutions + (b?.evolved3 ? 1 : 0); // an evolved gut makes fewer droppings
     // (the adult opens the world up by half again)
     const goal = this.lightGoal ?? (1 + tuning.dark.growPerEvolution * evolutions) * (b?.evolved3 ? 1 + tuning.dark.growThird : 1); // (lightGoal: set at the end of the world, 5.9)
-    if (Math.abs(goal - this.lightScale) < 1e-4) return;
+    // (the dark hour draws the light in for a while, without moving the play space's edges: night.js)
+    const dim = this.dim ?? 1;
+    if (Math.abs(goal - this.lightScale) < 1e-4 && dim === this.dimWas) return;
+    this.dimWas = dim;
     this.lightScale += (goal - this.lightScale) * Math.min(1, realDt * (3 / tuning.dark.growSec));
     if (Math.abs(goal - this.lightScale) < 1e-3) this.lightScale = goal;
-    const r = this.lightRadius;
+    const r = this.lightRadius * dim;
     this.spot.angle = Math.atan((r + 0.25) / this.spot.position.distanceTo(this.spot.target.position));
-    this.dusk.repeat.setScalar(1 / this.lightScale);
+    this.dusk.repeat.setScalar(1 / (this.lightScale * dim));
   }
 
   /** How far the yard view pulls back for the beest's evolutions (grows with the light). */
@@ -3751,7 +3756,7 @@ export class Session {
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
-          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper)) * (this.heart?.h.curious ?? 1); // (a curious humour strays further: heart.js)
+          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (this.dim ?? 1) * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper)) * (this.heart?.h.curious ?? 1); // (a curious humour strays further: heart.js)
           if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
@@ -3818,7 +3823,7 @@ export class Session {
         // held by skeletons, it's theirs, not the dark's
         // a candle's circle of light keeps the hands off too
         // (and in the player's hand, it's safe)
-        const inDark = !beest.grabbedBy.size && beest.state !== 'held' && Math.hypot(pos.x, pos.z) > this.lightRadius && !litByCandle(this, pos);
+        const inDark = !beest.grabbedBy.size && beest.state !== 'held' && Math.hypot(pos.x, pos.z) > this.lightRadius * (this.dim ?? 1) && !litByCandle(this, pos); // (the dark hour's shrunken edge: night.js)
         const before = beest.darkness;
         beest.darkness = inDark ? beest.darkness + dt : Math.max(0, beest.darkness - dark.retreatPerSec * dt);
         if (beest.darkness > 0 && !beest.hands) beest.makeHands();
@@ -3882,10 +3887,10 @@ export class Session {
         const outside = Math.abs(pos.x) > iw || Math.abs(pos.z) > id;
         const r = Math.hypot(pos.x, pos.z);
         // (not while a candle's light is round it)
-        let near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius - dark.warnDist)) / dark.warnDist)) : 0;
+        let near = outside && !inDark && !litByCandle(this, pos) ? Math.max(0, Math.min(1, (r - (this.lightRadius * (this.dim ?? 1) - dark.warnDist)) / dark.warnDist)) : 0;
         // hopping out past the edge, into the dark: death's close, and they come at once
         const to = beest.hop?.to;
-        const headingOut = outside && !inDark && !!to && Math.hypot(to.x, to.z) > this.lightRadius && !litByCandle(this, to);
+        const headingOut = outside && !inDark && !!to && Math.hypot(to.x, to.z) > this.lightRadius * (this.dim ?? 1) && !litByCandle(this, to);
         if (headingOut) near = Math.max(near, 0.8);
         beest.lurkRest = Math.max(0, (beest.lurkRest ?? 0) - gameDt);
         if (beest.lurkRest > 0 && !headingOut) near = 0;
@@ -4157,6 +4162,8 @@ export class Session {
         if (alive) fightBack(this, beest, gameDt);
         if (beest.state === 'idle' && !beest.hop && !beest.eating && !beest.tongue && beest.squat <= 0 && !beest.grabbedBy.size) {
           this.heart?.idle(dt, gameDt); // (now and then, its humour's habit: singing, sulking, kicking, dozing; heart.js)
+          // hungry enough to forage, and food lying by: it doesn't sit about first (a grown one rests long between hops)
+          if (beest.hopIn > 0.6 && (beest.veryHungry() || (beest.evolved3 && belly.hungry)) && !beest.tended && !beest.habit && beest.nearestFood()) beest.hopIn = 0.6;
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -4208,7 +4215,8 @@ export class Session {
               beest.snapJaw = 1;
               const dead = ch.kill();
               if (dead && beest.takes(dead)) beest.eat(dead);
-            } else if (ch && beest.hopIn <= 0.6) {
+            } else if (ch && beest.hopIn <= 0.6 && !((beest.veryHungry() || (beest.evolved3 && belly.hungry)) && beest.nearestFood())) {
+              // (chasing it, unless there's food lying by to go for first: a flitting cherub can starve it)
               const dir = new THREE.Vector3(ch.pos.x - pos.x, 0, ch.pos.z - pos.z);
               beest.startHop(pos.clone().add(dir.clampLength(0, Math.max(0, dir.length() - 0.08)).clampLength(0, 0.2)), 1.2, false);
               beest.hopIn = 0.7;
@@ -4327,7 +4335,8 @@ export class Session {
             const cross = Math.max(0, beest.temper);
             beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross) * (beest.melancholy > 0 ? 1.8 : 1); // (melancholy: listless)
             const roll = Math.random();
-            const snack = ((beest.veryHungry() || (beest.evolved3 && beest.belly.hungry)) && !beest.tended && beest.nearestFood()) // (grown, it goes after food as soon as it's hungry: 5.6, provisioning) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest)); // (and, hungry, what's on its offering altar: 5.6f)
+            // (grown, it goes after food as soon as it's hungry: 5.6, provisioning; and, hungry, what's on its offering altar: 5.6f)
+            const snack = ((beest.veryHungry() || (beest.evolved3 && beest.belly.hungry)) && !beest.tended && beest.nearestFood()) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest));
             if (snack) {
               // go after it: land with its beak over the food
               const p = snack.body.translation();
@@ -5545,6 +5554,7 @@ export class Session {
     this.heart.update(realDt, dt);
     this.feeding.update(realDt, dt);
     this.way.update(realDt);
+    this.night.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

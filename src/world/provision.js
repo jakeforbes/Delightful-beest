@@ -133,10 +133,12 @@ export class Provision {
       }
       // to just before it, toward the view
       const goal = b.pos.clone().add(new THREE.Vector3(0, 0, cfg.layAt));
-      const was = sk.pos.clone();
       const d = step(goal, 0.04);
-      // held up (a wall of the box between): it tosses it over to it
-      P.stuck = sk.pos.distanceTo(was) < speed * dt * 0.2 ? (P.stuck ?? 0) + dt : 0;
+      // held up (a wall of the box between, a crowd): getting no nearer, it tosses it over to it
+      if (d < (P.bestD ?? Infinity) - 0.02) {
+        P.bestD = d;
+        P.stuck = 0;
+      } else P.stuck = (P.stuck ?? 0) + dt;
       if (d > 0.04 && P.stuck < cfg.tossAfterSec) return { speed, mood: 'carry' };
       const c = sk.carrying;
       c.mesh.removeFromParent();

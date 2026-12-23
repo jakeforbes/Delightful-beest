@@ -88,7 +88,14 @@ export class SkeletonHorde {
       else if (banner) this.spawn('walk', banner.pos.clone().setLength(banner.pos.length() + 0.4)); // they gather to the banner
       else this.spawn(this.spawned > 0 && Math.random() < cfg.riseChance ? 'rise' : 'walk');
     }
-    for (const sk of [...this.list]) this.updateOne(sk, dt, beestOk);
+    for (const sk of [...this.list]) {
+      // (one bringing the beest food keeps to its errand: provision.js)
+      if (sk.provision && ['flee', 'stunned', 'grab'].includes(sk.state)) {
+        if (sk.state === 'grab') this.release(sk);
+        sk.state = 'walk';
+      }
+      this.updateOne(sk, dt, beestOk);
+    }
     this.updateDrag(dt);
     this.updateBones(dt, gameDt);
   }

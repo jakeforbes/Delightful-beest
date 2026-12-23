@@ -790,6 +790,33 @@ Every food belongs to a group (`src/sim/diet.js`):
   real meal settles it a little (`food.gutPerMeal`), and eating poop harms it. The diet tally
   (plant, animal, iron, calcium, and how much poop) will decide its evolution.
 
+#### The dark, felt again (5.5e)
+
+The hands are menacing because they're seldom seen; but the light keeps growing, and the dark
+must push back, or it's forgotten:
+
+- **The dark hour:** once the box is open, `night.firstAfterSec` and then every `night.everySec`
+  (game time, never in a visit or at the end of the world), the light gutters for
+  `night.warnSec` (a flicker, a stir out in the dark), then draws in over `night.closeSec` to
+  `night.shrink` of its reach and stays so for `night.hourSec`. A ring of `night.hands` great
+  hands (`night.handSize`) rises `night.ringPast` past its edge, fingers curling, creeping in with
+  it. Past the drawn-in edge is dark like any dark: the hands rise for the beest, it scrambles
+  back, and if it's out there too long it's taken. Keep it near the middle, in a candle's light,
+  or in your hand. Then the light comes back as it drew in, and the hands sink. (The play space's
+  edges don't move: only the light, and where the dark begins.)
+- **Hands that take things:** every `night.snatchEverySec` (`night.snatchInHour` times as often in
+  the dark hour), food lying loose (fruit, a mushroom, a bone…; not a ware or a tool) or one of
+  the wandering dead, from
+  `night.snatchFrom` of the light's reach out to `night.snatchPast` past it (in no candle's light,
+  not in the box) is taken: a hand (`night.takeSize`) rises under it, closes on it and pulls it
+  down, with a crunch. (Not one of the dead bringing food, nor one at work.)
+- **Signs**, quietly, every `night.signEverySec`: **fingers drumming** on the outside of a standing
+  wall of the box, fingertips over its rim, tapping; **a hand far out** (`night.beckonPast` past
+  the edge, where it can be seen), rising and beckoning with its forefinger, then sinking;
+  **nails scraping** along the ground at the edge of the light, a hand dragging its fingers there.
+
+Debug: **dark hour**, **dark sign**, **dark takes**.
+
 #### Light and dark: the candle's reach, and what lies in the dark
 
 - **The play space grows with the light.** A candle set down out toward the edge of the light
@@ -2779,6 +2806,9 @@ from then on (the merchant, the fruiterer, Bruegel, the minstrel…).
   falls silent, and **a holy light shines down on the beest**: a soft shaft of gold-white light
   from above, a pool of it round the beest, motes drifting down in it, a choir.
 
+From the fourth choice on, **it hungers no more** (its hunger held under `endgame.hungerHold`): the
+end of the world isn't the time to starve.
+
 #### The catastrophe
 
 `doom.calmSec` (game time) after the work's done and the beest's in its place (in the ark, on the
@@ -2995,6 +3025,10 @@ in `src/tuning.js`.
 | `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
 | `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
 | `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `night.firstAfterSec` / `.everySec` / `.warnSec` / `.closeSec` | 120 / 150–240 / 4 / 3 | Game time |
+| `night.shrink` / `.hourSec` / `.hands` / `.handSize` / `.ringPast` | 0.6 / 30 / 7 / 2.2 / 0.12 | Times its reach; game time; hands; times a shadow hand; m |
+| `night.snatchEverySec` / `.snatchInHour` / `.snatchFrom` / `.snatchPast` / `.takeSize` | 16–30 / 3 / 0.88 / 0.7 / 1.4 | Game time; times as often; share of the reach; m; size |
+| `night.signEverySec` / `.beckonPast` | 55–110 / 0.75 | Game time; m |
 | `way.followFrom` / `.followShare` / `.followRate` | 0.35 / 0.6 / 0.8 | m; share; real time |
 | `way.arrowInset` / `.callFrom` / `.callSec` / `.nearMiss` | 0.09 / 0.08 / 4 / 0.035 | Of the screen; m; game time; screen heights |
 | `trust.comeAbove` | 0.4 | It comes when you tap the ground |
@@ -3010,7 +3044,7 @@ in `src/tuning.js`.
 | `trust.habitEverySec` / `.habitSec` | 22–45 / sing 4, kick 3, sulk 9, nap 12 | Game time |
 | `provision.firstAfterSec` / `.everySec` / `.fromHunger` | 5 / 25 / 0.25 | Game time; its hunger (0 … 1) |
 | `provision.maxLying` / `.near` / `.maxAtOnce` | 2 / 1.2 / 2 | Meals; m; bringers |
-| `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 1 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |
+| `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 2 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |
 | `purse.flySec` / `.hintAfterSec` / `.hintEverySec` | 0.45 / 3 / 4 | Real time: a tapped coin flying to a hand; the ghost coin showing the way |
 | `visitor.fadeTo` / `.fadeSec` / `.fadeCheckSec` | 0.15 / 0.6 / 0.2 | Of its opacity / real time / real time |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |
@@ -3329,6 +3363,7 @@ in `src/tuning.js`.
 | `endgame.workSec` / `.builders` | 180 / 7 | Game time the ark, the tower or the procession goes on / the dead at the work, at least |
 | `endgame.babelSize` / `.beastSize` / `.beastSpeed` | 1.35 / 1.25 / 0.16 m/s | |
 | `endgame.flySec` / `.driftSec` | 4 / 4 | Real time |
+| `endgame.hungerHold` | 0.4 | Its hunger held under this from the fourth choice to the catastrophe |
 | `endgame.drumSize` / `.beatSec` / `.drumWaitSec` | 1.3 / 1.6 / 40 | `beatSec`, `drumWaitSec`: game time |
 | `endgame.marchSpeed` / `.spacing` / `.marchers` / `.riderChance` | 0.07 m/s / 0.22 m / 22 / 0.15 | |
 | `endgame.wheelEverySec` / `.maxWheels` | 30 / 8 | Game time |
