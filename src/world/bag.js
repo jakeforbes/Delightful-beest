@@ -307,6 +307,8 @@ export class Bag {
         item.wiggle = 1;
         // up close, some things are used with a tap too (the mirror: propped up beside it)
         if (this.peering?.tapItem?.(item)) return this.remove(item);
+        // a food tapped, out in the world: tossed to the beest (5.5c, feeding.js)
+        if (!this.peering && this.s.feeding?.tossed(item)) return;
         // some things do something in the bag (the lock pricks a finger); otherwise a little rattle
         if (!item.ent.onBagTap) return sfx.tink(0.3);
         if (item.ent.onBagTap()) this.redraw(item);
@@ -519,9 +521,12 @@ export class Bag {
       if (!it.holder.visible) continue;
       it.spin += dt * 0.8;
       it.wiggle = Math.max(0, (it.wiggle ?? 0) - dt * 3);
+      // the food it wants, hungry, jiggles (5.5c, feeding.js)
+      if (it.wanted && !it.dragging) it.wiggle = Math.max(it.wiggle, 0.5 + 0.5 * Math.max(0, Math.sin(it.spin * 5)));
       const inner = it.holder.userData.inner;
       inner.rotation.y = it.kind === 'mirror' ? 0.3 * Math.sin(it.spin) : it.spin;
       inner.rotation.z = 0.3 * Math.sin(it.wiggle * 12) * it.wiggle;
+      inner.scale.setScalar(it.wanted ? 1 + 0.12 * Math.max(0, Math.sin(it.spin * 5)) : 1);
       if (it.dragging) continue;
       it.holder.position.lerp(slotAt(i), Math.min(1, dt * 12));
     }
