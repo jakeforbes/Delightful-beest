@@ -456,3 +456,14 @@ body {
 .way-arrow span {
   display: inline-block;
 }
+.way-arrow.way-urgent {
+  color: #ffd0c0;
+  border-color: rgba(220, 70, 50, 0.9);
+  background: rgba(120, 20, 12, 0.75);
+  animation: way-pulse 0.9s ease-in-out infinite;
+}
+@keyframes way-pulse {
+  50% {
+    transform: scale(1.2);
+  }
+}

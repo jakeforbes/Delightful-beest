@@ -38,6 +38,17 @@ export class Belly {
     return this.hunger >= 0.5;
   }
 
+  /** How much slower it hungers and starves in its present form (bigger forms last longer between meals). */
+  get slower() {
+    const k = tuning.hunger.formSlower;
+    return k[Math.min(this.stage, k.length - 1)];
+  }
+
+  /** Hungry this long without food, it starves (game time; longer for a bigger form). */
+  get starveSec() {
+    return tuning.hunger.starveSec * this.slower;
+  }
+
   /** Will it eat now? */
   get wantsFood() {
     return !this.dead && this.hunger >= tuning.hunger.fullBelow;
@@ -75,11 +86,11 @@ export class Belly {
     if (this.dead) return;
     const h = tuning.hunger;
     const wasHungry = this.hungry;
-    this.hunger = clamp(this.hunger + (0.5 / h.firstAfterSec) * dt);
+    this.hunger = clamp(this.hunger + (0.5 / (h.firstAfterSec * this.slower)) * dt);
     if (this.hungry) {
       if (!wasHungry) this.emit('hungry');
       this.hungrySec += dt;
-      if (this.hungrySec >= h.starveSec) {
+      if (this.hungrySec >= this.starveSec) {
         this.dead = true;
         this.emit('starved');
         return;
