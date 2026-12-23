@@ -1017,6 +1017,54 @@ needn't carry every meal (they still can):
   food lying up to `provision.seekTimes` times as far (`food.seekRange`).
 - Not at the end of the world (5.9).
 
+### 5.5b Its heart: humour, trust and moments
+
+Every beest has a heart of its own, so no two runs feel alike. None of it shows as a number; it
+shows in what it does.
+
+#### Its humour
+
+At hatching it gets one of the four humours, tilted by how the egg was kept and then left to
+chance (a warm, well-kept egg leans **sanguine**; an overheated, prodded one **choleric**; a cold,
+neglected one **melancholic**; one left still and steady **phlegmatic**). It keeps it for life,
+through every change. It changes how it feels things (`humours.*`):
+
+| | Petting | Begging | A poke | The dark | Left to itself |
+|---|---|---|---|---|---|
+| **Sanguine** | Melts (`bliss` 1.6) | Cheerful nestling cheeping | Soon forgiven | Curious, strays further; heeds the lure's bell more | Sings: a little song, beak opening on each note |
+| **Choleric** | Bears it a moment, then nips the finger (`nipAfterSec`) | Screams for it, stamping | Bears a grudge (`grudge` 3) | Curious | Kicks at the straw, pecks the ground, huffing |
+| **Melancholic** | Shy: flinches until it trusts you (`shy`) | Whimpers from the start | | Keeps near the middle; rarely heeds the lure | Sulks: its back to you, head hung, sighing |
+| **Phlegmatic** | Hardly notices (`bliss` 0.5) | Sits and stares at you, one soft cheep, seldom (`begTimes`) | Hardly minds | | Dozes in the straw, eyes shut, snoring softly |
+
+Its habit comes every `trust.habitEverySec` while it's idle, fed and left alone (now and then
+another humour's instead), lasting `trust.habitSec`. A poke ends it; woken from a doze, it's cross.
+
+#### Its trust in you
+
+A hidden trust, 0 to 1, starting at `trust.start` (more from a warm egg, `trust.fromVigour`):
+
+- **Up:** a meal from your hand up close (`trust.perHandMeal`), petting (`trust.perPetPx`), being
+  carried out of the dark with the hands rising (`trust.perRescue`).
+- **Down:** pokes, throws, swipes (`trust.perPoke`, `.perThrow`, `.perSwat`, times its humour's
+  `hurt`), a tantrum, and going hungry past half its starving time (`trust.perNeglectSec`).
+- **Trusting** (over `trust.greetAbove`), it greets you when a visitor has gone: hops toward you,
+  chirping, wings aflutter.
+- **Wary** (under `trust.waryBelow`), it won't eat from your hand up close: it shrinks back,
+  hissing (it still forages food left lying). Under `trust.flinchBelow` it flinches from petting.
+
+#### Moments
+
+- **Jealous:** trusting (over `trust.jealousAbove`), when you tap another creature within
+  `trust.jealousReach` of it, it pushes in between, squawking, crosser (no oftener than
+  `trust.jealousEverySec`).
+- **Grieving:** when one of the dead who brought it food (provisioning, 5.6) is broken near it, it
+  whimpers and grieves for `trust.griefSec` (times its humour's `grief`): head hung, sighing.
+- **A tantrum:** hungry, food held out to it and taken away uneaten, `tantrumAfter` times (a
+  choleric one: once), and it throws itself on its back, kicking and squawking
+  (`trust.tantrumSec`), crosser and a little less trusting.
+
+Debug: the humour picker, **trust −** / **trust +** and **habit**; `?humour=sanguine|choleric|melancholic|phlegmatic`.
+
 ### 5.6 Skeletons
 
 Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
@@ -2907,6 +2955,13 @@ in `src/tuning.js`.
 | `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
 | `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
 | `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `humours.*` | see 5.5b | Each humour's ways: `bliss`, `nipAfterSec`, `shy`, `temperGain`, `grudge`, `hurt`, `curious`, `lure`, `beg`, `begTimes`, `tantrumAfter`, `grief`, `habit` |
+| `trust.start` / `.fromVigour` | 0.35 / 0.2 | 0 … 1 |
+| `trust.perHandMeal` / `.perPetPx` / `.perRescue` | 0.06 / 0.00004 / 0.12 | Trust up |
+| `trust.perPoke` / `.perThrow` / `.perSwat` / `.perTantrum` / `.perNeglectSec` | −0.025 / −0.08 / −0.05 / −0.03 / −0.003 | Trust down (game time for neglect) |
+| `trust.waryBelow` / `.flinchBelow` / `.greetAbove` / `.jealousAbove` | 0.2 / 0.15 / 0.65 / 0.5 | Thresholds |
+| `trust.jealousReach` / `.jealousEverySec` / `.griefSec` / `.tantrumSec` | 1.2 / 20 / 18 / 2.5 | m; real time; game time; real time |
+| `trust.habitEverySec` / `.habitSec` | 22–45 / sing 4, kick 3, sulk 9, nap 12 | Game time |
 | `provision.firstAfterSec` / `.everySec` / `.fromHunger` | 5 / 25 / 0.25 | Game time; its hunger (0 … 1) |
 | `provision.maxLying` / `.near` / `.maxAtOnce` | 2 / 1.2 / 2 | Meals; m; bringers |
 | `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 1 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |

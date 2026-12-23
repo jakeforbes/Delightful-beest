@@ -1440,6 +1440,45 @@ export const tuning = {
     charredSec: 12, // game time the burnt-out stick lies before it crumbles
   },
 
+  humours: {
+    // the beest's humour (5.5b, its heart), set at hatching: how it feels things, not how it looks
+    //   bliss: petting's happiness, times; nipAfterSec: petted this long at a go, it nips (0: never);
+    //   shy: below this trust it flinches from petting; temperGain: a poke's temper, times;
+    //   grudge: its temper settles this many times slower; hurt: trust lost to ill use, times;
+    //   curious: how far it strays toward the dark, times; lure: how readily it heeds the lure's
+    //   bell, times; beg: how it begs ('cheer', 'scream', 'whimper', 'stare'); begTimes: time
+    //   between bouts, times; tantrumAfter: teased this often, a tantrum; grief: grieving, times;
+    //   habit: what it does with itself, idle ('sing', 'kick', 'sulk', 'nap')
+    sanguine: { bliss: 1.6, nipAfterSec: 0, shy: 0, temperGain: 0.8, grudge: 0.4, hurt: 0.7, curious: 1.15, lure: 1.2, beg: 'cheer', begTimes: 1, tantrumAfter: 4, grief: 0.6, habit: 'sing' },
+    choleric: { bliss: 0.8, nipAfterSec: 2.5, shy: 0, temperGain: 1.6, grudge: 3, hurt: 1.5, curious: 1.2, lure: 1, beg: 'scream', begTimes: 0.8, tantrumAfter: 1, grief: 0.8, habit: 'kick' },
+    melancholic: { bliss: 1.1, nipAfterSec: 0, shy: 0.45, temperGain: 1, grudge: 1.5, hurt: 1.2, curious: 0.7, lure: 0.6, beg: 'whimper', begTimes: 1.3, tantrumAfter: 3, grief: 1.8, habit: 'sulk' },
+    phlegmatic: { bliss: 0.5, nipAfterSec: 0, shy: 0, temperGain: 0.5, grudge: 1, hurt: 0.6, curious: 0.9, lure: 0.9, beg: 'stare', begTimes: 2.2, tantrumAfter: 5, grief: 0.7, habit: 'nap' },
+  },
+
+  trust: {
+    // its trust in you (5.5b, its heart), 0 … 1
+    start: 0.35, // at hatching …
+    fromVigour: 0.2, // … and this much more, times its vigour (a warm egg)
+    perHandMeal: 0.06, // a meal from your hand, up close
+    perPetPx: 0.00004, // a px of petting stroke
+    perRescue: 0.12, // carried out of the dark with the hands rising
+    perPoke: -0.025, // a poke (times its humour's hurt)
+    perThrow: -0.08, // thrown
+    perSwat: -0.05, // swiped
+    perTantrum: -0.03, // a tantrum (teased with food)
+    perNeglectSec: -0.003, // game time hungry past half its starving time
+    waryBelow: 0.2, // below this it won't eat from your hand
+    flinchBelow: 0.15, // below this it flinches from petting, whatever its humour
+    greetAbove: 0.65, // above this it greets you when a visitor's gone
+    jealousAbove: 0.5, // above this it's jealous of a creature you touch …
+    jealousReach: 1.2, // … within this many m of it …
+    jealousEverySec: 20, // … no oftener than this (real time)
+    griefSec: 18, // game time it grieves one that fed it (times its humour's grief)
+    tantrumSec: 2.5, // a tantrum, on its back, kicking
+    habitEverySec: [22, 45], // game time between its idle habits
+    habitSec: { sing: 4, kick: 3, sulk: 9, nap: 12 }, // how long each lasts (game time)
+  },
+
   provision: {
     // food brought to the grown beest (5.6, provisioning): once it's an adult, its world feeds it
     firstAfterSec: 5, // game time after it's grown (and in) before the first might come

@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Provision } from './provision.js';
+import { Heart } from './heart.js';
 import { Sites } from './sites.js';
 import { Endgame } from './endgame.js';
 import { Doom } from './doom.js';
@@ -243,6 +244,7 @@ export class Session {
     this.sites = new Sites(this); // (room for the big things: sites.js)
     this.endgame = new Endgame(this); // the end of the world (5.9: the merchant's fourth visit)
     this.provision = new Provision(this); // food brought to the grown beest (5.6, provisioning)
+    this.heart = new Heart(this); // its humour, its trust in you, its moments (5.5b)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -1756,6 +1758,7 @@ export class Session {
   onTapAt(ndc, hit) {
     // (a cutscene may want taps that land on nothing: the skin's "tap away")
     if (this.visit?.blocking) return this.visit.onTapAt?.(ndc, hit) ?? false;
+    if (hit?.entity && hit.entity !== this.beest) this.heart?.touchedOther(hit.entity); // (jealous? heart.js)
     // up close to the beest: a tap anywhere but on it or the bag looks up again
     if (this.visit?.closeup && this.visit.onTapAt(ndc, hit)) return true;
     // a double tap on the bare ground: the view (moved away) comes back home
@@ -2750,6 +2753,7 @@ export class Session {
        */
       verdict: (kind) => {
         if (kind === 'healcap') return 'eat'; // medicine it takes whatever
+        if (this.closeup?.active && this.heart?.wary()) return 'wary'; // (it doesn't trust your hand: heart.js)
         if (kind === 'page' && beest.poison <= 0) return 'eat'; // a page: any beest eats one, full or picky (5.7b)
         if (kind === 'wafer' && beest.poison <= 0) return 'relish'; // a holy wafer: any beest, gladly (5.7b, the wares)
         if (kind === 'toadstool' && (t.shrewd ?? 0) >= tuning.book.wiseToToadstools) return 'picky'; // (shrewd, it can tell one)
@@ -2773,6 +2777,12 @@ export class Session {
           beest.jerk = 0.6;
           sfx.sniff(0.6);
           this.afterDelay(0.25, () => sfx.spurn());
+        } else if (why === 'wary') {
+          // it doesn't trust your hand: it shrinks back from it, hissing
+          beest.startle = 1;
+          beest.cower = 1;
+          sfx.hiss();
+          this.afterDelay(0.8, () => (beest.cower = 0));
         } else if (why === 'sick') {
           beest.jerk = 0.3;
           beest.noShake = 0.6;
@@ -2843,6 +2853,7 @@ export class Session {
           return false;
         });
         belly.eat(kind, amount, kind !== 'healcap'); // (medicine is no meal)
+        if (this.closeup?.active) this.heart?.fedByHand(); // (from your hand: trust)
         beest.eating = { t: 0, kind, chews: 0 };
         beest.peck = 1;
         if (kind === 'poop') beest.jerk = 0.6;
@@ -3511,7 +3522,7 @@ export class Session {
         beest.startle = 1;
         // poked: it doesn't like it, and it remembers
         const tc = tuning.temper;
-        beest.temper = Math.min(1, beest.temper + tc.perPoke);
+        beest.temper = Math.min(1, beest.temper + tc.perPoke * (this.heart?.poked() ?? 1)); // (by its humour: heart.js)
         if (beest.temper > tc.huffAbove) {
           // cross enough to nip at the finger
           beest.peck = 1;
@@ -3561,9 +3572,12 @@ export class Session {
       pet: (px) => {
         const hc = tuning.handle;
         this.tally.petted += px;
-        beest.temper = Math.max(-1, beest.temper - hc.soothePerPx * px);
-        beest.lean = Math.min(1, beest.lean + hc.leanPerPx * px);
-        beest.bliss = Math.min(1, (beest.bliss ?? 0) + hc.blissPerPx * px); // (it sways, happy)
+        // (how it takes it: by its humour and its trust in you, heart.js)
+        const took = this.heart?.petted(px) ?? 1;
+        beest.temper = Math.max(-1, beest.temper - hc.soothePerPx * px * Math.min(1, took));
+        beest.lean = Math.min(1, beest.lean + hc.leanPerPx * px * Math.min(1, took));
+        beest.bliss = Math.min(1, (beest.bliss ?? 0) + hc.blissPerPx * px * took); // (it sways, happy)
+        if (took <= 0.2) return;
         beest.pleased = 1;
         if (beest.state === 'weak') {
           if (Math.random() < 0.02) sfx.peep(0.4);
@@ -3584,6 +3598,7 @@ export class Session {
         sfx.thud?.(0.5);
         sfx.buzz(20);
         beest.temper = Math.min(1, beest.temper + hc.perSwat);
+        this.heart?.swatted();
         if (beest.state === 'weak') return;
         beest.hop = null;
         beest.eating = null;
@@ -3645,6 +3660,7 @@ export class Session {
           if (vel.length() > hc.throwMax) vel.setLength(hc.throwMax);
           beest.drop = { y, vy: hc.throwUp, vel, thrown: true };
           beest.temper = Math.min(1, beest.temper + hc.perThrow);
+          this.heart?.thrown();
           sfx.squawk(1);
           sfx.zip?.();
         } else beest.drop = { y, vy: 0, vel: new THREE.Vector3(), thrown: false };
@@ -3662,7 +3678,7 @@ export class Session {
         }
         beest.temper = Math.max(-1, beest.temper - tc.perRub);
         beest.lean = Math.min(1, beest.lean + 0.35);
-        beest.bliss = Math.min(1, (beest.bliss ?? 0) + tuning.handle.blissPerRub);
+        beest.bliss = Math.min(1, (beest.bliss ?? 0) + tuning.handle.blissPerRub * (this.heart?.h.bliss ?? 1));
         beest.pleased = 1;
         if (e.reversals % 4 === 0) sfx.contentPurr(0.8);
         else if (e.reversals % 2 === 0) (beest.state === 'weak' ? sfx.peep : sfx.chirp)(0.6);
@@ -3714,7 +3730,7 @@ export class Session {
           const ahead = pos.clone().add(new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d));
           const b = bounds();
           const blocked = ahead.x < b.xMin || ahead.x > b.xMax || ahead.z < b.zMin || ahead.z > b.zMax;
-          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper));
+          const tooDark = Math.hypot(ahead.x, ahead.z) > this.lightRadius * (0.55 + 0.35 * (1 - t.wit)) * (1 - tuning.temper.calmStaysNear * Math.max(0, -beest.temper)) * (this.heart?.h.curious ?? 1); // (a curious humour strays further: heart.js)
           if (blocked || tooDark || nearHole(this, ahead)) a = Math.atan2(pos.z, -pos.x) + (Math.random() - 0.5);
         }
         // A very manic beest throws itself at the walls.
@@ -3915,7 +3931,7 @@ export class Session {
         if (beest.state === 'taken') return beest.updateDark(dt);
         if (beest.state === 'scripted') return this.eden ? undefined : this.endgame.lead(beest, dt); // (led at the end of the world: endgame.js)
         // its temper settles back over time; a cross one snorts now and then
-        beest.temper -= beest.temper * Math.min(1, gameDt / tuning.temper.settleSec);
+        beest.temper -= beest.temper * Math.min(1, gameDt / (tuning.temper.settleSec * (this.heart?.h.grudge ?? 1))); // (a choleric one bears a grudge: heart.js)
         beest.pleased = Math.max(0, (beest.pleased ?? 0) - dt * 0.5);
         if (beest.temper > tuning.temper.huffAbove && beest.state !== 'dead') {
           beest.huffIn = (beest.huffIn ?? 2) - dt;
@@ -3997,10 +4013,25 @@ export class Session {
             const desperate = belly.hungrySec > tuning.hunger.starveSec * 0.5;
             beest.whimperIn -= dt;
             if (beest.whimperIn <= 0 && !beest.lure) {
+              // (its humour's way of begging: heart.js)
+              const style = this.heart?.begStyle() ?? 'cheer';
               const r = desperate ? tuning.hunger.whimperEverySec : tuning.hunger.begEverySec;
-              beest.whimperIn = r[0] + Math.random() * (r[1] - r[0]);
+              beest.whimperIn = (r[0] + Math.random() * (r[1] - r[0])) * (desperate ? 1 : (this.heart?.begTimes() ?? 1));
               beest.lookAt = 1.2;
-              if (desperate) {
+              if (!desperate && style === 'scream') {
+                // choleric: it screams for it, stamping
+                beest.gapeFor(1);
+                beest.squash = 1;
+                beest.jerk = 0.6;
+                sfx.squawk(0.9);
+                this.afterDelay(0.35, () => beest.state !== 'dead' && sfx.squawk(1));
+                this.afterDelay(0.6, () => beest.state !== 'dead' && (beest.squash = 1));
+              } else if (!desperate && style === 'stare') {
+                // phlegmatic: it sits and stares at you, a single soft cheep
+                beest.lookAt = 3;
+                beest.gapeFor(0.4);
+                sfx.beg(0.2);
+              } else if (desperate || style === 'whimper') {
                 // weaker now: a tired gape, and a whimper
                 beest.whimper = 1;
                 beest.gapeFor(tuning.hunger.gapeTired);
@@ -4104,6 +4135,7 @@ export class Session {
         animateForms(this, beest, dt);
         if (alive) fightBack(this, beest, gameDt);
         if (beest.state === 'idle' && !beest.hop && !beest.eating && !beest.tongue && beest.squat <= 0 && !beest.grabbedBy.size) {
+          this.heart?.idle(dt, gameDt); // (now and then, its humour's habit: singing, sulking, kicking, dozing; heart.js)
           if (beest.pecks > 0 && beest.peck <= 0) {
             beest.pecks--;
             beest.peck = 1;
@@ -5480,6 +5512,7 @@ export class Session {
     this.regalia.update(realDt, dt);
     this.endgame.update(realDt, dt);
     this.provision.update(realDt, dt);
+    this.heart.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

@@ -159,7 +159,7 @@ export class LureHand {
         sfx.handbell(0.9);
         // the beest heeds it (a content one less often): off it goes, out into the dark
         const content = Math.max(0, -(b.temper ?? 0));
-        if (['idle', 'wobble'].includes(b.state) && Math.random() < cfg.heedChance * (1 - cfg.contentResists * content)) {
+        if (['idle', 'wobble'].includes(b.state) && Math.random() < cfg.heedChance * (1 - cfg.contentResists * content) * (s.heart?.h.lure ?? 1)) {
           b.called = { at: h.at.clone(), left: cfg.ringEverySec * 2, lure: true };
           b.lookAt = 0.6;
         }

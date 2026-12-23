@@ -154,6 +154,7 @@ export class Provision {
       }
       s.offering.place(c.good, c.food, at);
       this.brought++;
+      sk.friend = true; // (it brought it food: it'd grieve to see it broken, heart.js)
       sfx.thud(0.2);
       if (Math.random() < 0.6) s.afterDelay(0.3, () => sfx.chatter());
       P.phase = 'bow';
