@@ -1486,6 +1486,7 @@ export const tuning = {
     waryBelow: 0.2, // below this it won't eat from your hand
     flinchBelow: 0.15, // below this it flinches from petting, whatever its humour
     greetAbove: 0.65, // above this it greets you when a visitor's gone
+    comeAbove: 0.4, // above this it comes when you tap the bare ground (5.5d)
     jealousAbove: 0.5, // above this it's jealous of a creature you touch …
     jealousReach: 1.2, // … within this many m of it …
     jealousEverySec: 20, // … no oftener than this (real time)
@@ -1579,6 +1580,17 @@ export const tuning = {
     edgeAt: 0.78, // carrying something, the finger this far out toward the screen's edge (of 1) moves the view
     edgeSpeed: 1.2, // m/s (real time) it moves then, at the very edge
     callEverySec: 2.5, // real time: off the screen and in danger, the beest calls out this often
+  },
+
+  way: {
+    // getting about the tiny world (5.5d)
+    followFrom: 0.35, // m from the middle before the yard view drifts after the beest …
+    followShare: 0.6, // … taking this share of how far past that it is …
+    followRate: 0.8, // … this briskly (real time)
+    arrowInset: 0.09, // the arrow to it, out of sight, this far in from the screen's edge (of 1)
+    callFrom: 0.08, // m: a tap on the ground nearer it than this doesn't call it
+    callSec: 4, // game time it heads for where you tapped
+    nearMiss: 0.035, // screen heights: a tap this near a small loose thing takes it (half as much again in the yard view)
   },
 
   mirror: {
