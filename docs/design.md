@@ -1065,6 +1065,30 @@ A hidden trust, 0 to 1, starting at `trust.start` (more from a warm egg, `trust.
 
 Debug: the humour picker, **trust −** / **trust +** and **habit**; `?humour=sanguine|choleric|melancholic|phlegmatic`.
 
+### 5.5c Feeding, made plain
+
+- **What it wants:** hungry, it looks to you as it begs, and the food in the bag it would most like
+  (its favourite, a treat, else anything it'll eat) jiggles there, swelling a little; the shut bag
+  twitches every `food.wantEverySec` while there's food in it it wants.
+- **Its favourite:** every beest has one food of its own it loves above all (one of a dozen staples:
+  a mushroom, a flower, bread, wheat, a fly, a beetle, a roach, a fish, an egg, milk, a bone, a
+  shell), a secret till it's fed it. It relishes it whenever it wants food, picky or not, and eats
+  it with a little dance of joy: three hops, turning, chirping higher each time, happy; the first
+  time, a burst of golden light (`?favourite=` for the debug).
+- **Fed out in the world, not only up close:** carry a food to it and let go at its beak (within
+  `food.dropReach` of it, more for a bigger form, or with the finger within
+  `food.dropReachScreen` of its beak on the screen), or tap a food in the open bag (it's tossed to
+  it, landing at its beak after `food.tossLandSec`): it eats it there and then if it will, as from
+  your hand (trust, 5.5b), hungry or not so long as it isn't full.
+- **Refusals read for what they are:** full, it pats its belly (a jiggle, two soft pats) and shakes
+  its head, "mm-mm"; picky, it sniffs, recoils and spits (what's at its beak knocked away); wary of
+  you, it shrinks back, hissing (5.5b).
+- **Food that takes root:** red fruit left lying out in the light (out of the box), still and
+  untouched for `patch.rootSec`, takes root: a little bush grows up there (`patch.growSec`) and
+  bears that fruit, one every `patch.bearEverySec`, up to `patch.maxFruit` hanging. Tap the bush:
+  it shakes, and the ripest drops. Up to `patch.maxBushes` bushes. A mushroom left so becomes a
+  ring of `patch.ringOf` (up to `patch.maxRings` rings).
+
 ### 5.6 Skeletons
 
 Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
@@ -2955,6 +2979,9 @@ in `src/tuning.js`.
 | `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
 | `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
 | `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `food.dropReach` / `.dropReachScreen` / `.tossLandSec` / `.wantEverySec` | 0.1 / 0.07 / 0.5 / 3 | m; screen heights; real time; real time |
+| `patch.rootSec` / `.growSec` / `.size` | 60 / 6 / 1 | Game time; real time; times a young tree of Eden's |
+| `patch.bearEverySec` / `.maxFruit` / `.maxBushes` / `.maxRings` / `.ringOf` | 60 / 3 / 3 / 2 / 5 | Game time; fruit; bushes; rings; mushrooms |
 | `humours.*` | see 5.5b | Each humour's ways: `bliss`, `nipAfterSec`, `shy`, `temperGain`, `grudge`, `hurt`, `curious`, `lure`, `beg`, `begTimes`, `tantrumAfter`, `grief`, `habit` |
 | `trust.start` / `.fromVigour` | 0.35 / 0.2 | 0 … 1 |
 | `trust.perHandMeal` / `.perPetPx` / `.perRescue` | 0.06 / 0.00004 / 0.12 | Trust up |

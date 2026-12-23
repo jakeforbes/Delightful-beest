@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Provision } from './provision.js';
+import { Feeding } from './feeding.js';
 import { Heart } from './heart.js';
 import { Sites } from './sites.js';
 import { Endgame } from './endgame.js';
@@ -245,6 +246,7 @@ export class Session {
     this.endgame = new Endgame(this); // the end of the world (5.9: the merchant's fourth visit)
     this.provision = new Provision(this); // food brought to the grown beest (5.6, provisioning)
     this.heart = new Heart(this); // its humour, its trust in you, its moments (5.5b)
+    this.feeding = new Feeding(this); // what it wants, its favourite, fed in the world, food taking root (5.5c)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -1702,6 +1704,7 @@ export class Session {
       if (bagKind && this.bag?.over(e?.ndc) && this.bag.stow(ent)) return; // into the bag (5.7d)
       if (bagKind) this.bag?.letGo(ent); // (not into it: the thing's itself again, in the world)
       if (dropped(this, ent)) return; // into the kettle
+      if (ent.food && this.feeding?.dropped(ent, e?.ndc)) return; // let go at its beak: it eats (5.5c)
       ent.onDrop?.();
     };
     this.holdables.add(ent);
@@ -2760,6 +2763,7 @@ export class Session {
         if (beest.poison > 0) return 'sick';
         if (groupOf(kind) === 'treat') return 'relish'; // red fruit: a treat, picky, devoted or full (5.5)
         if (!belly.wantsFood) return 'full';
+        if (this.feeding?.loves(kind)) return 'relish'; // its own favourite (5.5c, feeding.js)
         const d = pickiness(belly.eaten);
         const g = groupOf(kind);
         const desperate = belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.desperateAt;
@@ -2771,12 +2775,21 @@ export class Session {
        * Turned down: full (beak shut, a shake of the head, a closed-mouthed "mm-mm"), picky (a
        * sniff, a recoil, a spit) or sick (a weak shake and a gurgle).
        */
-      decline: (why) => {
+      decline: (why, ent = null) => {
         beest.refuse = 1;
         if (why === 'picky') {
+          // a sniff, a recoil, and it spits (what's at its beak pushed off)
           beest.jerk = 0.6;
           sfx.sniff(0.6);
           this.afterDelay(0.25, () => sfx.spurn());
+          this.afterDelay(0.3, () => {
+            beest.snapJaw = 1;
+            if (ent?.body && !ent.gone) {
+              const p = ent.body.translation();
+              const away = new THREE.Vector3(p.x - pos.x, 0, p.z - pos.z).setLength(0.5);
+              ent.body.setLinvel({ x: away.x, y: 0.6, z: away.z }, true);
+            }
+          });
         } else if (why === 'wary') {
           // it doesn't trust your hand: it shrinks back from it, hissing
           beest.startle = 1;
@@ -2788,8 +2801,12 @@ export class Session {
           beest.noShake = 0.6;
           sfx.gurgle(0.6);
         } else {
+          // full: it pats its belly (a jiggle, two soft pats), and shakes its head, "mm-mm"
           beest.noShake = 1;
-          sfx.refuseFood();
+          beest.gurgle = 1;
+          sfx.thud(0.12);
+          this.afterDelay(0.22, () => sfx.thud(0.12));
+          this.afterDelay(0.4, () => sfx.refuseFood());
         }
       },
       /** A bead of blood on the fingertip touched to it: it licks it off (or won't: see decline). */
@@ -2854,6 +2871,7 @@ export class Session {
         });
         belly.eat(kind, amount, kind !== 'healcap'); // (medicine is no meal)
         if (this.closeup?.active) this.heart?.fedByHand(); // (from your hand: trust)
+        this.feeding?.ate(kind); // (its favourite: a dance of joy)
         beest.eating = { t: 0, kind, chews: 0 };
         beest.peck = 1;
         if (kind === 'poop') beest.jerk = 0.6;
@@ -5513,6 +5531,7 @@ export class Session {
     this.endgame.update(realDt, dt);
     this.provision.update(realDt, dt);
     this.heart.update(realDt, dt);
+    this.feeding.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

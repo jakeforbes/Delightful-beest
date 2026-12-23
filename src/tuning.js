@@ -318,6 +318,10 @@ export const tuning = {
     reach: 0.12, // how close food must come to its beak to be eaten
     seekRange: 0.45, // a hungry beest goes after food on the ground this close
     chewSec: 1.6, // real time
+    dropReach: 0.1, // m: food let go this near its beak, out in the world, it eats there and then if it will (more for a bigger form) (5.5c)
+    dropReachScreen: 0.07, // screen heights: or the finger lets go this near its beak on the screen
+    tossLandSec: 0.5, // real time a food tapped in the bag takes to land at its beak
+    wantEverySec: 3, // real time: hungry, the shut bag twitches this often if there's food in it it wants
     burpChance: 0.35, // after a meal that leaves it content: a burp, otherwise a purr
     purrSec: 1.6, // real time
   },
@@ -1438,6 +1442,18 @@ export const tuning = {
     lightIntensity: 1.3,
     lights: 2, // real lights shared among the torches nearest the beest (made once, up front)
     charredSec: 12, // game time the burnt-out stick lies before it crumbles
+  },
+
+  patch: {
+    // food that takes root (5.5c): red fruit (or a mushroom) left lying out in the light
+    rootSec: 60, // game time lying still and untouched before it takes root
+    growSec: 6, // real time the bush takes to grow
+    size: 1, // the bush's size (times a young tree of Eden's)
+    bearEverySec: 60, // game time between fruits coming on …
+    maxFruit: 3, // … up to this many hanging
+    maxBushes: 3, // bushes at most
+    maxRings: 2, // mushroom rings at most …
+    ringOf: 5, // … of this many
   },
 
   humours: {
