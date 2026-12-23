@@ -762,6 +762,13 @@ Every food belongs to a group (`src/sim/diet.js`):
   there, so long as it's food it'll eat (food groups, above). If it isn't fed within
   `hunger.starveSec` of getting hungry, it dies of starvation (fail: starved). Each meal brings
   hunger down by that food's `hunger` value.
+- **Bigger forms last longer between meals:** after each evolution it gets hungry
+  `hunger.formSlower` times more slowly, and lasts that many times longer hungry before it
+  starves (both `hunger.firstAfterSec` and `hunger.starveSec`, and every share of the latter
+  above: begging turning to whimpers, foraging, taking anything): 1× as a hatchling, then 1.75×,
+  2.25×, and 2.5× grown, so there's time to explore and plan.
+- **Starving, out of sight:** past half its starving time, the arrow to it at the screen's edge
+  (5.5d) glows red and pulses.
 - **Eating:** feed it up close from the bag (above), or leave it to forage once it's very hungry.
   If it's hungry enough (hunger at least `hunger.fullBelow`) and it'll eat that food, it takes it: what it eats is gone,
   drawn into its beak and gulped down. It chews for `food.chewSec`, with crunching, rustling or
@@ -3117,7 +3124,8 @@ in `src/tuning.js`.
 | `beest.coughEverySec` | 4–9 | Real time |
 | `beest.fallChance` | 0.7 | At balance 0 |
 | `hunger.firstAfterSec` | 60 | |
-| `hunger.starveSec` | 60 | |
+| `hunger.starveSec` | 60 | (times `hunger.formSlower`) |
+| `hunger.formSlower` | 1 / 1.75 / 2.25 / 2.5 | Hatchling, then after each evolution (the adult last): times slower to hunger and longer to starve |
 | `straw.tufts` | 10 | |
 | `input.holdMs` | 350 | Press-and-hold to pick up |
 | `input.pickBuzzMs` | 8 | A pick-up ticks the phone this long (with its "tup") |

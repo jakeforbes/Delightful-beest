@@ -81,6 +81,8 @@ export class Wayfinding {
     }
     const el = this.arrow;
     el.style.display = 'block';
+    // starving, out of sight: it glows red and pulses (5.5c)
+    el.classList.toggle('way-urgent', !!b.belly?.hungry && b.belly.hungrySec > b.belly.starveSec * 0.5);
     el.style.left = `${((x + 1) / 2) * 100}%`;
     el.style.top = `${((1 - y) / 2) * 100}%`;
     el.firstChild.style.transform = `rotate(${ang}rad)`;

@@ -224,7 +224,7 @@ export class Heart {
     if (b.humour == null) this.begin(b);
     const tc = tuning.trust;
     // going hungry, past half its time: it holds it against you
-    if (b.belly?.hungry && b.belly.hungrySec > tuning.hunger.starveSec * 0.5) this.trust(tc.perNeglectSec * gameDt);
+    if (b.belly?.hungry && b.belly.hungrySec > b.belly.starveSec * 0.5) this.trust(tc.perNeglectSec * gameDt);
     // and in time it forgets, little by little, back toward where it began
     const home = tc.start + tc.fromVigour * (b.traits?.vigour ?? 0.5);
     if (b.trust < home) this.trust(Math.min(home - b.trust, tc.mendPerSec * gameDt));

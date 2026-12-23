@@ -44,20 +44,17 @@ export function bagKindOf(ent) {
  * spread coins, so each can be counted (the one to come out first in front).
  */
 function waferRow(n) {
+  // the wafers left, fanned like coins (no more than three shown), each face on to you, the
+  // nearest whole and the rest peeping out behind it
   const g = new THREE.Group();
-  for (let i = 0; i < n; i++) {
+  const shown = Math.min(n, 3);
+  for (let i = 0; i < shown; i++) {
     const w = makeWafer();
-    // (toned down, a little different each, as the bag's light washes pale things out white)
     w.traverse((o) => {
-      if (o.material) (o.material = o.material.clone()).color.multiplyScalar(i % 2 ? 0.62 : 0.7);
+      if (o.material) (o.material = o.material.clone()).color.multiplyScalar(0.8 - 0.08 * (shown - 1 - i)); // (those behind a shade darker)
     });
-    // (a dark edge behind each, so one can be told from the next in the bag's glow)
-    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0245, 0.001, 14), new THREE.MeshBasicMaterial({ color: 0x2a1c10 }));
-    edge.position.y = -0.0022;
-    w.add(edge);
-    w.children.unshift(w.children.pop()); // (drawn first: the bag draws on top, in order, not by depth)
-    w.rotation.set(Math.PI / 2 - 0.15, 0, (i - (n - 1) / 2) * 0.12);
-    w.position.set((i - (n - 1) / 2) * 0.032, Math.abs(i - (n - 1) / 2) * -0.003, i * 0.004);
+    w.rotation.set(Math.PI / 2 - 0.12, (i - (shown - 1) / 2) * 0.4, 0); // (turned about its own face, so it stays face on)
+    w.position.set((i - (shown - 1) / 2) * 0.016, (i - (shown - 1) / 2) * -0.004, i * 0.006);
     g.add(w);
   }
   return g;
@@ -97,6 +94,7 @@ function displayModel(kind, ent, glow = true) {
   if (kind === 'shovel') m.rotation.z = 0.75; // (corner to corner)
   if (kind === 'mirror') m.rotation.x = Math.PI / 2 - 0.3; // (its glass toward you)
   if (kind === 'wafers' && !ent?.opened) m.rotation.x = 0.9; // (tied: tipped toward you, its bow on top to be seen)
+  if (kind === 'wafers') inner.updateMatrixWorld(true); // (the fanned wafers measured turned as they are, face on: their true size)
   const box = new THREE.Box3().setFromObject(inner);
   const size = box.getSize(new THREE.Vector3());
   const c = box.getCenter(new THREE.Vector3());
@@ -104,6 +102,7 @@ function displayModel(kind, ent, glow = true) {
   const k = 0.14 / Math.max(size.x, size.y, size.z);
   const holder = new THREE.Group();
   inner.scale.setScalar(k);
+  inner.userData.k = k; // (its size in the bag: the wanted food's swelling is on top of it)
   holder.add(inner);
   holder.userData.inner = inner;
   holder.traverse((o) => {
@@ -120,7 +119,13 @@ function displayModel(kind, ent, glow = true) {
         o.material.emissiveMap = o.material.map;
         o.material.needsUpdate = true;
       } else if (o.material.vertexColors) o.material.emissive.setScalar(0.1);
-      else o.material.emissive.copy(o.material.color).multiplyScalar(kind === 'wafers' ? 0.05 : 0.45); // (pale wafers glow less: not washed out white, their edges and crosses to be seen)
+      else {
+        // (anything pale, straw, wafers, a shell, a bone, glows hardly at all: a pale glow is a white
+        // blot, its shape and strands lost; the rest glow by their own colours)
+        const c = o.material.color;
+        const pale = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.6 || kind === 'wafers' || kind === 'straw';
+        o.material.emissive.copy(c).multiplyScalar(kind === 'wafers' ? 0.12 : pale ? 0.06 : 0.45);
+      }
     }
   });
   // the mirror's glass catches the light (nothing to reflect in there)
@@ -524,9 +529,9 @@ export class Bag {
       // the food it wants, hungry, jiggles (5.5c, feeding.js)
       if (it.wanted && !it.dragging) it.wiggle = Math.max(it.wiggle, 0.5 + 0.5 * Math.max(0, Math.sin(it.spin * 5)));
       const inner = it.holder.userData.inner;
-      inner.rotation.y = it.kind === 'mirror' ? 0.3 * Math.sin(it.spin) : it.spin;
+      inner.rotation.y = it.kind === 'mirror' || it.kind === 'wafers' ? 0.3 * Math.sin(it.spin) : it.spin; // (flat things only sway, face on: turning, they'd go edge on)
       inner.rotation.z = 0.3 * Math.sin(it.wiggle * 12) * it.wiggle;
-      inner.scale.setScalar(it.wanted ? 1 + 0.12 * Math.max(0, Math.sin(it.spin * 5)) : 1);
+      inner.scale.setScalar((inner.userData.k ?? 1) * (it.wanted ? 1 + 0.12 * Math.max(0, Math.sin(it.spin * 5)) : 1));
       if (it.dragging) continue;
       it.holder.position.lerp(slotAt(i), Math.min(1, dt * 12));
     }

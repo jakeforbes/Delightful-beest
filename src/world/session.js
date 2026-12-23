@@ -2777,7 +2777,7 @@ export class Session {
         beest.gaping = tuning.hunger.gapeSec;
         beest.gapeAmp = amp;
       },
-      veryHungry: () => belly.hungry && belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.forageAfter,
+      veryHungry: () => belly.hungry && belly.hungrySec >= belly.starveSec * tuning.diet.forageAfter,
       /**
        * Would it eat this, now? 'eat', 'relish' (its favourite), or why not: 'full', 'picky'
        * (it has grown picky about this kind of food), 'sick' (poisoned: only medicine).
@@ -2794,7 +2794,7 @@ export class Session {
         if (this.feeding?.loves(kind)) return 'relish'; // its own favourite (5.5c, feeding.js)
         const d = pickiness(belly.eaten);
         const g = groupOf(kind);
-        const desperate = belly.hungrySec >= tuning.hunger.starveSec * tuning.diet.desperateAt;
+        const desperate = belly.hungrySec >= belly.starveSec * tuning.diet.desperateAt;
         if (d.refuses.has(g) && !desperate) return 'picky';
         if (d.favourite && g === d.favourite) return 'relish';
         return 'eat';
@@ -4056,7 +4056,7 @@ export class Session {
           // a hungry whimper now and then
           // hungry: eager cheeping at first, a whimper once it's getting desperate
           if (belly.hungry) {
-            const desperate = belly.hungrySec > tuning.hunger.starveSec * 0.5;
+            const desperate = belly.hungrySec > belly.starveSec * 0.5;
             beest.whimperIn -= dt;
             if (beest.whimperIn <= 0 && !beest.lure) {
               // (its humour's way of begging: heart.js)
@@ -4081,7 +4081,7 @@ export class Session {
                 // weaker now: a tired gape, and a whimper
                 beest.whimper = 1;
                 beest.gapeFor(tuning.hunger.gapeTired);
-                sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / tuning.hunger.starveSec));
+                sfx.whimper(0.8 + 0.4 * Math.min(1, belly.hungrySec / belly.starveSec));
               } else {
                 // like a nestling in the nest: head thrown back, beak flapping open and shut, cheeping
                 beest.beg = 1;

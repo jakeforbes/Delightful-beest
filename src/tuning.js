@@ -267,6 +267,7 @@ export const tuning = {
   hunger: {
     firstAfterSec: 60, // from hatching, or from a full belly, until it's hungry
     starveSec: 60, // hungry this long without food and it dies
+    formSlower: [1, 1.75, 2.25, 2.5], // as a hatchling, then after each evolution (the adult last): how many times slower it gets hungry, and how much longer it lasts hungry before it starves
     fullBelow: 0.15, // it refuses food while hunger is below this
     whimperEverySec: [3, 6], // real time, while hungry and past half of starveSec
     begEverySec: [2.5, 5], // real time: begging cheeps while hungry, before it gets desperate
