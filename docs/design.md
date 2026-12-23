@@ -805,7 +805,8 @@ must push back, or it's forgotten:
   or in your hand. Then the light comes back as it drew in, and the hands sink. (The play space's
   edges don't move: only the light, and where the dark begins.)
 - **Hands that take things:** every `night.snatchEverySec` (`night.snatchInHour` times as often in
-  the dark hour), a loose thing (food, a coin, a bone…) or one of the wandering dead lying from
+  the dark hour), food lying loose (fruit, a mushroom, a bone…; not a ware or a tool) or one of
+  the wandering dead, from
   `night.snatchFrom` of the light's reach out to `night.snatchPast` past it (in no candle's light,
   not in the box) is taken: a hand (`night.takeSize`) rises under it, closes on it and pulls it
   down, with a crunch. (Not one of the dead bringing food, nor one at work.)

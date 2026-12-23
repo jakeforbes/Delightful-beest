@@ -5,8 +5,8 @@
 //   shrinks in to `night.shrink` of its reach for `night.hourSec`, a ring of great hands rising
 //   at its edge, creeping in with it. Out past the shrunken edge is dark like any dark (5.5): keep
 //   the beest near the middle, a candle, or in your hand. Then the light comes back, and they sink.
-// - **Hands that take things:** a loose thing left near the edge of the light, or past it (food,
-//   a coin, a bone, one of the dead), now and then is taken: a hand rises under it, closes, and
+// - **Hands that take things:** food left near the edge of the light, or past it (fruit, a
+//   mushroom, a bone…), or one of the dead wandering there, now and then is taken: a hand rises under it, closes, and
 //   pulls it down, with a crunch.
 // - **Signs:** now and then, quietly: fingers drumming on the outside of the box; a hand far out,
 //   beckoning; nails scraping along the ground at the edge of the light.
@@ -150,8 +150,11 @@ export class Night {
       return r > edge * cfg.snatchFrom && r < edge + cfg.snatchPast && !s.light?.candleLit(p) && !(Math.abs(p.x) < BOX.w / 2 && Math.abs(p.z) < BOX.d / 2);
     };
     const took = [];
-    for (const f of s.holdables) {
-      if (f.gone || f.held || f.stowed || !f.body || f === s.beest) continue;
+    // (food only, of loose things: nothing another part of the world keeps track of, a ware, a tool, a coin)
+    for (const f of s.foods) {
+      if ((s.wares ?? []).includes(f) || f.ware || f.bagKind) continue;
+      // (not a thing still hidden in the dark, waiting for a light to find it: that's the dark's own)
+      if (f.gone || f.held || f.stowed || !f.body || f === s.beest || f.hiddenNow || f.pickable === false || !f.mesh?.visible || s.light?.hidden?.includes(f)) continue;
       const t = f.body.translation();
       if (near(t)) took.push({ ent: f, at: new THREE.Vector3(t.x, 0, t.z) });
     }

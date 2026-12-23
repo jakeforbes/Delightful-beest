@@ -4215,7 +4215,8 @@ export class Session {
               beest.snapJaw = 1;
               const dead = ch.kill();
               if (dead && beest.takes(dead)) beest.eat(dead);
-            } else if (ch && beest.hopIn <= 0.6) {
+            } else if (ch && beest.hopIn <= 0.6 && !((beest.veryHungry() || (beest.evolved3 && belly.hungry)) && beest.nearestFood())) {
+              // (chasing it, unless there's food lying by to go for first: a flitting cherub can starve it)
               const dir = new THREE.Vector3(ch.pos.x - pos.x, 0, ch.pos.z - pos.z);
               beest.startHop(pos.clone().add(dir.clampLength(0, Math.max(0, dir.length() - 0.08)).clampLength(0, 0.2)), 1.2, false);
               beest.hopIn = 0.7;
