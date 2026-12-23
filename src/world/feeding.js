@@ -217,7 +217,7 @@ export class Feeding {
   /** A fruit taken root: a little bush that bears it. */
   bush(f, kind, p) {
     const s = this.s;
-    s.removeLoose(f);
+    s.vanishLoose(f); // (not destroyed: something else may still keep it in a list of its own)
     const at = new THREE.Vector3(p.x, 0, p.z);
     const mesh = makeEdenTree(Math.floor(Math.random() * 1e6));
     mesh.scale.setScalar(0.01);
@@ -244,7 +244,7 @@ export class Feeding {
     const s = this.s;
     if (this.rings >= tuning.patch.maxRings) return;
     this.rings++;
-    s.removeLoose(f);
+    s.vanishLoose(f);
     const n = tuning.patch.ringOf;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;

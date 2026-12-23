@@ -71,8 +71,13 @@ export class Heart {
     b.trust = Math.max(0, Math.min(1, b.trust + by));
   }
 
-  /** Too wary of you to eat from your hand. */
+  /** Too wary of you to eat from your hand (unless it's hungry: then it snatches it, hissing). */
   wary() {
+    return (this.b?.trust ?? 1) < tuning.trust.waryBelow && !this.b?.belly?.hungry;
+  }
+
+  /** Wary of you, whether or not hunger overrides it. */
+  distrusts() {
     return (this.b?.trust ?? 1) < tuning.trust.waryBelow;
   }
 
@@ -141,6 +146,12 @@ export class Heart {
 
   /** Fed from your hand (up close): trust grows. */
   fedByHand() {
+    const b = this.b;
+    if (this.distrusts()) {
+      // hungry enough to take it, but wary of you: it snatches it, hissing
+      b.startle = 1;
+      sfx.hiss();
+    }
     this.trust(tuning.trust.perHandMeal);
     this.teased = 0;
   }
@@ -214,6 +225,9 @@ export class Heart {
     const tc = tuning.trust;
     // going hungry, past half its time: it holds it against you
     if (b.belly?.hungry && b.belly.hungrySec > tuning.hunger.starveSec * 0.5) this.trust(tc.perNeglectSec * gameDt);
+    // and in time it forgets, little by little, back toward where it began
+    const home = tc.start + tc.fromVigour * (b.traits?.vigour ?? 0.5);
+    if (b.trust < home) this.trust(Math.min(home - b.trust, tc.mendPerSec * gameDt));
     // rescued from the dark (carried out of it, the hands rising)
     this.darkPeak = b.darkness > 0 ? Math.max(this.darkPeak, b.darkness) : this.darkPeak;
     if (b.state === 'held' && this.darkPeak > tuning.dark.fleeAfterSec) this.rescuing = true;

@@ -99,6 +99,9 @@ export class CrashReporter {
     this.seen.add(kind);
     if (stuck) this.stuck = true;
     const report = this.build(err, where, stuck);
+    // (the first error of the run, kept: when it's stuck, that's the one that started it)
+    if (where !== 'stall') this.first ??= { where, message: report.message, stack: report.stack, gameTime: report.gameTime };
+    if (stuck && this.first && this.first.message !== report.message) report.first = this.first;
     this.keep(report);
     this.note('REPORTED', `${where}: ${err?.message}`);
     window.__crashes = [...(window.__crashes ?? []), report]; // (for the automated tests)
@@ -169,6 +172,7 @@ export class CrashReporter {
       `stage: ${r.stage} · game time ${r.gameTime}s · speed ${r.speed}`,
       `url: ${r.url}`,
       `device: ${r.device}`,
+      ...(r.first ? ['', `first error (game time ${r.first.gameTime}s, ${r.first.where}): ${r.first.message}`, ...r.first.stack.split('\n').slice(1, 9)] : []),
       '',
       'stack:',
       r.stack,

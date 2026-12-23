@@ -1717,6 +1717,26 @@ export class Session {
     this.holdables.add(ent);
   }
 
+  /**
+   * Take a loose thing out of the world without destroying its body (taken by the dark, taken
+   * root): another part of the world may still hold it in a list of its own and ask where it is.
+   * Its body's put to sleep far below, out of reach, and it's gone for everything that checks.
+   */
+  vanishLoose(ent) {
+    ent.gone = true;
+    ent.held = null;
+    ent.mesh.removeFromParent();
+    this.synced = this.synced.filter((x) => x.body !== ent.body);
+    this.pickables = this.pickables.filter((x) => x !== ent.mesh && x.parent !== ent.mesh);
+    this.nudgeables.delete(ent);
+    this.holdables.delete(ent);
+    this.foods.delete(ent);
+    this.light?.hidden && (this.light.hidden = this.light.hidden.filter((x) => x !== ent));
+    ent.body.setTranslation({ x: 0, y: -40, z: 0 }, false);
+    ent.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+    ent.body.setEnabled(false);
+  }
+
   /** Take a loose entity out of the world (eaten, crumbled, splashed). */
   removeLoose(ent) {
     ent.gone = true;

@@ -1467,7 +1467,7 @@ export const tuning = {
     //   between bouts, times; tantrumAfter: teased this often, a tantrum; grief: grieving, times;
     //   habit: what it does with itself, idle ('sing', 'kick', 'sulk', 'nap')
     sanguine: { bliss: 1.6, nipAfterSec: 0, shy: 0, temperGain: 0.8, grudge: 0.4, hurt: 0.7, curious: 1.15, lure: 1.2, beg: 'cheer', begTimes: 1, tantrumAfter: 4, grief: 0.6, habit: 'sing' },
-    choleric: { bliss: 0.8, nipAfterSec: 2.5, shy: 0, temperGain: 1.6, grudge: 3, hurt: 1.5, curious: 1.2, lure: 1, beg: 'scream', begTimes: 0.8, tantrumAfter: 1, grief: 0.8, habit: 'kick' },
+    choleric: { bliss: 0.8, nipAfterSec: 2.5, shy: 0, temperGain: 1.6, grudge: 3, hurt: 1.2, curious: 1.2, lure: 1, beg: 'scream', begTimes: 0.8, tantrumAfter: 1, grief: 0.8, habit: 'kick' },
     melancholic: { bliss: 1.1, nipAfterSec: 0, shy: 0.45, temperGain: 1, grudge: 1.5, hurt: 1.2, curious: 0.7, lure: 0.6, beg: 'whimper', begTimes: 1.3, tantrumAfter: 3, grief: 1.8, habit: 'sulk' },
     phlegmatic: { bliss: 0.5, nipAfterSec: 0, shy: 0, temperGain: 0.5, grudge: 1, hurt: 0.6, curious: 0.9, lure: 0.9, beg: 'stare', begTimes: 2.2, tantrumAfter: 5, grief: 0.7, habit: 'nap' },
   },
@@ -1479,11 +1479,12 @@ export const tuning = {
     perHandMeal: 0.06, // a meal from your hand, up close
     perPetPx: 0.00004, // a px of petting stroke
     perRescue: 0.12, // carried out of the dark with the hands rising
-    perPoke: -0.025, // a poke (times its humour's hurt)
+    perPoke: -0.012, // a poke (times its humour's hurt)
     perThrow: -0.08, // thrown
     perSwat: -0.05, // swiped
     perTantrum: -0.03, // a tantrum (teased with food)
     perNeglectSec: -0.003, // game time hungry past half its starving time
+    mendPerSec: 0.002, // game time: below where it began, it forgets this much a second, back toward it
     waryBelow: 0.2, // below this it won't eat from your hand
     flinchBelow: 0.15, // below this it flinches from petting, whatever its humour
     greetAbove: 0.65, // above this it greets you when a visitor's gone
