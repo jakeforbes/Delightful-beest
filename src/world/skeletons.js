@@ -737,6 +737,7 @@ export class SkeletonHorde {
 
   /** It falls apart into loose bones, which can be eaten, dusted, or left to stand up again. */
   breakApart(sk, charred = false) {
+    this.s.heart?.lost(sk); // (one who fed it: it grieves, heart.js)
     if (this.s.tally) this.s.tally.broken++;
     this.s.quietFor = 0; // (a skeleton's died: the minstrel waits on a quiet spell, 5d)
     this.release(sk);

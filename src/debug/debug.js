@@ -10,6 +10,7 @@ import { tuning } from '../tuning.js';
 import { TRAIT_PRESETS } from '../sim/traits.js';
 import { PLAY_STYLES } from '../world/closeup.js';
 import { SIGILS } from '../world/sigils.js';
+import { HUMOURS } from '../world/heart.js';
 
 const SPEEDS = [1, 5, 20];
 
@@ -83,6 +84,14 @@ export class Debug {
             ${['its world', 'royalty', 'nurturer', 'tyrant'].map((k) => `<option value="${k}">${k}</option>`).join('')}
           </select>
           <button data-adult>adult</button>
+        </div>
+        <div class="dbg-row">
+          <select data-humour>
+            ${HUMOURS.map((k) => `<option value="${k}">${k}</option>`).join('')}
+          </select>
+          <button data-trustdown>trust −</button>
+          <button data-trustup>trust +</button>
+          <button data-habit>habit</button>
         </div>
         <div class="dbg-row">
           <select data-fourthplan>
@@ -301,6 +310,17 @@ export class Debug {
       for (const f of [...w.fish]) if (f.body === body) w.die(f);
     });
     // the adult (third evolution) at once, with a personality or whatever its world makes it
+    // its heart (5.5b): its humour, its trust, a habit now
+    root.querySelector('[data-humour]').addEventListener('change', (e) => {
+      const b = game.session?.beest;
+      if (b) b.humour = e.target.value;
+    });
+    root.querySelector('[data-trustdown]').addEventListener('click', () => game.session?.heart.trust(-0.2));
+    root.querySelector('[data-trustup]').addEventListener('click', () => game.session?.heart.trust(0.2));
+    root.querySelector('[data-habit]').addEventListener('click', () => {
+      const h = game.session?.heart;
+      if (h?.b) h.startHabit(h.h.habit);
+    });
     root.querySelector('[data-adult]').addEventListener('click', () => {
       const way = root.querySelector('[data-adultway]').value;
       game.session?.debugAdult(way === 'its world' ? null : way);
