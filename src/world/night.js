@@ -181,7 +181,7 @@ export class Night {
     let held = null;
     if (ent) {
       held = ent.mesh;
-      s.removeLoose(ent);
+      s.vanishLoose(ent); // (not destroyed: something else may still keep it in a list of its own)
     } else if (sk) {
       held = sk.mesh;
       held.removeFromParent();

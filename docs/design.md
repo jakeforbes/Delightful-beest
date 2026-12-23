@@ -1076,8 +1076,11 @@ A hidden trust, 0 to 1, starting at `trust.start` (more from a warm egg, `trust.
   `hurt`), a tantrum, and going hungry past half its starving time (`trust.perNeglectSec`).
 - **Trusting** (over `trust.greetAbove`), it greets you when a visitor has gone: hops toward you,
   chirping, wings aflutter.
-- **Wary** (under `trust.waryBelow`), it won't eat from your hand up close: it shrinks back,
-  hissing (it still forages food left lying). Under `trust.flinchBelow` it flinches from petting.
+- **Wary** (under `trust.waryBelow`), it won't eat from your hand unless it's hungry: it shrinks
+  back, hissing. Hungry, it snatches the food all the same, hissing (so it can always be fed).
+  Under `trust.flinchBelow` it flinches from petting.
+- **It forgets, in time:** below where it began, its trust mends back toward it by
+  `trust.mendPerSec`, so a bad start is never for good.
 
 #### Moments
 
@@ -3038,7 +3041,8 @@ in `src/tuning.js`.
 | `humours.*` | see 5.5b | Each humour's ways: `bliss`, `nipAfterSec`, `shy`, `temperGain`, `grudge`, `hurt`, `curious`, `lure`, `beg`, `begTimes`, `tantrumAfter`, `grief`, `habit` |
 | `trust.start` / `.fromVigour` | 0.35 / 0.2 | 0 … 1 |
 | `trust.perHandMeal` / `.perPetPx` / `.perRescue` | 0.06 / 0.00004 / 0.12 | Trust up |
-| `trust.perPoke` / `.perThrow` / `.perSwat` / `.perTantrum` / `.perNeglectSec` | −0.025 / −0.08 / −0.05 / −0.03 / −0.003 | Trust down (game time for neglect) |
+| `trust.perPoke` / `.perThrow` / `.perSwat` / `.perTantrum` / `.perNeglectSec` | −0.012 / −0.08 / −0.05 / −0.03 / −0.003 | Trust down (game time for neglect) |
+| `trust.mendPerSec` | 0.002 | Game time: back toward where it began |
 | `trust.waryBelow` / `.flinchBelow` / `.greetAbove` / `.jealousAbove` | 0.2 / 0.15 / 0.65 / 0.5 | Thresholds |
 | `trust.jealousReach` / `.jealousEverySec` / `.griefSec` / `.tantrumSec` | 1.2 / 20 / 18 / 2.5 | m; real time; game time; real time |
 | `trust.habitEverySec` / `.habitSec` | 22–45 / sing 4, kick 3, sulk 9, nap 12 | Game time |
