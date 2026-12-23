@@ -41,6 +41,9 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
     to `render.pointLights` point lights and `render.spotLights` spot lights (or to the most
     ever seen at once, if more), so a torch, a glow or a brazier coming and going never makes
     every lit material's shader rebuild (which hitches, and blinks things out while it does).
+  - **No more than `render.pointLights` point lights are drawn at once** (every lit pixel pays
+    for each one): with more in the world, only those nearest where the view looks (for how far
+    each reaches) are drawn, and the rest wait till they're among the nearest again.
   - **Smoke and flames are drawn in one batch each** (points, sorted far to near), not one
     sprite a puff.
   - **Little meshes are drawn together** (`render.batchParts`): a while after something appears
@@ -57,15 +60,22 @@ a lot. Over time, skeletons from Bruegel's *The Triumph of Death* appear as an o
   with a high collar, full skirts, rounded shoulders, bent sleeves and turned-back cuffs; old,
   bony, jointed hands held out palm up, offering. In the gift scene he stands just behind the box, as if across
   a table, framed on his head and torso and lit by a warm lantern glow from the front.
+- **Room for the big things:** a new big thing in the world (a throne, the ark, the tower of
+  Babel) is set on the nearest ground to where it would go that's clear of the big things already
+  standing (the box, the Fountain of Life, a throne, a bell, a tree…: anything `sites.tallFrom`
+  tall and `sites.broadFrom` broad), `sites.gap` apart and `sites.gapPerThing` more for each one
+  already there (the world spreads as it fills), and **not in front of one or behind one** as the
+  view looks from the front, so nothing hides another. A throne that would rise in the box with
+  the Fountain of Life filling it waits till the beest is out in the open.
 - **Visitors in view:** a visitor who walks up to stand behind the box (the merchant, Bruegel)
   is centred in the view where he stops, as the stranger is at the start, wherever the player
   had moved the yard view to (that's let go: the view comes back home after), and nothing may
   stand between: the lid, the Fountain
-  of Life, a throne, a church bell, giant mushrooms, a tree. The view looks at him from straight
-  in front if his head and chest are clear from there (his waist behind the box, as ever), else
-  it swings round him in steps of `visitor.turnStep` (up to `visitor.turnMax` either way), or
-  rises a little, to the nearest place they are; once he's stopped he turns `visitor.face` of
-  the way to face it (Bruegel's easel set out beside him turned with him). Whatever still stands
+  of Life, a throne, a church bell, giant mushrooms, a tree. The view looks at him **head on**,
+  from straight in front (his waist behind the box, as ever), rising a little if that clears his
+  head and chest (it could swing round him in steps of `visitor.turnStep`, up to
+  `visitor.turnMax` either way, but that's 0: a view from a slant read badly); once he's stopped
+  he turns `visitor.face` of the way to face it (Bruegel's easel set out beside him turned with him). Whatever still stands
   between the view and him, head to hips, as he comes and while he stays (the box's front and
   lid, the Fountain of Life, a throne, a bell, a tree; never the beest), fades almost away (to
   `visitor.fadeTo`, over `visitor.fadeSec`), and comes back once he's gone or it no longer
@@ -986,6 +996,27 @@ cherub's garden.
 The game records what the creature has eaten for its evolution, and for how picky it grows (food
 groups and a picky beest, above).
 
+#### Provisioning: its world feeds it
+
+Once the beest is **grown** (its third evolution, 5.7), its world helps feed it, so the player
+needn't carry every meal (they still can):
+
+- While it's hungry (or its hunger is past `provision.fromHunger`), and less than
+  `provision.maxLying` meals it'd eat lie within `provision.near` of it, every
+  `provision.everySec` or so (the first `provision.firstAfterSec` after it's grown; within a
+  couple of seconds while it's hungry and none is on the way) one of the
+  dead (or the naked folk, once they come as folk, 5.6) walks in out of the dark, in a
+  harvester's straw hat, **carrying food it'll eat**: the garden's red fruit in a garden world,
+  the windmill's bread or a mushroom on the bone side (whatever it would spurn, they don't bring).
+  No more than `provision.maxAtOnce` come at once.
+- It lays the food at the beest's feet (`provision.layAt` in front), bows (`provision.bowSec`),
+  and goes back into the dark. Held up by a wall of the box for `provision.tossAfterSec`, it
+  tosses the food over, in beside it. Knocked about on the way, it drops it where it stands (for
+  the altar's fetchers, or the beest, to find).
+- **A grown beest forages as soon as it's hungry** (not only once very hungry), and goes after
+  food lying up to `provision.seekTimes` times as far (`food.seekRange`).
+- Not at the end of the world (5.9).
+
 ### 5.6 Skeletons
 
 Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
@@ -1156,10 +1187,13 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   the line stays on screen. **The purse** appears (only now, when there's paying to do): a little
   open leather pouch down at the bottom left, above the words, with the player's coins (5.5,
   gold) lying on it, tipped up to be seen.
-  - **Drag a coin into his palm** (let go within `minstrel.palmReach` of it): his fingers close on
-    it, he grins and honks: "Lat us make murye and do honour to youre beest!" He stays, and the
-    coin is spent. A coin let go anywhere else slides back into the purse. Tapping his empty palm
-    gets a nod toward the purse.
+  - **Drag a coin into his palm** (let go within `minstrel.palmReach` of it), **or just tap a
+    coin, or his palm** (a coin flies from the purse into it, over `purse.flySec`): his fingers
+    close on it, he grins and honks: "Lat us make murye and do honour to youre beest!" He stays,
+    and the coin is spent. A coin let go anywhere else slides back into the purse. With nothing
+    in the purse, tapping his empty palm gets a nod. **The way is shown:** `purse.hintAfterSec`
+    after the purse appears, and every `purse.hintEverySec` after till you touch a coin, a ghost
+    of a coin glides from the purse into his palm and fades.
   - **Poke him in the face, or tap anywhere but the purse and his hand:** his brows come down, his
     teeth bare, he shakes his fist: "Yvel mote thou dye!" He goes, and doesn't come back.
   - **With nothing in the purse,** he waits `minstrel.brokeWaitSec`, hand out, then shrugs (both
@@ -1286,11 +1320,13 @@ grinning skull with a chattering jaw, a bent spine, a cage of ribs, long bony ar
   with round hollows in it: one on the single fruit's (`fruiterer.oneFor` coin), three on the
   basket's (`fruiterer.manyFor` coins). That's the price; nothing says so. The line stays on
   screen, and the purse appears, low in the middle, between his hands.
-  - **Drag a coin into a hand** (let go within `fruiterer.handReach` of it): it drops into the
-    next hollow on that hand's board, with a clink, and he nods. Fill a board's hollows and it's
+  - **Drag a coin into a hand** (let go within `fruiterer.handReach` of it), **or tap a hand (the
+    fruit in it)**, a coin flying from the purse into it, **or tap a coin** (it flies into the
+    single fruit's hand): it drops into the next hollow on that hand's board, with a clink, and he
+    nods. Till something's paid, a ghost coin shows the way now and then (as the minstrel's). Fill a board's hollows and it's
     sold: quick, glad hoots, a chime, the coins are swept off, and the hand fills again with
     another fruit (or basket). Buy as much as the purse allows. A coin let go anywhere else slides
-    back into the purse. Tapping a hand, he holds it up a little, with a hoot.
+    back into the purse. Tapping a hand, he holds it up a little, with a hoot (and it's paid into).
   - **Tap anywhere else, or his face,** and that's all: coins paid toward a sale not made come
     back to the purse; he hoots (twice, glad, if you bought anything), turns his head right round,
     owl-like, and shuffles off. **With the purse empty** (and nothing half paid for) he goes by
@@ -2865,9 +2901,16 @@ in `src/tuning.js`.
 | `dark.maxZoom` / `.wideMin` | 1.3 / 1.5 | Times the yard view's first distance / times the close view's |
 | `dark.pinchRate` | 1 | 1: the world follows the fingers |
 | `render.maxDetail` / `.detailStep` | 2 / 40 | Times the internal resolution, pulled back / px |
-| `render.pointLights` / `.spotLights` | 18 / 2 | Lights always counted (spares make up the rest) |
+| `render.pointLights` / `.spotLights` | 10 / 2 | Lights always counted (spares make up the rest); point lights drawn at most |
 | `render.batchParts` | true | Merge little meshes that share a material |
-| `visitor.turnMax` / `.turnStep` / `.face` | 1.05 / 0.17 / 0.7 | rad / rad / of the way round |
+| `visitor.turnMax` / `.turnStep` / `.face` | 0 / 0.17 / 0.7 | rad / rad / of the way round |
+| `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
+| `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
+| `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `provision.firstAfterSec` / `.everySec` / `.fromHunger` | 5 / 25 / 0.25 | Game time; its hunger (0 … 1) |
+| `provision.maxLying` / `.near` / `.maxAtOnce` | 2 / 1.2 / 2 | Meals; m; bringers |
+| `provision.walkSpeed` / `.layAt` / `.bowSec` / `.tossAfterSec` / `.seekTimes` | 1.8 / 0.16 / 1.2 / 1 / 2.5 | Times a skeleton's walk; m; game time; game time; times `food.seekRange` |
+| `purse.flySec` / `.hintAfterSec` / `.hintEverySec` | 0.45 / 3 / 4 | Real time: a tapped coin flying to a hand; the ghost coin showing the way |
 | `visitor.fadeTo` / `.fadeSec` / `.fadeCheckSec` | 0.15 / 0.6 / 0.2 | Of its opacity / real time / real time |
 | `dark.growThird` | 0.5 | The adult: times what it was, again |
 | `dark.growSec` | 4 | Real time |

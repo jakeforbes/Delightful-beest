@@ -18,6 +18,7 @@ import * as sfx from '../audio/sfx.js';
 import { makeOfferingAltar, addWorkHat, BOX } from './models.js';
 import { sproutMushroom } from './mushrooms.js';
 import { spawnApple } from './wares2.js';
+import { spawnFruit, FRUITS } from './fruit.js';
 import { G_WORLD, G_LOOSE, G_THROWN, groups } from './groups.js';
 
 export class Offering {
@@ -146,6 +147,7 @@ export class Offering {
     if (kind === 'bread') return s.boneAge.spawnLoaf(at, at, true);
     if (kind === 'egg') return s.birds.layEgg(at);
     if (kind === 'apple') return spawnApple(s, at);
+    if (FRUITS.includes(kind)) return spawnFruit(s, kind, at);
     const m = sproutMushroom(s, at, foodKind ?? 'mushroom');
     m.mesh.position.copy(at);
     m.body.setTranslation({ x: at.x, y: at.y, z: at.z }, true);

@@ -199,20 +199,58 @@ export class PS1Renderer {
    * going changes it, and every lit material's shader is then rebuilt (a hitch, and things
    * blinking out while it's done). Spare lights, dark and far away, make up the difference; the
    * number only ever goes up (to the most seen at once).
+   *
+   * And never more than `render.pointLights` point lights at once (every lit pixel pays for each):
+   * past that, only the nearest to where the view looks are drawn; the rest wait, on a layer the
+   * camera doesn't see, till they're among the nearest again.
    */
-  padLights(scene) {
+  padLights(scene, camera, look) {
     if (this.spareScene !== scene) {
       this.spareScene = scene;
       this.spares = { point: [], spot: [] };
       this.most = { point: tuning.render.pointLights, spot: tuning.render.spotLights };
     }
-    let point = 0;
     let spot = 0;
+    const points = (this.points ??= []);
+    points.length = 0;
     scene.traverseVisible((o) => {
       if (o.userData.spare) return;
-      if (o.isPointLight) point++;
+      if (o.isPointLight) points.push(o);
       else if (o.isSpotLight) spot++;
     });
+    const cap = tuning.render.pointLights;
+    let point = points.length;
+    this.rankIn = (this.rankIn ?? 0) - 1;
+    if (point > cap && look && this.rankIn > 0) {
+      // between rankings: as they were; one new since, drawn only if there's room
+      let on = 0;
+      for (const l of points) if (l.userData.budgetOn) on++;
+      for (const l of points) {
+        if (l.userData.budgetOn !== undefined) continue;
+        l.userData.budgetOn = on < cap;
+        if (l.userData.budgetOn) on++;
+        l.layers.set(l.userData.budgetOn ? 0 : 31);
+      }
+      point = Math.min(on, cap);
+    } else if (point > cap && look) {
+      this.rankIn = 6; // (ranked every few frames: sorting them is the dearer part)
+      // the nearest to where the view looks (for its reach), drawn; the rest held back
+      const p = (this.lp ??= new THREE.Vector3());
+      for (const l of points) {
+        l.getWorldPosition(p);
+        l.userData.budget = p.distanceTo(look) / Math.max(0.5, l.distance || 3) - (l.userData.budgetOn ? 0.15 : 0); // (a little stickiness: no flicker between two)
+      }
+      points.sort((a, b) => a.userData.budget - b.userData.budget);
+      for (let i = 0; i < points.length; i++) {
+        const on = i < cap;
+        points[i].userData.budgetOn = on;
+        points[i].layers.set(on ? 0 : 31);
+      }
+      point = cap;
+    } else for (const l of points) if (l.userData.budgetOn === false) {
+      l.userData.budgetOn = true;
+      l.layers.set(0);
+    }
     for (const [kind, n, make] of [
       ['point', point, () => new THREE.PointLight(0x000000, 0, 0.001)],
       ['spot', spot, () => new THREE.SpotLight(0x000000, 0, 0.001)],
@@ -230,8 +268,8 @@ export class PS1Renderer {
     }
   }
 
-  render(scene, camera) {
-    this.padLights(scene);
+  render(scene, camera, look = null) {
+    this.padLights(scene, camera, look);
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);

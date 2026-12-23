@@ -111,6 +111,8 @@ import { FishFolk } from './fishfolk.js';
 import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
+import { Provision } from './provision.js';
+import { Sites } from './sites.js';
 import { Endgame } from './endgame.js';
 import { Doom } from './doom.js';
 
@@ -238,7 +240,9 @@ export class Session {
     this.dweller = new Dweller(this); // what lives down the holes (5.7d)
     this.fishFolk = new FishFolk(this); // fish grown out of the water (5.5, water)
     this.regalia = new Regalia(this); // the beest's sceptre, held (5.7c, the merchant a third time)
+    this.sites = new Sites(this); // (room for the big things: sites.js)
     this.endgame = new Endgame(this); // the end of the world (5.9: the merchant's fourth visit)
+    this.provision = new Provision(this); // food brought to the grown beest (5.6, provisioning)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -2968,7 +2972,7 @@ export class Session {
       /** The nearest food lying about, if it's close enough to go after. */
       nearestFood: () => {
         let best = null;
-        let bestD = food.seekRange;
+        let bestD = food.seekRange * (beest.evolved3 ? tuning.provision.seekTimes : 1); // (grown, it ranges further)
         for (const f of this.foods) {
           if (f.gone || f.held || f.onMetal || f.stolenBy) continue; // (not out of a thief's hands)
           const v = beest.verdict(f.food.kind);
@@ -4270,7 +4274,7 @@ export class Session {
             const cross = Math.max(0, beest.temper);
             beest.hopIn = (rand(cfg.hopEverySec) / pace) * (1 + tuning.temper.calmSlows * content) * (1 - 0.3 * cross) * (beest.melancholy > 0 ? 1.8 : 1); // (melancholy: listless)
             const roll = Math.random();
-            const snack = (beest.veryHungry() && !beest.tended && beest.nearestFood()) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest)); // (and, hungry, what's on its offering altar: 5.6f)
+            const snack = ((beest.veryHungry() || (beest.evolved3 && beest.belly.hungry)) && !beest.tended && beest.nearestFood()) // (grown, it goes after food as soon as it's hungry: 5.6, provisioning) || (beest.belly.hungry && !beest.tended && this.offering.forBeest(beest)); // (and, hungry, what's on its offering altar: 5.6f)
             if (snack) {
               // go after it: land with its beak over the food
               const p = snack.body.translation();
@@ -5381,6 +5385,8 @@ export class Session {
     // read and choose. (The skeletons, flies, hunger and every other timer wait.)
     if (this.visit?.blocking) {
       this.visit.update(realDt, dt);
+      // (the little moves of a visit's own things: a coin sliding back into the purse, flying into a hand)
+      this.animations = this.animations.filter((fn) => fn(realDt, dt));
       this.bag.update(realDt);
       this.purseUI.update(realDt);
       this.updateCamera(realDt);
@@ -5473,6 +5479,7 @@ export class Session {
     this.orb.update(realDt, dt);
     this.regalia.update(realDt, dt);
     this.endgame.update(realDt, dt);
+    this.provision.update(realDt, dt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;

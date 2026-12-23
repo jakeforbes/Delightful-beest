@@ -58,7 +58,8 @@ export class Endgame {
     s.endgameWay = this.way;
     if (this.way === 'ark') {
       const mesh = makeArk();
-      this.site = new THREE.Vector3(-0.55, 0, -1.15);
+      // (behind the box to the left, or the nearest clear ground to it: 5.0, room for the big things)
+      this.site = s.sites.find(new THREE.Vector3(-0.55, 0, -1.15), 0.6, 0.5, { within: s.lightRadius * 1.2 });
       mesh.position.copy(this.site);
       mesh.rotation.y = 0.12;
       s.scene.add(mesh);
@@ -66,7 +67,7 @@ export class Endgame {
       sfx.creak(0.6);
     } else if (this.way === 'babel') {
       const mesh = makeBabel();
-      this.site = new THREE.Vector3(0.75, 0, -1.35);
+      this.site = s.sites.find(new THREE.Vector3(0.75, 0, -1.35), 0.45 * tuning.endgame.babelSize, 1.6, { within: s.lightRadius * 1.2 });
       mesh.position.copy(this.site);
       mesh.scale.setScalar(tuning.endgame.babelSize);
       s.scene.add(mesh);
