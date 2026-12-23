@@ -435,3 +435,24 @@ body {
   padding: 0.5em 1.2em;
   opacity: 0.75;
 }
+
+/* getting about (5.5d): an arrow at the screen's edge, toward the beest out of sight */
+.way-arrow {
+  position: fixed;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 1px solid rgba(217, 195, 154, 0.45);
+  border-radius: 50%;
+  background: rgba(20, 14, 10, 0.55);
+  color: #e6cf9f;
+  font-size: 20px;
+  line-height: 42px;
+  text-align: center;
+  touch-action: manipulation;
+}
+.way-arrow span {
+  display: inline-block;
+}

@@ -1089,6 +1089,22 @@ Debug: the humour picker, **trust −** / **trust +** and **habit**; `?humour=sa
   it shakes, and the ripest drops. Up to `patch.maxBushes` bushes. A mushroom left so becomes a
   ring of `patch.ringOf` (up to `patch.maxRings` rings).
 
+### 5.5d Getting about the tiny world
+
+- **The view follows it:** in the yard view, while the player hasn't moved the view themselves (and
+  no visitor's here), the view drifts after the beest once it's more than `way.followFrom` from the
+  middle, taking `way.followShare` of how far past that it is (`way.followRate`), so it doesn't
+  wander off the screen. Moved by the player, the view stays where they put it.
+- **An arrow to it:** out of sight (the view moved away from it), a small round arrow sits at the
+  edge of the screen (`way.arrowInset` in), pointing to it. Tap it: the view comes back home, and
+  the beest with it.
+- **Calling it with a tap:** a tap on the bare ground (or the box's floor, or a fallen wall) in the
+  light, more than `way.callFrom` from it, is a soft snap of the fingers: trusting you (from
+  `trust.comeAbove`, 5.5b), it comes, heading there for `way.callSec` as to the bell; not trusting
+  you, it only turns to look. (A double tap on the ground still brings a moved view home.)
+- **Near misses:** a tap that lands on nothing, or only on the ground, within `way.nearMiss` of a
+  small loose thing (half as much again in the yard view) takes that thing.
+
 ### 5.6 Skeletons
 
 Small skeleton pests (about 0.42 tall), after the hordes in Bruegel's *The Triumph of Death*: a
@@ -2979,6 +2995,9 @@ in `src/tuning.js`.
 | `sites.tallFrom` / `.broadFrom` / `.broadTo` | 0.3 / 0.12 / 3 | m: what counts as a big thing (height; radius) |
 | `sites.gap` / `.gapPerThing` | 0.25 / 0.03 | m kept clear between big things, and more for each one standing |
 | `sites.overlapCost` / `.hideCost` / `.ringStep` / `.rings` | 4 / 3 / 0.15 / 12 | How much worse crowding or hiding one is (in m); the rings of spots tried |
+| `way.followFrom` / `.followShare` / `.followRate` | 0.35 / 0.6 / 0.8 | m; share; real time |
+| `way.arrowInset` / `.callFrom` / `.callSec` / `.nearMiss` | 0.09 / 0.08 / 4 / 0.035 | Of the screen; m; game time; screen heights |
+| `trust.comeAbove` | 0.4 | It comes when you tap the ground |
 | `food.dropReach` / `.dropReachScreen` / `.tossLandSec` / `.wantEverySec` | 0.1 / 0.07 / 0.5 / 3 | m; screen heights; real time; real time |
 | `patch.rootSec` / `.growSec` / `.size` | 60 / 6 / 1 | Game time; real time; times a young tree of Eden's |
 | `patch.bearEverySec` / `.maxFruit` / `.maxBushes` / `.maxRings` / `.ringOf` | 60 / 3 / 3 / 2 / 5 | Game time; fruit; bushes; rings; mushrooms |

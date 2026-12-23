@@ -112,6 +112,7 @@ import { Batcher } from '../render/batch.js';
 import { SeeThrough } from './seethrough.js';
 import { Orb } from './orb.js';
 import { Provision } from './provision.js';
+import { Wayfinding } from './wayfinding.js';
 import { Feeding } from './feeding.js';
 import { Heart } from './heart.js';
 import { Sites } from './sites.js';
@@ -247,6 +248,7 @@ export class Session {
     this.provision = new Provision(this); // food brought to the grown beest (5.6, provisioning)
     this.heart = new Heart(this); // its humour, its trust in you, its moments (5.5b)
     this.feeding = new Feeding(this); // what it wants, its favourite, fed in the world, food taking root (5.5c)
+    this.way = new Wayfinding(this); // the view following it, the arrow to it, calling it with a tap (5.5d)
     this.doom = new Doom(this); // and the catastrophe that ends it (5.9)
     this.orb = new Orb(this); // the black orb (5.7d: the whole parcel of wafers down a hole)
     this.batcher = new Batcher(); // little meshes drawn together (fewer draw calls)
@@ -1765,13 +1767,14 @@ export class Session {
     // up close to the beest: a tap anywhere but on it or the bag looks up again
     if (this.visit?.closeup && this.visit.onTapAt(ndc, hit)) return true;
     // a double tap on the bare ground: the view (moved away) comes back home
-    if (this.canPan && (!hit?.entity || hit.entity === this.waters?.ground)) {
+    if (this.canPan && this.groundish(hit?.entity)) {
       if (this.time - (this.lastGroundTap ?? -9) < tuning.closeup.doubleTapSec && this.pan.lengthSq() > 1e-4) {
         this.lastGroundTap = -9;
         this.recentre();
         return true;
       }
       this.lastGroundTap = this.time;
+      if (this.way?.called(ndc)) return true; // (a tap on the bare ground calls it there: 5.5d)
     }
     // a bead of blood on the fingertip (pricked on the lock in the bag): it goes onto whatever's
     // touched next. The beest: it's fed it (if it'll take it; if not, the bead stays). Anything
@@ -5287,14 +5290,23 @@ export class Session {
       const pri = hits.find((h) => h.object.userData.entity.pickPriority && h.distance - near < 0.2);
       if (pri) hits.unshift(pri);
     }
+    let got = null;
     for (const h of hits) {
       const entity = h.object.userData.entity;
       if (entity && entity.pickable !== false) {
         const normal = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
-        return { entity, point: h.point, normal, object: h.object };
+        got = { entity, point: h.point, normal, object: h.object };
+        break;
       }
     }
-    return null;
+    // nothing, or only the ground (the box's floor, a fallen wall): a small loose thing just missed still counts (5.5d)
+    if (!this.visit?.blocking && this.groundish(got?.entity)) return this.way?.nearMiss(ndc) ?? got;
+    return got;
+  }
+
+  /** Nothing, or what's only ground to stand on: the bare ground, the box's floor, a fallen wall. */
+  groundish(entity) {
+    return !entity || entity === this.waters?.ground || entity.name === 'box' || (/ wall$/.test(entity.name ?? '') && !!(entity.fallen || entity.fall));
   }
 
   setCamera(name, seconds = 1.5) {
@@ -5532,6 +5544,7 @@ export class Session {
     this.provision.update(realDt, dt);
     this.heart.update(realDt, dt);
     this.feeding.update(realDt, dt);
+    this.way.update(realDt);
     // fewer draw calls: what's settled in the scene batched (and any merge undone the moment its parts move)
     if (tuning.render.batchParts) {
       this.batchIn -= realDt;
@@ -5749,7 +5762,9 @@ export class Session {
       const f = this.light.framing(CAMERA_POSES.yard);
       // (moved by the player: the framing carried along with it)
       this.viewClose = f.close;
-      this.camGoal = { pos: f.pos.add(this.pan), look: f.look.add(this.pan), fov: 58, rate: this.panning || this.pinching || this.carryNdc ? 12 : this.recentring ? 3 : 1.2 };
+      // (and drifting after the beest: wayfinding.js)
+      const fol = this.way?.follow ?? new THREE.Vector3();
+      this.camGoal = { pos: f.pos.add(this.pan).add(fol), look: f.look.add(this.pan).add(fol), fov: 58, rate: this.panning || this.pinching || this.carryNdc ? 12 : this.recentring ? 3 : 1.2 };
       if (this.recentring && this.camera.position.distanceTo(this.camGoal.pos) < 0.01) this.recentring = false;
       this.scene.fog.near = 3.2 * f.k;
       this.scene.fog.far = 8 * f.k;
@@ -5787,6 +5802,7 @@ export class Session {
     this.visit?.dispose();
     this.hud?.remove();
     this.purseUI?.dispose();
+    this.way?.dispose();
     this.world.free();
     this.scene.traverse((o) => o.geometry?.dispose());
   }
