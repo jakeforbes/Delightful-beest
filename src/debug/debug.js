@@ -94,6 +94,10 @@ export class Debug {
           <button data-habit>habit</button>
         </div>
         <div class="dbg-row">
+          <button data-jul-next>julafton: next</button>
+          <button data-jul-lucia>julafton: Lucia</button>
+        </div>
+        <div class="dbg-row">
           <button data-darkhour>dark hour</button>
           <button data-darksign>dark sign</button>
           <button data-darktake>dark takes</button>
@@ -323,6 +327,9 @@ export class Debug {
     root.querySelector('[data-trustdown]').addEventListener('click', () => game.session?.heart.trust(-0.2));
     root.querySelector('[data-trustup]').addEventListener('click', () => game.session?.heart.trust(0.2));
     // the dark (5.5e): its hour now, a sign now, a hand taking a loose thing near the edge now
+    // (A Delightful Julafton, 5.J: everything planned so far happens now; or the fruit seller comes now)
+    root.querySelector('[data-jul-next]').addEventListener('click', () => game.session?.julafton?.skipTo('next'));
+    root.querySelector('[data-jul-lucia]').addEventListener('click', () => game.session?.julafton?.skipTo('lucia'));
     root.querySelector('[data-darkhour]').addEventListener('click', () => {
       const n = game.session?.night;
       if (n?.state === 'calm') n.nextIn = 0;

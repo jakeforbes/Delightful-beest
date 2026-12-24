@@ -1830,4 +1830,42 @@ export const tuning = {
     tongueFlickEverySec: [6, 12], // real time: an idle frog-tongued beest flicks its tongue
     croakEverySec: [7, 14], // real time: and swells its throat sac and croaks
   },
+  julafton: {
+    // A Delightful Julafton (5.J): the Christmas gift. All game time unless it says real time
+    echoSec: 2.6, // after the bell first rings: its echo, then the walls go
+    wallGapSec: 0.4, // between one wall falling and the next
+    crumbleAfterSec: 1.2, // after the last wall lands, they crumble
+    crumbleSec: 2.5, // real time the walls take to crumble away into the ground
+    skeletonsAfterSec: 2, // after the walls crumble, the first skeleton in its hat
+    skeletons: 8, // how many come
+    skeletonEverySec: 1.4, // one after another
+    walkSpeed: 0.3, // m/s, real time
+    ringFrom: 1.15, // m from the middle: where they stand about (a ring, out to ringTo)
+    ringTo: 1.75,
+    wanderEverySec: [6, 14], // each now and then ambles to another spot
+    snowAfterSec: 6, // after the first skeleton, the snow begins
+    flakes: 600, // snowflakes falling at once
+    snowFallSpeed: 0.35, // m/s, real time
+    whitenSec: 14, // for the ground to whiten under it
+    firsAfterSec: 8, // after the snow begins, the first fir grows
+    firs: 10, // how many
+    firEverySec: 1.1, // one after another
+    firGrowSec: 3, // real time each takes to grow
+    firRing: [1.5, 2.6], // m from the middle
+    minstrelAfterSec: 8, // after the first fir, the minstrel comes, playing
+    staffanTempo: 4.4, // the Staffan tune on his tuba: eighths a second (the recording's about 4.7)
+    tuneGapSec: 9, // a rest between one tune and the next
+    danceChance: 0.6, // share of the skeletons that dance to a tune
+    snowballEverySec: [2.5, 6], // a skeleton throws a snowball at another, now and then
+    snowballSec: 0.8, // real time a snowball's in the air
+    throwBackChance: 0.5, // one hit throws one back
+    tapThrowChance: 0.35, // one jostled with a tap throws one
+    luciaAfterSec: 40, // after the minstrel first plays, the fruit seller comes, crowned with candles
+    owlSize: 0.45, // times the owl's model (about 1 m tall), out in the world
+    cherubs: 6, // after he's said his piece, cherubs come…
+    cherubEverySec: 1.2,
+    angelAfterSec: 6, // …and the angel comes down after the first cherub
+    luciaTempo: 2.4, // the Lucia song, at a procession's pace: eighths a second
+    lightGoal: 1.7, // the pool of light round the box, grown this much (times its size)
+  },
 };

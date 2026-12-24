@@ -2954,6 +2954,46 @@ Fail states: egg broken by taps, burned, stillborn, too weak to walk, tapped to 
 hatchling, taken by the dark, starved, poisoned, dragged away by skeletons, burned in the straw, fell
 into the abyss.
 
+### 5.J A Delightful Julafton (the Christmas gift)
+
+A variation on the start of the game, made as a Christmas present, on its own branch
+(`a-delightful-julafton`) and published at its own address (`/julafton/` beside the main game). It is
+a festive toy: no fail state, no conflict, nothing to keep alive. The title reads "A Delightful
+Julafton".
+
+1. **The gift.** Bosch brings the box as ever, and says:
+   - "The nyght is long and the dayes ben dank."
+   - "Lat it nat fille thyn herte with sorwe."
+   - "I have broght thee a yifte of joye."
+   - "Handle it softe, my love."
+2. **The bell.** The lock and lid work as ever; in the straw lies a bell, not an egg.
+3. **Rung**, the bell echoes (`julafton.echoSec`), and the box's walls fall one after another and
+   crumble away into the ground (and the lid with them), leaving the floor and its straw. The light
+   spreads wider (`julafton.lightGoal`).
+4. **Skeletons in Santa hats** walk in out of the dark (`julafton.skeletons`) and stand about round
+   the box, ambling now and then to another spot. They can't be harmed: a tap only jostles one (it
+   hops and rattles), and now and then it throws a snowball for it.
+5. **Snow** begins to fall and the ground whitens under it (`julafton.whitenSec`).
+6. **Fir trees** grow up out of the snow round the edge of the light, never between the view and
+   the box. A tap shakes snow off one.
+7. **The minstrel** comes and plays "Staffan var en stalledräng" (the minor tune sung at Lucia) on
+   his tuba, again and again with a rest between (`julafton.tuneGapSec`). While he plays, most of
+   the skeletons dance. Between tunes they throw snowballs at each other (one hit may throw one back).
+8. **The fruit seller**, a while after the first tune (`julafton.luciaAfterSec`), comes up close,
+   crowned with a Lucia crown of lit candles, and says:
+   - "We wisshe yow a murye Cristemasse,"
+   - "and muche love and prosperitee in the newe yeer."
+   - "And God sende yow a murye Cristemasse as well."
+   - "Have a lovely julafton!"
+9. Then **he stays** out in the world, crowned. **Cherubs** flutter in one by one to circle overhead
+   (a tap: a loop), and **the angel** (the harpist) comes down in its shaft of light. From then on
+   the tunes take turns: "Sankta Lucia" as the Lucia procession sings it (the verse once through, a
+   choir leading, the harp under it, at a procession's pace), and Staffan on the tuba.
+
+None of the main game's troubles come: there's no beest, so no dark hour, hands, hunger or hounds;
+the angel's burst plants no cherub gardens, no band joiners come and the great ears never roll in.
+The bell can still be rung, picked up and jiggled at any time.
+
 ## 6. Debug tools
 
 Turn them on with `?debug=1` or by tapping a small corner button **(proposal)**.
@@ -3642,6 +3682,15 @@ in `src/tuning.js`.
 | `candle.radius` | 0.55 | m |
 | `candle.lightIntensity` | 1.6 | |
 | `candle.mothAfterSec` / `.mothEverySec` | 15 / 30 | Game time |
+| `julafton.echoSec` / `.wallGapSec` / `.crumbleAfterSec` / `.crumbleSec` | 2.6 / 0.4 / 1.2 / 2.5 | 5.J: the bell's echo, the walls falling one after another, crumbling (real time) |
+| `julafton.skeletonsAfterSec` / `.skeletons` / `.skeletonEverySec` | 2 / 8 / 1.4 | 5.J: the skeletons in Santa hats |
+| `julafton.walkSpeed` / `.ringFrom` / `.ringTo` / `.wanderEverySec` | 0.3 / 1.15 / 1.75 / 6–14 | m/s (real time) / m / m / game time |
+| `julafton.snowAfterSec` / `.flakes` / `.snowFallSpeed` / `.whitenSec` | 6 / 600 / 0.35 / 14 | 5.J: the snow (fall speed in real time) |
+| `julafton.firsAfterSec` / `.firs` / `.firEverySec` / `.firGrowSec` / `.firRing` | 8 / 10 / 1.1 / 3 / 1.5–2.6 | 5.J: the fir trees (growing in real time; ring in m) |
+| `julafton.minstrelAfterSec` / `.staffanTempo` / `.tuneGapSec` / `.danceChance` | 8 / 4.4 / 9 / 0.6 | 5.J: the minstrel and his tune (eighths a second) |
+| `julafton.snowballEverySec` / `.snowballSec` / `.throwBackChance` / `.tapThrowChance` | 2.5–6 / 0.8 / 0.5 / 0.35 | 5.J: snowballs (flight in real time) |
+| `julafton.luciaAfterSec` / `.owlSize` / `.cherubs` / `.cherubEverySec` / `.angelAfterSec` / `.luciaTempo` | 40 / 0.45 / 6 / 1.2 / 6 / 2.4 | 5.J: the fruit seller as Lucia, the cherubs, the angel, the Lucia song (eighths a second) |
+| `julafton.lightGoal` | 1.7 | 5.J: the light, grown (times its size) |
 
 ## 8. Open questions
 

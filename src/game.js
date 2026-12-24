@@ -15,8 +15,9 @@ import { bruegel } from './stages/bruegel.js';
 import { fruiterer } from './stages/fruiterer.js';
 import { death } from './stages/death.js';
 import { rebirth } from './stages/rebirth.js';
+import { julafton } from './stages/julafton.js';
 
-export const STAGES = { title, cutscene, box, egg, hatchling, merchant, skins, minstrel, fruiterer, bruegel, death, rebirth };
+export const STAGES = { title, cutscene, box, egg, hatchling, merchant, skins, minstrel, fruiterer, bruegel, death, rebirth, julafton };
 
 export class Game {
   constructor({ ps1, overlay, gestures }) {

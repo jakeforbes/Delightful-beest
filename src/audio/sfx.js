@@ -1874,6 +1874,19 @@ export function tup(strength = 1) {
 // long out of copyright; these are the band's own rough arrangements.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const MINOR = [0, 2, 3, 5, 7, 8, 10, 11]; // (with the raised seventh for its leading note)
+// Sankta Lucia's two halves (semitones above A4, eighths): "Natten går tunga fjät…" and "Då i vårt
+// mörka hus…", the second without its last two bars
+const LUCIA_A = [
+  [7, 2], [7, 3], [12, 1], [12, 1], [11, 1], [11, 4],
+  [5, 2], [5, 3], [9, 1], [9, 1], [7, 1], [7, 4],
+  [4, 2], [9, 2], [7, 2], [6, 1], [7, 1], [5, 4],
+  [5, 2], [4, 2], [2, 2], [9, 2], [7, 4],
+];
+const LUCIA_B = [
+  [16, 2], [14, 2], [12, 2], [11, 1], [9, 1], [14, 4],
+  [14, 2], [12, 2], [9, 2], [6, 1], [7, 1], [12, 4],
+  [16, 1], [12, 1], [12, 1], [7, 1], [7, 1], [4, 1], [5, 1], [14, 1], [14, 4],
+];
 export const SONGS = {
   // Grieg, "In the Hall of the Mountain King" (1875): the minstrel's, in eighths, from B1
   mountain: { home: 61.74, perBar: 8, perBeat: 2, scale: MINOR, notes: MOUNTAIN_KING.map(([s, l]) => [s < 0 ? null : s, l]) },
@@ -1905,6 +1918,31 @@ export const SONGS = {
       [12, 2], [12, 2], [null, 2], [14, 1], [14, 1], [14, 2], [14, 2], [null, 2], [16, 1], [16, 1],
       [16, 2], [14, 2], [null, 2], [7, 2], [9, 2], [11, 2], [12, 4],
     ],
+  },
+  // A Delightful Julafton (5.J). "Staffan var en stalledräng" (traditional Swedish), the minor tune
+  // sung at Lucia, on the minstrel's tuba: in eighths, from F2. Taken down by ear (pitch-tracked)
+  // from Hurumbarna's recording, both verses agreeing; it ends on the second, as sung, and then
+  // comes home to F.
+  staffan: {
+    home: 87.31,
+    perBar: 8,
+    perBeat: 2,
+    scale: MINOR,
+    notes: [
+      [0, 2], [0, 2], [0, 2], [-1, 2], [0, 2], [3, 2], [7, 2], [5, 1], [3, 1], [0, 4], [0, 4], [0, 4],
+      [-1, 2], [-1, 2], [2, 2], [2, 2], [5, 2], [5, 2], [2, 2], [2, 2], [3, 2], [2, 2], [0, 2], [0, 2], [0, 4], [0, 4], [-1, 2], [null, 4],
+      [0, 2], [0, 2], [-2, 2], [3, 2], [5, 2], [7, 2], [8, 2], [8, 3], [7, 1], [5, 2], [3, 2], [2, 2], [0, 2], [3, 2], [2, 2], [2, 2], [0, 4],
+    ],
+  },
+  // "Sankta Lucia", as the Lucia procession sings it (Cottrau's "Santa Lucia", 1849, public domain):
+  // the verse once through, its first half and then "…Sankta Lucia, Sankta Lucia" to close; slow, a
+  // choir leading. In eighths, 3/4, from A4. Notes after John Chambers's transcription.
+  lucia: {
+    home: 440,
+    perBar: 6,
+    perBeat: 2,
+    scale: MAJOR,
+    notes: [...LUCIA_A, ...LUCIA_B, [14, 2], [16, 3], [14, 1], [14, 2], [12, 4]],
   },
 };
 
@@ -2078,7 +2116,7 @@ export function playSong(key, unitsPerSec, parts) {
   }
   const firstIn = (from, to) => timed.find((n) => n.s !== null && n.at >= from && n.at < to) ?? timed.filter((n) => n.s !== null && n.at < to).pop();
   // (the minstrel's tune is already down low; the others sit an octave or two above the bass)
-  const low = key === 'mountain' ? 0 : -24;
+  const low = key === 'mountain' || key === 'staffan' ? 0 : -24;
   for (const part of parts) {
     const voice = VOICES[part.voice];
     const str = part.strength ?? 1;
@@ -2110,7 +2148,7 @@ export function playSong(key, unitsPerSec, parts) {
       const dur = n.len / ups;
       let s = n.s;
       if (part.role === 'octave') s += key === 'mountain' ? 24 : 12;
-      else if (part.role === 'harmony') s = thirdBelow(n.s, song.scale) + (key === 'mountain' ? 24 : 0);
+      else if (part.role === 'harmony') s = thirdBelow(n.s, song.scale) + (key === 'mountain' || key === 'staffan' ? 24 : 0);
       else if (part.role === 'melody' && key === 'mountain' && part.voice !== 'horn') s += 24;
       voice(t0 + n.at / ups, hz(s), dur * (part.voice === 'harp' ? 1 : 0.9), str);
     }
@@ -2216,4 +2254,54 @@ export function arcade(strength = 1) {
   if (!ready()) return;
   const t = ctx.currentTime;
   [988, 1319, 1568, 1976].forEach((f, i) => tone(t + i * 0.06, i === 3 ? 0.22 : 0.07, { freq: f, type: 'square', gain: 0.05 * strength }));
+}
+
+// ------------------------------------------------------------------ A Delightful Julafton (5.J)
+
+/** The bell's echo: the same stroke coming back again and again, softer and duller each time. */
+export function bellEcho(strength = 1) {
+  if (!ready()) return;
+  const t0 = ctx.currentTime + 0.4;
+  const base = 1240;
+  for (let i = 0; i < 6; i++) {
+    const t = t0 + i * 0.42;
+    const k = strength * 0.62 ** (i + 1);
+    tone(t, 1.4, { freq: base, endFreq: base * 0.998, gain: 0.16 * k });
+    tone(t, 1.0, { freq: base * 0.5, endFreq: base * 0.499, gain: 0.06 * k });
+    if (i < 2) tone(t, 0.6, { freq: base * 2.76, gain: 0.04 * k });
+  }
+}
+
+/** Wood and plaster giving way: a low rumble, a patter of crumbs. */
+export function crumble(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 1.2, { type: 'lowpass', freq: 260, q: 0.8, gain: 0.45 * strength, attack: 0.08 });
+  for (let i = 0; i < 14; i++) noise(t + Math.random() * 1.1, 0.05, { freq: 900 + Math.random() * 2400, q: 4, gain: 0.1 * strength });
+}
+
+/** Sleigh bells: a shake of little jingles. */
+export function jingle(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 10; i++) {
+    const at = t + i * 0.06 + Math.random() * 0.03;
+    const f = 3200 + Math.random() * 2600;
+    tone(at, 0.18, { freq: f, endFreq: f * 0.99, type: 'triangle', gain: 0.035 * strength });
+    noise(at, 0.05, { type: 'highpass', freq: 6000, q: 0.7, gain: 0.04 * strength });
+  }
+}
+
+/** A snowball let fly: a soft whoosh. */
+export function whoosh(strength = 1) {
+  if (!ready()) return;
+  noise(ctx.currentTime, 0.3, { freq: 1400, q: 1.2, gain: 0.12 * strength, attack: 0.08 });
+}
+
+/** A snowball landing: a soft, crunchy splat. */
+export function splat(strength = 1) {
+  if (!ready()) return;
+  const t = ctx.currentTime;
+  noise(t, 0.18, { type: 'lowpass', freq: 1800, q: 0.7, gain: 0.35 * strength });
+  noise(t, 0.08, { freq: 4500, q: 2, gain: 0.08 * strength });
 }

@@ -2,6 +2,7 @@
 // lid open. See 5.2 in docs/design.md.
 
 import { tuning } from '../tuning.js';
+import { Julafton } from '../world/julafton.js';
 
 export const box = {
   enter(game, opts = {}) {
@@ -9,7 +10,10 @@ export const box = {
     const s = game.session;
     s.setCamera('box', opts.keepSession ? 2.5 : 0);
     game.gestures.enabled = true;
-    this.onOpen = () => game.goto('egg', { keepSession: true });
+    // (the Christmas gift: a bell in the box, not an egg; opened, the julafton begins: 5.J)
+    s.julafton ??= new Julafton(s);
+    s.julafton.giftBell();
+    this.onOpen = () => game.goto('julafton', { keepSession: true });
     s.events.addEventListener('lidOpened', this.onOpen);
   },
   exit(game) {

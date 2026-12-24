@@ -5570,6 +5570,7 @@ export class Session {
     this.orb.update(realDt, dt);
     this.regalia.update(realDt, dt);
     this.endgame.update(realDt, dt);
+    this.julafton?.update(realDt, dt); // (the Christmas gift: julafton.js)
     this.provision.update(realDt, dt);
     this.heart.update(realDt, dt);
     this.feeding.update(realDt, dt);

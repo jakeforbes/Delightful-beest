@@ -59,7 +59,7 @@ export function spawnWare(s, kind) {
 
 // ------------------------------------------------------------------ bell
 
-function spawnBell(s, at) {
+export function spawnBell(s, at) {
   const mesh = makeBell();
   const k = tuning.bell.size;
   mesh.scale.setScalar(k);
@@ -83,6 +83,7 @@ function spawnBell(s, at) {
       const p = body.translation();
       s.callBeest(new THREE.Vector3(p.x, 0, p.z));
       s.song?.onRing(played);
+      if (played) s.julafton?.rang(bell, strength); // (the Christmas gift: julafton.js)
     },
     onTap: () => {
       const m = body.mass();

@@ -208,12 +208,14 @@ export class Band {
     const s = this.s;
     const has = (k) => this.present().some((p) => p.kind === k);
     const parts = [];
-    const lead = { mountain: 'horn', bald: 'chanter', messiah: 'harp' }[key];
+    const lead = { mountain: 'horn', bald: 'chanter', messiah: 'harp', staffan: 'horn', lucia: 'sing' }[key];
     parts.push({ role: 'melody', voice: lead });
     if (key === 'messiah') parts.push({ role: 'chords', voice: 'harp', strength: 0.55 });
+    // (the Lucia procession's song, julafton.js: a choir leads, the harp under it, a second voice a third below)
+    if (key === 'lucia') parts.push({ role: 'melody', voice: 'harp', strength: 0.4 }, { role: 'harmony', voice: 'sing', strength: 0.45 });
     if (key === 'bald' || (has('pipes') && leader !== 'pipes')) parts.push({ role: 'drone', voice: 'drone', strength: key === 'bald' ? 1 : 0.7 });
     if (has('minstrel') && leader !== 'minstrel') parts.push({ role: 'bass', voice: 'horn', strength: 0.75 });
-    if (has('harpist') && leader !== 'harpist') parts.push({ role: 'harmony', voice: 'harp', strength: 0.6 });
+    if (has('harpist') && leader !== 'harpist' && key !== 'lucia') parts.push({ role: 'harmony', voice: 'harp', strength: 0.6 });
     if (has('gurdy') && key !== 'messiah') {
       parts.push({ role: 'octave', voice: 'gurdy', strength: 0.7 });
       if (!has('pipes')) parts.push({ role: 'drone', voice: 'drone', strength: 0.5 });
@@ -225,7 +227,7 @@ export class Band {
     this.song = key;
     this.leader = leader;
     this.startedAt = s.time + 0.05;
-    this.eighths = key === 'mountain' ? unitsPerSec : unitsPerSec / 2;
+    this.eighths = ['mountain', 'staffan', 'lucia'].includes(key) ? unitsPerSec : unitsPerSec / 2;
     this.songs++;
     for (const p of this.players) if (p.state === 'rest') p.state = 'play';
     s.minstrel?.accompany?.(dur, this.eighths);
@@ -317,7 +319,8 @@ export class Band {
       this.feathers.push({ mesh: f, vel: out.multiplyScalar(0.25 + Math.random() * 0.3).setY(0.25 + Math.random() * 0.3), t: 0, life: cfg.featherSec * (0.7 + Math.random() * 0.6), sway: Math.random() * 6 });
     }
     // cherubs, springing out of the light round it, each flying off to its own spot near it
-    for (let i = 0; i < cfg.cherubs; i++) {
+    // (not at the julafton: its own cherubs only circle and sing, and plant no gardens: julafton.js)
+    for (let i = 0; i < (s.julafton ? 0 : cfg.cherubs); i++) {
       const a = (i / cfg.cherubs) * Math.PI * 2 + Math.random() * 0.4;
       const spot = p.pos.clone().setY(0).add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a) * 0.8).multiplyScalar(cfg.cherubRing));
       s.afterDelay(0.15 * i, () => {
@@ -414,7 +417,7 @@ export class Band {
       }
     }
     const count = this.present().length;
-    if (count >= 2 && this.songs >= tuning.band.joinAfterSongs && this.playing > 0 && JOINERS.some((k) => !this.came.has(k))) {
+    if (!s.julafton && count >= 2 && this.songs >= tuning.band.joinAfterSongs && this.playing > 0 && JOINERS.some((k) => !this.came.has(k))) {
       this.joinIn ??= tuning.band.joinEverySec * 0.5;
       this.joinIn -= gameDt;
       if (this.joinIn <= 0) {
@@ -610,6 +613,7 @@ export class Band {
 
   updateEars(dt, gameDt, count) {
     const s = this.s;
+    if (s.julafton) return; // (no knife at Christmas: julafton.js)
     const cfg = tuning.ears;
     if (!this.ears) {
       this.earsWait = count >= cfg.musicians ? this.earsWait + gameDt : 0;

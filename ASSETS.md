@@ -13,6 +13,9 @@ Every art and audio file in the game, and where it came from. Only public-domain
 | The end of the world's models (`src/world/endmodels.js`): the ark, the Tower of Babel, the beasts two by two, the horse, the breaking wheel, the drum, the trowel; Eden's grass, flowers and trees, its meadow and the egg's glow (`src/world/eden.js`) | Modelled in code, original low-poly work after Bosch (the beasts of the left panel of *The Garden of Earthly Delights*) and Bruegel (*The Tower of Babel*, *The Procession to Calvary*, *The Triumph of Death*); nothing copied from the paintings | Original |
 | All sound effects | Synthesised in code (`src/audio/sfx.js`) | Original |
 | The minstrel's tune (`tubaRiff` in `src/audio/sfx.js`) | The main theme of Edvard Grieg, *In the Hall of the Mountain King* (1875), arranged as notes in code and synthesised | Public domain (composer died 1907) |
+| The julafton's models (`src/world/julafton.js`): Santa hats, fir trees, the Lucia crown | Modelled in code | Original |
+| "Staffan var en stalledräng" (the `staffan` tune in `src/audio/sfx.js`) | Traditional Swedish carol (the minor tune sung at Lucia), taken down by ear from a recording the developer supplied (Hurumbarna), arranged as notes in code and synthesised; the recording itself isn't used | Public domain (traditional) |
+| "Sankta Lucia" (the `lucia` tune in `src/audio/sfx.js`) | Teodoro Cottrau, *Santa Lucia* (1849), as sung in the Swedish Lucia procession; notes after John Chambers's ABC transcription, arranged in code and synthesised | Public domain (composer died 1887) |
 | UnifrakturMaguntia font (title) | Google Fonts via `@fontsource/unifrakturmaguntia` | SIL Open Font License |
 | IM Fell English font (text box) | Google Fonts via `@fontsource/im-fell-english` | SIL Open Font License |
 | Press Start 2P font (the frog's "Nice shot!") | Google Fonts via `@fontsource/press-start-2p` | SIL Open Font License |

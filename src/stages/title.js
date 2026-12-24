@@ -7,7 +7,7 @@ export const title = {
     game.newSession('start');
     game.overlay.show(
       `<div class="ov-title">
-         <h1>A Delightful<br/>Beest</h1>
+         <h1>A Delightful<br/>Julafton</h1>
          <div class="ov-hint">touch to begin</div>
          <div class="ov-note">(sound recommended)</div>
        </div>`,
