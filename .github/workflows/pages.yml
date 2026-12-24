@@ -1,4 +1,7 @@
 # Publishes main to GitHub Pages on every push: https://jakeforbes.github.io/Delightful-beest/
+# and, beside it, the Christmas gift built from the a-delightful-julafton branch:
+# https://jakeforbes.github.io/Delightful-beest/julafton/ (that branch never merges into main; after a
+# push to it, run this workflow by hand from the Actions tab to publish it)
 # The site is shared by link only: index.html asks search engines not to list it. Vite's base is './', so the build works under /Delightful-beest/.
 name: Deploy to GitHub Pages
 
@@ -35,6 +38,18 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      # A Delightful Julafton (the Christmas gift, its own branch): built into dist/julafton/
+      - name: Checkout the julafton
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: a-delightful-julafton
+          path: julafton-src
+      - name: Build the julafton
+        working-directory: julafton-src
+        run: |
+          npm ci
+          npm run build
+          cp -r dist ../dist/julafton
       - name: Set up Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload the build
