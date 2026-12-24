@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { tuning } from '../tuning.js';
 import * as sfx from '../audio/sfx.js';
-import { makeSkeleton, makeOwlMerchant, makeCherub } from './models.js';
+import { makeSkeleton, makeOwlMerchant, makeCherub, dressInSkin, makeHellhound, makeUnicorn, makeGiantCat, makeFrog, makeCow, makeRat } from './models.js';
 import { SkeletonHorde } from './skeletons.js';
 import { Particles } from './effects.js';
 import { puffTexture } from '../render/textures.js';
@@ -154,6 +154,93 @@ function flakeTexture() {
 
 // ------------------------------------------------------------------ the julafton
 
+// ------------------------------------------------------------------ the rest of the cast (5.J)
+
+/** In the order they come, after the fruit seller's said his piece. */
+const CAST = ['mouse', 'hellhound', 'unicorn', 'Adam', 'cat', 'Eve', 'frog', 'cow'];
+
+/**
+ * The beasts of the cast: how each is made and dressed, its size (as in the main game), how fast it
+ * walks, how its hind legs rest, the height of its chest (for snowballs), its voice. All facing +x.
+ */
+const BEASTS = {
+  hellhound: {
+    make: () => makeHellhound('grey', 11),
+    dress: (mesh, p) => {
+      // calm yellow eyes, hackles down, and a Santa hat between its ears
+      p.eyes.color?.set(0xd8c860);
+      if (p.hackles) p.hackles.visible = false;
+      const hat = makeSantaHat();
+      hat.scale.setScalar(1.3);
+      crownOf(mesh, p.head, hat, -0.015);
+      hat.rotation.z = 0.3;
+    },
+    size: 1.3,
+    speed: 0.22,
+    backHip: -0.35,
+    backKnee: 0.55,
+    chest: 0.2,
+    reach: 0.16,
+    sound: (k = 1) => sfx.howl(0.35 * k),
+  },
+  unicorn: {
+    make: () => makeUnicorn(),
+    size: 1.25,
+    speed: 0.2,
+    backHip: -0.1,
+    backKnee: 0.15,
+    chest: 0.3,
+    reach: 0.18,
+    sound: (k = 1) => sfx.whinny(0.6 * k),
+  },
+  cat: {
+    make: () => makeGiantCat(13),
+    dress: (mesh, p) => (p.rat.visible = false),
+    size: 1.4,
+    speed: 0.18,
+    backHip: 0,
+    backKnee: 0,
+    chest: 0.15,
+    reach: 0.15,
+    sound: (k = 1) => sfx.purr(0.8 * k),
+  },
+  frog: {
+    make: () => makeFrog(9),
+    size: 1.6,
+    chest: 0.1,
+    reach: 0.12,
+    sound: () => sfx.croak(),
+  },
+  // the beest's pet mouse (the rat that was in the ball: toy.js), a Santa hat on it
+  mouse: {
+    make: () => makeRat(7),
+    dress: (mesh, p) => {
+      const hat = makeSantaHat();
+      hat.scale.setScalar(0.55);
+      crownOf(mesh, p.head, hat, -0.006);
+      hat.rotation.z = 0.4;
+    },
+    size: 1.4,
+    speed: 0.3,
+    scurry: true, // (its legs are plain little sticks: legs[])
+    chest: 0.04,
+    reach: 0.07,
+    sound: (k = 1) => sfx.chirp?.(0.6 * k),
+  },
+  cow: {
+    make: () => makeCow(17),
+    // (well fed for Christmas: no lean year this)
+    dress: (mesh, p) => p.body.scale.set(p.body.scale.x, p.body.scale.y * 1.15, p.body.scale.z * 1.6),
+    size: 1.0,
+    speed: 0.12,
+    backHip: 0,
+    backKnee: 0,
+    chest: 0.22,
+    reach: 0.18,
+    sound: (k = 1) => sfx.moo(0.7 * k),
+  },
+};
+
 export class Julafton {
   /** @param {import('./session.js').Session} session */
   constructor(session) {
@@ -165,6 +252,7 @@ export class Julafton {
     this.balls = [];
     this.firs = [];
     this.cherubs = [];
+    this.beasts = []; // the hellhound, unicorn, garden cat, frog and cow (5.J)
     this.owl = null;
     this.angel = null;
     this.bell = null;
@@ -265,13 +353,32 @@ export class Julafton {
   // ---------------------------------------------------------------- the revels
 
   /** A skeleton in a Santa hat walks in out of the dark to a spot round the box. */
-  bringSkeleton() {
+  bringSkeleton(who = null) {
     const s = this.s;
     const cfg = tuning.julafton;
     const mesh = makeSkeleton();
-    const hat = makeSantaHat();
-    crownOf(mesh, mesh.userData.skull, hat, -0.012);
-    hat.rotation.z = (Math.random() - 0.5) * 0.4;
+    let hat;
+    if (who) {
+      // Adam, or Eve: the naked folk's skin, and hair (as in Eden: eden.js), no hat
+      dressInSkin(mesh, who === 'Adam' ? 31 : 47);
+      hat = new THREE.Group();
+      const hairMat = new THREE.MeshLambertMaterial({ color: who === 'Adam' ? 0x3a2414 : 0x8a5a2a });
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+      cap.position.y = 0.012;
+      mesh.userData.skull.add(cap);
+      if (who === 'Eve') {
+        const fall = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.02), hairMat);
+        fall.position.set(-0.02, -0.05, 0);
+        mesh.userData.skull.add(fall);
+      }
+      const bob = new THREE.Object3D();
+      hat.add(bob);
+      hat.userData.bob = bob;
+    } else {
+      hat = makeSantaHat();
+      crownOf(mesh, mesh.userData.skull, hat, -0.012);
+      hat.rotation.z = (Math.random() - 0.5) * 0.4;
+    }
     const target = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), invisible());
     target.scale.set(1, 1.9, 1);
     target.position.y = 0.21;
@@ -281,7 +388,8 @@ export class Julafton {
     const r = s.lightRadius + 1.2;
     const sk = {
       id: this.skeletons.length + 1,
-      name: 'skeleton',
+      name: who ?? 'skeleton',
+      skinned: !!who,
       mesh,
       parts: { ...mesh.userData },
       hat,
@@ -301,7 +409,8 @@ export class Julafton {
     mesh.traverse((o) => (o.userData.entity = sk));
     s.pickables.push(mesh);
     this.skeletons.push(sk);
-    if (this.skeletons.length === 1) sfx.jingle(1);
+    if (who) sfx.sigh();
+    else if (this.skeletons.length === 1) sfx.jingle(1);
     else if (Math.random() < 0.4) sfx.jingle(0.5);
     return sk;
   }
@@ -324,7 +433,8 @@ export class Julafton {
   jostle(sk) {
     sk.jolt = 1;
     sk.hop = 1;
-    sfx.rattle(0.9);
+    if (sk.skinned) sfx.sigh();
+    else sfx.rattle(0.9);
     if (Math.random() < tuning.julafton.tapThrowChance) this.s.afterDelay(0.4, () => this.throwFrom(sk));
   }
 
@@ -333,6 +443,7 @@ export class Julafton {
     if (!sk || sk.state === 'walk' || sk.swing > 0) return;
     const marks = [...this.skeletons.filter((o) => o !== sk && o.state !== 'walk')];
     if (this.owl && Math.random() < 0.15) marks.push(this.owl);
+    if (Math.random() < 0.2) marks.push(...this.beasts.filter((b) => b.state !== 'walk' && !b.hopT));
     const mark = at ?? marks[Math.floor(Math.random() * marks.length)];
     if (!mark) return;
     sk.state = 'throw';
@@ -446,7 +557,7 @@ export class Julafton {
     // now and then, a snowball
     if (this.skeletons.filter((sk) => sk.state === 'stand').length >= 2) {
       this.ballIn -= gameDt;
-      if (this.ballIn <= 0) {
+      if (this.ballIn <= 0 && !(this.everyone > 0)) {
         this.ballIn = rand(cfg.snowballEverySec);
         const free = this.skeletons.filter((sk) => sk.state === 'stand' && !(sk.dancing > 0));
         if (free.length) this.throwFrom(free[Math.floor(Math.random() * free.length)]);
@@ -455,8 +566,16 @@ export class Julafton {
   }
 
   /** The tune's begun: some of the skeletons dance. */
-  danceTo(dur) {
-    for (const sk of this.skeletons) if (sk.state === 'stand' && Math.random() < tuning.julafton.danceChance) sk.dancing = dur;
+  danceTo(dur, everyone = false) {
+    this.everyone = everyone ? dur : 0;
+    for (const sk of this.skeletons) {
+      if (everyone) {
+        // (to Midnatt råder, everyone: those walking stop where they are, those throwing finish first)
+        if (sk.state === 'walk') sk.state = 'stand';
+        if (sk.state === 'stand' || sk.state === 'throw') sk.dancing = dur;
+      } else if (sk.state === 'stand' && Math.random() < tuning.julafton.danceChance) sk.dancing = dur;
+    }
+    if (everyone) for (const b of this.beasts) if (b.state === 'walk' && b.kind !== 'frog') b.state = 'stand';
   }
 
   // ---------------------------------------------------------------- snow
@@ -569,7 +688,7 @@ export class Julafton {
         f.mesh.scale.set(f.size * Math.max(0.05, ease(Math.min(1, k * 1.3))), f.size * Math.max(0.001, up), f.size * Math.max(0.05, ease(Math.min(1, k * 1.3))));
       }
       f.shake = Math.max(0, f.shake - realDt * 2);
-      f.mesh.rotation.z = Math.sin(this.s.time * 30) * 0.05 * f.shake;
+      f.mesh.rotation.z = Math.sin(this.s.time * 30) * 0.05 * f.shake + (this.everyone > 0 && f.grow >= 1 ? Math.sin(this.s.time * 3.9 + f.pos.x) * 0.06 : 0);
     }
   }
 
@@ -595,10 +714,12 @@ export class Julafton {
     const cfg = tuning.julafton;
     const angel = this.angel && this.angel.state !== 'descend' && this.angel.state !== 'arrive';
     const key = angel ? this.nextTune : 'staffan';
-    const dur = key === 'lucia' ? s.band.perform('lucia', cfg.luciaTempo, 'harpist') : s.band.perform('staffan', cfg.staffanTempo, 'minstrel');
-    if (angel) this.nextTune = key === 'lucia' ? 'staffan' : 'lucia';
+    const dur =
+      key === 'lucia' ? s.band.perform('lucia', cfg.luciaTempo, 'harpist') : key === 'midnatt' ? s.band.perform('midnatt', cfg.midnattTempo, 'minstrel') : s.band.perform('staffan', cfg.staffanTempo, 'minstrel');
+    // (once the angel's come: Sankta Lucia, then Midnatt råder, then Staffan, and round again)
+    if (angel) this.nextTune = { lucia: 'midnatt', midnatt: 'staffan', staffan: 'lucia' }[key];
     this.firstTuneAt ??= this.clock;
-    this.danceTo(dur);
+    this.danceTo(dur, key === 'midnatt');
     this.singing = key === 'lucia' ? dur : 0;
     this.tuneIn = cfg.tuneGapSec;
   }
@@ -653,6 +774,8 @@ export class Julafton {
     sfx.hoot(2, 0.8);
     // then the cherubs, one by one, and the angel
     for (let i = 0; i < cfg.cherubs; i++) this.at(this.clock + 3 + i * cfg.cherubEverySec, () => this.bringCherub());
+    // and then, slowly, the rest of the cast: all of them peaceable, wandering and dancing
+    for (const [i, who] of CAST.entries()) this.at(this.clock + cfg.castAfterSec + i * cfg.castEverySec, () => (who === 'Adam' || who === 'Eve' ? this.bringSkeleton(who) : this.bringBeast(who)));
     this.at(this.clock + 3 + cfg.angelAfterSec, () => {
       this.angel = s.band.bring('harpist', { descend: true });
       this.nextTune = 'lucia';
@@ -697,7 +820,7 @@ export class Julafton {
       // stopped: turned to the view, with a slow look about; then off again, after a while
       turnTo(0, 3);
       o.wanderIn -= gameDt;
-      if (o.wanderIn <= 0) {
+      if (o.wanderIn <= 0 && !(this.everyone > 0)) {
         o.wanderIn = rand(tuning.julafton.owlWanderEverySec);
         o.post = this.owlSpot(o.pos);
         o.walking = true;
@@ -706,6 +829,7 @@ export class Julafton {
     }
     o.pos.y = this.s.groundHeight(o.pos.x, o.pos.z);
     o.mesh.position.copy(o.pos);
+    if (this.everyone > 0 && !o.walking) o.mesh.position.y += 0.04 * Math.abs(Math.sin(c * 3.9));
     for (const leg of p.legs) {
       const ph = leg.userData.phase ?? 0;
       leg.rotation.x = o.walking ? Math.sin(c * 11 + ph) * 0.22 : Math.sin(c * 1.3 + ph) * 0.03;
@@ -765,6 +889,7 @@ export class Julafton {
       c.phase += realDt;
       c.come = Math.min(1, c.come + realDt * 0.4);
       c.loop = Math.max(0, c.loop - realDt * 0.8);
+      if (this.everyone > 0 && c.loop <= 0 && Math.random() < realDt * 0.25) c.loop = 1; // (to Midnatt råder, loops)
       c.a += c.v * realDt;
       const far = 1 + 2.5 * (1 - ease(c.come));
       const x = Math.cos(c.a) * c.r * far;
@@ -779,6 +904,185 @@ export class Julafton {
     }
   }
 
+  // ---------------------------------------------------------------- the rest of the cast
+
+  /** One of the beasts comes in out of the dark: peaceable, to wander about and dance. */
+  bringBeast(kind) {
+    const s = this.s;
+    const def = BEASTS[kind];
+    const mesh = def.make();
+    const p = mesh.userData;
+    def.dress?.(mesh, p);
+    mesh.scale.setScalar(def.size);
+    s.scene.add(mesh);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(def.reach, 6, 4), invisible());
+    target.position.set(0, def.chest / def.size, 0);
+    mesh.add(target);
+    const a = Math.random() * Math.PI * 2;
+    const r = s.lightRadius + 0.8;
+    const b = {
+      kind,
+      name: kind,
+      def,
+      mesh,
+      parts: p,
+      pos: new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8),
+      goal: this.beastSpot(),
+      heading: 0,
+      chest: def.chest,
+      state: 'walk', // walk | stand
+      step: 0,
+      t: Math.random() * 10,
+      waitIn: 0,
+      jolt: 0,
+      cheer: 0,
+      hopT: 0,
+      hopFrom: null,
+      hopTo: null,
+      pickPriority: true,
+      onTap: () => {
+        b.cheer = 1;
+        def.sound();
+        if (kind === 'frog') this.hop(b, true);
+      },
+    };
+    mesh.traverse((o) => (o.userData.entity = b));
+    s.pickables.push(mesh);
+    this.beasts.push(b);
+    def.sound(0.6);
+    return b;
+  }
+
+  /** Somewhere for a beast to go: in the ring round the box, clear of it and the firs. */
+  beastSpot() {
+    const cfg = tuning.julafton;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = cfg.beastRing[0] + Math.random() * (cfg.beastRing[1] - cfg.beastRing[0]);
+      const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
+      if (Math.abs(p.x) < 0.9 && Math.abs(p.z) < 0.65) continue; // (not through the box)
+      if (this.firs.some((f) => f.pos.distanceTo(p) < 0.45)) continue;
+      return p;
+    }
+    return new THREE.Vector3(1.2, 0, 0.9);
+  }
+
+  /** The frog's way of going: a hop (in place, `cheer`, or on toward its goal). */
+  hop(b, cheer = false) {
+    if (b.hopT > 0) return;
+    const to = b.goal.clone().sub(b.pos).setY(0);
+    const d = Math.min(to.length(), cheer || b.state !== 'walk' ? 0 : 0.18);
+    b.hopFrom = b.pos.clone();
+    b.hopTo = d > 0.01 ? b.pos.clone().addScaledVector(to.normalize(), d) : b.pos.clone();
+    if (d > 0.01) b.heading = Math.atan2(-to.z, to.x);
+    else if (cheer) b.heading += (Math.random() - 0.5) * 2;
+    b.hopT = 0.0001;
+  }
+
+  updateBeasts(realDt, gameDt) {
+    const cfg = tuning.julafton;
+    const tune = (this.s.band?.playing ?? 0) > 0;
+    for (const b of this.beasts) {
+      const p = b.parts;
+      const m = b.mesh;
+      b.t += realDt;
+      b.jolt = Math.max(0, b.jolt - realDt * 3);
+      b.cheer = Math.max(0, b.cheer - realDt * 1.2);
+      let speed = 0;
+      if (b.kind === 'frog') {
+        // hops along to its goal; sat, it croaks now and then; to a tune, it hops in place
+        if (b.hopT > 0) {
+          b.hopT += realDt / 0.45;
+          const k = Math.min(1, b.hopT);
+          b.pos.lerpVectors(b.hopFrom, b.hopTo, k);
+          b.lift = Math.sin(Math.PI * k) * 0.08;
+          if (k >= 1) {
+            b.hopT = 0;
+            b.lift = 0;
+          }
+        } else {
+          b.waitIn -= gameDt;
+          if (b.state === 'walk') {
+            if (b.goal.distanceTo(b.pos) < 0.05) b.state = 'stand';
+            else if (b.waitIn <= 0) {
+              b.waitIn = 0.5 + Math.random() * 0.6;
+              this.hop(b);
+            }
+          } else if (b.waitIn <= 0) {
+            b.waitIn = tune ? 0.8 + Math.random() * 0.8 : rand(cfg.beastWaitSec) / 3;
+            if (tune) this.hop(b, true);
+            else if (Math.random() < 0.3) {
+              b.goal = this.beastSpot();
+              b.state = 'walk';
+            } else {
+              b.croak = 1;
+              sfx.croak();
+            }
+          }
+        }
+        b.croak = Math.max(0, (b.croak ?? 0) - realDt * 1.5);
+        const legs = b.hopT > 0 ? 1 : 0;
+        for (const h of p.hind) {
+          h.thigh.rotation.z = -0.35 - 0.9 * legs;
+          h.shin.rotation.z = -1.1 * legs;
+        }
+        p.body.rotation.z = 0.25 * legs;
+        const swell = 1 + 0.12 * Math.sin(b.t * 5) + 1.2 * Math.sin(Math.PI * Math.min(1, b.croak));
+        p.throat.scale.set(0.022 * swell, 0.012 * swell, 0.026 * swell);
+      } else {
+        // the rest walk to a spot, stand a while, and go on; to a tune, most of them dance
+        if (b.state === 'walk') {
+          const to = b.goal.clone().sub(b.pos).setY(0);
+          const d = to.length();
+          if (d > 0.04) {
+            speed = b.def.speed;
+            b.heading = Math.atan2(-to.z, to.x);
+            b.pos.addScaledVector(to.normalize(), Math.min(d, speed * realDt));
+          } else {
+            b.state = 'stand';
+            b.waitIn = rand(cfg.beastWaitSec);
+          }
+        } else {
+          b.waitIn -= gameDt;
+          if (tune || this.everyone > 0) b.heading += realDt * (this.everyone > 0 ? 2.4 : 1.6) * (b.kind.length % 2 ? 1 : -1);
+          else if (b.waitIn <= 0) {
+            b.goal = this.beastSpot();
+            b.state = 'walk';
+          }
+        }
+        b.lift = tune && b.state === 'stand' ? 0.03 * b.def.size * Math.abs(Math.sin(b.t * 5.2)) : 0;
+        b.step += realDt * speed * 38 / b.def.size;
+        const moving = speed > 0.01;
+        if (b.def.scurry) for (const [i, leg] of p.legs.entries()) leg.rotation.z = moving ? Math.sin(b.t * 30 + i * Math.PI) * 0.6 : tune ? Math.sin(b.t * 10 + i) * 0.3 : 0;
+        else for (const [i, leg] of p.legs.entries()) {
+          const ph = b.step + (i === 0 || i === 3 ? 0 : Math.PI);
+          const swing = moving ? 0.35 * Math.sin(ph) : 0;
+          const lift = moving ? 0.5 * Math.max(0, Math.cos(ph)) : 0;
+          const dance = tune && !moving ? 0.25 * Math.sin(b.t * 5.2 + i) : 0;
+          if (leg.front) {
+            leg.hip.rotation.z = swing + dance;
+            leg.knee.rotation.z = -lift;
+          } else {
+            leg.hip.rotation.z = swing + b.def.backHip + dance * 0.5;
+            leg.knee.rotation.z = b.def.backKnee + lift * 0.8;
+          }
+        }
+        // a happy tail, and a head that bobs to the tune
+        const tail = Array.isArray(p.tail) ? p.tail : p.tail ? [p.tail] : [];
+        for (const [i, seg] of tail.entries()) seg.rotation.y = Math.sin(b.t * (tune || b.cheer ? 9 : 2) - i * 0.6) * (0.12 + 0.3 * Math.max(b.cheer, tune ? 1 : 0)) * (i ? 0.6 : 1);
+        if (p.neck) p.neck.rotation.z = tune ? Math.sin(b.t * 5.2) * 0.12 : b.cheer * 0.3 * Math.sin(b.t * 8);
+      }
+      // body and place
+      let turn = b.heading - m.rotation.y;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      m.rotation.y += turn * Math.min(1, realDt * (b.kind === 'frog' ? 10 : 4));
+      b.pos.y = this.s.groundHeight(b.pos.x, b.pos.z);
+      m.position.copy(b.pos);
+      m.position.y += (b.lift ?? 0) + 0.03 * Math.sin(Math.PI * b.cheer) * b.def.size;
+      m.rotation.x = Math.sin(b.t * 50) * 0.05 * b.jolt;
+    }
+  }
+
   // ---------------------------------------------------------------- the clock
 
   /** Do `fn` once the clock (game time since the bell rang) reaches `at`. */
@@ -790,6 +1094,7 @@ export class Julafton {
     const s = this.s;
     const cfg = tuning.julafton;
     this.t += gameDt;
+    this.everyone = Math.max(0, (this.everyone ?? 0) - realDt);
     this.puffs.update(realDt);
     flicker(null, s.time);
     switch (this.phase) {
@@ -839,6 +1144,7 @@ export class Julafton {
     this.updateTunes(gameDt);
     this.updateOwl(realDt, gameDt);
     this.updateCherubs(realDt);
+    this.updateBeasts(realDt, gameDt);
   }
 
   meters() {
@@ -850,6 +1156,7 @@ export class Julafton {
       tune: (this.s.band?.playing ?? 0) > 0 ? this.s.band.song : `next in ${Math.max(0, Math.round(this.tuneIn))}s`,
       lucia: this.owl ? 'stays' : this.luciaAsked ? 'visiting' : this.firstTuneAt != null ? `in ${Math.max(0, Math.round(tuning.julafton.luciaAfterSec - (this.clock - this.firstTuneAt)))}s` : '-',
       cherubs: this.cherubs.length,
+      cast: this.beasts.map((b) => b.kind).join(' ') || '-',
       angel: this.angel ? this.angel.state : '-',
     };
   }

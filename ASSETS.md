@@ -16,6 +16,7 @@ Every art and audio file in the game, and where it came from. Only public-domain
 | The julafton's models (`src/world/julafton.js`): Santa hats, fir trees, the Lucia crown | Modelled in code | Original |
 | "Staffan var en stalledräng" (the `staffan` tune in `src/audio/sfx.js`) | Traditional Swedish carol (the minor tune sung at Lucia), taken down by ear from a recording the developer supplied (Hurumbarna), arranged as notes in code and synthesised; the recording itself isn't used | Public domain (traditional) |
 | "Sankta Lucia" (the `lucia` tune in `src/audio/sfx.js`) | Teodoro Cottrau, *Santa Lucia* (1849), as sung in the Swedish Lucia procession; notes after John Chambers's ABC transcription, arranged in code and synthesised | Public domain (composer died 1887) |
+| "Tomtarnas julnatt" / "Midnatt råder" (the `midnatt` tune in `src/audio/sfx.js`) | Vilhelm Sefve-Svensson (1849–1929), 1898; taken down by ear from a recording the developer supplied, arranged in code and synthesised; the recording itself isn't used | Public domain |
 | UnifrakturMaguntia font (title) | Google Fonts via `@fontsource/unifrakturmaguntia` | SIL Open Font License |
 | IM Fell English font (text box) | Google Fonts via `@fontsource/im-fell-english` | SIL Open Font License |
 | Press Start 2P font (the frog's "Nice shot!") | Google Fonts via `@fontsource/press-start-2p` | SIL Open Font License |

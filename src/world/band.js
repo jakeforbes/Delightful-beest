@@ -208,13 +208,15 @@ export class Band {
     const s = this.s;
     const has = (k) => this.present().some((p) => p.kind === k);
     const parts = [];
-    const lead = { mountain: 'horn', bald: 'chanter', messiah: 'harp', staffan: 'horn', lucia: 'sing' }[key];
+    const lead = { mountain: 'horn', bald: 'chanter', messiah: 'harp', staffan: 'horn', lucia: 'sing', midnatt: 'sing' }[key];
     parts.push({ role: 'melody', voice: lead });
     if (key === 'messiah') parts.push({ role: 'chords', voice: 'harp', strength: 0.55 });
     // (the Lucia procession's song, julafton.js: a choir leads, the harp under it, a second voice a third below)
     if (key === 'lucia') parts.push({ role: 'melody', voice: 'harp', strength: 0.4 }, { role: 'harmony', voice: 'sing', strength: 0.45 });
+    // (Midnatt råder, julafton.js: the choir and the tuba both carry the tune, the harp a third under)
+    if (key === 'midnatt') parts.push({ role: 'melody', voice: 'horn', shift: -24, strength: 1 }, { role: 'harmony', voice: 'sing', strength: 0.4 });
     if (key === 'bald' || (has('pipes') && leader !== 'pipes')) parts.push({ role: 'drone', voice: 'drone', strength: key === 'bald' ? 1 : 0.7 });
-    if (has('minstrel') && leader !== 'minstrel') parts.push({ role: 'bass', voice: 'horn', strength: 0.75 });
+    if (has('minstrel') && leader !== 'minstrel' && key !== 'midnatt') parts.push({ role: 'bass', voice: 'horn', strength: 0.75 });
     if (has('harpist') && leader !== 'harpist' && key !== 'lucia') parts.push({ role: 'harmony', voice: 'harp', strength: 0.6 });
     if (has('gurdy') && key !== 'messiah') {
       parts.push({ role: 'octave', voice: 'gurdy', strength: 0.7 });
@@ -227,7 +229,7 @@ export class Band {
     this.song = key;
     this.leader = leader;
     this.startedAt = s.time + 0.05;
-    this.eighths = ['mountain', 'staffan', 'lucia'].includes(key) ? unitsPerSec : unitsPerSec / 2;
+    this.eighths = ['mountain', 'staffan', 'lucia'].includes(key) ? unitsPerSec : unitsPerSec / 2; // (Midnatt råder's sixteenths: halved too)
     this.songs++;
     for (const p of this.players) if (p.state === 'rest') p.state = 'play';
     s.minstrel?.accompany?.(dur, this.eighths);

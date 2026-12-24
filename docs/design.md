@@ -2991,6 +2991,18 @@ Julafton".
    the tunes take turns: "Sankta Lucia" as the Lucia procession sings it (the verse once through, a
    choir leading, the harp under it, at a procession's pace), and Staffan on the tuba.
 
+10. **The rest of the cast** comes after the fruit seller's said his piece, slowly, one by one
+   (`julafton.castEverySec`): the beest's pet mouse (the rat from the ball) in a Santa hat, a
+   hellhound (calm-eyed, in a Santa hat), the unicorn, Adam, a garden cat (no rat in its jaws), Eve,
+   the frog and the cow (well fed). None of them is aggressive. The beasts wander from spot to spot
+   round the box and dance to the tunes; the frog hops about and croaks; Adam and Eve go about with
+   the skeletons and throw snowballs with them (a tap jostles them too). A tap on a beast gets its
+   voice and a happy wriggle. Snowballs now and then land on a beast; it only shakes it off.
+11. **Midnatt råder** ("Tomtarnas julnatt") follows Sankta Lucia: the tuba and the choir together,
+   the tune taken down by ear from a recording. While it plays, everyone dances: every skeleton
+   (and Adam and Eve), every beast, the fruit seller hops, the firs sway and the cherubs loop; no
+   snowballs fly and no one wanders off. Then Staffan, then Sankta Lucia again, and round.
+
 None of the main game's troubles come: there's no beest, so no dark hour, hands, hunger or hounds;
 the angel's burst plants no cherub gardens, no band joiners come and the great ears never roll in.
 The bell can still be rung, picked up and jiggled at any time. The gift shows no "dbg" button: the
@@ -3693,6 +3705,8 @@ in `src/tuning.js`.
 | `julafton.snowballEverySec` / `.snowballSec` / `.throwBackChance` / `.tapThrowChance` | 2.5–6 / 0.8 / 0.5 / 0.35 | 5.J: snowballs (flight in real time) |
 | `julafton.luciaAfterSec` / `.owlSize` / `.cherubs` / `.cherubEverySec` / `.angelAfterSec` / `.luciaTempo` | 40 / 0.45 / 6 / 1.2 / 6 / 2.4 | 5.J: the fruit seller as Lucia, the cherubs, the angel, the Lucia song (eighths a second) |
 | `julafton.owlWalkSpeed` / `.owlWanderEverySec` / `.owlRing` | 0.22 / 5–11 / 0.9–1.6 | 5.J: the fruit seller strolling (m/s real time / game time / m) |
+| `julafton.castAfterSec` / `.castEverySec` / `.beastRing` / `.beastWaitSec` | 15 / 12 / 1.0–2.0 / 5–12 | 5.J: the rest of the cast after the fruit seller (game time; ring in m) |
+| `julafton.midnattTempo` | 4.8 | 5.J: Midnatt råder, sixteenths a second |
 | `julafton.lightGoal` | 1.7 | 5.J: the light, grown (times its size) |
 
 ## 8. Open questions

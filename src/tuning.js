@@ -1865,10 +1865,15 @@ export const tuning = {
     owlWalkSpeed: 0.22, // m/s, real time: he strolls about
     owlWanderEverySec: [5, 11], // game time he stands before strolling on
     owlRing: [0.9, 1.6], // m from the middle: where he strolls
+    castAfterSec: 15, // after the fruit seller's said his piece, the rest of the cast, one by one:
+    castEverySec: 12, // the pet mouse, the hellhound, the unicorn, Adam, the garden cat, Eve, the frog, the cow
+    beastRing: [1.0, 2.0], // m from the middle: where the beasts wander
+    beastWaitSec: [5, 12], // game time a beast stands about before wandering on
     cherubs: 6, // after he's said his piece, cherubs come…
     cherubEverySec: 1.2,
     angelAfterSec: 6, // …and the angel comes down after the first cherub
     luciaTempo: 2.4, // the Lucia song, at a procession's pace: eighths a second
+    midnattTempo: 4.8, // Midnatt råder, after it (everyone dances): sixteenths a second (the recording's 5)
     lightGoal: 1.7, // the pool of light round the box, grown this much (times its size)
   },
 };

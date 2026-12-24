@@ -1876,6 +1876,8 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const MINOR = [0, 2, 3, 5, 7, 8, 10, 11]; // (with the raised seventh for its leading note)
 // Sankta Lucia's two halves (semitones above A4, eighths): "Natten går tunga fjät…" and "Då i vårt
 // mörka hus…", the second without its last two bars
+// Midnatt råder's opening, which its "tipp tapp" comes back to (semitones above E♭4, sixteenths)
+const MIDNATT_TIPP = [[0, 2], [4, 2], [0, 2], [4, 2], [0, 1], [-1, 1], [0, 1], [2, 1], [4, 2], [0, 2]];
 const LUCIA_A = [
   [7, 2], [7, 3], [12, 1], [12, 1], [11, 1], [11, 4],
   [5, 2], [5, 3], [9, 1], [9, 1], [7, 1], [7, 4],
@@ -1932,6 +1934,24 @@ export const SONGS = {
       [0, 2], [0, 2], [0, 2], [-1, 2], [0, 2], [3, 2], [7, 2], [5, 1], [3, 1], [0, 4], [0, 4], [0, 4],
       [-1, 2], [-1, 2], [2, 2], [2, 2], [5, 2], [5, 2], [2, 2], [2, 2], [3, 2], [2, 2], [0, 2], [0, 2], [0, 4], [0, 4], [-1, 2], [null, 4],
       [0, 2], [0, 2], [-2, 2], [3, 2], [5, 2], [7, 2], [8, 2], [8, 3], [7, 1], [5, 2], [3, 2], [2, 2], [0, 2], [3, 2], [2, 2], [2, 2], [0, 4],
+    ],
+  },
+  // "Tomtarnas julnatt" ("Midnatt råder": Vilhelm Sefve-Svensson, 1898, public domain), for the
+  // tuba and the choir together: in sixteenths, 2/4, from E♭4. Taken down by ear (pitch-tracked)
+  // from a recording the developer supplied: the verse's two lines (each a bar's tail after it), then
+  // "tipp tapp, tipp tapp, tippe tippe tipp tapp, tipp, tipp, tapp".
+  midnatt: {
+    home: 311.13,
+    perBar: 8,
+    perBeat: 4,
+    scale: MAJOR,
+    notes: [
+      ...MIDNATT_TIPP,
+      [7, 2], [4, 2], [5, 2], [2, 2], [0, 4], [2, 2], [2, 2],
+      [2, 2], [-3, 2], [2, 2], [-3, 2], [2, 1], [1, 1], [2, 1], [4, 1], [5, 2], [2, 2],
+      [9, 2], [5, 2], [7, 2], [4, 2], [5, 2], [2, 2], [0, 4],
+      ...MIDNATT_TIPP,
+      [7, 4], [7, 4], [0, 8],
     ],
   },
   // "Sankta Lucia", as the Lucia procession sings it (Cottrau's "Santa Lucia", 1849, public domain):
@@ -2147,6 +2167,7 @@ export function playSong(key, unitsPerSec, parts) {
       if (n.s === null) continue;
       const dur = n.len / ups;
       let s = n.s;
+      s += part.shift ?? 0; // (a part an octave or two away: the tuba under the choir)
       if (part.role === 'octave') s += key === 'mountain' ? 24 : 12;
       else if (part.role === 'harmony') s = thirdBelow(n.s, song.scale) + (key === 'mountain' || key === 'staffan' ? 24 : 0);
       else if (part.role === 'melody' && key === 'mountain' && part.voice !== 'horn') s += 24;
