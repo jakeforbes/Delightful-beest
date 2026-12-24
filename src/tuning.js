@@ -1862,6 +1862,9 @@ export const tuning = {
     tapThrowChance: 0.35, // one jostled with a tap throws one
     luciaAfterSec: 40, // after the minstrel first plays, the fruit seller comes, crowned with candles
     owlSize: 0.45, // times the owl's model (about 1 m tall), out in the world
+    owlWalkSpeed: 0.22, // m/s, real time: he strolls about
+    owlWanderEverySec: [5, 11], // game time he stands before strolling on
+    owlRing: [0.9, 1.6], // m from the middle: where he strolls
     cherubs: 6, // after he's said his piece, cherubs come…
     cherubEverySec: 1.2,
     angelAfterSec: 6, // …and the angel comes down after the first cherub

@@ -1,5 +1,5 @@
 // Debug tools: live meters, gesture log, time-speed, reset and stage jumps.
-// Open with ?debug=1, or the small "dbg" button in the corner.
+// Open with ?debug=1 (in the Christmas gift, the corner's "dbg" button only shows then: 5.J).
 
 import { crash } from './crash.js';
 import { FRUITS, spawnFruit } from '../world/fruit.js';
@@ -761,6 +761,8 @@ export class Debug {
 
     const params = new URLSearchParams(location.search);
     if (params.get('debug') === '1') this.panel.hidden = false;
+    // (the Christmas gift shows no "dbg" button: the tools are still there with ?debug=1, 5.J)
+    else root.querySelector('.dbg-toggle').hidden = true;
     this.setSpeed(Number(params.get('speed')) || 1);
   }
 

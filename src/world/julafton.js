@@ -641,6 +641,7 @@ export class Julafton {
       blink: 0,
       blinkIn: 2,
       pickPriority: true,
+      wanderIn: rand(cfg.owlWanderEverySec),
       onTap: () => {
         owl.ruffle = 1;
         sfx.hoot(2, 0.7);
@@ -659,21 +660,49 @@ export class Julafton {
     });
   }
 
-  updateOwl(realDt) {
+  /** Somewhere else for the fruit seller to stroll to: in the light, a little way off, clear of the box. */
+  owlSpot(from) {
+    const cfg = tuning.julafton;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = cfg.owlRing[0] + Math.random() * (cfg.owlRing[1] - cfg.owlRing[0]);
+      const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
+      const d = p.distanceTo(from);
+      if (d < 0.4 || d > 1.4) continue;
+      if (Math.abs(p.x) < 0.85 && Math.abs(p.z) < 0.6) continue; // (not through the box)
+      if (this.firs.some((f) => f.pos.distanceTo(p) < 0.45)) continue;
+      return p;
+    }
+    return from.clone();
+  }
+
+  updateOwl(realDt, gameDt) {
     const o = this.owl;
     if (!o) return;
     const p = o.parts;
     const c = this.s.time;
+    const turnTo = (goal, k) => {
+      const d = Math.atan2(Math.sin(goal - o.mesh.rotation.y), Math.cos(goal - o.mesh.rotation.y));
+      o.mesh.rotation.y += d * Math.min(1, realDt * k);
+    };
     if (o.walking) {
       const to = o.post.clone().sub(o.pos).setY(0);
       const d = to.length();
       if (d > 0.02) {
-        o.pos.addScaledVector(to.normalize(), Math.min(d, 0.35 * realDt));
-        o.mesh.rotation.y = Math.atan2(-to.z, to.x) + Math.PI / 2;
+        o.pos.addScaledVector(to.normalize(), Math.min(d, tuning.julafton.owlWalkSpeed * realDt));
+        // (his face is his model's front, +z: turned the way he goes)
+        turnTo(Math.atan2(to.x, to.z), 4);
       } else o.walking = false;
     } else {
-      // facing the view, with a slow look about
-      o.mesh.rotation.y += (0 - o.mesh.rotation.y) * Math.min(1, realDt * 3);
+      // stopped: turned to the view, with a slow look about; then off again, after a while
+      turnTo(0, 3);
+      o.wanderIn -= gameDt;
+      if (o.wanderIn <= 0) {
+        o.wanderIn = rand(tuning.julafton.owlWanderEverySec);
+        o.post = this.owlSpot(o.pos);
+        o.walking = true;
+        if (Math.random() < 0.4) sfx.hoot(1, 0.4);
+      }
     }
     o.pos.y = this.s.groundHeight(o.pos.x, o.pos.z);
     o.mesh.position.copy(o.pos);
@@ -808,7 +837,7 @@ export class Julafton {
     this.updateSnow(realDt, gameDt);
     this.updateFirs(realDt);
     this.updateTunes(gameDt);
-    this.updateOwl(realDt);
+    this.updateOwl(realDt, gameDt);
     this.updateCherubs(realDt);
   }
 

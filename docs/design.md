@@ -2985,14 +2985,16 @@ Julafton".
    - "and muche love and prosperitee in the newe yeer."
    - "And God sende yow a murye Cristemasse as well."
    - "Have a lovely julafton!"
-9. Then **he stays** out in the world, crowned. **Cherubs** flutter in one by one to circle overhead
+9. Then **he stays** out in the world, crowned, strolling about from spot to spot round the box and
+   stopping a while at each (`julafton.owlWanderEverySec`). **Cherubs** flutter in one by one to circle overhead
    (a tap: a loop), and **the angel** (the harpist) comes down in its shaft of light. From then on
    the tunes take turns: "Sankta Lucia" as the Lucia procession sings it (the verse once through, a
    choir leading, the harp under it, at a procession's pace), and Staffan on the tuba.
 
 None of the main game's troubles come: there's no beest, so no dark hour, hands, hunger or hounds;
 the angel's burst plants no cherub gardens, no band joiners come and the great ears never roll in.
-The bell can still be rung, picked up and jiggled at any time.
+The bell can still be rung, picked up and jiggled at any time. The gift shows no "dbg" button: the
+debug tools open with `?debug=1`.
 
 ## 6. Debug tools
 
@@ -3690,6 +3692,7 @@ in `src/tuning.js`.
 | `julafton.minstrelAfterSec` / `.staffanTempo` / `.tuneGapSec` / `.danceChance` | 8 / 4.4 / 9 / 0.6 | 5.J: the minstrel and his tune (eighths a second) |
 | `julafton.snowballEverySec` / `.snowballSec` / `.throwBackChance` / `.tapThrowChance` | 2.5–6 / 0.8 / 0.5 / 0.35 | 5.J: snowballs (flight in real time) |
 | `julafton.luciaAfterSec` / `.owlSize` / `.cherubs` / `.cherubEverySec` / `.angelAfterSec` / `.luciaTempo` | 40 / 0.45 / 6 / 1.2 / 6 / 2.4 | 5.J: the fruit seller as Lucia, the cherubs, the angel, the Lucia song (eighths a second) |
+| `julafton.owlWalkSpeed` / `.owlWanderEverySec` / `.owlRing` | 0.22 / 5–11 / 0.9–1.6 | 5.J: the fruit seller strolling (m/s real time / game time / m) |
 | `julafton.lightGoal` | 1.7 | 5.J: the light, grown (times its size) |
 
 ## 8. Open questions
